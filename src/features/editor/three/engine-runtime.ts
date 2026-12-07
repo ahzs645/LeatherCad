@@ -69,7 +69,7 @@ export class EngineRuntime {
     // loads land asynchronously, so hold the render loop open the way the old
     // requestAnimationFrame runtime did. Moving to invalidation-driven frames
     // is a later optimization once every mutation path notifies the viewport.
-    this.releaseRenderLease = this.viewport.acquireRenderLease('leathercad-preview')
+    this.setContinuousRendering(true)
 
     const controls = this.viewport.camera.controls
     controls.dampingFactor = 0.07
@@ -111,6 +111,15 @@ export class EngineRuntime {
 
   invalidate() {
     this.viewport.invalidate()
+  }
+
+  setContinuousRendering(enabled: boolean) {
+    if (enabled) {
+      this.releaseRenderLease ??= this.viewport.acquireRenderLease('leathercad-preview')
+    } else {
+      this.releaseRenderLease?.()
+      this.releaseRenderLease = null
+    }
   }
 
   private buildModelBounds3(modelRoot: Group) {

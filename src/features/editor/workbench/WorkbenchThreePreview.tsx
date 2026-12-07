@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PiecePlacement3D } from '../cad/cad-types'
 import {
   DEFAULT_FOLD_CLEARANCE_MM,
@@ -112,6 +113,7 @@ export function WorkbenchThreePreviewInspector({
   controller,
 }: WorkbenchThreePreviewInspectorProps) {
   const {
+    documentState,
     threePreviewSettings,
     bridgeRef,
     captureStudioStill,
@@ -159,6 +161,58 @@ export function WorkbenchThreePreviewInspector({
     resetMaterial,
     threeTextureShapeIds,
   } = controller
+  const coupledScene = useMemo(() => ({ documentState, threePreviewSettings }), [documentState, threePreviewSettings])
+  const [surfaceFailure, setSurfaceFailure] = useState<{ scene: typeof coupledScene; message: string } | null>(null)
+  const [coupledTrial, setCoupledTrial] = useState<{
+    scene: typeof coupledScene
+    report: { frame: number; seamGapM: number; residualN: number } | null
+  } | null>(null)
+  const [coupledSteps, setCoupledSteps] = useState(2)
+  const coupledRequest = useRef(0)
+  const activeTrial = coupledTrial?.scene === coupledScene ? coupledTrial : null
+  const coupledReport = activeTrial?.report
+  const coupledBusy = activeTrial?.report === null
+  const surfaceExportError = surfaceFailure?.scene === coupledScene ? surfaceFailure.message : ''
+
+  useEffect(() => () => { coupledRequest.current++ }, [coupledScene])
+
+  const exportCoupledSurface = () => {
+    try {
+      const surface = bridgeRef.current?.captureCoupledSurface()
+      if (!surface) throw new Error('Open the assembled 3D preview before exporting.')
+      const url = URL.createObjectURL(new Blob([JSON.stringify(surface)], { type: 'application/json' }))
+      const link = document.createElement('a')
+      link.href = url
+      link.download = 'leather-assembly.surface.json'
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setSurfaceFailure(null)
+    } catch (error) {
+      setSurfaceFailure({ scene: coupledScene, message: error instanceof Error ? error.message : String(error) })
+    }
+  }
+  const runCoupledTrial = async () => {
+    const bridge = bridgeRef.current
+    if (!bridge) return
+    const request = ++coupledRequest.current
+    setCoupledTrial({ scene: coupledScene, report: null })
+    setSurfaceFailure(null)
+    try {
+      const report = await bridge.runCoupledTrial(coupledSteps)
+      if (request === coupledRequest.current) setCoupledTrial({ scene: coupledScene, report })
+    } catch (error) {
+      if (request !== coupledRequest.current) return
+      setCoupledTrial(null)
+      if (!(error instanceof Error) || error.name !== 'AbortError') {
+        setSurfaceFailure({ scene: coupledScene, message: error instanceof Error ? error.message : String(error) })
+      }
+    }
+  }
+  const closeCoupledTrial = () => {
+    coupledRequest.current++
+    bridgeRef.current?.closeCoupledTrial()
+    setCoupledTrial(null)
+  }
   return (
     <>
       <div className="control-block">
@@ -201,6 +255,28 @@ export function WorkbenchThreePreviewInspector({
             }
           />
         </label>
+        {threePreviewSettings.mode === 'assembled' && (
+          <>
+            <button type="button" onClick={exportCoupledSurface}>Export coupled surface</button>
+            <label className="field-row">
+              <span>Physical steps</span>
+              <input type="number" min={1} step={1} value={coupledSteps} disabled={coupledBusy}
+                onChange={event => setCoupledSteps(Number(event.target.value))} />
+            </label>
+            <button type="button" onClick={() => void runCoupledTrial()} disabled={coupledBusy}>Run coupled WebGPU trial</button>
+            {coupledBusy && <p role="status">Solving all visible panels together…</p>}
+            {coupledReport && (
+              <p role="status">
+                Nominal leather trial · {coupledReport.frame} steps · seam error {(coupledReport.seamGapM * 1000).toFixed(2)} mm
+                {' · '}residual {coupledReport.residualN.toPrecision(3)} N RMS
+              </p>
+            )}
+            {(coupledBusy || coupledReport) && (
+              <button type="button" onClick={closeCoupledTrial}>{coupledBusy ? 'Cancel trial' : 'Close trial'}</button>
+            )}
+            {surfaceExportError && <p role="alert">{surfaceExportError}</p>}
+          </>
+        )}
         {threePreviewSettings.mode === 'final' && (
           <div className="field-row">
             <span>{`Fold Progress ${Math.round((threePreviewSettings.finalFoldProgress ?? 1) * 100)}%`}</span>

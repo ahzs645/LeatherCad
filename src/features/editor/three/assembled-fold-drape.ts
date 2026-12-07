@@ -609,13 +609,14 @@ function creaseBand(offA: number, offB: number, zoneWidth: number): { from: numb
   return to > from ? { from, to } : null
 }
 
+export const FOLD_OUTLINE_DEVIATION_MM = 0.3
+
 function resampleLoop(
   loop: Point[],
   pitchAt: (point: Point) => number,
   bandsFor: (a: Point, b: Point) => PitchBand[],
   coarsePitch: number,
 ) {
-  const deviation = 0.3
   const decimated: Point[] = []
   let anchor = loop[0]
   decimated.push(anchor)
@@ -630,7 +631,7 @@ function resampleLoop(
         ? Math.abs(chordX * (point.y - anchor.y) - chordY * (point.x - anchor.x)) / chordLength
         : Math.hypot(point.x - anchor.x, point.y - anchor.y)
     const alongChord = Math.hypot(point.x - anchor.x, point.y - anchor.y)
-    if (offChord <= deviation && alongChord < pitchAt(point)) {
+    if (offChord <= FOLD_OUTLINE_DEVIATION_MM && alongChord < pitchAt(point)) {
       continue
     }
     decimated.push(point)
@@ -940,14 +941,16 @@ function usableWarmStart(
   return warmStart
 }
 
-/**
- * Solve one piece's fold, as data.
- *
- * Split from `solveFoldDrape` because everything here crosses a structured
- * clone: hand this the same arguments in a worker and post the result back,
- * and the caller cannot tell which thread settled the leather.
- */
-export function solveFoldDrapeData(params: FoldDrapeParams): FoldDrapeData | null {
+/** Signed distance from a crease's line: sign tells which half it is on. */
+function offCrease(crease: CreaseFold, point: Point) {
+  const dx = crease.end.x - crease.start.x
+  const dy = crease.end.y - crease.start.y
+  const length = Math.hypot(dx, dy)
+  if (length <= 1e-9) return Infinity
+  return (dx * (point.y - crease.start.y) - dy * (point.x - crease.start.x)) / length
+}
+
+function buildFoldSurfaceMesh(params: FoldDrapeParams, creases: LatticeCrease[]) {
   const { outer, holes } = params
   if (outer.length < 3) {
     return null
@@ -964,20 +967,6 @@ export function solveFoldDrapeData(params: FoldDrapeParams): FoldDrapeData | nul
   }
   const area = Math.max(1, (maxX - minX) * (maxY - minY))
   const idealSpacing = Math.min(16, Math.max(3, Math.sqrt(area / 140)))
-
-  const creases = creasesForFolds(params.folds, MIN_BEND_ZONE_MM, params.thicknessMm)
-  if (creases.length === 0) {
-    return null
-  }
-
-  /** Signed distance from a crease's line: sign tells which half it is on. */
-  const offCrease = (crease: CreaseFold, point: Point) => {
-    const dx = crease.end.x - crease.start.x
-    const dy = crease.end.y - crease.start.y
-    const length = Math.hypot(dx, dy)
-    if (length <= 1e-9) return Infinity
-    return (dx * (point.y - crease.start.y) - dy * (point.x - crease.start.x)) / length
-  }
 
   const mesher = (spacing: number, floor: number) => {
   // Fine where the boundary crosses a bend, the piece's own pitch elsewhere.
@@ -1009,13 +998,13 @@ export function solveFoldDrapeData(params: FoldDrapeParams): FoldDrapeData | nul
       const meshed = triangulate({
         outer: resampledOuter,
         holes: resampledHoles,
-        internalPoints: foldAlignedLattice(
+        internalPoints: creases.length ? foldAlignedLattice(
           creases.map((crease) => ({ ...crease, zoneWidth: crease.latticeZoneWidth })),
           resampledOuter,
           resampledHoles,
           spacing,
-        ),
-        spacing: 0,
+        ) : undefined,
+        spacing: creases.length ? 0 : spacing,
       })
       return { mesh: meshed, resampledOuter, resampledHoles }
     } catch {
@@ -1052,9 +1041,35 @@ export function solveFoldDrapeData(params: FoldDrapeParams): FoldDrapeData | nul
     spacing *= 1.5
     floor *= 1.5
   }
-  if (!built) {
-    return null
+  return built
+}
+
+/** A common meshing path for folded and flat panels. No per-panel simulation is run. */
+export function prepareFoldSurfaceMesh(params: FoldDrapeParams) {
+  const creases = creasesForFolds(params.folds, MIN_BEND_ZONE_MM, params.thicknessMm)
+  const built = buildFoldSurfaceMesh(params, creases)
+  if (!built) return null
+  const rest = Float32Array.from(built.mesh.points.flatMap(point => [point.x, point.y]))
+  const posed = creaseChainPose(creases)
+  return {
+    ...built.mesh,
+    posedPositionsMm: built.mesh.points.flatMap(point => posed(point.x, point.y)),
+    thicknessScale: skiveProfile(creases, rest),
   }
+}
+
+/**
+ * Solve one piece's fold, as data.
+ *
+ * Split from `solveFoldDrape` because everything here crosses a structured
+ * clone: hand this the same arguments in a worker and post the result back,
+ * and the caller cannot tell which thread settled the leather.
+ */
+export function solveFoldDrapeData(params: FoldDrapeParams): FoldDrapeData | null {
+  const creases = creasesForFolds(params.folds, MIN_BEND_ZONE_MM, params.thicknessMm)
+  if (creases.length === 0) return null
+  const built = buildFoldSurfaceMesh(params, creases)
+  if (!built) return null
   const { mesh, resampledOuter, resampledHoles } = built
 
   const clothCount = mesh.points.length

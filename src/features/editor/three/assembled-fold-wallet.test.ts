@@ -8,14 +8,16 @@
  * those differences is a way for the bend to silently not be built.
  */
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { createNedoReferenceJob } from '@atelier/sim/nedo-reference'
 import { Group, Material, Mesh, MeshStandardMaterial, DoubleSide, MeshBasicMaterial } from 'three'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_THREE_PREVIEW_SETTINGS } from '../editor-constants'
 import { parseImportedJsonDocument } from '../editor-json-import'
 import { detectOutlines } from '../ops/outline-detection'
 import { buildModelLayout } from './model-builder'
-import { ASSEMBLED_DRAPE_MESH_NAME, rebuildAssembledModel, wrappedThicknessMm } from './assembled-model-builder'
+import { ASSEMBLED_DRAPE_MESH_NAME, captureCoupledLeatherSurface, rebuildAssembledModel, wrappedThicknessMm } from './assembled-model-builder'
 import { minimumBendRadiusMm } from './assembled-fold-bend'
 import { solveFoldDrapeData } from './assembled-fold-drape'
 import { createFoldDrapeStore, type FoldDrapeStore } from './fold-drape-store'
@@ -127,6 +129,30 @@ function drapeMeshes(group: Group) {
 }
 
 describe('the imported wallet folds', () => {
+  it('prepares all panels, authored seams and crease targets in one physical scene', () => {
+    const doc = loadWallet()
+    const foldLines = doc.foldLines.map(line => ({ ...line, angleDeg: 90, thicknessMm: 0.8 }))
+    const patternPieces = doc.patternPieces ?? []
+    const { pieceMeshes, transform } = buildModelLayout({
+      patternPieces, outlinePolygons: outlinePolygons(doc), shapes: doc.objects, foldLines,
+    })
+    const surface = captureCoupledLeatherSurface({
+      layers: doc.layers, patternPieces, pieceMeshes, transform, foldLines, documentRevision: 'wallet-test',
+      seamConnections: doc.seamConnections ?? [], piecePlacements3d: doc.piecePlacements3d ?? [],
+      previewSettings: { ...DEFAULT_THREE_PREVIEW_SETTINGS, ...doc.threePreviewSettings, mode: 'assembled' },
+    })
+    expect(surface.provenance.pieces.map(piece => piece.id)).toEqual(patternPieces.map(piece => piece.id))
+    expect(surface.creaseTargets).toHaveLength(2)
+    expect(surface.seams.length).toBeGreaterThan(10)
+    expect(surface.seams.some(seam => seam.a.vertices.length === 2 || seam.b.vertices.length === 2)).toBe(true)
+    expect(surface.seams.every(seam => seam.restGapM > 0)).toBe(true)
+    expect(Math.min(...surface.localThicknessM!)).toBeLessThan(surface.materials[0].thicknessM!)
+    if (process.env.NEDO_FIXTURE_DIR) {
+      const job = createNedoReferenceJob(surface, { steps: 2, gravityMPerS2: 0, dampingPerS: 8 })
+      writeFileSync(join(process.env.NEDO_FIXTURE_DIR, 'wallet-coupled.json'), JSON.stringify(job))
+    }
+  })
+
   it('has creases attributed to its pieces', () => {
     const doc = loadWallet()
     expect(doc.foldLines.length).toBeGreaterThan(0)

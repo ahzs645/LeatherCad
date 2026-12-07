@@ -43,6 +43,7 @@
     "@atelier/react": "link:../atelier/packages/react",
     "@atelier/render": "link:../atelier/packages/render",
     "@atelier/sim": "link:../atelier/packages/sim",
+    "@atelier/sim-nedo": "link:../atelier/packages/sim-nedo",
     "@atelier/viewport": "link:../atelier/packages/viewport",
     "@convex-dev/rate-limiter": "^0.4.3",
     "clipper-lib": "^6.4.2",

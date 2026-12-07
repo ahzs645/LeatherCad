@@ -49,6 +49,7 @@ import {
   type FoldDrapeResult,
 } from './assembled-fold-drape'
 import type { FoldDrapeRequest, FoldDrapeStore } from './fold-drape-store'
+import { prepareCoupledLeatherSurface } from './coupled-leather-surface'
 import type { SharedMaterials } from './shared-materials'
 import { clearGroup } from './bridge/scene-lifecycle'
 import { buildStitchChains } from './final-product-stitch-pairing'
@@ -1117,6 +1118,104 @@ function addAssembledStitchHoles(
   }
 }
 
+function assemblyFoldTargets(
+  pieceId: string,
+  pieceFolds: FoldLine[],
+  regions: AssembledFoldRegion[],
+  seamConnections: SeamConnection[],
+  pieceMeshById: Map<string, PieceMeshData>,
+  thicknessMm: number,
+) {
+  // How far each crease has to turn. Resolved once per piece so the pivot
+  // chain, the drape and the bend surface can never disagree about it.
+  const halfThicknessMm = Math.max(thicknessMm, 0) / 2
+  const radiusMmByFoldId = new Map<string, number>()
+  // Kept as well as the radius it feeds, because the drape needs the stack
+  // itself: the radius is what the fold draws, the stack is what it may not
+  // close tighter than, and the stress map is the difference between them.
+  const wrappedMmByFoldId = new Map<string, number>()
+  for (const region of regions) {
+    for (const hinge of region.hinges) {
+      if (radiusMmByFoldId.has(hinge.foldLineId)) {
+        continue
+      }
+      const wrappedMm = wrappedThicknessMm({
+        region,
+        pieceId,
+        seamConnections,
+        pieceMeshById,
+        materialThicknessMm: thicknessMm,
+      })
+      wrappedMmByFoldId.set(hinge.foldLineId, wrappedMm)
+      radiusMmByFoldId.set(hinge.foldLineId, hingeBendRadiusMm(hinge, wrappedMm, halfThicknessMm))
+    }
+  }
+  const drapeFolds: DrapeFoldInput[] = []
+  for (const foldLine of pieceFolds) {
+    const swingRegion = regions.find((region) =>
+      region.hinges.some((hinge) => hinge.foldLineId === foldLine.id),
+    )
+    const hinge = swingRegion?.hinges.find((entry) => entry.foldLineId === foldLine.id)
+    if (!swingRegion || !hinge || Math.abs(hinge.angleDeg) < 0.5) {
+      continue
+    }
+    // The crease's own material properties travel with it. They are parsed,
+    // clamped and on screen in the Bend Controls panel; before this they
+    // reached Fold mode and stopped there.
+    const behavior = resolveFoldBehavior(foldLine)
+    drapeFolds.push({
+      foldLineId: foldLine.id,
+      start: hinge.start,
+      end: hinge.end,
+      angleDeg: hinge.angleDeg,
+      bendRadiusMm: radiusMmByFoldId.get(foldLine.id) ?? 0,
+      swingSample: polygonCentroid(swingRegion.polygon),
+      stiffness: behavior.stiffness,
+      neutralAxisRatio: behavior.neutralAxisRatio,
+      foldThicknessMm: behavior.thicknessMm,
+      wrappedThicknessMm: wrappedMmByFoldId.get(foldLine.id) ?? 0,
+    })
+  }
+  return { radiusMmByFoldId, drapeFolds }
+}
+
+export function captureCoupledLeatherSurface({
+  layers, patternPieces, pieceMeshes, piecePlacements3d, seamConnections, foldLines,
+  previewSettings, transform, documentRevision,
+}: Pick<RebuildAssembledModelParams, 'layers' | 'patternPieces' | 'pieceMeshes' |
+  'piecePlacements3d' | 'seamConnections' | 'foldLines' | 'previewSettings' | 'transform'> & {
+  documentRevision: string
+}) {
+  const visibleLayers = new Set(layers.filter(layer => layer.visible).map(layer => layer.id))
+  const pieces = patternPieces.filter(piece => visibleLayers.has(piece.layerId))
+  const pieceMeshById = new Map(pieceMeshes.map(mesh => [mesh.pieceId, mesh]))
+  const physicalSettings = { ...previewSettings, explodedFactor: 0 }
+  const nominalThicknessMm = previewSettings.thicknessMm
+  const panels = pieces.map((piece, index) => {
+    const mesh = pieceMeshById.get(piece.id)
+    if (!mesh) throw new Error(`Panel "${piece.name}" needs a closed outline.`)
+    const pieceFolds = foldLinesForPiece(piece, foldLines, mesh)
+    const regions = splitPieceByFolds(mesh.outer, pieceFolds)
+    const { drapeFolds } = assemblyFoldTargets(piece.id, pieceFolds, regions, seamConnections, pieceMeshById, nominalThicknessMm)
+    const matrix = pieceFlatToWorldMatrix({
+      pieceId: piece.id, pieceMesh: mesh, index, total: pieces.length, piecePlacements3d, previewSettings: physicalSettings, transform,
+    })
+    const vector = new Vector3()
+    return {
+      mesh, folds: drapeFolds, mirrored: matrix.determinant() < 0,
+      place: (x: number, height: number, y: number): [number, number, number] => {
+        const scale = transform.scale
+        vector.set((x - transform.centerX) * scale, height * scale, (y - transform.centerY) * scale).applyMatrix4(matrix)
+        return [vector.x / scale, vector.y / scale, vector.z / scale]
+      },
+    }
+  })
+  return prepareCoupledLeatherSurface({
+    panels, connections: seamConnections, nominalThicknessMm, documentRevision,
+    sewnStitchCount: previewSettings.sewnStitchCount,
+  })
+}
+
 function createAssembledPieceGroup({
   piece,
   pieces,
@@ -1185,63 +1284,12 @@ function createAssembledPieceGroup({
   const contentCache = new Map<string, Group>()
   const frames: AssembledPieceFrame[] = []
 
-  // How far each crease has to turn. Resolved once per piece so the pivot
-  // chain, the drape and the bend surface can never disagree about it.
-  const halfThicknessMm = Math.max(previewSettings.thicknessMm, 0) / 2
-  const radiusMmByFoldId = new Map<string, number>()
-  // Kept as well as the radius it feeds, because the drape needs the stack
-  // itself: the radius is what the fold draws, the stack is what it may not
-  // close tighter than, and the stress map is the difference between them.
-  const wrappedMmByFoldId = new Map<string, number>()
-  for (const region of regions) {
-    for (const hinge of region.hinges) {
-      if (radiusMmByFoldId.has(hinge.foldLineId)) {
-        continue
-      }
-      const wrappedMm = wrappedThicknessMm({
-        region,
-        pieceId: piece.id,
-        seamConnections,
-        pieceMeshById,
-        materialThicknessMm: previewSettings.thicknessMm,
-      })
-      wrappedMmByFoldId.set(hinge.foldLineId, wrappedMm)
-      radiusMmByFoldId.set(hinge.foldLineId, hingeBendRadiusMm(hinge, wrappedMm, halfThicknessMm))
-    }
-  }
+  const { radiusMmByFoldId, drapeFolds } = assemblyFoldTargets(
+    piece.id, pieceFolds, regions, seamConnections, pieceMeshById, previewSettings.thicknessMm,
+  )
   const bendRadiusWorld = (hinge: FoldHingeStep) =>
     (radiusMmByFoldId.get(hinge.foldLineId) ?? 0) * transform.scale
 
-  // The simulated fold. Each fold that is actually dialled becomes a crease
-  // for the drape solver, and every other piece becomes a rigid body in its
-  // way; the pivot-chain path below stays as the fallback when the solve
-  // cannot run — a degenerate mesh, or a piece too big to settle live.
-  const drapeFolds: DrapeFoldInput[] = []
-  for (const foldLine of pieceFolds) {
-    const swingRegion = regions.find((region) =>
-      region.hinges.some((hinge) => hinge.foldLineId === foldLine.id),
-    )
-    const hinge = swingRegion?.hinges.find((entry) => entry.foldLineId === foldLine.id)
-    if (!swingRegion || !hinge || Math.abs(hinge.angleDeg) < 0.5) {
-      continue
-    }
-    // The crease's own material properties travel with it. They are parsed,
-    // clamped and on screen in the Bend Controls panel; before this they
-    // reached Fold mode and stopped there.
-    const behavior = resolveFoldBehavior(foldLine)
-    drapeFolds.push({
-      foldLineId: foldLine.id,
-      start: hinge.start,
-      end: hinge.end,
-      angleDeg: hinge.angleDeg,
-      bendRadiusMm: radiusMmByFoldId.get(foldLine.id) ?? 0,
-      swingSample: polygonCentroid(swingRegion.polygon),
-      stiffness: behavior.stiffness,
-      neutralAxisRatio: behavior.neutralAxisRatio,
-      foldThicknessMm: behavior.thicknessMm,
-      wrappedThicknessMm: wrappedMmByFoldId.get(foldLine.id) ?? 0,
-    })
-  }
   const drapeRequest: FoldDrapeRequest | null =
     drapeFolds.length > 0
       ? {

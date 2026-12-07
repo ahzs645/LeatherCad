@@ -1,4 +1,7 @@
 import { Group, Material, Raycaster, Vector2 } from 'three'
+import { createSolveHost, createWorkerSteadySolverPlugin, type SolveHost } from '@atelier/sim'
+import { createNedoReferenceJob, type NedoReferenceJob } from '@atelier/sim/nedo-reference'
+import type { NedoBrowserState } from '@atelier/sim-nedo'
 import type {
   AvatarSpec,
   FoldLine,
@@ -26,9 +29,10 @@ import {
 import { ThreeMaterialManager } from './material-manager'
 import type { PieceMeshData } from './piece-mesh'
 import { EngineRuntime, type CameraFitMode } from './engine-runtime'
-import { ASSEMBLED_DRAPE_MESH_NAME } from './assembled-model-builder'
+import { ASSEMBLED_DRAPE_MESH_NAME, captureCoupledLeatherSurface } from './assembled-model-builder'
 import { createFoldDrapeStore } from './fold-drape-store'
 import { createFoldDrapeWorkerSolver } from './fold-drape-worker-solver'
+import { renderCoupledLeatherTrial } from './coupled-leather-preview'
 import {
   nearestBoundaryEdge,
   pieceIdForObject,
@@ -95,12 +99,17 @@ export class ThreeBridge {
   private foldingSideGroup = new Group()
   private foldGuideGroup = new Group()
   private assembledGroup = new Group()
+  private coupledGroup: Group | null = null
+  private coupledRequest: AbortController | null = null
+  private coupledHost: Promise<SolveHost<NedoReferenceJob, NedoBrowserState>> | null = null
   private avatarGroup = new Group()
   private finalProductGroup = new Group()
   private finalProductSolveResult: FinalProductSolveResult | null = null
   private preservedMaterials: Set<Material>
   private materialManager = new ThreeMaterialManager()
   private outlinePolygons: OutlinePolygon[] = []
+  private assemblyDocumentRevision = 0
+  private assemblyPresentationRevision = 0
 
   private layers: Layer[] = []
   private lineTypes: LineType[] = []
@@ -222,7 +231,7 @@ export class ThreeBridge {
    * itself mid-drag is not.
    */
   private redrawSettledDrape() {
-    if (this.disposed) {
+    if (this.disposed || this.coupledGroup) {
       return
     }
     if (this.threePreviewSettings.mode !== 'assembled' && this.threePreviewSettings.mode !== 'avatar') {
@@ -399,6 +408,76 @@ export class ThreeBridge {
     })
   }
 
+  captureCoupledSurface() {
+    return captureCoupledLeatherSurface({
+      layers: this.layers,
+      patternPieces: this.patternPieces,
+      pieceMeshes: this.pieceMeshes,
+      piecePlacements3d: this.piecePlacements3d,
+      seamConnections: this.seamConnections,
+      foldLines: this.foldLines,
+      previewSettings: this.threePreviewSettings,
+      transform: this.transform,
+      documentRevision: `${this.assemblyDocumentRevision}:${this.assemblyPresentationRevision}`,
+    })
+  }
+
+  async runCoupledTrial(steps: number) {
+    this.closeCoupledTrial()
+    if (this.disposed || this.threePreviewSettings.mode !== 'assembled') {
+      throw new Error('Open Assembled mode to run the coupled trial.')
+    }
+    const surface = this.captureCoupledSurface()
+    const job = createNedoReferenceJob(surface, { steps, gravityMPerS2: 0, dampingPerS: 8 })
+    const controller = new AbortController()
+    this.coupledRequest = controller
+    this.runtimeManager.setContinuousRendering(false)
+    try {
+      if (!this.coupledHost) {
+        const plugin = createWorkerSteadySolverPlugin<null, NedoReferenceJob, NedoBrowserState>({
+          id: 'leathercad-coupled-trial',
+          createWorker: () => new Worker(new URL('./coupled-leather.worker.ts', import.meta.url), { type: 'module' }),
+        })
+        this.coupledHost = createSolveHost(plugin, {
+          input: null, cacheKey: query => JSON.stringify(query), maxCacheEntries: 1,
+        }).catch(error => {
+          this.coupledHost = null
+          throw error
+        })
+      }
+      const host = await this.coupledHost
+      const result = await host.solve(job, { signal: controller.signal })
+      controller.signal.throwIfAborted()
+      this.coupledGroup = renderCoupledLeatherTrial(
+        surface, result.positionsM, this.transform.scale, this.materialManager.assembledFrontMaterial,
+        this.materialManager.assembledBackMaterial, this.materialManager.assembledSideMaterial,
+      )
+      this.assembledGroup.visible = false
+      this.modelRoot.add(this.coupledGroup)
+      this.runtimeManager.invalidate()
+      return { frame: result.frame, seamGapM: result.maxActiveSeamGapM, residualN: result.freeVertexGradientRmsN }
+    } finally {
+      if (this.coupledRequest === controller) {
+        this.coupledRequest = null
+        this.runtimeManager.setContinuousRendering(true)
+      }
+    }
+  }
+
+  closeCoupledTrial() {
+    if (this.coupledRequest) {
+      this.coupledRequest.abort()
+      if (!this.disposed) this.runtimeManager.setContinuousRendering(true)
+    }
+    this.coupledRequest = null
+    if (!this.coupledGroup) return
+    clearGroup(this.coupledGroup, this.preservedMaterials)
+    this.coupledGroup.removeFromParent()
+    this.coupledGroup = null
+    this.assembledGroup.visible = true
+    this.runtimeManager.invalidate()
+  }
+
   updateDocument(document: ThreeBridgeDocument) {
     this.setDocument(
       document.layers,
@@ -445,6 +524,8 @@ export class ThreeBridge {
     }
 
     if (previewChanged) {
+      this.assemblyPresentationRevision += 1
+      this.closeCoupledTrial()
       this.fitAfterRebuild = !previous || !isOnlyScrubChange(previous.previewSettings, next.previewSettings)
       try {
         this.threePreviewSettings = { ...next.previewSettings }
@@ -499,6 +580,8 @@ export class ThreeBridge {
     avatars: AvatarSpec[] = [],
     stitchPairs: StitchPair[] = [],
   ) {
+    this.closeCoupledTrial()
+    this.assemblyDocumentRevision += 1
     this.layers = [...layers]
     this.lineTypes = [...lineTypes]
     this.shapes = [...shapes]
@@ -519,11 +602,15 @@ export class ThreeBridge {
   }
 
   setLayers(layers: Layer[]) {
+    this.closeCoupledTrial()
+    this.assemblyDocumentRevision += 1
     this.layers = [...layers]
     this.rebuildModel()
   }
 
   setShapes(shapes: Shape[], outlinePolygons?: OutlinePolygon[]) {
+    this.closeCoupledTrial()
+    this.assemblyDocumentRevision += 1
     this.shapes = [...shapes]
     if (outlinePolygons) {
       this.outlinePolygons = outlinePolygons
@@ -539,6 +626,8 @@ export class ThreeBridge {
   }
 
   setFoldLines(foldLines: FoldLine[]) {
+    this.closeCoupledTrial()
+    this.assemblyDocumentRevision += 1
     this.foldLines = [...foldLines]
     this.foldManager.syncFoldLine(this.foldLines[0] ?? null)
     this.rebuildModel()
@@ -647,6 +736,9 @@ export class ThreeBridge {
 
   dispose() {
     this.disposed = true
+    this.closeCoupledTrial()
+    void this.coupledHost?.then(host => host.dispose()).catch(() => {})
+    this.coupledHost = null
     this.foldDrape.dispose()
     this.avatarManager.invalidate()
     this.clearAllGroups()

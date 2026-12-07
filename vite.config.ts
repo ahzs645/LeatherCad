@@ -13,6 +13,7 @@ const ATELIER = [
   '@atelier/react',
   '@atelier/render',
   '@atelier/sim',
+  '@atelier/sim-nedo',
   '@atelier/viewport',
 ]
 
@@ -48,6 +49,7 @@ export default defineConfig({
   worker: { format: 'es' },
   base: process.env.VITE_BASE_PATH || '/',
   cacheDir: process.env.VITE_CACHE_DIR || 'node_modules/.vite',
+  server: { fs: { allow: ['.', '../atelier/packages/sim-nedo/weights'] } },
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, 'src'),

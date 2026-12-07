@@ -26,6 +26,9 @@ importers:
       '@atelier/sim':
         specifier: link:../atelier/packages/sim
         version: link:../atelier/packages/sim
+      '@atelier/sim-nedo':
+        specifier: link:../atelier/packages/sim-nedo
+        version: link:../atelier/packages/sim-nedo
       '@atelier/viewport':
         specifier: link:../atelier/packages/viewport
         version: link:../atelier/packages/viewport
