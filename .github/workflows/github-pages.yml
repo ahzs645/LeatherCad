@@ -34,7 +34,7 @@ jobs:
         with:
           repository: ahzs645/atelier
           path: atelier
-          ref: cd4089e70072b55a12b2e24f767d91f7bd5ca1ea
+          ref: 55008f0947bf4417d70e6cf3bb68898fe6653454
 
       - uses: pnpm/action-setup@v4
         with:
