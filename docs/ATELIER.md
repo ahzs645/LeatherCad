@@ -28,7 +28,7 @@ Identical to Seamer Studio's, per Atelier MIGRATION §2 Stage A:
 - **Package manager is pnpm** (`packageManager: pnpm@10.18.1`). The old
   `package-lock.json` is gone; `pnpm-lock.yaml` is the lockfile.
 - **three.js**: Atelier declares `three` as an open peer range (`>=0.170.0`), so this
-  app's `^0.183.1` satisfies it directly. The real hazard is *two* three instances
+  app's `0.188.0` satisfies it directly. The real hazard is *two* three instances
   breaking `instanceof` checks silently, so `vite.config.ts` sets
   `resolve.dedupe: ['three']` and excludes `@atelier/*` from `optimizeDeps` (the
   optimizer parses linked deps as plain JS and fails on `import type`).
@@ -122,9 +122,8 @@ mounted behind `three-bridge.ts` so the bridge's consumer-facing API did not cha
   lazily so the path tracer stays out of the main bundle.
 
 `@atelier/react`'s `ViewportCanvas` remains available for a later cleanup of the React
-mount itself. `@types/three` is pinned to atelier's version (0.184.1) while the runtime
-`three` stays the app's own — the same types-ahead-of-runtime arrangement seamer uses;
-Vite's `resolve.dedupe` guarantees one runtime copy.
+mount itself. `three` and `@types/three` are both pinned to 0.188.0, the version atelier and
+seamer use; Vite's `resolve.dedupe` guarantees one runtime copy.
 
 ## Phase 4 — core, and why it is deferred
 
