@@ -1,18 +1,18 @@
 import { useMemo } from 'react'
 import type { LeatherImageFill, LineType, Shape } from '../../cad/cad-types'
 import { useLeatherDrag } from '../../ops/leather-drag'
-import { detectOutlines } from '../../ops/outline-detection'
-import type { CanvasRenderShapeEntity } from '../../render/canvas-render-model'
+import { leatherCovers, type LeatherCover } from '../../ops/leather-cover'
 
 type CanvasLeatherImageFillLayerProps = {
   leatherImageFills: LeatherImageFill[]
-  editableShapeEntities: CanvasRenderShapeEntity[]
+  /** Every shown shape, also those outside the view: an area is still covered when its outline is off screen. */
+  shapes: Shape[]
   lineTypesById: Record<string, LineType | undefined>
   /** Drawn over the lines, and opaque, so that they do not show through. */
   hidesLines?: boolean
 }
 
-const NO_SHAPES: Shape[] = []
+const NO_COVERS: LeatherCover[] = []
 
 function svgId(value: string) {
   return value.replace(/[^a-zA-Z0-9_-]/g, '-')
@@ -36,51 +36,35 @@ function LeatherPattern({ id, fill, dx, dy }: { id: string; fill: LeatherImageFi
   )
 }
 
-export function CanvasLeatherImageFillLayer({ leatherImageFills, editableShapeEntities, lineTypesById, hidesLines = false }: CanvasLeatherImageFillLayerProps) {
+export function CanvasLeatherImageFillLayer({ leatherImageFills, shapes, lineTypesById, hidesLines = false }: CanvasLeatherImageFillLayerProps) {
   const drag = useLeatherDrag()
-  const visibleFills = leatherImageFills.filter((fill) => fill.visible && fill.assignedShapeIds.length > 0)
-  const shapes = useMemo(
-    () => (visibleFills.length === 0 ? NO_SHAPES : editableShapeEntities.map((entity) => entity.shape)),
-    [editableShapeEntities, visibleFills.length],
-  )
-  const closedOutlines = useMemo(
-    () =>
-      detectOutlines(
-        shapes,
-        Object.values(lineTypesById).filter((lineType): lineType is LineType => lineType !== undefined),
-      ).filter((outline) => outline.isClosed && outline.area > 0),
-    [shapes, lineTypesById],
-  )
+  const covers = useMemo(() => {
+    if (!leatherImageFills.some((fill) => fill.visible && (fill.assignedShapeIds.length > 0 || fill.areas))) return NO_COVERS
+    const lineTypes = Object.values(lineTypesById).filter((lineType): lineType is LineType => lineType !== undefined)
+    return leatherCovers(leatherImageFills, shapes, lineTypes)
+  }, [leatherImageFills, lineTypesById, shapes])
+  const used = [...new Set(covers.map((cover) => cover.fill))]
+  const patternId = (fill: LeatherImageFill) => `leather-fill-${svgId(fill.id)}`
 
-  if (visibleFills.length === 0 || closedOutlines.length === 0) {
-    return null
-  }
+  if (covers.length === 0) return null
 
   return (
     <g className="canvas-leather-image-fill-layer" style={{ pointerEvents: 'none' }}>
-      {visibleFills.map((fill) => {
-        const assignedShapeIds = new Set(fill.assignedShapeIds)
-        const areas = closedOutlines.filter((outline) => outline.shapeIds.some((shapeId) => assignedShapeIds.has(shapeId)))
-        const id = `leather-fill-${svgId(fill.id)}`
-        const moved = drag?.fillId === fill.id ? drag : null
-        return (
-          <g key={fill.id} opacity={hidesLines ? 1 : fill.opacity}>
-            {!fill.color && (
-              <defs>
-                <LeatherPattern id={id} fill={fill} dx={moved?.dx ?? 0} dy={moved?.dy ?? 0} />
-              </defs>
-            )}
-            {areas.map((outline) => (
-              <polygon
-                key={outline.id}
-                data-testid="leather-fill"
-                points={outline.polygon.map((point) => `${point.x},${point.y}`).join(' ')}
-                fill={fill.color ?? `url(#${id})`}
-              />
-            ))}
-          </g>
-        )
-      })}
+      <defs>
+        {used.filter((fill) => !fill.color).map((fill) => {
+          const moved = drag?.fillId === fill.id ? drag : null
+          return <LeatherPattern key={fill.id} id={patternId(fill)} fill={fill} dx={moved?.dx ?? 0} dy={moved?.dy ?? 0} />
+        })}
+      </defs>
+      {covers.map(({ fill, area }) => (
+        <polygon
+          key={`${fill.id}:${area.id}`}
+          data-testid="leather-fill"
+          points={area.polygon.map((point) => `${point.x},${point.y}`).join(' ')}
+          fill={fill.color ?? `url(#${patternId(fill)})`}
+          opacity={hidesLines ? 1 : fill.opacity}
+        />
+      ))}
     </g>
   )
 }

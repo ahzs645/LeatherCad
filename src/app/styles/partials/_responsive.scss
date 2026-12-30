@@ -721,3 +721,40 @@
     image-rendering: crisp-edges;
   }
 }
+
+.mobile-leather-sheet {
+  flex: none;
+  border-top: 1px solid var(--cad-chrome-border);
+  background: var(--cad-chrome-bg);
+}
+
+.app-shell .mobile-leather-toggle {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  background: none;
+  text-align: left;
+
+  span:nth-child(2) {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.mobile-leather-body {
+  max-height: 30dvh;
+  padding: 0 14px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  button,
+  .button-like-file-input {
+    min-height: 40px;
+  }
+}

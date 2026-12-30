@@ -954,6 +954,29 @@
   .canvas-touch-pad-left {
     left: 8px;
   }
+
+  /* One row for the command and Done; what to tap is said under it, once. */
+  .edit-command-bar {
+    .edit-command-end {
+      margin-left: auto;
+      border-left: 0;
+    }
+
+    .tool-option-note {
+      order: 1;
+      width: 100%;
+    }
+  }
+
+  /* The drawing takes whatever the command bar and the leather sheet leave. */
+  .canvas-stage:has(.edit-command-bar) {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .canvas-stage:has(.edit-command-bar) .canvas-tool-hint,
+  .canvas-stage:has(.mobile-leather-body) :is(.canvas-touch-pad, .canvas-view-controls, .legend-stack) {
+    display: none;
+  }
 }
 
 @media (pointer: coarse) {

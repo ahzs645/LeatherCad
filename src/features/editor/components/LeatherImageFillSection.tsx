@@ -17,6 +17,8 @@ type LeatherImageFillSectionProps = {
   onDeleteActiveLeatherImageFill: () => void
   onAssignSelectedToActiveLeatherImageFill: () => void
   onClearSelectedFromActiveLeatherImageFill: () => void
+  /** The panel is only there while areas are being covered, so it need not offer to start or stop. */
+  alwaysFilling?: boolean
 }
 
 const round = (value: number) => Math.round(value * 10) / 10
@@ -32,6 +34,7 @@ export function LeatherImageFillSection({
   onDeleteActiveLeatherImageFill,
   onAssignSelectedToActiveLeatherImageFill,
   onClearSelectedFromActiveLeatherImageFill,
+  alwaysFilling = false,
 }: LeatherImageFillSectionProps) {
   const t = useTranslate()
   const documentApi = useOptionalEditorDocumentApi()
@@ -93,10 +96,12 @@ export function LeatherImageFillSection({
 
       {leather && (
         <>
-          <button type="button" data-testid="leather-fill-areas" aria-pressed={filling} className={filling ? 'primary active' : 'primary'} onClick={startFilling}>
-            {t(filling ? 'Done covering areas' : 'Cover areas by clicking')}
-          </button>
-          {filling && <p className="hint">{t(COMMAND_HINTS.leather)}</p>}
+          {!alwaysFilling && (
+            <button type="button" data-testid="leather-fill-areas" aria-pressed={filling} className={filling ? 'primary active' : 'primary'} onClick={startFilling}>
+              {t(filling ? 'Done covering areas' : 'Cover areas by clicking')}
+            </button>
+          )}
+          {filling && !alwaysFilling && <p className="hint">{t(COMMAND_HINTS.leather)}</p>}
 
           {!leather.color && (
             <>

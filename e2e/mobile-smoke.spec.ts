@@ -213,3 +213,36 @@ test('two fingers pinch-zoom the 2D canvas', async ({ page, context }) => {
   const scaleOf = (value: string | null) => Number(/scale\(([\d.]+)\)/.exec(value ?? '')?.[1])
   expect(scaleOf(await transform())).toBeGreaterThan(scaleOf(before) * 2)
 })
+
+test('the phone lays leather by tapping, and a pinch neither moves it nor takes it off', async ({ page, context }) => {
+  await page.goto('/')
+  await page.locator('select.tool-select-mobile').waitFor()
+  await expect(page.locator('svg.canvas .shape-line').first()).toBeAttached()
+  await page.getByRole('button', { name: 'Options', exact: true }).tap()
+  await page.getByTestId('command-leather').tap()
+  const sheet = page.getByTestId('mobile-leather-sheet')
+  await expect(sheet).toBeVisible()
+  await sheet.getByTestId('leather-add-color').tap()
+  const area = page.getByTestId('leather-area').first()
+  await area.tap({ position: { x: 30, y: 6 } })
+  const fills = page.getByTestId('leather-fill')
+  await expect(fills).toHaveCount(1)
+
+  const box = (await page.locator('svg.canvas').boundingBox())!
+  const cdp = await context.newCDPSession(page)
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  const points = (spread: number) => [{ x: x - spread, y, id: 1 }, { x: x + spread, y, id: 2 }]
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(30).slice(0, 1) })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points(30) })
+  for (let spread = 30; spread <= 90; spread += 15) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: points(spread) })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect(fills).toHaveCount(1)
+
+  // Folded, the sheet is a strip and the drawing takes the room.
+  const open = (await page.locator('svg.canvas').boundingBox())!.height
+  await page.getByTestId('mobile-leather-toggle').tap()
+  await expect.poll(async () => (await page.locator('svg.canvas').boundingBox())!.height).toBeGreaterThan(open + 60)
+  await page.getByTestId('edit-command-done').tap()
+  await expect(sheet).toHaveCount(0)
+})

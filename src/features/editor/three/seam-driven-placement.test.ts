@@ -453,7 +453,9 @@ describe('closing the assembly', () => {
 
   it('leaves a piece with creases of its own to them', () => {
     const { meshes, seams } = meshesFor('boxed-pouch')
-    const { placements } = gapsAt(meshes, seams, 90, { foldedPieceIds: new Set(['pouch-gusset']) })
+    const gusset = meshes.find((mesh) => mesh.pieceId === 'pouch-gusset')!
+    const foldRegions = new Map([[gusset.pieceId, [{ polygon: gusset.outer, hinges: [] }]]])
+    const { placements } = gapsAt(meshes, seams, 90, { foldRegions })
     expect(placements.every((placement) => placement.bend === undefined)).toBe(true)
   })
 

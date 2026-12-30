@@ -5,7 +5,7 @@ import type { ArcShape, CubicShape, LineShape, Point, Shape } from '../cad/cad-t
 import { isNativeCurve, nativeCurvePointAt, nativeCurveTangentAt } from '../cad/native-curve-ops'
 import { offsetPolygon } from './clipper-ops'
 import { circleThroughThreePoints } from './geometry/path-core'
-import { detectOutlines, type OutlineChain } from './outline-detection'
+import type { OutlineChain } from './outline-detection'
 import { polygonArea } from './polygon-ops'
 
 /**
@@ -390,7 +390,7 @@ export function offsetChain(chain: OutlineChain, shapes: Shape[], distanceMm: nu
 
   // The polygon offset is slower to edit but never wrong about topology, so it
   // decides whether the exact answer can be trusted.
-  const reference = offsetPolygon(chain.polygon, side * amount, 'miter', MITRE_LIMIT, 0.005).filter((polygon) => polygon.length > 2)
+  const reference = offsetLoops(chain.polygon, side * amount)
   if (reference.length === 0) return null
   if (joined && reference.length === 1) {
     const outline = outlineOf(joined)
@@ -400,21 +400,26 @@ export function offsetChain(chain: OutlineChain, shapes: Shape[], distanceMm: nu
       return { created: joined.map((entry) => toShape(entry, style)), outlines: [outline], closed: true }
     }
   }
-  const loops = reference.map(polygonToPrimitives)
-  return { created: loops.flat().map((entry) => toShape(entry, style)), outlines: reference, closed: true }
+  return fromLoops(reference, style)
+}
+
+const offsetLoops = (polygon: Point[], amount: number) =>
+  offsetPolygon(polygon, amount, 'miter', MITRE_LIMIT, 0.005).filter((loop) => loop.length > 2)
+
+function fromLoops(loops: Point[][], style: OffsetStyle): OutlineOffsetResult {
+  return { created: loops.flatMap(polygonToPrimitives).map((entry) => toShape(entry, style)), outlines: loops, closed: true }
+}
+
+/** Offset an area that no joined outline describes, such as one between crossing lines. */
+export function offsetAreaPolygon(polygon: Point[], distanceMm: number, side: Side, style: OffsetStyle): OutlineOffsetResult | null {
+  const amount = Math.abs(distanceMm)
+  if (!Number.isFinite(amount) || amount < 1e-3) return null
+  const loops = offsetLoops(polygon, side * amount)
+  return loops.length > 0 ? fromLoops(loops, style) : null
 }
 
 function chainLength(polygon: Point[]) {
   return polygon.reduce((total, point, index) => total + distance(point, polygon[(index + 1) % polygon.length]), 0)
-}
-
-/** The smallest closed outline that contains the point, whatever its line type. */
-export function closedChainAt(shapes: Shape[], point: Point, chains = detectOutlines(shapes, [])): OutlineChain | null {
-  let best: OutlineChain | null = null
-  for (const chain of chains) {
-    if (chain.isClosed && pointInPolygon(point, chain.polygon) && (!best || chain.area < best.area)) best = chain
-  }
-  return best
 }
 
 /** Which side of a chain the point is on, in the terms `offsetChain` uses. */

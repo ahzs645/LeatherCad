@@ -50,6 +50,15 @@ function polylineEndpoints(pts: Point[]): { start: Point; end: Point } | null {
   return { start: pts[0], end: pts[pts.length - 1] }
 }
 
+/** The shapes that can bound a piece: anything but text and lines that are not cut. */
+export function boundaryShapes(shapes: Shape[], lineTypes: LineType[]): Shape[] {
+  const lineTypeMap = new Map(lineTypes.map((lineType) => [lineType.id, lineType]))
+  return shapes.filter((shape) => {
+    const lineType = lineTypeMap.get(shape.lineTypeId)
+    return shape.type !== 'text' && (!lineType || lineType.role === 'cut')
+  })
+}
+
 /**
  * Chains shapes by endpoint proximity and classifies each chain
  * as closed (first ≈ last point) or open.
@@ -59,16 +68,7 @@ export function detectOutlines(
   lineTypes: LineType[],
   tolerance = OUTLINE_JOIN_TOLERANCE_MM,
 ): OutlineChain[] {
-  const lineTypeMap = new Map(lineTypes.map((lt) => [lt.id, lt]))
-
-  // Filter to geometric shapes with 'cut' role (piece boundaries)
-  const candidates = shapes.filter((s) => {
-    if (s.type === 'text') return false
-    const lt = lineTypeMap.get(s.lineTypeId)
-    // Include shapes with cut role or no role specified
-    if (lt && lt.role !== 'cut') return false
-    return true
-  })
+  const candidates = boundaryShapes(shapes, lineTypes)
 
   if (candidates.length === 0) return []
 

@@ -499,6 +499,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
         lineTypeId: activeLineTypeId,
         distanceMm: preferences.offsetDistanceMm,
         point,
+        areaMode: preferences.areaMode,
       })
     }
     if (cadCommandMode === 'corner') {

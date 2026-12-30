@@ -72,10 +72,10 @@ export const TOOL_IDLE_HINTS: Record<Tool, string> = {
 export const COMMAND_HINTS = {
   trim: 'Click the part to remove',
   extend: 'Click near the end to extend',
-  offset: 'Click inside a closed outline, or click a line and then the side',
+  offset: 'Click inside an area, or click a line and then the side',
   corner: 'Click where two lines meet',
   stitch: 'Click a line to put holes along it',
-  leather: 'Click an outline to cover or bare it, drag to move the leather',
+  leather: 'Click an area to cover or bare it, drag to move the leather',
 }
 
 export const COMMAND_LABELS = { trim: 'Trim', extend: 'Extend', offset: 'Offset', corner: 'Corner', stitch: 'Stitch', leather: 'Leather' }

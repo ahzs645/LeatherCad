@@ -1,55 +1,51 @@
-import { useMemo, useRef, type PointerEvent } from 'react'
-import type { LineType } from '../../cad/cad-types'
+import { useEffect, useMemo, useRef, type PointerEvent } from 'react'
+import type { LineType, Shape } from '../../cad/cad-types'
 import { setLeatherDrag, useLeatherDrag } from '../../ops/leather-drag'
-import { toggleLeatherArea } from '../../ops/leather-image-fill-ops'
-import { detectOutlines, type OutlineChain } from '../../ops/outline-detection'
-import type { CanvasRenderShapeEntity } from '../../render/canvas-render-model'
+import { pointableAreas, type EnclosedArea } from '../../ops/enclosed-areas'
+import { useInterfacePreferences } from '../../ops/interface-preferences'
+import { leatherCovers, toggleLeather, topCoverAt } from '../../ops/leather-cover'
 import { useOptionalEditorDocumentApi } from '../../state/providers/EditorDocumentStateProvider'
 import { useOptionalEditorUIApi } from '../../state/providers/EditorUIStateProvider'
 
 const DRAG_START_PX = 4
 
-function boxOf(outline: OutlineChain) {
-  const xs = outline.polygon.map((point) => point.x)
-  const ys = outline.polygon.map((point) => point.y)
-  const minX = Math.min(...xs)
-  const minY = Math.min(...ys)
-  return { minX, minY, width: Math.max(...xs) - minX, height: Math.max(...ys) - minY }
-}
-
 type LeatherAreasProps = {
-  editableShapeEntities: CanvasRenderShapeEntity[]
+  /** Every shown shape, also those outside the view. */
+  shapes: Shape[]
   lineTypesById: Record<string, LineType | undefined>
   scale: number
 }
 
-/** In leather mode, every closed outline can be clicked to cover or bare it, and dragged to move its leather. */
-export function LeatherAreas({ editableShapeEntities, lineTypesById, scale }: LeatherAreasProps) {
+/** In leather mode, every enclosed area can be clicked to cover or bare it, and dragged to move its leather. */
+export function LeatherAreas({ shapes, lineTypesById, scale }: LeatherAreasProps) {
   const documentApi = useOptionalEditorDocumentApi()
   const uiApi = useOptionalEditorUIApi()
   const drag = useLeatherDrag()
   const pressRef = useRef<{ pointerId: number; x: number; y: number; fillId: string | null } | null>(null)
+  const { areaMode } = useInterfacePreferences()
+  const lineTypes = useMemo(() => Object.values(lineTypesById).filter((lineType): lineType is LineType => lineType !== undefined), [lineTypesById])
   // Smaller areas come last, on top, so a pocket can be aimed at inside its panel.
-  const areas = useMemo(
-    () =>
-      detectOutlines(
-        editableShapeEntities.map((entity) => entity.shape),
-        Object.values(lineTypesById).filter((lineType): lineType is LineType => lineType !== undefined),
-      )
-        .filter((outline) => outline.isClosed && outline.area > 0)
-        .sort((a, b) => b.area - a.area),
-    [editableShapeEntities, lineTypesById],
-  )
+  const areas = useMemo(() => [...pointableAreas(shapes, lineTypes, areaMode)].sort((a, b) => b.area - a.area), [shapes, lineTypes, areaMode])
+  // A second finger means the first was the start of a pinch, not a press.
+  useEffect(() => {
+    const onTouch = (event: TouchEvent) => {
+      if (event.touches.length < 2) return
+      pressRef.current = null
+      setLeatherDrag(null)
+    }
+    window.addEventListener('touchstart', onTouch, { capture: true, passive: true })
+    return () => window.removeEventListener('touchstart', onTouch, { capture: true })
+  }, [])
   if (!documentApi || !uiApi) return null
   const { leatherImageFills, activeLeatherImageFillId } = documentApi.state
   const active = leatherImageFills.find((fill) => fill.id === activeLeatherImageFillId) ?? null
-  const fillOf = (outline: OutlineChain) => [...leatherImageFills].reverse().find((fill) => fill.visible && fill.assignedShapeIds.some((id) => outline.shapeIds.includes(id)))
+  const fillOf = (area: EnclosedArea) => topCoverAt(leatherCovers(leatherImageFills, shapes, lineTypes), area.at)?.fill
 
-  const press = (event: PointerEvent<SVGPolygonElement>, outline: OutlineChain) => {
+  const press = (event: PointerEvent<SVGPolygonElement>, area: EnclosedArea) => {
     if (event.button !== 0) return
     event.stopPropagation()
     event.currentTarget.setPointerCapture(event.pointerId)
-    const fill = fillOf(outline)
+    const fill = fillOf(area)
     pressRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, fillId: fill && !fill.color ? fill.id : null }
   }
   const move = (event: PointerEvent<SVGPolygonElement>) => {
@@ -59,7 +55,7 @@ export function LeatherAreas({ editableShapeEntities, lineTypesById, scale }: Le
     const y = event.clientY - pressed.y
     if (drag || Math.hypot(x, y) > DRAG_START_PX) setLeatherDrag({ fillId: pressed.fillId, dx: x / scale, dy: y / scale })
   }
-  const release = (event: PointerEvent<SVGPolygonElement>, outline: OutlineChain) => {
+  const release = (event: PointerEvent<SVGPolygonElement>, area: EnclosedArea) => {
     const pressed = pressRef.current
     if (pressed?.pointerId !== event.pointerId) return
     event.stopPropagation()
@@ -76,8 +72,8 @@ export function LeatherAreas({ editableShapeEntities, lineTypesById, scale }: Le
       uiApi.actions.setStatus('Add a leather image or a colour first')
       return
     }
-    const covered = active.assignedShapeIds.some((id) => outline.shapeIds.includes(id))
-    documentApi.actions.setLeatherImageFills((previous) => toggleLeatherArea(previous, active.id, outline.shapeIds, boxOf(outline)))
+    const covered = fillOf(area)?.id === active.id
+    documentApi.actions.setLeatherImageFills((previous) => toggleLeather(previous, active.id, area, shapes, lineTypes))
     uiApi.actions.setStatus(covered ? 'Leather taken off' : `Covered with ${active.name}`)
   }
   const cancel = () => {
@@ -87,15 +83,15 @@ export function LeatherAreas({ editableShapeEntities, lineTypesById, scale }: Le
 
   return (
     <g className="leather-areas">
-      {areas.map((outline) => (
+      {areas.map((area) => (
         <polygon
-          key={outline.id}
+          key={area.id}
           data-testid="leather-area"
           className="leather-area"
-          points={outline.polygon.map((point) => `${point.x},${point.y}`).join(' ')}
-          onPointerDown={(event) => press(event, outline)}
+          points={area.polygon.map((point) => `${point.x},${point.y}`).join(' ')}
+          onPointerDown={(event) => press(event, area)}
           onPointerMove={move}
-          onPointerUp={(event) => release(event, outline)}
+          onPointerUp={(event) => release(event, area)}
           onPointerCancel={cancel}
         />
       ))}

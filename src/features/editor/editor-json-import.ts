@@ -67,6 +67,7 @@ import { migrateLegacySeamAllowances } from './ops/pattern-piece-ops'
 import { validateGroupHierarchy } from './ops/shape-access'
 import { parseManufacturingSettings } from './io/manufacturing/manufacturing-settings'
 import { parseCommunityProvenance } from './ops/community-provenance'
+import { leatherOnRenamedShapes } from './ops/leather-cover'
 import { assertImportGeometryBudget, assertImportLayerBudget, assertImportTextBudget, assertImportTreeBudget } from './io/import-budget'
 
 type ImportedJsonCandidate = {
@@ -539,10 +540,7 @@ export function parseImportedJsonDocument(raw: string, options: { preserveShapeI
     ? parsed.leatherImageFills
         .map(parseLeatherImageFill)
         .filter((fill): fill is LeatherImageFill => fill !== null)
-        .map((fill) => ({
-          ...fill,
-          assignedShapeIds: fill.assignedShapeIds.flatMap((shapeId) => shapeIdMap.get(shapeId) ?? []),
-        }))
+        .map((fill) => leatherOnRenamedShapes(fill, shapeIdMap))
     : []
   const nextActiveLeatherImageFillId =
     typeof parsed.activeLeatherImageFillId === 'string' &&

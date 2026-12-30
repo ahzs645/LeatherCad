@@ -21,6 +21,7 @@ import {
   Vector2,
   Vector3,
 } from 'three'
+import { fitSkin, type LeatherSkin } from './leather-skins'
 import { bentSheet, meshBentSheet } from '@atelier/geometry'
 import type {
   FoldLine,
@@ -50,8 +51,8 @@ import {
   type DrapeObstacleMesh,
   type FoldDrapeResult,
 } from './assembled-fold-drape'
-import { bendPiece } from './assembled-piece-bend'
-import { sheetBendFor } from './piece-pose'
+import { bendPiece, creasedPlates, rimsOf, shapedPiece } from './assembled-piece-bend'
+import { currentFit, fitSurface, sheetBendFor, suggestedFoldLines } from './piece-pose'
 import type { FoldDrapeRequest, FoldDrapeStore } from './fold-drape-store'
 import { prepareCoupledLeatherSurface } from './coupled-leather-surface'
 import type { SharedMaterials } from './shared-materials'
@@ -318,6 +319,18 @@ export function frameForPoint(frames: AssembledPieceFrame[], point: Point) {
  * wrong region sits outside its outline, and the triangulator either ignores it
  * or fans stray faces across the leather.
  */
+/** The faces of a flat shape are drawn in scene units; a skin is in pattern millimetres. */
+function dressFlatShape(geometry: BufferGeometry, skin: LeatherSkin | null, transform: ModelTransform) {
+  if (!skin) return
+  const flat = geometry.getAttribute('uv')
+  const documentUvs = Array.from({ length: flat.count }, (_, vertex) => [
+    flat.getX(vertex) / transform.scale + transform.centerX,
+    transform.centerY - flat.getY(vertex) / transform.scale,
+  ]).flat()
+  geometry.setAttribute('uv1', new Float32BufferAttribute(documentUvs, 2))
+  fitSkin(geometry, skin)
+}
+
 function createRegionShape(region: AssembledFoldRegion, holes: Point[][], transform: ModelTransform) {
   return createPolygonShape(
     region.polygon,
@@ -576,6 +589,7 @@ function addFoldBend(params: {
   bendRadiusWorld: number
   transform: ModelTransform
   frontMaterial: Material
+  skin: LeatherSkin | null
   backMaterial: Material
   edgeMaterial: Material
 }) {
@@ -596,16 +610,27 @@ function addFoldBend(params: {
     if (!bend) {
       continue
     }
-    const addSurface = (vertices: Vector3[], material: Material) => {
+    const from = toWorld(a)
+    const along = toWorld(b).sub(from)
+    /** Where along the crease a vertex is; the bend is too narrow for its width to matter. */
+    const onCrease = (vertex: Vector3) => {
+      const t = MathUtils.clamp(vertex.clone().sub(from).dot(along) / along.lengthSq(), 0, 1)
+      return [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t]
+    }
+    const addSurface = (vertices: Vector3[], material: Material, skin: LeatherSkin | null = null) => {
       if (vertices.length === 0) {
         return
       }
       const geometry = new BufferGeometry().setFromPoints(vertices)
       geometry.computeVertexNormals()
+      if (skin) {
+        geometry.setAttribute('uv1', new Float32BufferAttribute(vertices.flatMap(onCrease), 2))
+        fitSkin(geometry, skin)
+      }
       parent.add(new Mesh(geometry, material))
     }
-    addSurface(bend.frontTriangles, params.frontMaterial)
-    addSurface(bend.backTriangles, params.backMaterial)
+    addSurface(bend.frontTriangles, params.frontMaterial, params.skin)
+    addSurface(bend.backTriangles, params.backMaterial, params.skin)
     addSurface(bend.capTriangles, params.edgeMaterial)
   }
 }
@@ -716,6 +741,23 @@ function pieceFlatToWorldMatrix(params: {
     .multiply(new Matrix4().makeTranslation(pieceCentroidWorld(params.pieceMesh, params.transform).negate()))
 }
 
+/**
+ * What shapes a piece: folds, drawn and suggested; or leather curved to its seams,
+ * which already has every fold in it; or one straight bend.
+ */
+function pieceShape(piece: PatternPiece, pieceMesh: PieceMeshData, foldLines: FoldLine[], piecePlacements3d: PiecePlacement3D[], thicknessMm: number) {
+  const drawn = foldLinesForPiece(piece, foldLines, pieceMesh)
+  const { bend, fit: stored } = placementForPiece(piece.id, piecePlacements3d)
+  const fit = currentFit(stored, pieceMesh, drawn)
+  const shaped = fit ? fitSurface(pieceMesh, fit) : undefined
+  const pieceFolds = fit && !shaped ? [...drawn, ...suggestedFoldLines(pieceMesh, fit)] : drawn
+  return {
+    pieceFolds,
+    surface: shaped ?? creasedPlates(pieceMesh, pieceFolds, thicknessMm),
+    bend,
+  }
+}
+
 /** Resample a polygon down to at most `count` points, keeping its shape. */
 function decimatePolygon(polygon: Point[], count: number) {
   if (polygon.length <= count) {
@@ -746,10 +788,12 @@ export function drapeObstaclesForPiece(params: {
   pieces: PatternPiece[]
   pieceMeshById: Map<string, PieceMeshData>
   piecePlacements3d: PiecePlacement3D[]
+  /** For the shape of a piece whose folds decide whether its fitted form still holds. */
+  foldLines?: FoldLine[]
   previewSettings: ThreePreviewSettings
   transform: ModelTransform
 }): DrapeObstacleMesh[] {
-  const { pieceId, pieces, pieceMeshById, piecePlacements3d, previewSettings, transform } = params
+  const { pieceId, pieces, pieceMeshById, piecePlacements3d, foldLines = [], previewSettings, transform } = params
   const total = pieces.length
   const targetIndex = pieces.findIndex((piece) => piece.id === pieceId)
   const targetMesh = pieceMeshById.get(pieceId)
@@ -798,10 +842,20 @@ export function drapeObstaclesForPiece(params: {
     const positions: number[] = []
     const triangles: number[] = []
     const halfThicknessMm = halfThicknessWorld / scale
-    const { bend } = placementForPiece(piece.id, piecePlacements3d)
+    const { surface, bend } = pieceShape(piece, pieceMesh, foldLines, piecePlacements3d, previewSettings.thicknessMm)
     // Mid-plane sheet: the surface the fold must stay a thickness away from.
     let rim: Array<(height: number) => number[]>
-    if (bend) {
+    if (surface) {
+      for (let at = 0; at < surface.positions.length; at += 3) {
+        positions.push(...docPoint(surface.positions[at], surface.positions[at + 1], surface.positions[at + 2]))
+      }
+      for (const vertex of surface.triangles) triangles.push(vertex)
+      rim = rimsOf(surface.triangles).flat().map((vertex) => (height) => {
+        const [x, y, z] = [0, 1, 2].map((axis) =>
+          surface.positions[vertex * 3 + axis] + surface.normals[vertex * 3 + axis] * height)
+        return docPoint(x, y, z)
+      })
+    } else if (bend) {
       const sheetBend = sheetBendFor(bend)
       const { place } = bentSheet(sheetBend)
       const mesh = meshBentSheet({ outer: outline, bend: sheetBend, maxTurn: OBSTACLE_BEND_STEP_RAD })
@@ -875,6 +929,8 @@ function addFoldDrapeShell(params: {
   transform: ModelTransform
   halfThickness: number
   frontMaterial: Material
+  /** The front material's skin, when that is leather from the pattern. */
+  skin: LeatherSkin | null
   backMaterial: Material
   edgeMaterial: Material
   outlineColor: string
@@ -932,6 +988,7 @@ function addFoldDrapeShell(params: {
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
     geometry.setAttribute('uv', new Float32BufferAttribute(uv.slice(), 2))
     geometry.setAttribute('uv1', new Float32BufferAttribute(uvDocument.slice(), 2))
+    if (params.skin) fitSkin(geometry, params.skin)
     if (stressColors) {
       geometry.setAttribute('color', new Float32BufferAttribute(stressColors.slice(), 3))
     }
@@ -1206,20 +1263,22 @@ export function captureCoupledLeatherSurface({
   const panels = pieces.map((piece, index) => {
     const mesh = pieceMeshById.get(piece.id)
     if (!mesh) throw new Error(`Panel "${piece.name}" needs a closed outline.`)
-    const pieceFolds = foldLinesForPiece(piece, foldLines, mesh)
+    const { pieceFolds, surface, bend } = pieceShape(piece, mesh, foldLines, piecePlacements3d, nominalThicknessMm)
     const regions = splitPieceByFolds(mesh.outer, pieceFolds)
     const { drapeFolds } = assemblyFoldTargets(piece.id, pieceFolds, regions, seamConnections, pieceMeshById, nominalThicknessMm)
     const matrix = pieceFlatToWorldMatrix({
       pieceId: piece.id, pieceMesh: mesh, index, total: pieces.length, piecePlacements3d, previewSettings: physicalSettings, transform,
     })
     const vector = new Vector3()
-    const { bend } = placementForPiece(piece.id, piecePlacements3d)
     const sheet = bend && drapeFolds.length === 0 ? bentSheet(sheetBendFor(bend)) : null
     return {
-      mesh, folds: drapeFolds, mirrored: matrix.determinant() < 0,
+      mesh, folds: surface ? [] : drapeFolds, mirrored: matrix.determinant() < 0,
       place: (x: number, height: number, y: number): [number, number, number] => {
         const scale = transform.scale
-        if (sheet) [x, height, y] = sheet.place({ x, y }, height).position
+        if (surface) {
+          const { position, normal } = surface.frame(surface.locateNearest({ x, y })!)
+          ;[x, height, y] = position.map((value, axis) => value + normal[axis] * height)
+        } else if (sheet) [x, height, y] = sheet.place({ x, y }, height).position
         vector.set((x - transform.centerX) * scale, height * scale, (y - transform.centerY) * scale).applyMatrix4(matrix)
         return [vector.x / scale, vector.y / scale, vector.z / scale]
       },
@@ -1277,8 +1336,12 @@ function createAssembledPieceGroup({
   const thicknessWorld = Math.max(previewSettings.thicknessMm * transform.scale, DEFAULT_THICKNESS_WORLD)
   const halfThickness = thicknessWorld / 2
   const usesTexture = pieceUsesTexture(piece, texturedShapeIdSet, hasActiveTexture)
-  const frontMaterial = usesTexture ? materials.leftTextureMaterial : materials.assembledFrontMaterial
-  const sideMaterial = usesTexture ? materials.leftTextureMaterial : edgeMaterialForPiece(piece, materials)
+  const skin = materials.leather?.skinFor(piece.id, materials.assembledFrontMaterial) ?? null
+  const frontMaterial = skin?.front ?? (usesTexture ? materials.leftTextureMaterial : materials.assembledFrontMaterial)
+  const backMaterial = skin?.back ?? materials.assembledBackMaterial
+  const sideMaterial = skin && !piece.edgeFinish?.enabled
+    ? skin.edge
+    : usesTexture && !skin ? materials.leftTextureMaterial : edgeMaterialForPiece(piece, materials)
   const outlineColor = previewSettings.showPieceOutlines
     ? PIECE_OUTLINE_PALETTE[index % PIECE_OUTLINE_PALETTE.length]
     : PIECE_OUTLINE_NEUTRAL_COLOR
@@ -1286,7 +1349,7 @@ function createAssembledPieceGroup({
   // A piece with a crease is two pieces of leather that happen to be one: the
   // part the seams hold, and the part that swings. Splitting here means the rest
   // of this function draws each part the way it used to draw the whole piece.
-  const pieceFolds = foldLinesForPiece(piece, foldLines, pieceMesh)
+  const { pieceFolds, surface, bend: seamBend } = pieceShape(piece, pieceMesh, foldLines, piecePlacements3d, previewSettings.thicknessMm)
   const regions = splitPieceByFolds(pieceMesh.outer, pieceFolds)
   const pieceShapeIdSet = new Set([piece.boundaryShapeId, ...piece.internalShapeIds])
   const pieceHoles = stitchHoles.filter((entry) => pieceShapeIdSet.has(entry.shapeId))
@@ -1306,7 +1369,7 @@ function createAssembledPieceGroup({
     (radiusMmByFoldId.get(hinge.foldLineId) ?? 0) * transform.scale
 
   const drapeRequest: FoldDrapeRequest | null =
-    drapeFolds.length > 0
+    drapeFolds.length > 0 && !surface
       ? {
           pieceId: piece.id,
           outer: pieceMesh.outer,
@@ -1321,17 +1384,20 @@ function createAssembledPieceGroup({
             pieces,
             pieceMeshById,
             piecePlacements3d,
+            foldLines,
             previewSettings,
             transform,
           }),
         }
       : null
   // Creases drawn by hand shape a piece before its seams do.
-  const bend = drapeRequest ? undefined : placementForPiece(piece.id, piecePlacements3d).bend
+  const bend = drapeRequest ? undefined : seamBend
   // With a store the drape may be a cached solve, a warm-started one landing
   // shortly, or the previous one still being drawn; without one the fold
   // solves here and now, which is what a test or a one-shot render wants.
-  const drapeSolve = !drapeRequest
+  const drapeSolve = surface
+    ? shapedPiece(surface)
+    : !drapeRequest
     ? bend
       ? bendPiece({
           pieceMesh,
@@ -1354,14 +1420,16 @@ function createAssembledPieceGroup({
     const shape = createRegionShape(region, pieceMesh.holes, transform)
 
     const bodyGeometry = new ExtrudeGeometry(shape, { depth: thicknessWorld, bevelEnabled: false, steps: 1 })
+    dressFlatShape(bodyGeometry, skin, transform)
     bodyGeometry.rotateX(-Math.PI / 2)
     bodyGeometry.translate(0, -halfThickness, 0)
     target.add(new Mesh(bodyGeometry, [frontMaterial, sideMaterial]))
 
     const backGeometry = new ShapeGeometry(shape)
+    dressFlatShape(backGeometry, skin, transform)
     backGeometry.rotateX(-Math.PI / 2)
     backGeometry.translate(0, -halfThickness - 0.0008, 0)
-    target.add(new Mesh(backGeometry, materials.assembledBackMaterial))
+    target.add(new Mesh(backGeometry, backMaterial))
 
     addRegionOutline(
       target,
@@ -1395,7 +1463,8 @@ function createAssembledPieceGroup({
       transform,
       halfThickness,
       frontMaterial,
-      backMaterial: materials.assembledBackMaterial,
+      skin,
+      backMaterial,
       edgeMaterial: sideMaterial,
       outlineColor,
       shared: materials.shared,
@@ -1432,7 +1501,7 @@ function createAssembledPieceGroup({
     // slabs' own crease walls end up enclosed by it, which is why they are
     // left alone rather than cut away.
     const bendFrontMaterial = bendSurfaceMaterial(frontMaterial)
-    const bendBackMaterial = bendSurfaceMaterial(materials.assembledBackMaterial)
+    const bendBackMaterial = bendSurfaceMaterial(backMaterial)
     const bendEdgeMaterial = bendSurfaceMaterial(sideMaterial)
     for (const region of regions) {
       const hinge = region.hinges[region.hinges.length - 1]
@@ -1453,6 +1522,7 @@ function createAssembledPieceGroup({
         bendRadiusWorld: bendRadiusWorld(hinge),
         transform,
         frontMaterial: bendFrontMaterial,
+        skin,
         backMaterial: bendBackMaterial,
         edgeMaterial: bendEdgeMaterial,
       })

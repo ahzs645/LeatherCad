@@ -12,6 +12,7 @@ import type {
   ThreePreviewSettings,
 } from '../cad/cad-types'
 import type { OutlineChainSegment } from '../ops/outline-detection'
+import type { LeatherCover } from '../ops/leather-cover'
 import type { DisplayUnit } from '../ops/unit-ops'
 import type { StitchPair } from './final-product-types'
 
@@ -59,6 +60,8 @@ export type ThreeBridgePresentationState = {
   previewSettings: ThreePreviewSettings
   textureSource: TextureSource | null
   textureShapeIds: string[]
+  /** Leather laid on the pattern, from the bottom up. */
+  leatherCovers: readonly LeatherCover[]
   threadColor: string
   material: ThreeMaterialState
 }

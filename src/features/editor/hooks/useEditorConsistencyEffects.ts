@@ -20,6 +20,7 @@ import type {
   TracingOverlay,
 } from '../cad/cad-types'
 import { deepClone, pushHistorySnapshot } from '../ops/history-ops'
+import { keepLeatherOnShapes } from '../ops/leather-cover'
 import { pushOperation, type SnapshotOp } from '../ops/operation-history'
 import { HISTORY_LIMIT } from '../editor-constants'
 import type { EditorSnapshot } from '../editor-types'
@@ -320,14 +321,8 @@ export function useEditorConsistencyEffects(params: UseEditorConsistencyEffectsP
         return previous
       }
       const shapeIdSet = new Set(shapes.map((shape) => shape.id))
-      const next = previous.map((fill) => ({
-        ...fill,
-        assignedShapeIds: fill.assignedShapeIds.filter((shapeId) => shapeIdSet.has(shapeId)),
-      }))
-      const unchanged = next.every(
-        (fill, index) => fill.assignedShapeIds.length === previous[index].assignedShapeIds.length,
-      )
-      return unchanged ? previous : next
+      const next = previous.map((fill) => keepLeatherOnShapes(fill, (shapeId) => shapeIdSet.has(shapeId)))
+      return next.every((fill, index) => fill === previous[index]) ? previous : next
     })
   }, [shapes, setLeatherImageFills])
 

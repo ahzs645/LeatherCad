@@ -12,6 +12,7 @@ import type {
   SeamConnection,
   Shape,
   StitchHole,
+  LeatherImageFill,
   TextureSource,
   ThreePreviewSettings,
 } from '../cad/cad-types'
@@ -21,7 +22,6 @@ import { buildFinalProductDocumentBounds } from '../three/final-product-document
 import { analyzeFinalProductFoldSweep } from '../three/final-product-fold-sweep'
 import { buildFinalProductRegions } from '../three/final-product-regions'
 import { solveFinalProduct } from '../three/final-product-solver'
-import { solveSeamDrivenPlacements } from '../three/seam-driven-placement'
 import { useEditorDocumentActions } from '../state/providers/EditorDocumentStateProvider'
 import { useEditorToolSession } from '../state/providers/EditorToolSessionProvider'
 import { useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
@@ -31,9 +31,8 @@ import { seamPieceIds, withMirroredSingleRefs } from '../assembly/seam-spans'
 import { uid } from '../cad/cad-geometry'
 import type { FinalProductDiagnostic } from '../three/final-product-types'
 import { buildFoldTimelinePreview, retargetFoldTimeline } from '../three/fold-timeline'
-import { findClosingAngle } from '../three/close-seams'
-import { pieceIsFolded } from '../three/assembled-fold-regions'
 import type { SeamGap } from '../assembly/seam-gaps'
+import { useSeamAssembly } from './useSeamAssembly'
 import { useUndoGesture } from './useUndoGesture'
 import { LEATHER_PRESETS } from '../three/material-presets'
 import { useThreeAssemblyModel } from './useThreeAssemblyModel'
@@ -42,6 +41,8 @@ import type { TickLadder } from '../ops/reference-grid'
 import { useEditorSelectionActions, useEditorSelectionSelector } from '../state/providers/EditorSelectionStateProvider'
 import { useOptionalDisplayUnit } from '../state/providers/EditorUIStateProvider'
 import type { OutlinePolygon, ThreeBridge as ThreeBridgeClass } from '../three/three-bridge'
+import { leatherCovers, type LeatherCover } from '../ops/leather-cover'
+import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 import type { ThreeBridgeDocument, ThreeBridgePresentationState, ThreeMaterialState } from '../three/three-bridge-types'
 
 export type ThreePreviewControllerProps = {
@@ -71,6 +72,9 @@ export type ThreePreviewControllerProps = {
   themeMode: 'dark' | 'light'
   onUpdateFoldLine: (foldLineId: string, updates: Partial<FoldLine>) => void
 }
+
+const NO_FILLS: LeatherImageFill[] = []
+const NO_COVERS: readonly LeatherCover[] = []
 
 const DEFAULT_TEXTURE_FORM: TextureSource = {
   sourceUrl: '',
@@ -147,6 +151,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   const bridgeRef = useRef<ThreeBridgeClass | null>(null)
   const [isBridgeReady, setIsBridgeReady] = useState(false)
   const [displayUnit] = useOptionalDisplayUnit()
+  const leatherImageFills = useOptionalEditorDocumentApi()?.state.leatherImageFills ?? NO_FILLS
   const [seamGaps, setSeamGaps] = useState<SeamGap[] | null>(null)
   const [gridLadder, setGridLadder] = useState<TickLadder | null>(null)
 
@@ -393,6 +398,11 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     ],
   )
 
+  const leatherCoversIn3d = useMemo(
+    () => (leatherImageFills.length > 0 ? leatherCovers(leatherImageFills, shapesIn3dView, lineTypes) : NO_COVERS),
+    [leatherImageFills, shapesIn3dView, lineTypes],
+  )
+
   const presentationState = useMemo<ThreeBridgePresentationState>(
     () => ({
       themeMode,
@@ -400,6 +410,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       previewSettings: threePreviewSettings,
       textureSource: threeTextureSource,
       textureShapeIds: threeTextureShapeIds,
+      leatherCovers: leatherCoversIn3d,
       threadColor: stitchThreadColor,
       material: materialState,
     }),
@@ -409,6 +420,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       threePreviewSettings,
       threeTextureSource,
       threeTextureShapeIds,
+      leatherCoversIn3d,
       stitchThreadColor,
       materialState,
     ],
@@ -602,6 +614,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   const flatPlacement = (pieceId: string): PiecePlacement3D => {
     const placement: PiecePlacement3D = { ...(piecePlacementById[pieceId] ?? defaultPiecePlacement(pieceId)) }
     delete placement.bend
+    delete placement.fit
     return placement
   }
 
@@ -731,72 +744,15 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     ? (seamPickStatus ?? seamToolHint(seamToolKind, toolSession.getSeamToolState()))
     : null
 
-  const [assemblyAngleDeg, setAssemblyAngleDeg] = useState(0)
-  const [seamPlacementStatus, setSeamPlacementStatus] = useState<string | null>(null)
-
-  /**
-   * Place every piece from the seams that join them, instead of asking for six
-   * numbers each. Angle 0 lays the pieces out flat and connected; raising it
-   * rotates each piece about the seam it hangs from.
-   */
-  const placementOptions = {
-    // So a lining folded onto its panel stacks on it rather than into it.
-    materialThicknessMm: threePreviewSettings.thicknessMm,
-    foldedPieceIds: new Set(patternPieces.filter((piece) => {
-      const mesh = pieceMeshes.find((entry) => entry.pieceId === piece.id)
-      return mesh !== undefined && pieceIsFolded(piece, foldLines, mesh)
-    }).map((piece) => piece.id)),
-  }
-
-  const handleSolvePlacementFromSeams = (angleDeg = assemblyAngleDeg) => {
-    const result = solveSeamDrivenPlacements({
-      pieceMeshes,
-      seamConnections: effectiveSeamConnections,
-      options: { ...placementOptions, assemblyAngleDeg: angleDeg },
-    })
-
-    if (result.placements.length === 0) {
-      setSeamPlacementStatus('No seams connect the visible pieces yet.')
-      return
-    }
-
-    const solvedIds = new Set(result.placements.map((entry) => entry.pieceId))
-    onSetPiecePlacements3d((previous) => [
-      ...previous.filter((entry) => !solvedIds.has(entry.pieceId)),
-      ...result.placements,
-    ])
-
-    const notes: string[] = [`Placed ${result.placements.length} piece(s) from seams`]
-    if (result.unplacedPieceIds.length > 0) {
-      notes.push(`${result.unplacedPieceIds.length} not reached by a seam`)
-    }
-    if (result.skippedSeamIds.length > 0) {
-      notes.push(`${result.skippedSeamIds.length} seam(s) could not be resolved`)
-    }
-    setSeamPlacementStatus(notes.join(' · '))
-  }
-
-  const handleSetAssemblyAngle = (angleDeg: number) => {
-    setAssemblyAngleDeg(angleDeg)
-    handleSolvePlacementFromSeams(angleDeg)
-  }
-
-  /** Fold the pieces to the angle at which most of their seams meet. */
-  const handleCloseSeams = () => {
-    const { angleDeg, stillOpen } = findClosingAngle({
-      pieceMeshes,
-      seamConnections: effectiveSeamConnections,
-      options: placementOptions,
-    })
-    handleSetAssemblyAngle(angleDeg)
-    if (stillOpen.length > 0) {
-      const names = stillOpen.map((gap) => gap.name).join(', ')
-      setSeamPlacementStatus(
-        `Closest at ${angleDeg}°. Folding, rolling and wrapping cannot shut ${names}: ` +
-        'a piece needs a crease or bend of its own there, or an edge runs the wrong way.',
-      )
-    }
-  }
+  const { clearSeamPlacementStatus, ...seamAssembly } = useSeamAssembly({
+    patternPieces,
+    pieceMeshes,
+    seamConnections: effectiveSeamConnections,
+    foldLines,
+    piecePlacements3d,
+    thicknessMm: threePreviewSettings.thicknessMm,
+    onSetPiecePlacements3d,
+  })
 
   /** One drag of a 3D slider, whichever of these it moves, is one undo step. */
   const beginSliderGesture = useUndoGesture(useCallback(() => {
@@ -819,7 +775,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   }
 
   const handleResetAssembly = () => {
-    setSeamPlacementStatus(null)
+    clearSeamPlacementStatus()
     onSetPiecePlacements3d((previous) => previous.filter((entry) => !visiblePatternPieces.some((piece) => piece.id === entry.pieceId)))
   }
 
@@ -991,12 +947,9 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     onViewportSeamPick: handleViewportSeamPick,
     onViewportSelect: handleViewportSelect,
     handleSelectSeam,
-    assemblyAngleDeg,
+    ...seamAssembly,
     seamSewPlan,
     sewProgress,
-    seamPlacementStatus,
-    handleSolvePlacementFromSeams,
-    handleSetAssemblyAngle,
     handleSpreadPieces,
     handleStackByLayer,
     handleMirrorPairLayout,
@@ -1014,7 +967,6 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     resetMaterial,
     onUpdateFoldLine: updateFoldLine,
     seamGaps,
-    handleCloseSeams,
     beginSliderGesture,
   }
 }

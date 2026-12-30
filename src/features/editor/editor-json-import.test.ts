@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { SEAMED_PATTERN_PRESETS } from './data/seamed-sample-patterns'
 import { parseImportedJsonDocument } from './editor-json-import'
 import { createDefaultLineTypes } from './cad/line-types'
 
@@ -176,5 +177,16 @@ describe('parseImportedJsonDocument', () => {
       boxStitchSource: { extracted: true },
     })
     expect(imported.doc.stitchHoles?.[0]?.endHole).toBe(true)
+  })
+
+  it('keeps seams on their shapes, which are given new ids', () => {
+    const doc = SEAMED_PATTERN_PRESETS.find((preset) => preset.id === 'dice-cup')!.doc
+    const imported = parseImportedJsonDocument(JSON.stringify(doc)).doc
+    const shapeIds = new Set(imported.objects.map((shape) => shape.id))
+    const wallToBase = imported.seamConnections!.find((seam) => seam.name === 'Wall to base')!
+    expect(wallToBase.toSpans).toHaveLength(4)
+    for (const edge of [wallToBase.from, wallToBase.to, wallToBase.fromSpan!, wallToBase.toSpan!, ...wallToBase.toSpans!]) {
+      expect(shapeIds).toContain(edge.boundaryShapeId)
+    }
   })
 })

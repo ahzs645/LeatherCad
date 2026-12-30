@@ -31,7 +31,7 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
   const run = (command: string) => setStatus(onRunCommand(command))
 
   return (
-    <div className="tool-options-bar" role="toolbar" aria-label={t('Tool options')} data-testid="edit-command-bar">
+    <div className="tool-options-bar edit-command-bar" role="toolbar" aria-label={t('Tool options')} data-testid="edit-command-bar">
       <span className="tool-options-name">{t(COMMAND_LABELS[mode])}</span>
       {mode === 'stitch' && <div className="tool-option-group"><StitchRunFields displayUnit={displayUnit} /></div>}
       {(mode === 'offset' || mode === 'corner') && (
@@ -61,6 +61,21 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
           />
         </div>
       )}
+      {((mode === 'offset' && selectionCount === 0) || mode === 'leather') && (
+        <div className="tool-option-group">
+          <label className="tool-option-field">
+            <span>{t('Area')}</span>
+            <select
+              value={preferences.areaMode}
+              data-testid="area-mode"
+              onChange={(event) => updateInterfacePreferences({ areaMode: event.target.value === 'between' ? 'between' : 'outline' })}
+            >
+              <option value="outline">{t('Whole outline')}</option>
+              <option value="between">{t('Between lines')}</option>
+            </select>
+          </label>
+        </div>
+      )}
       {mode === 'corner' && selectionCount >= 2 && (
         <div className="tool-option-group">
           <button type="button" data-testid="corner-apply" onClick={() => run(`corner ${size} ${preferences.cornerStyle}`)}>
@@ -80,7 +95,7 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
         </div>
       )}
       <span className="tool-option-note">{t(COMMAND_HINTS[mode])}</span>
-      <div className="tool-option-group">
+      <div className="tool-option-group edit-command-end">
         <button type="button" data-testid="edit-command-done" onClick={() => { clearDraft(); setStatus(t('Command ended')) }}>
           {t('Done')}
         </button>

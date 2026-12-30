@@ -3,7 +3,7 @@ import type { ArcShape, LineShape, Point, Shape } from '../cad/cad-types'
 import { distance, sampleShapePoints } from '../cad/cad-geometry'
 import { applyCorners } from './geometry/corner-ops'
 import { detectOutlines } from './outline-detection'
-import { closedChainAt, offsetChain, sideOfChain } from './outline-offset'
+import { offsetChain, sideOfChain } from './outline-offset'
 import { polygonArea } from './polygon-ops'
 
 const style = { layerId: 'l', lineTypeId: 'cut' }
@@ -108,16 +108,6 @@ describe('offsetChain', () => {
     expect((result.created[0] as LineShape).end).toEqual(p(45, 5))
     const other = offsetChain(chain, shapes, 5, sideOfChain(chain, p(60, -10)), style)!
     expect((other.created[0] as LineShape).end).toEqual(p(55, -5))
-  })
-})
-
-describe('closedChainAt', () => {
-  it('finds the innermost outline around the pointer', () => {
-    const outer = rectangle()
-    const inner = loop(p(20, 20), p(40, 20), p(40, 40), p(20, 40)).map((entry) => ({ ...entry, id: `i${entry.id}` }))
-    expect(closedChainAt([...outer, ...inner], p(30, 30))?.shapeIds).toContain('is0')
-    expect(closedChainAt([...outer, ...inner], p(70, 30))?.shapeIds).toContain('s0')
-    expect(closedChainAt([...outer, ...inner], p(170, 30))).toBeNull()
   })
 })
 

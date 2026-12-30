@@ -20,7 +20,7 @@ import type {
 import { ThreeAvatarManager } from './avatar-manager'
 import { clearGroup } from './bridge/scene-lifecycle'
 import { ThreeFoldManager } from './fold-manager'
-import { FINAL_PRODUCT_LEATHER_NAME, rebuildFinalProductModel } from './final-product-model-builder'
+import { FINAL_PRODUCT_LEATHER_NAME, outlineLeatherKey, rebuildFinalProductModel } from './final-product-model-builder'
 import type { FinalProductSolveResult, StitchPair } from './final-product-types'
 import {
   buildModelLayout,
@@ -204,6 +204,7 @@ export class ThreeBridge {
   constructor(canvas: HTMLCanvasElement) {
     this.runtimeManager = new EngineRuntime(canvas)
     this.preservedMaterials = this.materialManager.preservedMaterials
+    this.materialManager.onLeatherReady = () => this.rebuildInPlace()
 
     this.foldingPivot.add(this.foldingSideGroup)
     this.modelRoot.add(this.staticSideGroup)
@@ -399,6 +400,7 @@ export class ThreeBridge {
 
     this.pieceMeshes = pieceMeshes
     this.transform = transform
+    this.placeLeather()
 
     if (this.threePreviewSettings.mode === 'final') {
       this.finalProductSolveResult = rebuildFinalProductModel({
@@ -428,6 +430,7 @@ export class ThreeBridge {
           assembledFrontMaterial: this.materialManager.assembledFrontMaterial,
           assembledBackMaterial: this.materialManager.assembledBackMaterial,
           assembledSideMaterial: this.materialManager.assembledSideMaterial,
+          leather: this.materialManager.leather,
         },
         preservedMaterials: this.preservedMaterials,
         fitControlsToModel: () => this.fitControlsToModel(),
@@ -471,6 +474,7 @@ export class ThreeBridge {
           assembledFrontMaterial: this.materialManager.assembledFrontMaterial,
           assembledBackMaterial: this.materialManager.assembledBackMaterial,
           assembledSideMaterial: this.materialManager.assembledSideMaterial,
+          leather: this.materialManager.leather,
         },
         preservedMaterials: this.preservedMaterials,
         fitControlsToModel: () => this.fitControlsToModel(),
@@ -512,6 +516,7 @@ export class ThreeBridge {
         assembledFrontMaterial: this.materialManager.assembledFrontMaterial,
         assembledBackMaterial: this.materialManager.assembledBackMaterial,
         assembledSideMaterial: this.materialManager.assembledSideMaterial,
+          leather: this.materialManager.leather,
       },
       preservedMaterials: this.preservedMaterials,
       fitControlsToModel: () => this.fitControlsToModel(),
@@ -525,6 +530,21 @@ export class ThreeBridge {
       modelRoot: this.modelRoot,
       foldManager: this.foldManager,
     })
+  }
+
+  /** Tells the leather laid on the pattern which pieces this mode draws. */
+  private placeLeather() {
+    const { mode } = this.threePreviewSettings
+    const pieces = mode === 'assembled' || mode === 'avatar'
+    this.materialManager.leather.place(
+      pieces
+        ? this.pieceMeshes.map((mesh) => ({ key: mesh.pieceId, polygon: mesh.outer, shapeIds: mesh.shapeSegments.map((segment) => segment.shapeId) }))
+        : this.outlinePolygons.map((outline) => ({
+            key: mode === 'final' ? outlineLeatherKey(outline) : outline.layerId,
+            polygon: outline.polygon,
+            shapeIds: outline.shapeIds,
+          })),
+    )
   }
 
   private textureSignature(texture: TextureSource | null) {
@@ -686,6 +706,10 @@ export class ThreeBridge {
 
     if (shadowChanged) {
       this.enableShadows(next.material.shadowsEnabled)
+    }
+
+    if (this.materialManager.leather.setCovers(next.leatherCovers)) {
+      this.rebuildInPlace()
     }
 
     if (textureChanged) {

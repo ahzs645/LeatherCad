@@ -11,6 +11,8 @@ Implemented 2026-12-30, after a second walk through the captured reference edito
 | Stitch a line | Holes along a whole run, previewed, by fixed distance or by count. | [`stitch-run.ts`](../src/features/editor/ops/stitch-run.ts) |
 | Drawing check | Finds ends that do not meet, tiny lines and duplicates; fixes one or all. | [`drawing-check.ts`](../src/features/editor/ops/drawing-check.ts) |
 
+**Areas.** Offset (with nothing selected) and Leather point at an enclosed area. It can be a joined outline or what crossing lines enclose. The **Area** choice says whether an outline that lines cross counts as a whole or as the parts between them. ([`enclosed-areas.ts`](../src/features/editor/ops/enclosed-areas.ts), Atelier `planarRegions`)
+
 ## Grid
 
 Snap points near the pointer show as dots. Resting near one while drawing, or while dragging an end, opens a 4x magnifier with a finer grid that the point snaps to; moving away closes it. Lines drawn almost level or upright become exactly so. Ctrl/Cmd places a point freely. **Grid…** in the status bar holds spacing, unit, rulers, what to snap to, the dots and the magnifier; the Document tab shows the same panel. ([`aiming.ts`](../src/features/editor/ops/aiming.ts), [`GridOptions.tsx`](../src/features/editor/components/GridOptions.tsx))
@@ -25,7 +27,11 @@ Right-click a layer, or use ⋯. Every entry acts on that layer and is one undo 
 
 ## Leather
 
-Add a picture or a plain colour, choose **Cover areas by clicking**, then click a closed outline to cover or bare it. Dragging moves the picture. It keeps its proportions, repeats where it is too small, and can be turned, flipped, scaled, reordered, or drawn over the lines to hide them. An area carries one leather. ([`LeatherAreas.tsx`](../src/features/editor/components/canvas/LeatherAreas.tsx), [`leather-image-fill-ops.ts`](../src/features/editor/ops/leather-image-fill-ops.ts))
+Add a picture or a plain colour, choose **Cover areas by clicking**, then click an area to cover or bare it. Dragging moves the picture. It keeps its proportions, repeats where it is too small, and can be turned, flipped, scaled, reordered, or drawn over the lines to hide them. An area carries one leather.
+
+On the phone, **Leather** in Options opens the same panel under the drawing. It folds to a strip, and two fingers zoom without moving the leather.
+
+Leather shows on the 3D model in Final Product, Assembled and Fold: turned, repeated and two-leather panels match the drawing, and undo and dragging reach the open 3D view. The model shows it opaque, whatever its opacity on the drawing. It outranks the older 3D texture setting on the pieces it covers. ([`LeatherAreas.tsx`](../src/features/editor/components/canvas/LeatherAreas.tsx), [`leather-image-fill-ops.ts`](../src/features/editor/ops/leather-image-fill-ops.ts), [`leather-skins.ts`](../src/features/editor/three/leather-skins.ts))
 
 ## 3D
 
@@ -39,7 +45,5 @@ See the [seam review](SEAM_2D_3D_REVIEW.md) for the geometry.
 
 ## Known limits
 
-- Leather placed on the drawing is not shown on the 3D model, which has its own texture setting.
-- Areas enclosed only by crossing lines, with no closed outline, cannot be covered or offset.
-- Seams that curve both ways, or that need a crease nobody drew, stay open and are named.
-- The leather panel is not in the phone layout.
+- Leather laid on the drawing covers both sides of a piece in 3D, the back a little darker; the flesh side has no leather of its own. The 3D light makes upward faces paler than the picture.
+- A narrow, pointed piece folded flat on itself stays about 3 mm open at its tip, and is named. Seams that curve both ways, or that need a crease nobody drew, now close; see `SEAM_2D_3D_REVIEW.md`.

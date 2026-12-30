@@ -1,5 +1,12 @@
-import type { LeatherImageFill } from './cad/cad-types'
+import type { LeatherArea, LeatherImageFill } from './cad/cad-types'
 import { clampLeatherImageFill } from './ops/leather-image-fill-ops'
+
+function parseLeatherArea(value: unknown): LeatherArea[] {
+  const candidate = value && typeof value === 'object' ? (value as Partial<LeatherArea>) : {}
+  const shapeIds = Array.isArray(candidate.shapeIds) ? candidate.shapeIds.filter((id): id is string => typeof id === 'string') : []
+  const { x, y } = candidate.at ?? {}
+  return shapeIds.length > 0 && Number.isFinite(x) && Number.isFinite(y) ? [{ shapeIds, at: { x: Number(x), y: Number(y) } }] : []
+}
 
 export function parseLeatherImageFill(value: unknown): LeatherImageFill | null {
   if (typeof value !== 'object' || value === null) {
@@ -24,6 +31,7 @@ export function parseLeatherImageFill(value: unknown): LeatherImageFill | null {
   }
 
   const crop = candidate.crop && typeof candidate.crop === 'object' ? candidate.crop : undefined
+  const areas = Array.isArray(candidate.areas) ? candidate.areas.flatMap(parseLeatherArea) : []
   const color = typeof candidate.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(candidate.color) ? candidate.color : undefined
   return clampLeatherImageFill({
     id: candidate.id,
@@ -66,5 +74,6 @@ export function parseLeatherImageFill(value: unknown): LeatherImageFill | null {
     ...(candidate.flipX === true ? { flipX: true } : {}),
     ...(candidate.flipY === true ? { flipY: true } : {}),
     ...(color ? { color } : {}),
+    ...(areas.length > 0 ? { areas } : {}),
   })
 }
