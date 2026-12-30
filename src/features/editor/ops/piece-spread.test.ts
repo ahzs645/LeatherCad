@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { resolveConnectionSide } from '../assembly/seam-geometry'
 import { distance } from '../cad/cad-geometry'
 import type { FoldLine, LineShape, LineType, PatternPiece, Point, SeamConnection, Shape, StitchHole, TextShape } from '../cad/cad-types'
+import { HARD_SEAM_PATTERNS } from '../data/hard-seam-patterns'
+import { SEAMED_PATTERN_PRESETS } from '../data/seamed-sample-patterns'
 import { buildPieceMeshes } from '../three/piece-mesh-data'
 import { chainsByShape, detectOutlines } from './outline-detection'
 import { pointAlongPolyline } from './pattern-piece-ops'
@@ -223,5 +225,34 @@ describe('slash and spread', () => {
     expect(outlineOf(after).path.length - before).toBeCloseTo(6, 1)
     expect(after.shapes.filter((shape) => shape.type === 'line')).toHaveLength(3)
     expect(after.shapes.length).toBe(7)
+  })
+
+  it('keeps every seam of the shipped patterns as equal as it was, wherever it is cut', () => {
+    // The same places every run.
+    let seed = 7
+    const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+    let opened = 0
+    for (const { doc: source } of [...HARD_SEAM_PATTERNS, ...SEAMED_PATTERN_PRESETS]) {
+      const doc = document({ ...source, shapes: source.objects } as unknown as Partial<PieceDocument>)
+      const outlines = documentOutlines(doc).closed.filter((entry) => entry.piece)
+      const gaps = (at: PieceDocument) => at.seamConnections.map(({ id }) => { const [from, to] = seamLengths(at, id); return Math.abs(from - to) })
+      const before = gaps(doc)
+      for (let index = 0; index < 8; index += 1) {
+        const outline = outlines[Math.floor(chance() * outlines.length)]
+        const s = chance() * outline.path.length
+        const gainMm = (chance() - 0.4) * 30
+        const result = spreadPiece({
+          document: doc, shapeId: outline.chain.shapeIds[0], exit: outline.path.at(s), pivot: outline.path.at(s + outline.path.length * (0.3 + 0.4 * chance())),
+          amount: { gainMm }, cuts: index % 4 === 0 ? 3 : 1, moves: index % 2 === 0 ? 'smaller' : 'both', partner: true,
+        })
+        if (!result.ok) continue
+        opened += 1
+        expect(result.gainMm).toBeCloseTo(gainMm, 3)
+        expect(outlineOf(result.document, outline.piece!.id)).toBeDefined()
+        if (result.partners.some((partner) => !partner.changed)) continue
+        gaps(result.document).forEach((gap, seamIndex) => expect(gap).toBeLessThan(before[seamIndex] + 0.35))
+      }
+    }
+    expect(opened).toBeGreaterThan(60)
   })
 })

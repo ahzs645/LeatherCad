@@ -105,7 +105,9 @@ function rejoinedShapes(chain: OutlineChain, path: MeasuredPath, byId: ReadonlyM
       const shape = shapeAlong(part.join.curve, byId.get(id)!)
       shapes.get(id)!.push(shape)
       ordered.push({ shape, reversed: false })
-      outlineParts.push({ shapeId: shape.id, from: part.at - part.join.trimBefore, to: part.at + part.join.trimAfter })
+      outlineParts.push({
+        shapeId: shape.id, from: part.at - part.join.trimBefore, to: part.at + part.join.trimAfter, cut: { at: part.at, lengthMm: part.join.length },
+      })
       return
     }
     const { shapeId, reversed } = chain.segments[part.curve]
@@ -200,6 +202,7 @@ function rejoinedHoles(holes: StitchHole[], path: MeasuredPath, run: Rejoined, m
 const PROBLEMS = {
   corner: 'The cut ends at a corner, which can only open. Move it a little along the edge',
   room: 'The cut is too close to a corner to close this far',
+  slant: 'The cut runs too much along this edge to change its length that far. Make it squarer',
 }
 
 /**

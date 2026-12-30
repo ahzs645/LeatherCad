@@ -57,11 +57,18 @@ export function edgeAround({ path }: PieceOutline, s: number): { from: number; t
   return { from: s - back, to: s + on }
 }
 
+/** The nearest place on the outline, or the end of a line when that is a hair away: no sliver of it is worth keeping. */
+function placeOn({ path }: PieceOutline, point: Point) {
+  const near = path.nearest(point)
+  const end = path.starts.find((start) => Math.abs(start - near.s) < 0.02)
+  return end === undefined ? near : { s: path.wrap(end), point: path.at(end), distance: near.distance }
+}
+
 /** The cut from the edge through the pivot, or why there is none. */
 export function cutThrough(outline: PieceOutline, exit: Point, pivot: Point): { cut: PieceCut } | SwingFailure {
   const { path } = outline
-  const leaves = path.nearest(exit)
-  const onEdge = path.nearest(pivot)
+  const leaves = placeOn(outline, exit)
+  const onEdge = placeOn(outline, pivot)
   const reach = distance(leaves.point, pivot)
   if (reach < 1) return { reason: 'The cut needs some length. Pick the other side of the piece' }
   const crossings = path.crossings(leaves.point, pivot)
@@ -72,7 +79,7 @@ export function cutThrough(outline: PieceOutline, exit: Point, pivot: Point): { 
   if (path.crossings(middle, { x: middle.x + (pivot.y - middle.y), y: middle.y - (pivot.x - middle.x) }).filter(({ along }) => along > 0).length % 2 === 0) {
     return { reason: 'The cut runs outside the piece. Pick a place on another side' }
   }
-  if (onEdge.distance < 0.01) return { cut: { exit: leaves.s, back: onEdge.s, pivot: onEdge.point } }
+  if (onEdge.distance < 0.02) return { cut: { exit: leaves.s, back: onEdge.s, pivot: onEdge.point } }
   const behind = crossings.filter(({ along }) => along >= reach - 0.01).sort((a, b) => a.along - b.along)[0]
   return behind ? { cut: { exit: leaves.s, back: behind.s, pivot } } : { reason: 'The pivot has to lie on the piece' }
 }
@@ -253,15 +260,25 @@ export function spreadPiece(request: SpreadRequest): SpreadResult | SpreadFailur
 
   const places = cuts.map((cut) => outline.path.nearest(cut.exit).s)
   // Turning about a stitch hole closes the edge behind it a little, which may be sewn too.
-  const behind = cuts.flatMap((cut) => {
+  const behind = Math.abs(main.backGainMm) < 0.01 ? [] : cuts.flatMap((cut) => {
     const found = cutThrough(outline, cut.exit, cut.pivot)
     return 'cut' in found ? [found.cut.back] : []
   })
-  const changedEdges = [{ at: places, gain: main.gainMm }, ...(Math.abs(main.backGainMm) > 0.01 ? [{ at: behind, gain: main.backGainMm }] : [])]
+  /** What each seam has to follow. Several cuts may lie in different seams. */
+  const sewn = new Map<string, { seam: SeamConnection; other: SeamSide; shares: number[]; gain: number }>()
+  for (const { s, gain } of [...places.map((s) => ({ s, gain: main.gainMm / places.length })), ...behind.map((s) => ({ s, gain: main.backGainMm / behind.length }))]) {
+    for (const { seam, other, share } of seamsAt(document, outline, s)) {
+      const key = `${seam.id}:${other}`
+      const entry = sewn.get(key) ?? { seam, other, shares: [], gain: 0 }
+      entry.shares.push(share)
+      entry.gain += gain
+      sewn.set(key, entry)
+    }
+  }
+
   let after = main.document
   const partners: SpreadResult['partners'] = []
-  for (const { seam, other, at, gain } of changedEdges.flatMap((edge) => seamsAt(document, outline, edge.at[0]).map((found) => ({ ...found, ...edge })))) {
-    const shares = at.flatMap((s) => seamsAt(document, outline, s).filter((entry) => entry.seam === seam && entry.other === other).map(({ share }) => share))
+  for (const { seam, other, shares, gain } of sewn.values()) {
     // The piece may be this one, sewn to itself, or changed already by another seam.
     const now = after.seamConnections.find((entry) => entry.id === seam.id)
     const runs = now && seamRuns(after, now, other)

@@ -82,9 +82,28 @@ export const outlineWith = (document: PieceDocument, shapeId: string): PieceOutl
  * outline. An empty stretch is new leather put in at that place; without one the part
  * has no counterpart, as the sides of a dart have not.
  */
-export type OutlinePart = { shapeId: string; from?: number; to?: number }
+export type OutlinePart = {
+  shapeId: string
+  from?: number
+  to?: number
+  /** For a part that opened or closed: where the cut was, and how long the part is now. */
+  cut?: { at: number; lengthMm: number }
+}
 
 const TINY = 1e-6
+
+/**
+ * How far along a part a place of the old outline is now, 0 to 1. What a cut opened or
+ * closed lies at the cut itself, so the leather on either side keeps its measure.
+ */
+function shareAlong({ from = 0, to = 0, cut }: OutlinePart, s: number): number {
+  if (!cut) return to - from < TINY ? 0 : (s - from) / (to - from)
+  const { at, lengthMm } = cut
+  const lost = Math.max(0, to - from - lengthMm) / 2
+  return s < at - TINY
+    ? Math.max(0, Math.min(s, at - lost) - from) / lengthMm
+    : 1 - Math.max(0, to - Math.max(s, at + lost)) / lengthMm
+}
 
 /** Chain edge and position along it, as a distance along the outline, and back. */
 function edgeMeasure(chain: OutlineChain, path: MeasuredPath) {
@@ -160,12 +179,14 @@ export function remapPieceEdges(after: PieceDocument, outline: PieceOutline, par
   const old = edgeMeasure(outline.chain, oldPath)
   const now = edgeMeasure(chain.chain, chain.path)
   const { length } = oldPath
-  const kept = parts.filter((part): part is Required<OutlinePart> => part.from !== undefined && part.to !== undefined)
+  type Kept = OutlinePart & { from: number; to: number }
+  const kept = parts.filter((part): part is Kept => part.from !== undefined && part.to !== undefined)
 
   /** The parts a stretch covers, each with the share of it covered. */
   const covering = (from: number, to: number, joinsEnd: boolean): PieceEdgeSpan[] => {
     const covered: Array<{ at: number; empty: boolean; span: PieceEdgeSpan }> = []
-    for (const { shapeId, from: start, to: end } of kept) {
+    for (const part of kept) {
+      const { shapeId, from: start, to: end } = part
       for (const lap of [-length, 0, length]) {
         const [low, high] = [start + lap, end + lap]
         const empty = high - low < TINY
@@ -175,8 +196,9 @@ export function remapPieceEdges(after: PieceDocument, outline: PieceOutline, par
           if (!inside && !(joinsEnd && Math.abs(low - to) < TINY)) continue
         } else {
           if (Math.min(high, to) - Math.max(low, from) < TINY) continue
-          t0 = Math.max(0, (from - low) / (high - low))
-          t1 = Math.min(1, (to - low) / (high - low))
+          t0 = shareAlong(part, Math.max(start, from - lap))
+          t1 = shareAlong(part, Math.min(end, to - lap))
+          if (t1 - t0 < TINY) continue
           if (t0 < TINY) t0 = 0
           if (t1 > 1 - TINY) t1 = 1
         }
@@ -214,10 +236,10 @@ export function remapPieceEdges(after: PieceDocument, outline: PieceOutline, par
     if (entry.pieceId !== piece.id) return entry
     const s = old.distance(entry.edgeIndex, entry.t)
     if (s === null) return entry
-    const away = ({ from, to }: Required<OutlinePart>) => Math.min(...[-length, 0, length].map((lap) => Math.max(from + lap - s, s - to - lap, 0)))
+    const away = ({ from, to }: Kept) => Math.min(...[-length, 0, length].map((lap) => Math.max(from + lap - s, s - to - lap, 0)))
     const part = kept.filter(({ from, to }) => to - from > TINY).reduce((best, next) => (away(next) < away(best) - TINY ? next : best))
     const lap = [-length, 0, length].find((shift) => s >= part.from + shift - TINY && s <= part.to + shift + TINY) ?? 0
-    const place = now.edge(part.shapeId, (s - lap - part.from) / (part.to - part.from))
+    const place = now.edge(part.shapeId, shareAlong(part, s - lap))
     return place ? { ...entry, ...place } : entry
   }
 
