@@ -18,8 +18,9 @@ for (const [id, pieces, seams] of SAMPLES) {
     await page.getByTestId('ribbon-tab-output').click()
     await page.getByTestId('ribbon-command-template-repository').click()
     await page.getByRole('tab', { name: 'Presets' }).click()
-    await page.getByLabel('Workspace preset').selectOption(id)
+    await page.getByRole('dialog').getByLabel('Workspace preset').selectOption(id)
     await page.getByRole('button', { name: 'Load Preset' }).click()
+    await page.keyboard.press('Escape')
 
     await page.getByTestId('workspace-mode-3d').click()
     await expect(page.locator('body')).toContainText(`| ${pieces} pieces`)
