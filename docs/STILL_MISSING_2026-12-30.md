@@ -9,7 +9,7 @@ at the edge, an angle, or the pointer; below zero closes. Everything on the swun
 outline, folds, stitch lines and holes, cut-outs, notches, hardware, text. The piece keeps its id,
 its settings and its seams, and the seams stay on the same edges. "Also the piece sewn to it" opens
 the partner by the same length at the same place along the seam. "Cuts" spreads the edge evenly
-with up to twenty cuts. When it cannot be done the bar says why and the most that works.
+with up to 24 cuts. When it cannot be done the bar says why and the most that works.
 
 **Where it lives.** The general geometry is in Atelier: `packages/geometry/src/measuredPath.ts`
 (an outline by distance along it) and `swingPath.ts` (cutting, swinging, filling the gap). In
@@ -51,8 +51,8 @@ In 3D, "Close seams" shuts the darts and the leather domes.
   drape bends along folds and knows no seams.
 - When a piece has a fold drawn on it, closing its darts reshapes the whole piece, and the fold does
   not keep the angle it was set to.
-- Within about two tip openings of a rounded or drilled tip the 3D model gathers the leather more
-  than real leather would. That is not counted, so look at a test piece for the tip itself.
+- Within about two tip openings of a rounded or drilled tip the 3D model gathers the leather hard,
+  by up to half at one spot. The strain it reports leaves that spot out, so try the tip on a scrap.
 - Keeping the edge its length needs an opposite edge and nothing cut out in between. It bends that
   opposite edge (its length stays).
 - A dart is one V. There are no darts with curved sides and none inside a piece away from its edge.

@@ -135,6 +135,23 @@ describe('darts', () => {
     expect(pointed.shapes.some((shape) => shape.type === 'arc')).toBe(false)
   })
 
+  it('goes all the way round an outline without corners', () => {
+    const round: Shape = { id: 'front-top', type: 'ellipse', ...base, center: { x: 0, y: 0 }, radiusX: 80, radiusY: 80, rotationDeg: 0, startAngleDeg: 0, sweepDeg: 360 }
+    const doc = document({ shapes: [round], patternPieces: [piece('front')], seamConnections: [] })
+    for (const count of [1, 2, 3, 6]) {
+      for (const at of [{ x: 80, y: 0 }, { x: 0, y: 80 }, { x: -56, y: -57 }]) {
+        const { document: after } = done(cut(doc, { count }, { at }))
+        const { path } = documentOutlines(after).closed.find((entry) => entry.piece)!
+        expect(after.seamConnections).toHaveLength(count)
+        const [down, up] = sides(after, after.seamConnections[0].id)
+        const tip = after.shapes.find((shape) => shape.type === 'arc') as ArcShape
+        const around = Math.PI * 160 - count * 12 + count * (down + up)
+        expect(path.length - around).toBeGreaterThan(count * distance(tip.start, tip.end))
+        expect(path.length - around).toBeLessThan(count * 6)
+      }
+    }
+  })
+
   it('says why it cannot, and what would work', () => {
     expect(cut(document(), { depthMm: 150 })).toMatchObject({ reason: expect.stringContaining('other side') as string, most: { what: 'depth' } })
     const { most } = cut(document(), { depthMm: 150 }) as { most: { mm: number } }
