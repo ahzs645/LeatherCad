@@ -621,6 +621,9 @@ function resampleLoop(
 ) {
   const decimated: Point[] = []
   let anchor = loop[0]
+  // Every point left out since the anchor. Judging only the last of them lets a
+  // curve drift away a little at a time.
+  let skipped: Point[] = []
   decimated.push(anchor)
   for (let index = 1; index < loop.length; index += 1) {
     const point = loop[index]
@@ -628,16 +631,18 @@ function resampleLoop(
     const chordX = next.x - anchor.x
     const chordY = next.y - anchor.y
     const chordLength = Math.hypot(chordX, chordY)
-    const offChord =
+    const offChord = Math.max(...[...skipped, point].map((left) =>
       chordLength > 1e-9
-        ? Math.abs(chordX * (point.y - anchor.y) - chordY * (point.x - anchor.x)) / chordLength
-        : Math.hypot(point.x - anchor.x, point.y - anchor.y)
+        ? Math.abs(chordX * (left.y - anchor.y) - chordY * (left.x - anchor.x)) / chordLength
+        : Math.hypot(left.x - anchor.x, left.y - anchor.y)))
     const alongChord = Math.hypot(point.x - anchor.x, point.y - anchor.y)
     if (offChord <= FOLD_OUTLINE_DEVIATION_MM && alongChord < pitchAt(point)) {
+      skipped.push(point)
       continue
     }
     decimated.push(point)
     anchor = point
+    skipped = []
   }
 
   const resampled: Point[] = []
