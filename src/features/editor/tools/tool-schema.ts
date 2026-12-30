@@ -155,6 +155,7 @@ export const hardwareSchema: ToolSchemaDef = {
         { value: 'clasp', label: 'Turn-lock clasp' },
         { value: 'magnet', label: 'Hidden magnets' },
         { value: 'trim', label: 'Metal trim' },
+        { value: 'plate', label: 'Hidden plate' },
       ],
       required: true,
     },

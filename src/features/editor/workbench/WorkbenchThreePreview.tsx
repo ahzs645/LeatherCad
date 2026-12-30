@@ -3,6 +3,7 @@ import type { PiecePlacement3D, ThreePreviewSettings } from '../cad/cad-types'
 import { useIsOpened } from '../hooks/useOpening'
 import { EdgePanel } from './EdgePanel'
 import { FilmPanel } from './FilmPanel'
+import { LeatherThicknessField } from './LeatherThicknessField'
 import { OpenCloseBar } from './OpenCloseBar'
 import { SeamGapReport } from './SeamGapReport'
 import { describeSeamGaps } from './seam-gap-text'
@@ -13,11 +14,13 @@ import {
   DEFAULT_FOLD_RADIUS_MM,
   DEFAULT_FOLD_STIFFNESS,
   DEFAULT_FOLD_THICKNESS_MM,
+  foldsForLeather,
 } from '../ops/fold-line-ops'
 import { formatRulerLabel } from '../ops/reference-grid'
 import { DEFAULT_THREE_PREVIEW_SETTINGS } from '../editor-constants'
 import { LEATHER_COLORS, LEATHER_PRESETS, PRESET_IDS } from '../three/material-presets'
 import { WhatFitsPanel } from './WhatFitsPanel'
+import { AssemblyFixButtons } from '../components/AssemblyFixButtons'
 import type { WorkbenchThreePreviewController } from './useWorkbenchThreePreviewController'
 import { ASSEMBLY_ANGLE_STEP_DEG } from '../three/close-seams'
 import { AvatarFormFields } from './WorkbenchThreeAvatarForm'
@@ -263,6 +266,15 @@ export function WorkbenchThreePreviewInspector({
     resetMaterial,
     threeTextureShapeIds,
   } = controller
+  /** Folds that have the leather's thickness go along. All of it in one event, so one undo takes it back. */
+  const setLeatherThickness = (thicknessMm: number) => {
+    onSetThreePreviewSettings((previous) => ({ ...previous, thicknessMm }))
+    for (const { id, patch } of foldsForLeather(foldLines, threePreviewSettings.thicknessMm, thicknessMm)) onUpdateFoldLine(id, patch)
+  }
+  const resetSettings = () => {
+    setLeatherThickness(DEFAULT_THREE_PREVIEW_SETTINGS.thicknessMm)
+    onSetThreePreviewSettings(DEFAULT_THREE_PREVIEW_SETTINGS)
+  }
   const coupledScene = useMemo(() => ({ documentState, threePreviewSettings }), [documentState, threePreviewSettings])
   const [surfaceFailure, setSurfaceFailure] = useState<{ scene: typeof coupledScene; message: string } | null>(null)
   const [coupledTrial, setCoupledTrial] = useState<{
@@ -473,22 +485,7 @@ export function WorkbenchThreePreviewInspector({
           </div>
         )}
         {shows('thicknessMm') && (
-          <label className="field-row">
-            <span>Thickness (mm)</span>
-            <input
-              type="number"
-              min={0.2}
-              max={20}
-              step={0.1}
-              value={threePreviewSettings.thicknessMm}
-              onChange={(event) =>
-                onSetThreePreviewSettings((previous) => ({
-                  ...previous,
-                  thicknessMm: Number(event.target.value),
-                }))
-              }
-            />
-          </label>
+          <LeatherThicknessField value={threePreviewSettings.thicknessMm} onCommit={setLeatherThickness} />
         )}
         {shows('showSeams') && (
           <label className="layer-toggle-item">
@@ -617,7 +614,7 @@ export function WorkbenchThreePreviewInspector({
           </label>
         )}
         <div className="button-row">
-          <button onClick={() => onSetThreePreviewSettings(DEFAULT_THREE_PREVIEW_SETTINGS)}>Reset 3D Settings</button>
+          <button onClick={resetSettings}>Reset 3D Settings</button>
         </div>
       </div>
 
@@ -673,8 +670,9 @@ export function WorkbenchThreePreviewInspector({
               {`${assemblyDiagnostics.filter((entry) => entry.blocking).length} blocking | ${assemblyDiagnostics.length} total`}
             </p>
             {assemblyDiagnostics.slice(0, 8).map((diagnostic) => (
-              <div key={diagnostic.id} className="layer-toggle-item">
+              <div key={diagnostic.id} className="assembly-diagnostic">
                 <span>{`${diagnostic.severity.toUpperCase()}: ${diagnostic.message}`}</span>
+                <AssemblyFixButtons issue={diagnostic} />
               </div>
             ))}
           </>

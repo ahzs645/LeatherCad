@@ -14,7 +14,7 @@ import { distanceToPolyline, piecesLyingOn } from '../fit/pockets'
 import { buildPieceMeshes } from '../three/piece-mesh'
 import type { PieceMeshData } from '../three/piece-mesh-data'
 import { colorName, edgeColor, edgeKey } from './edge-finish'
-import { hardwareLabel } from './hardware-parts'
+import { hardwareLabel, isBar } from './hardware-parts'
 import { resolvePatternPieceChains } from './pattern-piece-ops'
 import { documentOutlines, type PieceOutline } from './piece-outline'
 import { placedOn, type Placing } from './piece-stretch'
@@ -257,7 +257,7 @@ function sewnRows({ runs, meshById, document, placed, nameOf, countOf, thickness
 
 const pointsOf = (shape: Shape): Point[] => (shape.type === 'line' ? [shape.start, shape.end] : documentOutlines({ shapes: [shape], patternPieces: [], lineTypes: [] }).chains[0]?.polygon ?? [])
 
-const MAIN_KIND: HardwareKind[] = ['clasp', 'magnet', 'snap', 'buckle', 'rivet', 'custom', 'trim']
+const MAIN_KIND: HardwareKind[] = ['clasp', 'magnet', 'snap', 'buckle', 'rivet', 'custom', 'trim', 'plate']
 
 /** How far apart the outlines are looked at, and how near they are taken for one edge. */
 const [EDGE_STEP_MM, ONE_EDGE_MM] = [1, 1]
@@ -303,7 +303,7 @@ export function edgeSaid(finish: PieceEdgeFinish): Said {
 }
 
 /** One place a fitting is set in, and the pieces it goes through there. */
-type Spot = { pieceIds: string[]; label: string }
+type Spot = { pieceIds: string[]; label: string; isHidden: boolean }
 
 /** A cap over a facing goes through both, and a snap is a top and a bottom: each is one thing to buy. */
 function fittingsOf({ faceJoins, hardwareMarkers }: CuttingListDocument, contents: Contents, placed: Placed, countOf: (id: string) => number): { fittings: Fitting[]; spots: Spot[] } {
@@ -316,12 +316,12 @@ function fittingsOf({ faceJoins, hardwareMarkers }: CuttingListDocument, content
   const main = (set: Known[]) => set.reduce((best, entry) => (MAIN_KIND.indexOf(entry.marker.kind) < MAIN_KIND.indexOf(best.marker.kind) ? entry : best)).marker
   const labelOf = (marker: HardwareMarker) => {
     if (marker.kind === 'clasp' || marker.kind === 'magnet') return hardwareLabel({ ...marker, half: undefined }).replace(/, [^(]*\(/, ' (')
-    return marker.kind === 'trim' ? hardwareLabel(marker) : marker.label
+    return isBar(marker.kind) ? hardwareLabel(marker) : marker.label
   }
   const pairs = new Set(faceJoins.flatMap((join) => (join.kind === 'fixing' ? [`${join.markerId}|${join.ontoMarkerId}`, `${join.ontoMarkerId}|${join.markerId}`] : [])))
   const isPair = (a: Known, b: Known) => pairs.has(`${a.marker.id}|${b.marker.id}`)
   const spots = together(known, (a, b) => !isPair(a, b) && a.root !== undefined && a.root === b.root && a.pieceId !== b.pieceId &&
-    a.marker.kind !== 'trim' && b.marker.kind !== 'trim' && distance(a.at, b.at) < 1.5)
+    !isBar(a.marker.kind) && !isBar(b.marker.kind) && distance(a.at, b.at) < 1.5)
   const fittings = new Map<string, Fitting>()
   for (const set of together(spots, (a, b) => a.some((one) => b.some((other) => isPair(one, other)))).map((group) => group.flat())) {
     const marker = main(set)
@@ -330,16 +330,16 @@ function fittingsOf({ faceJoins, hardwareMarkers }: CuttingListDocument, content
   }
   return {
     fittings: [...fittings.values()],
-    spots: spots.map((set) => ({ label: labelOf(main(set)), pieceIds: [...new Set(set.flatMap(({ pieceId }) => pieceId ?? []))] })),
+    spots: spots.map((set) => ({ label: labelOf(main(set)), isHidden: main(set).kind === 'plate', pieceIds: [...new Set(set.flatMap(({ pieceId }) => pieceId ?? []))] })),
   }
 }
 
 /** From the flat pieces to the finished thing: what is easier while a piece lies flat comes first. */
 function stepsFor({ sewing, spots, folds, edges, nameOf }: { sewing: SewnRow[]; spots: Spot[]; folds: number; edges: FinishedEdge[]; nameOf: (id: string) => string }): Said[] {
-  const set = (through: boolean) => {
+  const set = (through: boolean, isHidden = false) => {
     const labels = new Map<string, { label: string; pieceIds: Set<string> }>()
-    for (const { label, pieceIds } of spots) {
-      if (pieceIds.length > 1 !== through) continue
+    for (const { label, pieceIds, ...spot } of spots) {
+      if (pieceIds.length > 1 !== through || spot.isHidden !== isHidden) continue
       const key = through ? `${label}|${pieceIds.join('|')}` : label
       const entry = labels.get(key) ?? { label, pieceIds: new Set() }
       pieceIds.forEach((id) => entry.pieceIds.add(id))
@@ -347,13 +347,16 @@ function stepsFor({ sewing, spots, folds, edges, nameOf }: { sewing: SewnRow[]; 
     }
     return [...labels.values()].map(({ label, pieceIds }) => {
       const pieces = [...pieceIds].map(nameOf)
-      return pieces.length === 0 ? say('Set: {fitting}', { fitting: label }) : say(through ? 'Set through {pieces}: {fitting}' : 'Set on {pieces}: {fitting}', { fitting: label, pieces })
+      return pieces.length === 0 ? say('Set: {fitting}', { fitting: label })
+        : isHidden ? say('Glue under what is sewn over it, on {pieces}: {fitting}', { fitting: label, pieces })
+        : say(through ? 'Set through {pieces}: {fitting}' : 'Set on {pieces}: {fitting}', { fitting: label, pieces })
     })
   }
   return [
     say('Cut the pieces and punch the holes'),
     ...(folds > 0 ? [folds === 1 ? say('Crease the fold') : say('Crease the {count} folds', { count: String(folds) })] : []),
     ...set(false),
+    ...set(false, true),
     ...sewing.map(({ pieceNames, rows, stitches, isDrawn }) => {
       const values = { pieces: pieceNames, stitches: String(stitches), rows: String(rows) }
       if (!isDrawn) return say('Sew {pieces} together (about {stitches} stitches)', values)

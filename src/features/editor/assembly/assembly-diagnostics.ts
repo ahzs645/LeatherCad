@@ -1,4 +1,5 @@
 import type { FoldLine, HardwareMarker, Layer, PatternPiece, PieceEdgeRef, Point, SeamConnection } from '../cad/cad-types'
+import { MIN_FOLD_RADIUS_RATIO } from '../ops/fold-line-ops'
 import { edgeAtIndex, type PieceMeshData } from '../three/piece-mesh'
 import { resolveConnectionSide, seamSideEndpoints, seamSideMidpoint, stretchesForSpan, stretchPoint, type SeamSideStretch } from './seam-geometry'
 import { resolveSeamSpans } from './seam-spans'
@@ -61,7 +62,8 @@ export type AssemblyDiagnostic = {
 const SPAN_OVERLAP_TOLERANCE = 1e-6
 
 const DEFAULT_SEAM_LENGTH_TOLERANCE_MM = 1
-const DEFAULT_MIN_FOLD_RADIUS_RATIO = 1.5
+/** Sizes are kept to the hundredth, so a hundredth short is not short. */
+const RADIUS_SLACK_MM = 0.006
 
 function pieceLabel(pieceById: Map<string, PatternPiece>, pieceId: string) {
   return pieceById.get(pieceId)?.name ?? pieceId
@@ -297,8 +299,8 @@ export function buildFoldAssemblyDiagnostics(params: {
     const middle = { x: (foldLine.start.x + foldLine.end.x) / 2, y: (foldLine.start.y + foldLine.end.y) / 2 }
     const thicknessMm = foldLine.thicknessMm ?? fallbackThicknessMm
     const radiusMm = foldLine.radiusMm ?? foldLine.bendRadiusMm
-    const minRadiusMm = thicknessMm * DEFAULT_MIN_FOLD_RADIUS_RATIO
-    if (typeof radiusMm === 'number' && Number.isFinite(radiusMm) && radiusMm > 0 && radiusMm < minRadiusMm) {
+    const minRadiusMm = thicknessMm * MIN_FOLD_RADIUS_RATIO
+    if (typeof radiusMm === 'number' && Number.isFinite(radiusMm) && radiusMm > 0 && radiusMm < minRadiusMm - RADIUS_SLACK_MM) {
       diagnostics.push(diagnostic({
         id: `fold-radius-too-small-${foldLine.id}`,
         code: 'fold.radius_too_small',

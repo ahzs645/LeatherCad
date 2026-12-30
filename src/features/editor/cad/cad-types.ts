@@ -699,7 +699,7 @@ export type LegacySeamAllowance = {
   offsetMm: number
 }
 
-export type HardwareKind = 'snap' | 'rivet' | 'buckle' | 'custom' | 'clasp' | 'magnet' | 'trim'
+export type HardwareKind = 'snap' | 'rivet' | 'buckle' | 'custom' | 'clasp' | 'magnet' | 'trim' | 'plate'
 
 /**
  * Which half of a clasp or a pair of magnets this is: the one on the flap or the one
@@ -732,7 +732,7 @@ export type HardwareMarker = {
   reachMm?: number
   /** Clockwise on the page, from lying along the page. */
   rotationDeg?: number
-  /** The face of its piece a magnet is let into, or a trim lies on. */
+  /** The face of its piece a magnet is let into, or a trim or a hidden plate lies on. */
   face?: PieceFace
 }
 

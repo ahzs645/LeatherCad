@@ -4,7 +4,7 @@ import { HARDWARE_PRESETS } from '../editor-constants'
 import { useSelectedPart } from '../hooks/useSelectedPart'
 import { useTranslate } from '../hooks/useTranslate'
 import { useClosureFits } from '../ops/closure-fits'
-import { HALF_NAMES, HARDWARE_SIZES, isPart, MAGNET_CARD_HINT, partOf, type HardwarePartSettings } from '../ops/hardware-parts'
+import { HALF_NAMES, HARDWARE_SIZES, isBar, isPart, MAGNET_CARD_HINT, partOf, type HardwarePartSettings } from '../ops/hardware-parts'
 import { setHardwareSettings, useHardwareSettings } from '../ops/hardware-settings'
 import { useEditorPanelActions, useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
 import { ExpressionField } from './ExpressionField'
@@ -22,15 +22,15 @@ export function HardwarePartFields({ value, onChange, withHalf = true }: {
   const { kind } = value
   if (!isPart(kind)) return null
   const part = partOf(value)
-  const sizes = kind === 'trim' ? [] : HARDWARE_SIZES[kind]
+  const sizes = isBar(kind) ? [] : HARDWARE_SIZES[kind]
   const common = sizes.findIndex(({ lengthMm, widthMm }) => lengthMm === part.lengthMm && widthMm === part.widthMm)
-  const free = kind === 'trim' || ownSize || common < 0
+  const free = isBar(kind) || ownSize || common < 0
   const number = (key: 'lengthMm' | 'widthMm' | 'thicknessMm' | 'reachMm', label: string, patchOf = (mm: number): Partial<HardwarePartSettings> => ({ [key]: mm })) => (
     <ExpressionField label={label} value={part[key]} unit="mm" min={key === 'lengthMm' || key === 'widthMm' ? 2 : 0.2} testId={`hardware-${key}`} onCommit={(mm) => mm !== null && onChange(patchOf(mm))} />
   )
   return (
     <div className="tool-option-group hardware-part-fields">
-      {withHalf && kind !== 'trim' && (
+      {withHalf && !isBar(kind) && (
         <label className="tool-option-field">
           <span>{t('Half')}</span>
           <select value={part.half} data-testid="hardware-half" onChange={(event) => onChange({ half: event.target.value as HardwareHalf })}>
@@ -76,6 +76,17 @@ export function HardwarePartFields({ value, onChange, withHalf = true }: {
   )
 }
 
+/** Where a marker is, to the hundredth. */
+export function HardwarePositionFields({ marker, onChange }: { marker: HardwareMarker; onChange: (patch: Partial<HardwareMarker>) => void }) {
+  return (
+    <div className="tool-option-group hardware-part-fields">
+      {(['x', 'y'] as const).map((axis) => (
+        <ExpressionField key={axis} label={axis.toUpperCase()} value={marker.point[axis]} unit="mm" testId={`hardware-at-${axis}`} onCommit={(mm) => mm !== null && onChange({ point: { ...marker.point, [axis]: mm } })} />
+      ))}
+    </div>
+  )
+}
+
 /** Kind and size of the next piece of hardware, for the tools that place one. */
 export function NextHardwareFields({ kinds, withHalf }: { kinds: readonly HardwareKind[]; withHalf: boolean }) {
   const t = useTranslate()
@@ -104,7 +115,7 @@ export function NextHardwareFields({ kinds, withHalf }: { kinds: readonly Hardwa
   )
 }
 
-const ALL_KINDS = ['snap', 'rivet', 'buckle', 'clasp', 'magnet', 'trim', 'custom'] as const
+const ALL_KINDS = ['snap', 'rivet', 'buckle', 'clasp', 'magnet', 'trim', 'plate', 'custom'] as const
 
 export const HardwareToolFields = () => <NextHardwareFields kinds={ALL_KINDS} withHalf />
 
@@ -117,6 +128,7 @@ export function SelectedHardwareFields() {
     <>
       <span className="tool-option-note" data-testid="hardware-selected"><strong>{marker.label}</strong></span>
       <HardwarePartFields key={marker.id} value={marker} onChange={update} />
+      <HardwarePositionFields key={`${marker.id}-at`} marker={marker} onChange={update} />
       {joinId && <ClosureNote joinId={joinId} />}
       {!joinId && marker.kind === 'magnet' && <span className="tool-option-note closure-note">{t(MAGNET_CARD_HINT)}</span>}
     </>

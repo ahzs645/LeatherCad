@@ -63,6 +63,8 @@ export type ToolRuntime = {
   pieceNotches: PieceNotch[]
   seamConnections: SeamConnection[]
   hardwareMarkers?: HardwareMarker[]
+  /** How thick the leather is set to be. */
+  leatherMm?: number
   faceJoins?: FaceJoin[]
   dimensionDefaults: DimensionDefaults
   dimensionLineTypeId?: string | null

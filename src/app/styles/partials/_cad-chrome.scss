@@ -1515,3 +1515,12 @@
 .mobile-face-join-bar {
   flex-wrap: wrap;
 }
+
+.assembly-diagnostic {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 6px 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

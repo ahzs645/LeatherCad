@@ -140,6 +140,29 @@
   text-overflow: ellipsis;
 }
 
+.workbench-doc-name {
+  min-width: 0;
+  display: flex;
+  padding: 4px 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  cursor: text;
+
+  &:hover,
+  &:focus-visible {
+    border-color: var(--border-color);
+  }
+}
+
+.workbench-doc-name-input {
+  min-width: 0;
+  width: 190px;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .workbench-header-actions {
   display: flex;
   align-items: center;

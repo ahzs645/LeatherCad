@@ -537,7 +537,7 @@ export function parseHardwareMarker(value: unknown): HardwareMarker | null {
 
   const kind: HardwareKind =
     candidate.kind === 'snap' || candidate.kind === 'rivet' || candidate.kind === 'buckle' || candidate.kind === 'custom' ||
-    candidate.kind === 'clasp' || candidate.kind === 'magnet' || candidate.kind === 'trim'
+    candidate.kind === 'clasp' || candidate.kind === 'magnet' || candidate.kind === 'trim' || candidate.kind === 'plate'
       ? candidate.kind
       : 'snap'
 

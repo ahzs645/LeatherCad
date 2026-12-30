@@ -17,7 +17,7 @@ function check(doc: DocFile, thicknessMm = 1.2) {
   const scene = { joins, meshes, thicknessMm }
   const placed = placedHardware(doc.hardwareMarkers!, joins, meshes)
   return {
-    joins, placed, fits: closureFits(scene),
+    joins, meshes, placed, fits: closureFits(scene),
     problems: buildHardwareDiagnostics({ ...scene, placed, foldLines: doc.foldLines, layerOf: () => 'layer-1' }),
   }
 }
@@ -103,6 +103,25 @@ describe('a window under a lining', () => {
     const plate: HardwareMarker = { id: 'plate', layerId: 'layer-1', point: { x: 30, y: 25 }, kind: 'clasp', label: 'Clasp', holeDiameterMm: 0, spacingMm: 0, visible: true, ...HARDWARE_PART_DEFAULTS.clasp }
     expect(codes(check({ ...doc, hardwareMarkers: [plate] }))).toEqual([])
     expect(codes(check({ ...doc, hardwareMarkers: [{ ...plate, point: { x: 100, y: 90 } }] }))).toEqual(['hardware.lining'])
+  })
+})
+
+describe('a plate between two layers', () => {
+  const wallet = trifoldWallet()
+  const plate: HardwareMarker = { ...wallet.hardwareMarkers![0], id: 'plate', kind: 'plate', label: 'Hidden plate', holeDiameterMm: 0, point: { x: 51, y: 14 }, ...HARDWARE_PART_DEFAULTS.plate, lengthMm: 40 }
+  const said = (patch: Partial<HardwareMarker>) => codes(check({ ...wallet, hardwareMarkers: [...wallet.hardwareMarkers!, { ...plate, ...patch }] })).filter((code) => code.startsWith('hardware.plate'))
+
+  it('is fine under the facing, and shows on the side nothing covers', () => {
+    expect(said({})).toEqual([])
+    expect(said({ face: 'front' })).toEqual(['hardware.plate_open'])
+  })
+
+  it('may not lie where the needle goes, on its own piece or on what covers it', () => {
+    const { joins, meshes, placed } = check({ ...wallet, hardwareMarkers: [plate] })
+    const at = (x: number, y: number) => buildHardwareDiagnostics({ joins, meshes, thicknessMm: 1.2, placed, foldLines: [], stitchHoles: [{ point: { x, y } }], layerOf: () => undefined }).map(({ code }) => code)
+    expect(at(51, 19)).toEqual(['hardware.plate_stitches'])
+    expect(at(191, 219)).toEqual(['hardware.plate_stitches'])
+    expect(at(51, 23)).toEqual([])
   })
 })
 

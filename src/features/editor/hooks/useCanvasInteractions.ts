@@ -403,6 +403,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       pieceNotches,
       seamConnections,
       hardwareMarkers,
+      leatherMm: documentApi?.state.threePreviewSettings.thicknessMm,
       faceJoins: documentApi?.state.faceJoins,
       setFaceJoins: documentApi?.actions.setFaceJoins,
       setSelectedSeamId: selectSeam,

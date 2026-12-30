@@ -104,8 +104,8 @@ export function useThreeAssemblyModel(params: {
     const placed = placedHardware(params.hardwareMarkers, resolvedFaceJoins, pieceMeshes)
     const scene = { joins: resolvedFaceJoins, meshes: pieceMeshes, thicknessMm: params.threePreviewSettings.thicknessMm }
     const layerOf = (pieceId: string) => params.patternPieces.find((piece) => piece.id === pieceId)?.layerId
-    return { hardware: placed, hardwareDiagnostics: buildHardwareDiagnostics({ ...scene, placed, foldLines: params.foldLines, layerOf }), fits: closureFits(scene) }
-  }, [params.foldLines, params.hardwareMarkers, params.patternPieces, params.threePreviewSettings.thicknessMm, pieceMeshes, resolvedFaceJoins])
+    return { hardware: placed, hardwareDiagnostics: buildHardwareDiagnostics({ ...scene, placed, foldLines: params.foldLines, stitchHoles: params.stitchHoles, layerOf }), fits: closureFits(scene) }
+  }, [params.foldLines, params.hardwareMarkers, params.patternPieces, params.stitchHoles, params.threePreviewSettings.thicknessMm, pieceMeshes, resolvedFaceJoins])
   useEffect(() => {
     setClosureFits(fits)
     return () => setClosureFits([])

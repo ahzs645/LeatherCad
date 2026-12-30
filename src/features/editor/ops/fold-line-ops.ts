@@ -8,6 +8,26 @@ export const DEFAULT_FOLD_NEUTRAL_AXIS_RATIO = 0.5
 export const DEFAULT_FOLD_STIFFNESS = 0.3
 export const DEFAULT_FOLD_CLEARANCE_MM = 0.25
 
+/** Bent tighter than this many thicknesses, leather cracks or bulges. */
+export const MIN_FOLD_RADIUS_RATIO = 1.5
+
+type FoldBend = { thicknessMm: number; radiusMm: number }
+
+/** How a fold starts in leather this thick: as tight as it goes without a warning. */
+export function newFoldBend(leatherMm: number = DEFAULT_FOLD_THICKNESS_MM): FoldBend {
+  const thicknessMm = clamp(leatherMm, 0.2, 20)
+  return { thicknessMm, radiusMm: Math.round(thicknessMm * MIN_FOLD_RADIUS_RATIO * 100) / 100 }
+}
+
+/** What changes on each fold when the leather does. A value that was set by hand is left as it is. */
+export function foldsForLeather(foldLines: readonly FoldLine[], wasMm: number, nowMm: number): Array<{ id: string; patch: Partial<FoldBend> }> {
+  if (wasMm === nowMm) return []
+  const [was, now] = [newFoldBend(wasMm), newFoldBend(nowMm)]
+  return foldLines.flatMap(({ id, thicknessMm, radiusMm }) => (thicknessMm !== was.thicknessMm ? [] : [{
+    id, patch: { thicknessMm: now.thicknessMm, ...(radiusMm === was.radiusMm ? { radiusMm: now.radiusMm } : {}) },
+  }]))
+}
+
 export type ResolvedFoldBehavior = {
   targetAngleDeg: number
   maxAngleDeg: number

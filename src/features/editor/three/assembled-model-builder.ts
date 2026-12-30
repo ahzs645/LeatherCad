@@ -1926,11 +1926,12 @@ export function rebuildAssembledModel({
       pieceDrapeById.set(pieceId, drape)
       assembledGroup.add(group)
     }
-    addFixingCaps(assembledGroup, { faceJoins: shownJoins, models, drawnAt, scale: transform.scale, metal: materials.shared.metal() })
+    // A flap folded right over stands off by the turn of its fold, and is fastened all the same.
+    const shutJoinIds = new Set(faceJoinGaps.filter(({ gapMm }) => gapMm <= LATCHED_MM).map(({ joinId }) => joinId))
+    addFixingCaps(assembledGroup, { faceJoins: shownJoins, models, drawnAt, scale: transform.scale, metal: materials.shared.metal(), hardware, shutJoinIds })
     addHardwareParts(assembledGroup, {
       hardware, faceJoins: shownJoins, models, drawnAt, scale: transform.scale, metal: materials.shared.metal(), steel: materials.shared.steel(),
-      // A flap folded right over stands off by the turn of its fold, and is fastened all the same.
-      shutJoinIds: new Set(faceJoinGaps.filter(({ gapMm }) => gapMm <= LATCHED_MM).map(({ joinId }) => joinId)),
+      shutJoinIds,
     })
 
     if (previewSettings.showSeams) {

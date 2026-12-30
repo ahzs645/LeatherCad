@@ -3,7 +3,7 @@
  * between two halves once shut, and what would not go together.
  */
 
-import type { FoldLine, HardwareMarker, PieceFace, Point } from '../cad/cad-types'
+import type { FoldLine, HardwareMarker, PieceFace, Point, StitchHole } from '../cad/cad-types'
 import { footprintOf, HALF_NAMES, isPair, isPart, partOf } from '../ops/hardware-parts'
 import { contains, distanceToLoop, touching } from '../three/face-join-placement'
 import type { PieceMeshData } from '../three/piece-mesh-data'
@@ -17,12 +17,14 @@ export const MAGNET_REACH_MM = 3
 /** A post turned this far off its window still goes through. */
 const POST_TURN_DEG = 5
 const EDGE_SLACK_MM = 0.5
+/** Room for the awl and the leather's turn beside a hidden plate. A judgement, not a measured value. */
+const PLATE_CLEARANCE_MM = 2
 /** A window cut this near where it should be is that window. */
 const SAME_WINDOW_MM = 1.5
 
 export type PlacedHardware = { marker: HardwareMarker; pieceId: string }
 
-/** Every clasp, magnet and trim that shows, with the piece it is on. */
+/** Everything set in the leather that shows, with the piece it is on. */
 export function placedHardware(
   markers: readonly HardwareMarker[],
   joins: readonly ResolvedFaceJoin[],
@@ -33,7 +35,7 @@ export function placedHardware(
     : [])))
   const size = ({ bounds }: PieceMeshData) => bounds.width * bounds.height
   return markers.flatMap((marker) => {
-    if (!marker.visible || !isPart(marker.kind)) return []
+    if (!marker.visible) return []
     // Pieces can be drawn one inside another. The smaller one is meant.
     const pieceId = joined.get(marker.id) ??
       meshes.filter(({ outer }) => contains(outer, marker.point)).sort((a, b) => size(a) - size(b))[0]?.pieceId
@@ -122,8 +124,8 @@ function crosses(outline: readonly Point[], { start, end }: Pick<FoldLine, 'star
 const layersText = (count: number) => `${count} ${count === 1 ? 'layer' : 'layers'}`
 
 /** What is wrong with the clasps, magnets and trim, from the drawing alone. */
-export function buildHardwareDiagnostics(params: Scene & { placed: readonly PlacedHardware[]; foldLines: readonly FoldLine[]; layerOf: (pieceId: string) => string | undefined }): AssemblyDiagnostic[] {
-  const { joins, meshes, placed, foldLines, layerOf } = params
+export function buildHardwareDiagnostics(params: Scene & { placed: readonly PlacedHardware[]; foldLines: readonly FoldLine[]; stitchHoles?: readonly Pick<StitchHole, 'point'>[]; layerOf: (pieceId: string) => string | undefined }): AssemblyDiagnostic[] {
+  const { joins, meshes, placed, foldLines, stitchHoles = [], layerOf } = params
   const nameOf = (pieceId: string) => meshes.find((mesh) => mesh.pieceId === pieceId)?.name ?? pieceId
   const base = { severity: 'warning', gate: 'assembly-preflight', blocking: false } as const
   const found: AssemblyDiagnostic[] = []
@@ -164,7 +166,7 @@ export function buildHardwareDiagnostics(params: Scene & { placed: readonly Plac
 
   for (const { marker, pieceId } of placed) {
     const mesh = meshes.find((entry) => entry.pieceId === pieceId)
-    if (!mesh) continue
+    if (!mesh || !isPart(marker.kind)) continue
     const part = partOf(marker)
     const pin = { entityRefs: [{ kind: 'hardware' as const, id: marker.id, label: marker.label }, { kind: 'piece' as const, id: pieceId }], locations: [marker.point] }
     const over = Math.max(0, ...footprintOf(marker).filter((point) => !contains(mesh.outer, point)).map((point) => distanceToLoop(mesh.outer, point)))
@@ -181,6 +183,26 @@ export function buildHardwareDiagnostics(params: Scene & { placed: readonly Plac
         ...base, ...pin, id: `hardware.over_fold:${marker.id}`, code: 'hardware.over_fold',
         message: `${marker.label} lies across the fold ${bend.name}, and metal does not fold with the leather.`,
       })
+    }
+    if (marker.kind === 'plate') {
+      const covers = coversAt(joins, meshes, pieceId, part.face, marker.point)
+      if (covers.length === 0) {
+        found.push({
+          ...base, ...pin, id: `hardware.plate_open:${marker.id}`, code: 'hardware.plate_open',
+          message: `Nothing is sewn over the ${part.face} of ${mesh.name} where ${marker.label} lies, so it would show. Sew a piece over it, or put it on the other side.`,
+        })
+      }
+      const footprint = footprintOf(marker)
+      const inWay = [(point: Point) => point, ...covers.map(({ carry }) => carry)].reduce((sum, carry) => {
+        const lies = footprint.map(carry)
+        return sum + stitchHoles.filter(({ point }) => contains(lies, point) || distanceToLoop(lies, point) < PLATE_CLEARANCE_MM).length
+      }, 0)
+      if (inWay > 0) {
+        found.push({
+          ...base, ...pin, id: `hardware.plate_stitches:${marker.id}`, code: 'hardware.plate_stitches',
+          message: `${inWay} stitch ${inWay === 1 ? 'hole is' : 'holes are'} on ${marker.label} or within ${PLATE_CLEARANCE_MM} mm of it. Make it smaller or move it.`, metrics: { holes: inWay },
+        })
+      }
     }
     if (marker.kind !== 'clasp' || part.half !== 'flap') continue
     const angle = (part.rotationDeg * Math.PI) / 180

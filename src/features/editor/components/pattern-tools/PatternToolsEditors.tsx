@@ -253,6 +253,7 @@ export function HardwareMarkerBlock({
             <option value="clasp">Turn-lock clasp</option>
             <option value="magnet">Hidden magnets</option>
             <option value="trim">Metal trim</option>
+            <option value="plate">Hidden plate</option>
           </select>
         </label>
         <label className="field-row">

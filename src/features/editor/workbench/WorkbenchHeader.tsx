@@ -3,6 +3,7 @@ import { useTranslate } from '../hooks/useTranslate'
 import { useEffect, useRef, useState } from 'react'
 import type { ThemeMode } from '../editor-types'
 import type { QuickAction, WorkspaceMode, WorkbenchRibbonTab } from './workbench-types'
+import { DocumentName } from './DocumentName'
 import { WorkbenchIcon } from './workbench-icons'
 import { resolveQuickActionIcon } from './workbench-icon-resolvers'
 import { selectWorkspacePreset, useWorkspacePreset, WORKSPACE_PRESETS, type WorkspacePresetId } from './workspace-presets'
@@ -119,7 +120,7 @@ export function WorkbenchHeader({
         </div>
         <div className="workbench-doc-label" title={docLabel}>
           <span className="workbench-doc-caption">{t('Document')}</span>
-          <strong>{docLabel}</strong>
+          <DocumentName label={docLabel} />
         </div>
       </div>
 

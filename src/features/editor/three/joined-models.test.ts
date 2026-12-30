@@ -64,6 +64,37 @@ describe('joined pieces as the 3D view draws them', () => {
     const caps = drawnClosed(pouchWithTab()).assembledGroup.children.filter(({ name }) => name.startsWith('fixing-cap-'))
     expect(caps).toHaveLength(6)
   })
+
+  it('shows both halves of a snap that is undone, and neither while it is shut', () => {
+    const halves = (releasedJoinIds: string[]) => drawnClosed(pouchWithTab(), { releasedJoinIds }).assembledGroup.children
+      .map(({ name }) => name).filter((name) => /^snap-(stud|socket)-/.test(name)).sort()
+    expect(halves([])).toEqual([])
+    expect(halves(['snap'])).toEqual(['snap-socket-snap', 'snap-stud-snap'])
+  }, 30_000)
+
+  it('hides the cap of a snap under leather it does not go through, and stands it on leather it does', () => {
+    const wallet = trifoldWallet()
+    const [cover, socket] = wallet.hardwareMarkers!
+    const facing = { ...cover, point: { x: cover.point.x + 140, y: cover.point.y + 200 } }
+    const doc = {
+      ...wallet, hardwareMarkers: [facing, socket],
+      faceJoins: wallet.faceJoins!.map((join) => (join.kind === 'fixing' ? { ...join, pieceId: 'facing', faceDown: true } : join)),
+    }
+    const caps = (markers: HardwareMarker[]) => {
+      const { assembledGroup } = drawnClosed({ ...doc, hardwareMarkers: markers })
+      return { assembledGroup, caps: assembledGroup.children.filter(({ name }) => name.startsWith('fixing-cap-')) }
+    }
+    // It is set in the facing before that is sewn on, and in the pocket before that is.
+    expect(caps(doc.hardwareMarkers).caps).toHaveLength(0)
+    const through = caps([...doc.hardwareMarkers, { ...cover, id: 'through' }])
+    expect(through.caps).toHaveLength(1)
+    const [cap] = through.caps
+    const out = new Vector3(0, 1, 0).applyQuaternion(cap.quaternion)
+    const beside = new Vector3(1, 0, 0).applyQuaternion(cap.quaternion).multiplyScalar(4.5 * SCALE)
+    const from = cap.position.clone().add(beside).addScaledVector(out, 6 * SCALE)
+    const [seen] = new Raycaster(from, out.clone().negate()).intersectObject(through.assembledGroup, true).filter(({ object }) => (object as Mesh).isMesh)
+    expect(cap.children).toContain(seen.object)
+  }, 30_000)
 })
 
 const SCALE = 0.02

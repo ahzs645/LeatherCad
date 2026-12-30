@@ -275,6 +275,17 @@ the settings. The markers of a file are the same list as before, with optional `
 pair, because each belongs to a piece of its own and moves, copies and is deleted with it. An older
 version of the app opens such a file and shows these markers as snaps with a 0.1 mm hole.
 
+**Hidden plate.** A flat piece of metal between two layers of leather, so that a flap stays straight.
+*Lies on* is the face that something is sewn over. It cuts nothing, stays unseen in 3D, and in the cutting
+list is glued in before that seam. A pin says when nothing is sewn over it, or when a stitch hole on either
+layer is on it or within 2 mm: the needle has to pass beside metal. The 0.5 mm it starts with and the 2 mm
+are judgements. Makers put a layer of the same thickness round the metal so that its edges do not show, as
+described for magnets on [leatherworker.net](https://leatherworker.net/forum/topic/86211-sewing-round-hidden-magnetic-snaps);
+without it a straight ridge shows, which 3D does not draw.
+
+**Heads of snaps and rivets** are seen where the leather over them has a hole of its own at that spot.
+Otherwise that leather hides them, as when a snap is set in a lining before the lining is sewn on.
+
 **Known limits.**
 
 - One thickness goes for the whole document, so a flap skived thinner counts as full.

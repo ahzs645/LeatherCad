@@ -80,6 +80,13 @@ describe('counting off a drawing', () => {
     expect(said(apart)[1]).toBe('Set on back and pocket: Snap')
   })
 
+  it('glues a hidden plate in before the leather over it is sewn on', () => {
+    const plate = { ...snap('p', 50, 50), kind: 'plate' as const, label: 'Hidden plate', holeDiameterMm: 0, lengthMm: 40, widthMm: 6, thicknessMm: 0.5, face: 'front' as const }
+    const list = buildCuttingList(pouch({ hardware: [plate] }), 2)
+    expect(list.fittings).toMatchObject([{ label: 'Hidden plate (40 × 6 mm)', count: 1 }])
+    expect(said(list).slice(1, 3)).toEqual(['Glue under what is sewn over it, on back: Hidden plate (40 × 6 mm)', 'Sew back and pocket together (45 stitches)'])
+  })
+
   it('finishes edges that are sewn on each other as one, and says how', () => {
     const paint = { enabled: true, style: 'paint', color: '#1b1917', sealer: 'wax' }
     const list = buildCuttingList(pouch({ back: { edgeFinish: paint }, pocket: { edgeFinish: paint } }), 2)

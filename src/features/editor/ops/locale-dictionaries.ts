@@ -74,7 +74,7 @@ export const JAPANESE_UI: TranslationMap = {
   'Face down': '表を下に', 'Other way round': '逆向き', 'Start again': 'やり直す', Fixing: '金具',
   Half: '半分', Size: 'サイズ', 'Other size': 'その他のサイズ', 'Let into': '埋め込む面', 'Post goes through': 'ポストの通る厚さ', Diameter: '直径',
   Length: '長さ', Thickness: '厚さ', Hole: '穴', 'Choose…': '選択…', 'window plate': '窓プレート', post: 'ポスト', 'window in a lining': '裏材の窓',
-  'on the flap': 'かぶせ側', 'under the flap': '本体側', 'Turn-lock clasp': 'ひねり金具', 'Hidden magnets': '隠しマグネット', 'Metal trim': '飾り金具', Rivet: 'カシメ',
+  'on the flap': 'かぶせ側', 'under the flap': '本体側', 'Turn-lock clasp': 'ひねり金具', 'Hidden magnets': '隠しマグネット', 'Metal trim': '飾り金具', 'Hidden plate': '隠し金属板', 'Rename the drawing': '図面の名前を変更', 'Name of the drawing': '図面の名前', Rivet: 'カシメ',
   Snap: 'ホック', Buckle: 'バックル', Custom: 'カスタム',
   'Magnets can wipe cards with a magnetic stripe and hotel key cards.': '磁石は磁気カードやホテルのカードキーの記録を消すことがあります。',
   'Flap {leather} mm thick here; the post goes through {most} mm.': 'ここのかぶせは {leather} mm です。ポストは {most} mm まで通ります。',

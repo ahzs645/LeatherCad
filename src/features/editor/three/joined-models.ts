@@ -6,7 +6,8 @@
  * first, and the joins read that, folds, bends and drape included.
  */
 
-import { CylinderGeometry, Group, Mesh, Quaternion, SphereGeometry, Vector3, type Material } from 'three'
+import { CylinderGeometry, Group, Mesh, SphereGeometry, TorusGeometry, Vector3, type Material, type Object3D } from 'three'
+import { coversAt, type PlacedHardware } from '../assembly/hardware-checks'
 import type { PiecePlacement3D, Point, SeamConnection } from '../cad/cad-types'
 import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import type { AssembledPieceModel } from './assembled-model-builder'
@@ -96,40 +97,76 @@ export function joinedNeighbours(
     .map((other) => other.pieceId))]))
 }
 
+/** A hole this near a fixing is for that fixing. */
+const SAME_HOLE_MM = 1.5
 const CAP_MM = 0.9
 const UP = new Vector3(0, 1, 0)
 
-/** The two heads of every fixing, each on the outer face of the piece it is set in. */
+/** A snap's cap is about 10 mm across; a rivet's head is smaller. */
+const [SNAP_RADIUS_MM, RIVET_RADIUS_MM] = [5, 3.5]
+
+/** What one half of a snap shows where it meets the other: a ring round the hole, or the stud that goes in it. */
+function snapHalf(half: 'stud' | 'socket', radius: number, mm: number, metal: Material) {
+  const holder = new Group()
+  const rim = new Mesh(new TorusGeometry(radius * 0.62, 0.7 * mm, 10, 28), metal)
+  rim.rotation.x = Math.PI / 2
+  holder.add(rim)
+  if (half === 'stud') {
+    const post = new Mesh(new CylinderGeometry(1.7 * mm, 1.5 * mm, 1.8 * mm, 20), metal)
+    post.position.y = 0.9 * mm
+    const tip = new Mesh(new SphereGeometry(1.7 * mm, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2), metal)
+    tip.scale.y = 0.5
+    tip.position.y = 1.8 * mm
+    holder.add(post, tip)
+  }
+  return holder
+}
+
+/** The two heads of every fixing, each on the outermost leather it goes through, and the halves of a snap that is undone. */
 export function addFixingCaps(group: Group, params: {
   faceJoins: readonly ResolvedFaceJoin[]
   models: ReadonlyMap<string, AssembledPieceModel>
   drawnAt: (model: AssembledPieceModel, point: Point, height: number) => Vector3
   scale: number
   metal: Material
+  /** Everything set in the leather, so that a hole through a cover is known. */
+  hardware: readonly PlacedHardware[]
+  /** Joins that are shut as the leather lies now. */
+  shutJoinIds: ReadonlySet<string>
 }) {
-  const { faceJoins, models, drawnAt, scale, metal } = params
+  const { faceJoins, models, drawnAt, scale, metal, hardware, shutJoinIds } = params
+  const meshes = [...models.values()].map(({ pieceMesh }) => pieceMesh)
   for (const join of faceJoins) {
     if (join.kind !== 'fixing' || join.markers?.some(({ kind }) => isPart(kind))) continue
     const [{ at, on }] = join.spots
+    const isSnap = join.markers?.some(({ kind }) => kind === 'snap') === true
     // A head has to cover its hole.
-    const radius = Math.max(3.5, (Math.max(...(join.holeDiametersMm ?? [0])) / 2) * 1.8) * scale
+    const radius = Math.max(isSnap ? SNAP_RADIUS_MM : RIVET_RADIUS_MM, (Math.max(...(join.holeDiametersMm ?? [0])) / 2) * 1.8) * scale
     const upper = (join.side === 'front' ? 1 : -1) * (join.faceDown ? -1 : 1)
-    for (const [pieceId, point, side] of [[join.pieceId, at, upper], [join.ontoPieceId, on, join.side === 'front' ? -1 : 1]] as const) {
+    for (const [pieceId, point, side, half] of [
+      [join.pieceId, at, upper, 'stud'], [join.ontoPieceId, on, join.side === 'front' ? -1 : 1, 'socket'],
+    ] as const) {
       const model = models.get(pieceId)
       if (!model) continue
-      const face = drawnAt(model, point, side * model.halfThickness)
-      const out = face.clone().sub(drawnAt(model, point, 0)).normalize()
-      const cap = new Group()
-      cap.name = `fixing-cap-${join.id}`
+      const stand = (name: string, facing: number, height: number, ...parts: Object3D[]) => {
+        const holder = new Group()
+        holder.name = `${name}-${join.id}`
+        holder.add(...parts)
+        holder.position.copy(drawnAt(model, point, facing * height))
+        holder.quaternion.setFromUnitVectors(UP, drawnAt(model, point, facing * model.halfThickness).sub(drawnAt(model, point, 0)).normalize())
+        group.add(holder)
+      }
       const rim = new Mesh(new CylinderGeometry(radius, radius, CAP_MM * scale, 24), metal)
       rim.position.y = (CAP_MM * scale) / 2
       const dome = new Mesh(new SphereGeometry(radius, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2), metal)
       dome.scale.y = 0.25
       dome.position.y = CAP_MM * scale
-      cap.add(rim, dome)
-      cap.position.copy(face)
-      cap.quaternion.copy(new Quaternion().setFromUnitVectors(UP, out))
-      group.add(cap)
+      // Leather sewn over it lies between it and the eye, unless it goes through that as well.
+      const over = coversAt(faceJoins, meshes, pieceId, side === 1 ? 'front' : 'back', point)
+      const goesThrough = over.every((cover) => hardware.some(({ marker, pieceId: holedId }) =>
+        holedId === cover.pieceId && !isPart(marker.kind) && Math.hypot(marker.point.x - cover.at.x, marker.point.y - cover.at.y) < SAME_HOLE_MM))
+      if (over.length === 0 || goesThrough) stand('fixing-cap', side, model.halfThickness * (1 + 2 * over.length), rim, dome)
+      if (isSnap && !shutJoinIds.has(join.id)) stand(`snap-${half}`, -side, model.halfThickness, snapHalf(half, radius, scale, metal))
     }
   }
 }

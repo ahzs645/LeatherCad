@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ChangeEvent, type Dispatch, type SetStateAction } from 'react'
+import { documentFileName } from '../ops/document-name'
 import { flushSync } from 'react-dom'
 import type { DocFile, Layer, Point, Shape, SketchGroup } from '../cad/cad-types'
 import { uid } from '../cad/cad-geometry'
@@ -203,7 +204,7 @@ export function useFileActions(params: UseFileActionsParams) {
         setStatus(`Saved local project "${saved.name}"`)
       }
     })
-    downloadFile('leathercraft-doc.json', JSON.stringify(doc, null, 2), 'application/json;charset=utf-8')
+    downloadFile(documentFileName(doc.documentName, 'json'), JSON.stringify(doc, null, 2), 'application/json;charset=utf-8')
     setStatus('Document JSON saved')
   }
 
@@ -214,7 +215,7 @@ export function useFileActions(params: UseFileActionsParams) {
       .then(({ exportLccDocument, getLccExportWarnings }) => {
         if (!work.isCurrent()) return
         const lccContent = exportLccDocument(doc)
-        stageExport('leathercraft-doc.lcc', lccContent, getLccExportWarnings(doc), doc, 'LCC')
+        stageExport(documentFileName(doc.documentName, 'lcc'), lccContent, getLccExportWarnings(doc), doc, 'LCC')
       })
       .catch((error: unknown) => {
         setStatus(`Could not export LCC: ${error instanceof Error ? error.message : 'unknown error'}`)
@@ -228,7 +229,7 @@ export function useFileActions(params: UseFileActionsParams) {
       .then(({ exportLcadDocument }) => {
         if (!work.isCurrent()) return
         const result = exportLcadDocument(doc)
-        stageExport('leathercraft-doc.lcad', result.text, result.warnings, doc, 'LCAD')
+        stageExport(documentFileName(doc.documentName, 'lcad'), result.text, result.warnings, doc, 'LCAD')
       })
       .catch((error: unknown) => setStatus(`Could not export LCAD: ${error instanceof Error ? error.message : 'unknown error'}`))
   }

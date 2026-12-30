@@ -126,3 +126,16 @@ selected piece (`components/EdgeFinishFields.tsx`).
 - The model shows the colour, and the sealer as more or less shine. A finished edge is
   outlined in its own colour. How much each one shines is a judgement by eye.
 - Files from before the sealer was added open as they were, with nothing over the edge.
+
+## Folds and the thickness of the leather
+
+A fold drawn with the Fold tool starts as thick as **Thickness (mm)** in the 3D inspector, with the tightest
+radius that passes the check (1.5 times the thickness, `MIN_FOLD_RADIUS_RATIO`). A new thickness, or *Reset 3D
+Settings*, takes along every fold that still had the old one, in the same undo step. A thickness or radius that
+was set by hand stays. Files open as they were saved. Creases that *Close seams* suggests are drawn sharp, so
+that the model does not move when they are drawn.
+
+## Names and fixes
+
+The name of the drawing in the header can be clicked and changed. Saved files are called after it. A problem in
+**Assembly Diagnostics** has the same buttons that put it right as its pin on the drawing.

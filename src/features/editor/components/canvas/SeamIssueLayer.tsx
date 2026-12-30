@@ -1,10 +1,8 @@
 import { useState } from 'react'
 import type { AssemblyDiagnostic } from '../../assembly/assembly-diagnostics'
-import { assemblyFixEdit, type AssemblyFixEdit } from '../../assembly/assembly-fixes'
 import type { Viewport } from '../../cad/cad-types'
 import { useAssemblyIssues } from '../../ops/assembly-issues'
-import { useEditorDocumentActions } from '../../state/providers/EditorDocumentStateProvider'
-import { useEditorLayerActions } from '../../state/providers/EditorLayerStateProvider'
+import { AssemblyFixButtons } from '../AssemblyFixButtons'
 
 type Pin = { key: string; x: number; y: number; issues: AssemblyDiagnostic[] }
 
@@ -74,17 +72,6 @@ function SeamIssueCard({ issues, at, onClose }: {
   at: { left: number; top: number }
   onClose: () => void
 }) {
-  const { setFaceJoins, setFoldLines, setHardwareMarkers, setPatternPieces, setSeamConnections } = useEditorDocumentActions()
-  const { setLayers } = useEditorLayerActions()
-  const apply = (edit: AssemblyFixEdit) => {
-    if (edit.target === 'seams') setSeamConnections(edit.update)
-    else if (edit.target === 'faceJoins') setFaceJoins(edit.update)
-    else if (edit.target === 'folds') setFoldLines(edit.update)
-    else if (edit.target === 'pieces') setPatternPieces(edit.update)
-    else if (edit.target === 'hardware') setHardwareMarkers(edit.update)
-    else setLayers(edit.update)
-    onClose()
-  }
   return (
     <div
       className="seam-issue-card"
@@ -105,14 +92,7 @@ function SeamIssueCard({ issues, at, onClose }: {
       {issues.map((issue) => (
         <div key={issue.id}>
           <p>{issue.message}</p>
-          {issue.suggestedFixes?.map((fix) => {
-            const edit = assemblyFixEdit(issue, fix.action)
-            return edit && (
-              <button key={fix.action} type="button" onClick={() => apply(edit)}>
-                {fix.label}
-              </button>
-            )
-          })}
+          <AssemblyFixButtons issue={issue} onApplied={onClose} />
         </div>
       ))}
     </div>

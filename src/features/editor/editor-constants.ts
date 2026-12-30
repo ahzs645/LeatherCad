@@ -67,6 +67,7 @@ export const HARDWARE_PRESETS: Record<Exclude<HardwareKind, 'custom'>, { label: 
   clasp: { label: 'Turn-lock clasp', holeDiameterMm: 0, spacingMm: 0 },
   magnet: { label: 'Hidden magnets', holeDiameterMm: 0, spacingMm: 0 },
   trim: { label: 'Metal trim', holeDiameterMm: 0, spacingMm: 0 },
+  plate: { label: 'Hidden plate', holeDiameterMm: 0, spacingMm: 0 },
 }
 
 export const DEFAULT_EXPORT_ROLE_FILTERS: ExportRoleFilters = {

@@ -7,7 +7,7 @@ import {
 import { coversAt, type PlacedHardware } from '../assembly/hardware-checks'
 import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import type { PieceFace, Point } from '../cad/cad-types'
-import { claspSizes, oblongPoints, partOf } from '../ops/hardware-parts'
+import { claspSizes, isBar, oblongPoints, partOf } from '../ops/hardware-parts'
 import type { AssembledPieceModel } from './assembled-model-builder'
 import { touching } from './face-join-placement'
 
@@ -88,10 +88,12 @@ export function addHardwareParts(group: Group, params: {
       const thick = covered ? Math.min(part.thicknessMm, HIDDEN_SHARE * 2 * halfMm) : part.thicknessMm
       const middle = covered ? halfMm : halfMm - Math.min(part.thicknessMm, LET_IN_SHARE * 2 * halfMm) + part.thicknessMm / 2
       stand(part.face, middle).add(new Mesh(new CylinderGeometry(part.lengthMm / 2, part.lengthMm / 2, thick, 40), steel))
-    } else if (marker.kind === 'trim') {
+    } else if (isBar(marker.kind)) {
       const face = outward(part.face)
-      const bar = new Mesh(barOver(part, (x, y, height) => at(x, y, face * (halfMm + height))), metal)
-      bar.name = `hardware-trim-${marker.id}`
+      // Real leather swells over a plate. Drawn leather does not, so the plate stays within it.
+      const thicknessMm = covers(part.face) > 0 ? Math.min(part.thicknessMm, HIDDEN_SHARE * 2 * halfMm) : part.thicknessMm
+      const bar = new Mesh(barOver({ ...part, thicknessMm }, (x, y, height) => at(x, y, face * (halfMm + height))), metal)
+      bar.name = `hardware-${marker.kind}-${marker.id}`
       group.add(bar)
     }
   }

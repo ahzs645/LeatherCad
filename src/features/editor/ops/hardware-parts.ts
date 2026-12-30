@@ -7,10 +7,13 @@ import type { HardwareHalf, HardwareKind, HardwareMarker, Point, Shape } from '.
 import { HARDWARE_PRESETS } from '../editor-constants'
 import { HARDWARE_HOLE_PREFIX } from './cutter-plan'
 
-export type PartKind = 'clasp' | 'magnet' | 'trim'
+export type PartKind = 'clasp' | 'magnet' | 'trim' | 'plate'
 export type HardwarePartSettings = Required<Pick<HardwareMarker, 'half' | 'lengthMm' | 'widthMm' | 'thicknessMm' | 'reachMm' | 'rotationDeg' | 'face'>>
 
-export const isPart = (kind: HardwareKind): kind is PartKind => kind === 'clasp' || kind === 'magnet' || kind === 'trim'
+/** A flat piece of metal: on the leather for all to see, or hidden between two layers of it. */
+export const isBar = (kind: HardwareKind): kind is 'trim' | 'plate' => kind === 'trim' || kind === 'plate'
+
+export const isPart = (kind: HardwareKind): kind is PartKind => kind === 'clasp' || kind === 'magnet' || isBar(kind)
 /** Clasps and magnets come in two halves. */
 export const isPair = (kind: HardwareKind) => kind === 'clasp' || kind === 'magnet'
 
@@ -25,6 +28,8 @@ export const HARDWARE_PART_DEFAULTS: Record<PartKind, HardwarePartSettings> = {
   // Let in from the flesh side, so the grain stays whole.
   magnet: { half: 'flap', ...HARDWARE_SIZES.magnet[1], reachMm: 0, rotationDeg: 0, face: 'back' },
   trim: { half: 'flap', lengthMm: 60, widthMm: 6, thicknessMm: 0.8, reachMm: 0, rotationDeg: 0, face: 'front' },
+  // Half a millimetre of steel is stiff, and does not show through 1 mm of leather once its corners are rounded.
+  plate: { half: 'flap', lengthMm: 50, widthMm: 8, thicknessMm: 0.5, reachMm: 0, rotationDeg: 0, face: 'back' },
 }
 
 export const partOf = (marker: Pick<HardwareMarker, 'kind'> & Partial<HardwarePartSettings>): HardwarePartSettings => {
@@ -155,7 +160,7 @@ const slit = (x: number, y: number, lengthMm: number): LocalShape => ({ type: 'l
 function localParts(marker: HardwareMarker): { cuts: LocalShape[]; marks: LocalShape[] } {
   const part = partOf(marker)
   if (marker.kind === 'magnet') return { cuts: [], marks: [{ type: 'circle', radiusMm: part.lengthMm / 2 }] }
-  if (marker.kind === 'trim') return { cuts: [], marks: rectangle(part) }
+  if (isBar(marker.kind)) return { cuts: [], marks: rectangle(part) }
   if (marker.kind !== 'clasp') {
     return { cuts: marker.holeDiameterMm > 0 ? [{ type: 'circle', radiusMm: marker.holeDiameterMm / 2 }] : [], marks: [] }
   }
@@ -210,7 +215,7 @@ export function footprintOf(marker: HardwareMarker): Point[] {
   const part = partOf(marker)
   const angle = (part.rotationDeg * Math.PI) / 180
   const size = marker.kind === 'clasp' && part.half === 'body' ? claspSizes(part).base : part
-  const outline = marker.kind === 'trim'
+  const outline = isBar(marker.kind)
     ? [at(-0.5, -0.5), at(0, -0.5), at(0.5, -0.5), at(0.5, 0.5), at(0, 0.5), at(-0.5, 0.5)].map(({ x, y }) => at(x * part.lengthMm, y * part.widthMm))
     : oblongPoints(size)
   return outline.map(({ x, y }) => at(

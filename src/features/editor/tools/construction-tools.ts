@@ -3,9 +3,8 @@ import {
   DEFAULT_FOLD_CLEARANCE_MM,
   DEFAULT_FOLD_DIRECTION,
   DEFAULT_FOLD_NEUTRAL_AXIS_RATIO,
-  DEFAULT_FOLD_RADIUS_MM,
   DEFAULT_FOLD_STIFFNESS,
-  DEFAULT_FOLD_THICKNESS_MM,
+  newFoldBend,
 } from '../ops/fold-line-ops'
 import { measuredText } from '../ops/dimension-drawing'
 import { dimensionHint, getDimensionTool, pendingDimension, setDimensionTool } from '../ops/dimension-tool'
@@ -40,8 +39,7 @@ export const constructionToolDefinitions = {
           angleDeg: 0,
           maxAngleDeg: 180,
           direction: DEFAULT_FOLD_DIRECTION,
-          radiusMm: DEFAULT_FOLD_RADIUS_MM,
-          thicknessMm: DEFAULT_FOLD_THICKNESS_MM,
+          ...newFoldBend(runtime.leatherMm),
           neutralAxisRatio: DEFAULT_FOLD_NEUTRAL_AXIS_RATIO,
           stiffness: DEFAULT_FOLD_STIFFNESS,
           clearanceMm: DEFAULT_FOLD_CLEARANCE_MM,
