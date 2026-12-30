@@ -24,7 +24,7 @@ Sizes in mm. "Closed" is what the 3D view reports after Close seams. Every patte
 | --- | --- | --- | --- | --- | --- |
 | Card holder | 0 | 416; mated sides match | 7 of 7 | 240 × 221, 416 | Pass |
 | Passport wallet | 0 | 603; mated sides match | 3 of 3 | 325 × 300, 603 | Pass, laid open |
-| Pencil case | 0 | 208; 35 on each end and on the body | 2 of 2 | 390 × 370, 208 | Pass; straps lie loose |
+| Pencil case | 0 | 208; 35 on each end and on the body | 2 of 2 | 390 × 370, 208 | Pass; the straps and supports lie loose, and the supports cut through the case |
 | Watch strap | 0 | 284; 87 to 87 and 55 to 55 | 3 of 3 | 206 × 140, 284 | Pass |
 | Knife sheath | 0.01 | 258; 86 on each layer | 2 of 2 | 212.5 × 269.5, 258 | Pass |
 | Tote | 0 | 240; mated sides match | 4 of 4 | 500 × 400, 240 | **Fail in 3D** |
