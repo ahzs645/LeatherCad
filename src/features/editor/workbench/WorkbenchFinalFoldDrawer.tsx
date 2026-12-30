@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import type { FoldLine } from '../cad/cad-types'
+import { finishedFoldAngleDeg } from '../three/fold-timeline'
 import { DEFAULT_FOLD_DIRECTION } from '../ops/fold-line-ops'
 import type { WorkbenchThreePreviewController } from './useWorkbenchThreePreviewController'
 
@@ -29,7 +31,9 @@ export function WorkbenchFinalFoldModeTab({ controller }: WorkbenchFinalFoldDraw
 }
 
 export function WorkbenchFinalFoldDrawer({ controller }: WorkbenchFinalFoldDrawerProps) {
-  const { foldLines, finalProductSolveResult, onUpdateFoldLine } = controller
+  const { foldLines, finalProductSolveResult, onUpdateFoldLine, threePreviewSettings, beginSliderGesture } = controller
+  const finishedAngle = (foldLine: FoldLine) => finishedFoldAngleDeg(foldLine, threePreviewSettings.foldTimeline)
+  const progress = Math.round((threePreviewSettings.finalFoldProgress ?? 1) * 100)
   const [open, setOpen] = useState(false)
 
   const setAllAngles = (angleDeg: number) => {
@@ -80,6 +84,9 @@ export function WorkbenchFinalFoldDrawer({ controller }: WorkbenchFinalFoldDrawe
               Flip Directions
             </button>
           </div>
+          {progress < 100 && foldLines.length > 0 && (
+            <p className="hint">{`These are the finished angles. Fold progress is at ${progress}%, so the model is still on its way there.`}</p>
+          )}
           {foldLines.length === 0 ? (
             <p className="hint">Use the Fold tool in 2D canvas to assign bend lines.</p>
           ) : (
@@ -93,10 +100,11 @@ export function WorkbenchFinalFoldDrawer({ controller }: WorkbenchFinalFoldDrawe
                     min={-foldLine.maxAngleDeg}
                     max={foldLine.maxAngleDeg}
                     step={1}
-                    value={foldLine.angleDeg}
+                    value={finishedAngle(foldLine)}
+                    onPointerDown={beginSliderGesture}
                     onChange={(event) => onUpdateFoldLine(foldLine.id, { angleDeg: Number(event.target.value) })}
                   />
-                  <output>{`${Math.round(foldLine.angleDeg)} deg`}</output>
+                  <output>{`${Math.round(finishedAngle(foldLine))} deg`}</output>
                   <select
                     aria-label={`${foldLine.name} direction`}
                     value={foldLine.direction ?? DEFAULT_FOLD_DIRECTION}
