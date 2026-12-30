@@ -413,6 +413,52 @@
   pointer-events: none;
 }
 
+.workbench-three-seams {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 60%;
+  font-size: 11px;
+  text-align: right;
+}
+
+.seam-gap-closed {
+  color: var(--text-muted-strong);
+}
+
+.seam-gap-open {
+  color: var(--warning-text, #d9822b);
+}
+
+.seam-gap-report {
+  display: grid;
+  gap: 4px;
+
+  p,
+  ul {
+    margin: 0;
+  }
+
+  ul {
+    display: grid;
+    gap: 4px;
+    padding: 0;
+    list-style: none;
+  }
+
+  li button {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
 .workbench-three-warning {
   padding: 0 12px 12px;
 }

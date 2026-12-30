@@ -4,7 +4,9 @@ import type { PiecePlacement3D, SeamConnection } from '../cad/cad-types'
 import { resolvePatternPieceChains } from '../ops/pattern-piece-ops'
 import { SEAMED_PATTERN_PRESETS } from '../data/seamed-sample-patterns'
 import { buildPieceMeshes, type PieceMeshData } from './piece-mesh'
-import { solveSeamDrivenPlacements } from './seam-driven-placement'
+import { measureSeamGaps } from '../assembly/seam-gaps'
+import { poseFromPlacement, posedPiece } from './piece-pose'
+import { solveSeamDrivenPlacements, type SeamDrivenPlacementOptions } from './seam-driven-placement'
 
 function meshesFor(presetId: string) {
   const preset = SEAMED_PATTERN_PRESETS.find((entry) => entry.id === presetId)!
@@ -243,8 +245,11 @@ describe('solveSeamDrivenPlacements', () => {
     // The gusset's leading corner lands on one end of the panel run, even though
     // the far end cannot also meet without a crease.
     const gussetTop = edgeEnds(gussetMesh, 'pouch-gusset-top')
-    const runStart = edgeEnds(frontMesh, 'pouch-front-left').start
-    const runEnd = edgeEnds(frontMesh, 'pouch-front-right').end
+    // Down the left, across the bottom, up the right: the run ends at the two
+    // top corners. The outline is walked the other way, so the left side
+    // finishes at the top and the right side starts there.
+    const runStart = edgeEnds(frontMesh, 'pouch-front-left').end
+    const runEnd = edgeEnds(frontMesh, 'pouch-front-right').start
 
     const placedGussetStart = placePoint(gussetTop.start, gussetPlacement, gussetMesh)
     const placedGussetEnd = placePoint(gussetTop.end, gussetPlacement, gussetMesh)
@@ -307,3 +312,132 @@ describe('solveSeamDrivenPlacements', () => {
     expect(pocket.translationMm.x).toBeCloseTo(0, 6)
   })
 })
+
+/** An outline of straight sides, each its own shape, named `${pieceId}-${index}`. */
+function outline(pieceId: string, points: Array<[number, number]>): PieceMeshData {
+  const outer = points.map(([x, y]) => ({ x, y }))
+  const edges = outer.map((start, index) => {
+    const end = outer[(index + 1) % outer.length]
+    return {
+      index,
+      start,
+      end,
+      midpoint: { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
+      lengthMm: Math.hypot(end.x - start.x, end.y - start.y),
+    }
+  })
+  return {
+    pieceId,
+    name: pieceId,
+    outer,
+    holes: [],
+    edges,
+    shapeSegments: edges.map(({ index }) => ({ shapeId: `${pieceId}-${index}`, firstEdgeIndex: index, lastEdgeIndex: index })),
+    bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0, width: 0, height: 0 },
+    center: { x: 0, y: 0 },
+  }
+}
+
+const rectangle = (pieceId: string, width: number, height: number) =>
+  outline(pieceId, [[0, 0], [width, 0], [width, height], [0, height]])
+
+function seam(from: [string, number], to: [string, number], patch: Partial<SeamConnection> = {}): SeamConnection {
+  return {
+    id: `${from.join('-')}:${to.join('-')}`,
+    from: { pieceId: from[0], edgeIndex: from[1] },
+    to: { pieceId: to[0], edgeIndex: to[1] },
+    kind: 'sewn',
+    reversed: true,
+    ...patch,
+  }
+}
+
+const THICKNESS_MM = 1.8
+
+function gapsAt(
+  meshes: PieceMeshData[],
+  seams: SeamConnection[],
+  assemblyAngleDeg: number,
+  options: SeamDrivenPlacementOptions = {},
+) {
+  const { placements } = solveSeamDrivenPlacements({
+    pieceMeshes: meshes,
+    seamConnections: seams,
+    options: { assemblyAngleDeg, materialThicknessMm: THICKNESS_MM, ...options },
+  })
+  const poses = new Map(placements.map((placement) => [
+    placement.pieceId,
+    posedPiece(poseFromPlacement(meshes.find((mesh) => mesh.pieceId === placement.pieceId)!, placement)),
+  ]))
+  const gaps = measureSeamGaps({
+    pieceMeshes: meshes,
+    seamConnections: seams,
+    thicknessMm: THICKNESS_MM,
+    place: (pieceId, point) => poses.get(pieceId)?.point(point) ?? null,
+  })
+  return { gaps, poses, placements, worstMm: Math.max(...gaps.map((gap) => gap.gapMm)) }
+}
+
+describe('closing the assembly', () => {
+  it('closes every seam of every sample, all the way along', () => {
+    for (const [presetId, angle] of [['card-case', 180], ['boxed-pouch', 90], ['dice-cup', 90], ['tote-bag', 180]] as const) {
+      const { meshes, seams } = meshesFor(presetId)
+      const { gaps } = gapsAt(meshes, seams, angle)
+      expect(gaps.length, presetId).toBe(seams.length)
+      for (const gap of gaps) {
+        expect(gap.gapMm, `${presetId}: ${gap.name}`).toBeLessThan(0.05)
+      }
+    }
+  })
+
+  it('stands bent pieces up and leaves them standing past a right angle', () => {
+    const { meshes, seams } = meshesFor('dice-cup')
+    expect(gapsAt(meshes, seams, 180).worstMm).toBeLessThan(0.05)
+    expect(gapsAt(meshes, seams, 45).worstMm).toBeGreaterThan(20)
+  })
+
+  it('creases a strip only where the edge it follows turns', () => {
+    const { meshes, seams } = meshesFor('boxed-pouch')
+    const { placements } = gapsAt(meshes, seams, 90)
+    const bend = placements.find((entry) => entry.pieceId === 'pouch-gusset')!.bend!
+    expect(bend.startMm).toBeCloseTo(110, 6)
+    expect(bend.spans.map(({ lengthMm }) => Math.round(lengthMm * 1e6) / 1e6)).toEqual([0, 160, 0])
+    expect(Math.abs(bend.spans[0].turnDeg)).toBeCloseTo(90, 6)
+    expect(bend.spans[2].turnDeg).toBeCloseTo(bend.spans[0].turnDeg, 6)
+  })
+
+  it('rolls a piece sewn to itself into a tube with nothing else to follow', () => {
+    const wall = rectangle('wall', 200, 60)
+    const seams = [seam(['wall', 1], ['wall', 3])]
+    const { worstMm, poses } = gapsAt([wall], seams, 90)
+    expect(worstMm).toBeLessThan(1e-6)
+    const across = poses.get('wall')!.point({ x: 0, y: 0 }).distanceTo(poses.get('wall')!.point({ x: 100, y: 0 }))
+    expect(across).toBeCloseTo(200 / Math.PI, 6)
+  })
+
+  it('bows a pocket cut wider than the place it is sewn to', () => {
+    const panel = rectangle('panel', 100, 80)
+    const pocket = rectangle('pocket', 120, 80)
+    const seams = [seam(['panel', 3], ['pocket', 3], { reversed: false }), seam(['panel', 1], ['pocket', 1], { reversed: false })]
+    const { worstMm, poses } = gapsAt([panel, pocket], seams, 180, { rootPieceId: 'panel' })
+    expect(worstMm).toBeLessThan(1e-6)
+    // Outwards, off the face it lies on.
+    expect(poses.get('pocket')!.point({ x: 60, y: 40 }).y).toBeGreaterThan(20)
+  })
+
+  it('leaves a piece with creases of its own to them', () => {
+    const { meshes, seams } = meshesFor('boxed-pouch')
+    const { placements } = gapsAt(meshes, seams, 90, { foldedPieceIds: new Set(['pouch-gusset']) })
+    expect(placements.every((placement) => placement.bend === undefined)).toBe(true)
+  })
+
+  it('does not call a seam closed that no bend can close', () => {
+    // A square panel in a rim two thirds as long: three sides cannot all meet.
+    const panel = rectangle('panel', 100, 100)
+    const small = rectangle('small', 60, 60)
+    const seams = [seam(['panel', 0], ['small', 0], { reversed: false }), seam(['panel', 2], ['small', 2], { reversed: false })]
+    const { gaps } = gapsAt([panel, small], seams, 180)
+    expect(gaps.every((gap) => gap.closed)).toBe(false)
+  })
+})
+

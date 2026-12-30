@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { PiecePlacement3D } from '../cad/cad-types'
+import type { PiecePlacement3D, ThreePreviewSettings } from '../cad/cad-types'
+import { SeamGapReport } from './SeamGapReport'
+import { describeSeamGaps } from './seam-gap-text'
 import {
   DEFAULT_FOLD_CLEARANCE_MM,
   DEFAULT_FOLD_DIRECTION,
@@ -12,6 +14,7 @@ import { formatRulerLabel } from '../ops/reference-grid'
 import { DEFAULT_THREE_PREVIEW_SETTINGS } from '../editor-constants'
 import { LEATHER_COLORS, LEATHER_PRESETS, PRESET_IDS } from '../three/material-presets'
 import type { WorkbenchThreePreviewController } from './useWorkbenchThreePreviewController'
+import { ASSEMBLY_ANGLE_STEP_DEG } from '../three/close-seams'
 import { AvatarFormFields } from './WorkbenchThreeAvatarForm'
 import { WorkbenchFinalFoldDrawer, WorkbenchFinalFoldModeTab } from './WorkbenchFinalFoldDrawer'
 import { WorkbenchFoldTimelinePanel } from './WorkbenchFoldTimelinePanel'
@@ -54,6 +57,34 @@ function GroundGridScale({ controller }: { controller: WorkbenchThreePreviewCont
     </p>
   )
 }
+
+/** Whether the seams really meet, measured on the model, and the way to shut them. */
+function SeamClosure({ controller, interactive }: { controller: WorkbenchThreePreviewController; interactive: boolean }) {
+  const { seamGaps, displayUnit, handleCloseSeams } = controller
+  if (!seamGaps?.length) {
+    return null
+  }
+  const closed = seamGaps.every((gap) => gap.closed)
+  return (
+    <div className="workbench-three-seams">
+      <span className={closed ? 'seam-gap-closed' : 'seam-gap-open'}>{describeSeamGaps(seamGaps, displayUnit)}</span>
+      {interactive && !closed && <button type="button" onClick={handleCloseSeams}>Close seams</button>}
+    </div>
+  )
+}
+
+/** Which modes a display setting changes anything in. Elsewhere its control is left out. */
+const SETTING_MODES = {
+  explodedFactor: ['assembled', 'avatar'],
+  thicknessMm: ['final', 'assembled', 'avatar'],
+  showSeams: ['final', 'assembled', 'avatar'],
+  showStressOverlay: ['final', 'assembled', 'avatar'],
+  showFoldStressOverlay: ['assembled', 'avatar'],
+  showFoldClashOverlay: ['assembled', 'avatar'],
+  usePhysicsRelaxation: ['final'],
+  showPieceOutlines: ['assembled', 'avatar'],
+  showEdgeLabels: ['assembled', 'avatar'],
+} as const satisfies Partial<Record<keyof ThreePreviewSettings, ReadonlyArray<ThreePreviewSettings['mode']>>>
 
 type WorkbenchThreePreviewViewportProps = { controller: WorkbenchThreePreviewController; compact?: boolean; interactive?: boolean }
 
@@ -106,6 +137,7 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
           }}
         />
         <GroundGridScale controller={controller} />
+        <SeamClosure controller={controller} interactive={interactive} />
       </div>
       {interactive && seamToolActive && seamToolStatus ? (
         <p className="hint workbench-three-seam-hint">{seamToolStatus}</p>
@@ -158,6 +190,11 @@ export function WorkbenchThreePreviewInspector({
     seamPlacementStatus,
     handleSolvePlacementFromSeams: onSolvePlacementFromSeams,
     handleSetAssemblyAngle: onSetAssemblyAngle,
+    handleCloseSeams: onCloseSeams,
+    beginSliderGesture,
+    seamGaps,
+    displayUnit,
+    threeTextureSource,
     handleSpreadPieces,
     handleStackByLayer,
     handleMirrorPairLayout,
@@ -225,6 +262,8 @@ export function WorkbenchThreePreviewInspector({
       }
     }
   }
+  const shows = (setting: keyof typeof SETTING_MODES) =>
+    (SETTING_MODES[setting] as readonly string[]).includes(threePreviewSettings.mode)
   const closeCoupledTrial = () => {
     coupledRequest.current++
     bridgeRef.current?.closeCoupledTrial()
@@ -256,22 +295,24 @@ export function WorkbenchThreePreviewInspector({
             <option value="avatar">Avatar</option>
           </select>
         </label>
-        <label className="field-row">
-          <span>Exploded View</span>
-          <input
-            type="range"
-            min={0}
-            max={3}
-            step={0.05}
-            value={threePreviewSettings.explodedFactor}
-            onChange={(event) =>
-              onSetThreePreviewSettings((previous) => ({
-                ...previous,
-                explodedFactor: Number(event.target.value),
-              }))
-            }
-          />
-        </label>
+        {shows('explodedFactor') && (
+          <label className="field-row">
+            <span>Exploded View</span>
+            <input
+              type="range"
+              min={0}
+              max={3}
+              step={0.05}
+              value={threePreviewSettings.explodedFactor}
+              onChange={(event) =>
+                onSetThreePreviewSettings((previous) => ({
+                  ...previous,
+                  explodedFactor: Number(event.target.value),
+                }))
+              }
+            />
+          </label>
+        )}
         {threePreviewSettings.mode === 'assembled' && (
           <>
             <button type="button" onClick={exportCoupledSurface}>Export coupled surface</button>
@@ -381,87 +422,99 @@ export function WorkbenchThreePreviewInspector({
             </div>
           </div>
         )}
-        <label className="field-row">
-          <span>Thickness (mm)</span>
-          <input
-            type="number"
-            min={0.2}
-            max={20}
-            step={0.1}
-            value={threePreviewSettings.thicknessMm}
-            onChange={(event) =>
-              onSetThreePreviewSettings((previous) => ({
-                ...previous,
-                thicknessMm: Number(event.target.value),
-              }))
-            }
-          />
-        </label>
-        <label className="layer-toggle-item">
-          <input
-            type="checkbox"
-            checked={threePreviewSettings.showSeams}
-            onChange={(event) =>
-              onSetThreePreviewSettings((previous) => ({
-                ...previous,
-                showSeams: event.target.checked,
-              }))
-            }
-          />
-          <span>Show seam guides</span>
-        </label>
-        <label className="layer-toggle-item">
-          <input
-            type="checkbox"
-            checked={threePreviewSettings.showStressOverlay}
-            onChange={(event) =>
-              onSetThreePreviewSettings((previous) => ({
-                ...previous,
-                showStressOverlay: event.target.checked,
-              }))
-            }
-          />
-          <span>Show seam stress tint</span>
-        </label>
-        <label className="layer-toggle-item">
-          <input
-            type="checkbox"
-            checked={threePreviewSettings.showFoldStressOverlay}
-            onChange={(event) =>
-              onSetThreePreviewSettings((previous) => ({
-                ...previous,
-                showFoldStressOverlay: event.target.checked,
-              }))
-            }
-          />
-          <span>Show fold stress tint</span>
-        </label>
-        <label className="layer-toggle-item">
-          <input
-            type="checkbox"
-            checked={threePreviewSettings.showFoldClashOverlay}
-            onChange={(event) =>
-              onSetThreePreviewSettings((previous) => ({
-                ...previous,
-                showFoldClashOverlay: event.target.checked,
-              }))
-            }
-          />
-          <span>Show fold clashes</span>
-        </label>
-        <label className="layer-toggle-item">
-          <input
-            type="checkbox"
-            checked={threePreviewSettings.usePhysicsRelaxation}
-            onChange={(event) =>
-              onSetThreePreviewSettings((previous) => ({
-                ...previous,
-                usePhysicsRelaxation: event.target.checked,
-              }))
-            }
-          />
-          <span>Relax seam welds</span>
-        </label>
+        {shows('thicknessMm') && (
+          <label className="field-row">
+            <span>Thickness (mm)</span>
+            <input
+              type="number"
+              min={0.2}
+              max={20}
+              step={0.1}
+              value={threePreviewSettings.thicknessMm}
+              onChange={(event) =>
+                onSetThreePreviewSettings((previous) => ({
+                  ...previous,
+                  thicknessMm: Number(event.target.value),
+                }))
+              }
+            />
+          </label>
+        )}
+        {shows('showSeams') && (
+          <label className="layer-toggle-item">
+            <input
+              type="checkbox"
+              checked={threePreviewSettings.showSeams}
+              onChange={(event) =>
+                onSetThreePreviewSettings((previous) => ({
+                  ...previous,
+                  showSeams: event.target.checked,
+                }))
+              }
+            />
+            <span>Show seam guides</span>
+          </label>
+        )}
+        {shows('showStressOverlay') && (
+          <label className="layer-toggle-item">
+            <input
+              type="checkbox"
+              checked={threePreviewSettings.showStressOverlay}
+              onChange={(event) =>
+                onSetThreePreviewSettings((previous) => ({
+                  ...previous,
+                  showStressOverlay: event.target.checked,
+                }))
+              }
+            />
+            <span>Show seam stress tint</span>
+          </label>
+        )}
+        {shows('showFoldStressOverlay') && (
+          <label className="layer-toggle-item">
+            <input
+              type="checkbox"
+              checked={threePreviewSettings.showFoldStressOverlay}
+              onChange={(event) =>
+                onSetThreePreviewSettings((previous) => ({
+                  ...previous,
+                  showFoldStressOverlay: event.target.checked,
+                }))
+              }
+            />
+            <span>Show fold stress tint</span>
+          </label>
+        )}
+        {shows('showFoldClashOverlay') && (
+          <label className="layer-toggle-item">
+            <input
+              type="checkbox"
+              checked={threePreviewSettings.showFoldClashOverlay}
+              onChange={(event) =>
+                onSetThreePreviewSettings((previous) => ({
+                  ...previous,
+                  showFoldClashOverlay: event.target.checked,
+                }))
+              }
+            />
+            <span>Show fold clashes</span>
+          </label>
+        )}
+        {shows('usePhysicsRelaxation') && (
+          <label className="layer-toggle-item">
+            <input
+              type="checkbox"
+              checked={threePreviewSettings.usePhysicsRelaxation}
+              onChange={(event) =>
+                onSetThreePreviewSettings((previous) => ({
+                  ...previous,
+                  usePhysicsRelaxation: event.target.checked,
+                }))
+              }
+            />
+            <span>Relax seam welds</span>
+          </label>
+        )}
         {(threePreviewSettings.mode === 'assembled' || threePreviewSettings.mode === 'final') && (
           <div className="field-row">
             <span>View</span>
@@ -481,32 +534,36 @@ export function WorkbenchThreePreviewInspector({
             </div>
           </div>
         )}
-        <label className="layer-toggle-item">
-          <input
-            type="checkbox"
-            checked={threePreviewSettings.showPieceOutlines}
-            onChange={(event) =>
-              onSetThreePreviewSettings((previous) => ({
-                ...previous,
-                showPieceOutlines: event.target.checked,
-              }))
-            }
-          />
-          <span>Highlight piece outlines</span>
-        </label>
-        <label className="layer-toggle-item">
-          <input
-            type="checkbox"
-            checked={threePreviewSettings.showEdgeLabels}
-            onChange={(event) =>
-              onSetThreePreviewSettings((previous) => ({
-                ...previous,
-                showEdgeLabels: event.target.checked,
-              }))
-            }
-          />
-          <span>Show edge labels</span>
-        </label>
+        {shows('showPieceOutlines') && (
+          <label className="layer-toggle-item">
+            <input
+              type="checkbox"
+              checked={threePreviewSettings.showPieceOutlines}
+              onChange={(event) =>
+                onSetThreePreviewSettings((previous) => ({
+                  ...previous,
+                  showPieceOutlines: event.target.checked,
+                }))
+              }
+            />
+            <span>Highlight piece outlines</span>
+          </label>
+        )}
+        {shows('showEdgeLabels') && (
+          <label className="layer-toggle-item">
+            <input
+              type="checkbox"
+              checked={threePreviewSettings.showEdgeLabels}
+              onChange={(event) =>
+                onSetThreePreviewSettings((previous) => ({
+                  ...previous,
+                  showEdgeLabels: event.target.checked,
+                }))
+              }
+            />
+            <span>Show edge labels</span>
+          </label>
+        )}
         <div className="button-row">
           <button onClick={() => onSetThreePreviewSettings(DEFAULT_THREE_PREVIEW_SETTINGS)}>Reset 3D Settings</button>
         </div>
@@ -642,6 +699,7 @@ export function WorkbenchThreePreviewInspector({
                   max={foldLine.maxAngleDeg}
                   step={1}
                   value={foldLine.angleDeg}
+                  onPointerDown={beginSliderGesture}
                   onChange={(event) => onUpdateFoldLine(foldLine.id, { angleDeg: Number(event.target.value) })}
                 />
               </label>
@@ -735,7 +793,8 @@ export function WorkbenchThreePreviewInspector({
               <p className="hint">
                 Places every piece so its seam edges meet the edges they are sewn to. The angle
                 opens each seam: 0 lays the pieces out flat and connected, 90 stands them up,
-                180 folds them closed.
+                180 folds them closed. A piece that has to wrap round another, or roll up, bends to
+                fit and stays standing past 90.
               </p>
               <label className="field-row">
                 <span>Assembly angle</span>
@@ -743,16 +802,19 @@ export function WorkbenchThreePreviewInspector({
                   type="range"
                   min={0}
                   max={180}
-                  step={5}
+                  step={ASSEMBLY_ANGLE_STEP_DEG}
                   value={assemblyAngleDeg}
+                  onPointerDown={beginSliderGesture}
                   onChange={(event) => onSetAssemblyAngle(Number(event.target.value))}
                 />
               </label>
               <p className="hint">{`${assemblyAngleDeg}°`}</p>
               <div className="button-row">
                 <button onClick={() => onSolvePlacementFromSeams()}>Solve From Seams</button>
+                <button onClick={onCloseSeams}>Close Seams</button>
               </div>
               {seamPlacementStatus ? <p className="hint">{seamPlacementStatus}</p> : null}
+              {seamGaps && <SeamGapReport gaps={seamGaps} unit={displayUnit} />}
             </div>
 
             <div className="fold-control-card">
@@ -765,8 +827,8 @@ export function WorkbenchThreePreviewInspector({
               ) : (
                 <>
                   <p className="hint">
-                    Walks the seams in the order they are sewn. Drag back and the project comes
-                    apart seam by seam; drag forward and it closes again.
+                    Walks the stitches in the order they are sewn. It counts thread, not whether the
+                    edges meet; that is measured above.
                   </p>
                   <label className="field-row">
                     <span>Sewn up to</span>
@@ -790,7 +852,7 @@ export function WorkbenchThreePreviewInspector({
                       ? `Stitch ${sewProgress.sewnStitchCount} of ${seamSewPlan.stitchCount} · sewing ${sewProgress.activeSeam.name}`
                       : `Stitch ${sewProgress.sewnStitchCount} of ${seamSewPlan.stitchCount} · ${
                           sewProgress.completedSeamIds.length === seamSewPlan.ranges.length
-                            ? 'all seams closed'
+                            ? 'all seams stitched'
                             : 'not started'
                         }`}
                   </p>
@@ -998,11 +1060,11 @@ export function WorkbenchThreePreviewInspector({
           <label className="field-row">
             <span>Texture rotation</span>
             <span className="control-row">
-              <button type="button" onClick={() => rotateLeatherTexture(-90)}>-90°</button>
-              <button type="button" onClick={() => rotateLeatherTexture(-15)}>-15°</button>
-              <button type="button" onClick={() => rotateLeatherTexture(15)}>+15°</button>
-              <button type="button" onClick={() => rotateLeatherTexture(90)}>+90°</button>
-              <button type="button" onClick={() => rotateLeatherTexture(0)}>Reset</button>
+              <button type="button" disabled={!threeTextureSource?.albedoUrl} onClick={() => rotateLeatherTexture(-90)}>-90°</button>
+              <button type="button" disabled={!threeTextureSource?.albedoUrl} onClick={() => rotateLeatherTexture(-15)}>-15°</button>
+              <button type="button" disabled={!threeTextureSource?.albedoUrl} onClick={() => rotateLeatherTexture(15)}>+15°</button>
+              <button type="button" disabled={!threeTextureSource?.albedoUrl} onClick={() => rotateLeatherTexture(90)}>+90°</button>
+              <button type="button" disabled={!threeTextureSource?.albedoUrl} onClick={() => rotateLeatherTexture(0)}>Reset</button>
             </span>
           </label>
         </div>

@@ -19,7 +19,8 @@
 
 import { Vector2 } from 'three'
 
-import type { FoldLine, Point } from '../cad/cad-types'
+import type { FoldLine, PatternPiece, Point } from '../cad/cad-types'
+import type { PieceMeshData } from './piece-mesh-data'
 import { clipPolygonByLine, sideOfLine } from './bridge/geometry-utils'
 
 /** Smallest area worth treating as a region rather than a clipping artefact. */
@@ -155,4 +156,33 @@ export function regionContains(region: AssembledFoldRegion, point: Point) {
     }
   }
   return inside
+}
+
+/**
+ * The fold lines that bend this piece.
+ *
+ * A crease names its piece when the document knows which one it was drawn on.
+ * When it does not, the crease belongs to whichever piece it sits inside: the
+ * split clips against the infinite line through the crease, so an unattributed
+ * crease would otherwise also slice a piece three sheets away that happens to
+ * lie in line with it.
+ */
+export function foldLinesForPiece(piece: PatternPiece, foldLines: FoldLine[], pieceMesh: PieceMeshData) {
+  const outline: AssembledFoldRegion = { polygon: pieceMesh.outer, hinges: [] }
+  return foldLines.filter((foldLine) => {
+    if (foldLine.pieceId) {
+      return foldLine.pieceId === piece.id
+    }
+    return regionContains(outline, {
+      x: (foldLine.start.x + foldLine.end.x) / 2,
+      y: (foldLine.start.y + foldLine.end.y) / 2,
+    })
+  })
+}
+
+/** Whether a crease drawn on the piece is turning it, so that the drape shapes it. */
+export function pieceIsFolded(piece: PatternPiece, foldLines: FoldLine[], pieceMesh: PieceMeshData) {
+  const pieceFolds = foldLinesForPiece(piece, foldLines, pieceMesh)
+  return splitPieceByFolds(pieceMesh.outer, pieceFolds).some((region) =>
+    region.hinges.some((hinge) => Math.abs(hinge.angleDeg) >= 0.5))
 }

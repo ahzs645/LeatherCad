@@ -21,6 +21,7 @@ import {
   Vector2,
   Vector3,
 } from 'three'
+import { bentSheet, meshBentSheet } from '@atelier/geometry'
 import type {
   FoldLine,
   Point,
@@ -35,6 +36,7 @@ import { scoreSeamStress } from '../assembly/stress-score'
 import { DEFAULT_EDGE_PAINT_COLOR } from '../editor-constants'
 import { createPolygonShape, projectPiecePoint, type PieceMeshData } from './piece-mesh'
 import {
+  foldLinesForPiece,
   regionContains,
   splitPieceByFolds,
   type AssembledFoldRegion,
@@ -48,6 +50,8 @@ import {
   type DrapeObstacleMesh,
   type FoldDrapeResult,
 } from './assembled-fold-drape'
+import { bendPiece } from './assembled-piece-bend'
+import { sheetBendFor } from './piece-pose'
 import type { FoldDrapeRequest, FoldDrapeStore } from './fold-drape-store'
 import { prepareCoupledLeatherSurface } from './coupled-leather-surface'
 import type { SharedMaterials } from './shared-materials'
@@ -179,7 +183,7 @@ function pieceCentroidWorld(pieceMesh: PieceMeshData, transform: ModelTransform)
   return flatToWorld(centroid, 0)
 }
 
-function placementForPiece(pieceId: string, piecePlacements3d: PiecePlacement3D[]) {
+function placementForPiece(pieceId: string, piecePlacements3d: PiecePlacement3D[]): PiecePlacement3D {
   return (
     piecePlacements3d.find((placement) => placement.pieceId === pieceId) ?? {
       pieceId,
@@ -295,6 +299,8 @@ export type AssembledPieceModel = {
   drape: AssembledPieceDrape | null
   /** In world units, before any skive. */
   halfThickness: number
+  /** World offset the exploded view adds. Not part of where the piece is placed. */
+  exploded: Vector3
 }
 
 /** The frame a flat point on a piece moves with, once the piece's folds are applied. */
@@ -320,28 +326,6 @@ function createRegionShape(region: AssembledFoldRegion, holes: Point[][], transf
     transform.centerX,
     transform.centerY,
   )
-}
-
-/**
- * The fold lines that bend this piece.
- *
- * A crease names its piece when the document knows which one it was drawn on.
- * When it does not, the crease belongs to whichever piece it sits inside: the
- * split clips against the infinite line through the crease, so an unattributed
- * crease would otherwise also slice a piece three sheets away that happens to
- * lie in line with it.
- */
-function foldLinesForPiece(piece: PatternPiece, foldLines: FoldLine[], pieceMesh: PieceMeshData) {
-  const outline: AssembledFoldRegion = { polygon: pieceMesh.outer, hinges: [] }
-  return foldLines.filter((foldLine) => {
-    if (foldLine.pieceId) {
-      return foldLine.pieceId === piece.id
-    }
-    return regionContains(outline, {
-      x: (foldLine.start.x + foldLine.end.x) / 2,
-      y: (foldLine.start.y + foldLine.end.y) / 2,
-    })
-  })
 }
 
 /**
@@ -744,6 +728,9 @@ function decimatePolygon(polygon: Point[], count: number) {
   return decimated
 }
 
+/** What a fold collides with can be coarser than what is drawn. */
+const OBSTACLE_BEND_STEP_RAD = MathUtils.degToRad(15)
+
 /**
  * Every other piece's slab, expressed in one piece's document frame, for the
  * fold drape to collide with.
@@ -801,35 +788,49 @@ export function drapeObstaclesForPiece(params: {
       transform,
     })
     const toTargetDoc = new Matrix4().multiplyMatrices(intoTarget, fromPiece)
-    const localPoint = (point: Point, height: number) =>
-      flatToWorld(projectPiecePoint(point, transform.scale, transform.centerX, transform.centerY), height)
+    /** From the piece's flat frame, in millimetres, to the frame being folded in. */
+    const docPoint = (x: number, heightMm: number, y: number) => {
+      const local = flatToWorld(projectPiecePoint({ x, y }, transform.scale, transform.centerX, transform.centerY), heightMm * scale)
         .applyMatrix4(toTargetDoc)
-    const docPoint = (point: Point, height: number) => {
-      const local = localPoint(point, height)
       return [local.x / scale + transform.centerX, local.y / scale, local.z / scale + transform.centerY]
     }
 
     const positions: number[] = []
     const triangles: number[] = []
+    const halfThicknessMm = halfThicknessWorld / scale
+    const { bend } = placementForPiece(piece.id, piecePlacements3d)
     // Mid-plane sheet: the surface the fold must stay a thickness away from.
-    const contour = outline.map((point) =>
-      projectPiecePoint(point, transform.scale, transform.centerX, transform.centerY),
-    )
-    for (const point of outline) {
-      positions.push(...docPoint(point, 0))
-    }
-    for (const face of ShapeUtilsTriangulate(contour)) {
-      triangles.push(face[0], face[1], face[2])
+    let rim: Array<(height: number) => number[]>
+    if (bend) {
+      const sheetBend = sheetBendFor(bend)
+      const { place } = bentSheet(sheetBend)
+      const mesh = meshBentSheet({ outer: outline, bend: sheetBend, maxTurn: OBSTACLE_BEND_STEP_RAD })
+      for (let at = 0; at < mesh.positions.length; at += 3) {
+        positions.push(...docPoint(mesh.positions[at], mesh.positions[at + 1], mesh.positions[at + 2]))
+      }
+      for (const index of mesh.triangles) triangles.push(index)
+      rim = mesh.boundaryLoops[0].map((vertex) => (height) =>
+        docPoint(...place({ x: mesh.rest[vertex * 2], y: mesh.rest[vertex * 2 + 1] }, height).position))
+    } else {
+      const contour = outline.map((point) =>
+        projectPiecePoint(point, transform.scale, transform.centerX, transform.centerY),
+      )
+      for (const point of outline) {
+        positions.push(...docPoint(point.x, 0, point.y))
+      }
+      for (const face of ShapeUtilsTriangulate(contour)) {
+        triangles.push(face[0], face[1], face[2])
+      }
+      rim = outline.map((point) => (height) => docPoint(point.x, height, point.y))
     }
     // Side walls between the slab's two faces, so a fold sweeping in sideways
     // meets the slab's edge instead of slipping under its surface.
     const wallBase = positions.length / 3
-    for (const point of outline) {
-      positions.push(...docPoint(point, halfThicknessWorld))
-      positions.push(...docPoint(point, -halfThicknessWorld))
+    for (const at of rim) {
+      positions.push(...at(halfThicknessMm), ...at(-halfThicknessMm))
     }
-    for (let index2 = 0; index2 < outline.length; index2 += 1) {
-      const next = (index2 + 1) % outline.length
+    for (let index2 = 0; index2 < rim.length; index2 += 1) {
+      const next = (index2 + 1) % rim.length
       const topA = wallBase + index2 * 2
       const bottomA = topA + 1
       const topB = wallBase + next * 2
@@ -1212,10 +1213,13 @@ export function captureCoupledLeatherSurface({
       pieceId: piece.id, pieceMesh: mesh, index, total: pieces.length, piecePlacements3d, previewSettings: physicalSettings, transform,
     })
     const vector = new Vector3()
+    const { bend } = placementForPiece(piece.id, piecePlacements3d)
+    const sheet = bend && drapeFolds.length === 0 ? bentSheet(sheetBendFor(bend)) : null
     return {
       mesh, folds: drapeFolds, mirrored: matrix.determinant() < 0,
       place: (x: number, height: number, y: number): [number, number, number] => {
         const scale = transform.scale
+        if (sheet) [x, height, y] = sheet.place({ x, y }, height).position
         vector.set((x - transform.centerX) * scale, height * scale, (y - transform.centerY) * scale).applyMatrix4(matrix)
         return [vector.x / scale, vector.y / scale, vector.z / scale]
       },
@@ -1322,11 +1326,19 @@ function createAssembledPieceGroup({
           }),
         }
       : null
+  // Creases drawn by hand shape a piece before its seams do.
+  const bend = drapeRequest ? undefined : placementForPiece(piece.id, piecePlacements3d).bend
   // With a store the drape may be a cached solve, a warm-started one landing
   // shortly, or the previous one still being drawn; without one the fold
   // solves here and now, which is what a test or a one-shot render wants.
   const drapeSolve = !drapeRequest
-    ? null
+    ? bend
+      ? bendPiece({
+          pieceMesh,
+          bend,
+          thicknessMm: Math.max(previewSettings.thicknessMm, DEFAULT_THICKNESS_WORLD / (transform.scale || 1)),
+        })
+      : null
     : foldDrape
       ? foldDrape.resolve(drapeRequest)
       : solveFoldDrape(drapeRequest)
@@ -1464,7 +1476,7 @@ function createAssembledPieceGroup({
   applyPlacementTransform(group, placement, index, total, previewSettings, transform, pivot)
   group.updateMatrixWorld(true)
 
-  return { group, frames, drape, halfThickness }
+  return { group, frames, drape, halfThickness, exploded: explodedOffsetForIndex(index, total, previewSettings, transform) }
 }
 
 /**
@@ -1722,7 +1734,7 @@ export function rebuildAssembledModel({
       if (!pieceMesh) {
         return
       }
-      const { group, frames, drape, halfThickness } = createAssembledPieceGroup({
+      const { group, frames, drape, halfThickness, exploded } = createAssembledPieceGroup({
         piece,
         pieces,
         pieceMesh,
@@ -1741,7 +1753,7 @@ export function rebuildAssembledModel({
         threadColor,
         foldDrape,
       })
-      models.set(piece.id, { pieceMesh, group, frames, drape, halfThickness })
+      models.set(piece.id, { pieceMesh, group, frames, drape, halfThickness, exploded })
       pieceGroupById.set(piece.id, group)
       pieceFramesById.set(piece.id, frames)
       pieceDrapeById.set(piece.id, drape)

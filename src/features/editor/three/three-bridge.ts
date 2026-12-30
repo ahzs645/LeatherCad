@@ -37,6 +37,7 @@ import {
   pieceFramePointWorld,
   type AssembledPieceModel,
 } from './assembled-model-builder'
+import { measureSeamGaps, type SeamGap } from '../assembly/seam-gaps'
 import { LINKED_POINT_COLOR } from '../ops/linked-pointer'
 import type { TickLadder } from '../ops/reference-grid'
 import { createFoldDrapeStore } from './fold-drape-store'
@@ -135,7 +136,7 @@ export class ThreeBridge {
   private avatars: AvatarSpec[] = []
   private threePreviewSettings: ThreePreviewSettings = {
     mode: 'fold',
-    explodedFactor: 0.35,
+    explodedFactor: 0,
     finalFoldProgress: 1,
     finalFoldCamera: 'orbit',
     thicknessMm: 1.8,
@@ -254,6 +255,11 @@ export class ThreeBridge {
     if (this.threePreviewSettings.mode !== 'assembled' && this.threePreviewSettings.mode !== 'avatar') {
       return
     }
+    this.rebuildInPlace()
+  }
+
+  /** Draw the same model again without framing it: only its looks changed. */
+  private rebuildInPlace() {
     const previous = this.fitAfterRebuild
     this.fitAfterRebuild = false
     try {
@@ -281,9 +287,35 @@ export class ThreeBridge {
     listener?.(this.runtimeManager.gridLadder)
   }
 
+  /** Told how far open each seam is whenever the assembly is drawn, or null outside it. */
+  onSeamGapsChange: ((gaps: SeamGap[] | null) => void) | null = null
+
   private rebuildModel() {
     this.buildModeModel()
     this.placeGround()
+    this.onSeamGapsChange?.(this.measureSeamGaps())
+  }
+
+  /** Read off the leather as drawn, folds and bends included, exploded view left out. */
+  measureSeamGaps(): SeamGap[] | null {
+    if (this.assembledPieces.size === 0) {
+      return null
+    }
+    this.modelRoot.updateMatrixWorld(true)
+    const { scale } = this.transform
+    return measureSeamGaps({
+      pieceMeshes: this.pieceMeshes,
+      seamConnections: this.seamConnections,
+      thicknessMm: this.threePreviewSettings.thicknessMm,
+      place: (pieceId, point) => {
+        const model = this.assembledPieces.get(pieceId)
+        return model
+          ? pieceFramePointWorld(point, model.frames, model.pieceMesh, model.group, this.transform, model.drape)
+              .sub(model.exploded)
+              .divideScalar(scale)
+          : null
+      },
+    })
   }
 
   private placeGround() {
@@ -697,17 +729,17 @@ export class ThreeBridge {
 
   async setTexture(texture: TextureSource) {
     await this.materialManager.setTexture(texture)
-    this.rebuildModel()
+    this.rebuildInPlace()
   }
 
   useDefaultTexture() {
     this.materialManager.useDefaultTexture()
-    this.rebuildModel()
+    this.rebuildInPlace()
   }
 
   setTextureAssignments(shapeIds: string[]) {
     this.materialManager.setTextureAssignments(shapeIds, this.shapes)
-    this.rebuildModel()
+    this.rebuildInPlace()
   }
 
   setThreadColor(color: string) {
@@ -715,16 +747,19 @@ export class ThreeBridge {
       return
     }
     this.threadColor = color
-    this.rebuildModel()
+    this.rebuildInPlace()
   }
 
   applyLeatherPreset(presetId: string) {
     this.materialManager.applyLeatherPreset(presetId)
-    this.rebuildModel()
+    this.rebuildInPlace()
   }
 
   setLeatherColor(color: string) {
     this.materialManager.setLeatherColor(color)
+    // Final Product shades its panels from copies of the shared material, so
+    // changing that one is not enough there.
+    this.rebuildInPlace()
   }
 
   setLeatherTextureRotationDeg(angleDeg: number) {

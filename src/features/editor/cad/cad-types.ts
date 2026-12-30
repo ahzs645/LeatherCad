@@ -327,6 +327,22 @@ export type PieceInterface = {
   easeRatio?: number
 }
 
+/**
+ * How a placed piece is curved: rolled into a tube, wrapped round a corner or
+ * arched like a handle. Stiff leather bends in one direction only, so a line
+ * across the piece and the turns met along it say everything.
+ */
+export type PieceBend = {
+  /** The point of the flat piece that the placement holds, with the leather around it. */
+  origin: Point
+  /** Direction the bend runs in, in degrees from +x towards +y. */
+  directionDeg: number
+  /** Where the first span begins, measured from `origin`. */
+  startMm: number
+  /** Turns met in order. Positive turns towards the front; length 0 is a crease. */
+  spans: Array<{ lengthMm: number; turnDeg: number }>
+}
+
 export type PiecePlacement3D = {
   pieceId: string
   translationMm: {
@@ -340,6 +356,8 @@ export type PiecePlacement3D = {
     z: number
   }
   flipped: boolean
+  /** Applied in the piece's own flat frame, before it is turned and moved. */
+  bend?: PieceBend
 }
 
 export type SeamConnectionKind = 'sewn' | 'aligned' | 'hinge'

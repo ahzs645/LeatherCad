@@ -306,6 +306,9 @@ const cardCaseSpec: PatternSpec = {
       name: 'Left edge',
       // The pocket is 47mm tall against a 70mm back, so the seam covers the
       // lower 47/70 of the back's side. back-left runs bottom to top.
+      // The pocket lies face up on the back, so all three pairs of edges run
+      // the same way. Head to tail would turn it over end for end.
+      reversed: false,
       from: {
         pieceId: 'card-case-back',
         shapeIds: ['card-case-back-left'],
@@ -317,6 +320,7 @@ const cardCaseSpec: PatternSpec = {
     {
       id: 'seam-bottom',
       name: 'Bottom edge',
+      reversed: false,
       from: { pieceId: 'card-case-back', shapeIds: ['card-case-back-bottom'] },
       to: { pieceId: 'card-case-pocket', shapeIds: ['card-case-pocket-bottom'] },
       stitchSpacingMm: 3.5,
@@ -325,6 +329,7 @@ const cardCaseSpec: PatternSpec = {
       id: 'seam-right',
       name: 'Right edge',
       // back-right runs top to bottom, so the pocket's stretch is the far end.
+      reversed: false,
       from: {
         pieceId: 'card-case-back',
         shapeIds: ['card-case-back-right'],
@@ -420,8 +425,9 @@ const diceCupSpec: PatternSpec = {
       name: 'Wall butt seam',
       from: { pieceId: 'dice-cup-wall', shapeIds: ['dice-cup-wall-left'] },
       to: { pieceId: 'dice-cup-wall', shapeIds: ['dice-cup-wall-right'] },
-      // A butt seam joins a piece to itself; both sides run the same way.
-      reversed: false,
+      // Opposite edges of one outline are walked in opposite directions, so
+      // the top of one meets the top of the other head to tail.
+      reversed: true,
       stitchSpacingMm: 4,
     },
     {
@@ -495,14 +501,15 @@ const toteSpec: PatternSpec = {
     },
     // A handle is tacked down at each end, not stitched along its whole length,
     // so each attachment is a partial span on both sides: 36mm of the 240mm
-    // handle onto 36mm of the 180mm panel top.
+    // handle onto 36mm of the 180mm panel top. A bottom edge is walked right to
+    // left, so the left tab is the last of it.
     {
       id: 'seam-handle-front-left',
       name: 'Front handle, left tab',
       from: {
         pieceId: 'tote-handle-left',
         shapeIds: ['tote-handle-left-bottom'],
-        portions: { 'tote-handle-left-bottom': { t0: 0, t1: 36 / 240 } },
+        portions: { 'tote-handle-left-bottom': { t0: 204 / 240, t1: 1 } },
       },
       to: {
         pieceId: 'tote-front',
@@ -517,7 +524,7 @@ const toteSpec: PatternSpec = {
       from: {
         pieceId: 'tote-handle-left',
         shapeIds: ['tote-handle-left-bottom'],
-        portions: { 'tote-handle-left-bottom': { t0: 204 / 240, t1: 1 } },
+        portions: { 'tote-handle-left-bottom': { t0: 0, t1: 36 / 240 } },
       },
       to: {
         pieceId: 'tote-front',
@@ -532,7 +539,7 @@ const toteSpec: PatternSpec = {
       from: {
         pieceId: 'tote-handle-right',
         shapeIds: ['tote-handle-right-bottom'],
-        portions: { 'tote-handle-right-bottom': { t0: 0, t1: 36 / 240 } },
+        portions: { 'tote-handle-right-bottom': { t0: 204 / 240, t1: 1 } },
       },
       to: {
         pieceId: 'tote-back',
@@ -547,7 +554,7 @@ const toteSpec: PatternSpec = {
       from: {
         pieceId: 'tote-handle-right',
         shapeIds: ['tote-handle-right-bottom'],
-        portions: { 'tote-handle-right-bottom': { t0: 204 / 240, t1: 1 } },
+        portions: { 'tote-handle-right-bottom': { t0: 0, t1: 36 / 240 } },
       },
       to: {
         pieceId: 'tote-back',

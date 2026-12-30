@@ -43,7 +43,7 @@ export const DEFAULT_SNAP_SETTINGS: SnapSettings = {
 
 export const DEFAULT_THREE_PREVIEW_SETTINGS: ThreePreviewSettings = {
   mode: 'fold',
-  explodedFactor: 0.35,
+  explodedFactor: 0,
   finalFoldProgress: 1,
   finalFoldCamera: 'orbit',
   thicknessMm: 1.8,

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { sampleShapePoints } from '../cad/cad-geometry'
 import type {
   AvatarSpec,
@@ -30,7 +30,11 @@ import { buildSeamSewPlan, resolveSewProgress } from '../assembly/seam-sew-order
 import { withMirroredSingleRefs } from '../assembly/seam-spans'
 import { uid } from '../cad/cad-geometry'
 import type { FinalProductDiagnostic } from '../three/final-product-types'
-import { buildFoldTimelinePreview } from '../three/fold-timeline'
+import { buildFoldTimelinePreview, retargetFoldTimeline } from '../three/fold-timeline'
+import { closingAngleDeg } from '../three/close-seams'
+import { pieceIsFolded } from '../three/assembled-fold-regions'
+import type { SeamGap } from '../assembly/seam-gaps'
+import { useUndoGesture } from './useUndoGesture'
 import { LEATHER_PRESETS } from '../three/material-presets'
 import { useThreeAssemblyModel } from './useThreeAssemblyModel'
 import { getLinkedPointer, setLinkedPointer, subscribeLinkedPointer } from '../ops/linked-pointer'
@@ -125,6 +129,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     threePreviewSettings,
     avatars,
     onSetPiecePlacements3d,
+    onSetThreePreviewSettings,
     threeTextureSource,
     onSetThreeTextureSource,
     threeTextureShapeIds,
@@ -141,6 +146,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   const bridgeRef = useRef<ThreeBridgeClass | null>(null)
   const [isBridgeReady, setIsBridgeReady] = useState(false)
   const [displayUnit] = useOptionalDisplayUnit()
+  const [seamGaps, setSeamGaps] = useState<SeamGap[] | null>(null)
   const [gridLadder, setGridLadder] = useState<TickLadder | null>(null)
 
   const [textureForm, setTextureForm] = useState<TextureSource>(() => threeTextureSource ?? DEFAULT_TEXTURE_FORM)
@@ -431,6 +437,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
 
         const bridge = new ThreeBridge(canvasRef.current)
         bridge.onGridLadderChange = setGridLadder
+        bridge.onSeamGapsChange = setSeamGaps
         activeBridge = bridge
         bridgeRef.current = bridge
         setIsBridgeReady(true)
@@ -560,6 +567,13 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     })
   }
 
+  /** What a layout command keeps of a piece's placement. It lays pieces out flat. */
+  const flatPlacement = (pieceId: string): PiecePlacement3D => {
+    const placement: PiecePlacement3D = { ...(piecePlacementById[pieceId] ?? defaultPiecePlacement(pieceId)) }
+    delete placement.bend
+    return placement
+  }
+
   const updateVisiblePlacements = (factory: (piece: PatternPiece, index: number, total: number) => PiecePlacement3D) => {
     onSetPiecePlacements3d((previous) => {
       const nextById = new Map(previous.map((entry) => [entry.pieceId, entry]))
@@ -572,7 +586,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
 
   const handleSpreadPieces = () => {
     updateVisiblePlacements((piece, index, total) => ({
-      ...(piecePlacementById[piece.id] ?? defaultPiecePlacement(piece.id)),
+      ...flatPlacement(piece.id),
       translationMm: {
         x: (index - (total - 1) / 2) * 140,
         y: 0,
@@ -585,7 +599,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   const handleStackByLayer = () => {
     const layerOrder = new Map(layers.map((layer, index) => [layer.id, index]))
     updateVisiblePlacements((piece, index) => ({
-      ...(piecePlacementById[piece.id] ?? defaultPiecePlacement(piece.id)),
+      ...flatPlacement(piece.id),
       translationMm: {
         x: 0,
         y: 0,
@@ -604,7 +618,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       const spreadIndex = mirrored ? mirrorIndex : index
       const direction = spreadIndex % 2 === 0 ? -1 : 1
       return {
-        ...(piecePlacementById[piece.id] ?? defaultPiecePlacement(piece.id)),
+        ...flatPlacement(piece.id),
         translationMm: {
           x: mirrored ? direction * (120 + Math.floor(spreadIndex / 2) * 55) : 0,
           y: 0,
@@ -694,15 +708,20 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
    * numbers each. Angle 0 lays the pieces out flat and connected; raising it
    * rotates each piece about the seam it hangs from.
    */
+  const placementOptions = {
+    // So a lining folded onto its panel stacks on it rather than into it.
+    materialThicknessMm: threePreviewSettings.thicknessMm,
+    foldedPieceIds: new Set(patternPieces.filter((piece) => {
+      const mesh = pieceMeshes.find((entry) => entry.pieceId === piece.id)
+      return mesh !== undefined && pieceIsFolded(piece, foldLines, mesh)
+    }).map((piece) => piece.id)),
+  }
+
   const handleSolvePlacementFromSeams = (angleDeg = assemblyAngleDeg) => {
     const result = solveSeamDrivenPlacements({
       pieceMeshes,
       seamConnections: effectiveSeamConnections,
-      options: {
-        assemblyAngleDeg: angleDeg,
-        // So a lining folded onto its panel stacks on it rather than into it.
-        materialThicknessMm: threePreviewSettings.thicknessMm,
-      },
+      options: { ...placementOptions, assemblyAngleDeg: angleDeg },
     })
 
     if (result.placements.length === 0) {
@@ -720,12 +739,6 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     if (result.unplacedPieceIds.length > 0) {
       notes.push(`${result.unplacedPieceIds.length} not reached by a seam`)
     }
-    const creases = result.diagnostics.filter((entry) => entry.requiresCrease)
-    if (creases.length > 0) {
-      // Honest rather than silent: a straight strip meeting a run that turns
-      // corners cannot close rigidly, and the maker creases it there.
-      notes.push(`${creases.length} seam(s) need a crease to close`)
-    }
     if (result.skippedSeamIds.length > 0) {
       notes.push(`${result.skippedSeamIds.length} seam(s) could not be resolved`)
     }
@@ -735,6 +748,35 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   const handleSetAssemblyAngle = (angleDeg: number) => {
     setAssemblyAngleDeg(angleDeg)
     handleSolvePlacementFromSeams(angleDeg)
+  }
+
+  /** Fold the pieces to the angle at which most of their seams meet. */
+  const handleCloseSeams = () => {
+    handleSetAssemblyAngle(closingAngleDeg({
+      pieceMeshes,
+      seamConnections: effectiveSeamConnections,
+      options: placementOptions,
+    }))
+  }
+
+  /** One drag of a 3D slider, whichever of these it moves, is one undo step. */
+  const beginSliderGesture = useUndoGesture(useCallback(() => {
+    onSetPiecePlacements3d((previous) => [...previous])
+  }, [onSetPiecePlacements3d]))
+
+  /**
+   * A fold angle set by hand is where the fold ends up. The authored timeline can
+   * hold a target of its own, which would otherwise keep winning.
+   */
+  const updateFoldLine = (foldLineId: string, updates: Partial<FoldLine>) => {
+    onUpdateFoldLine(foldLineId, updates)
+    const { angleDeg } = updates
+    if (angleDeg !== undefined) {
+      onSetThreePreviewSettings((previous) => {
+        const foldTimeline = retargetFoldTimeline(previous.foldTimeline, foldLineId, angleDeg)
+        return foldTimeline === previous.foldTimeline ? previous : { ...previous, foldTimeline }
+      })
+    }
   }
 
   const handleResetAssembly = () => {
@@ -928,7 +970,10 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     applyTextureGlobally,
     clearSelectionTexture,
     resetMaterial,
-    onUpdateFoldLine,
+    onUpdateFoldLine: updateFoldLine,
+    seamGaps,
+    handleCloseSeams,
+    beginSliderGesture,
   }
 }
 

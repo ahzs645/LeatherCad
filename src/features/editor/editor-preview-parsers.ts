@@ -1,5 +1,5 @@
 import { clamp } from './cad/cad-geometry'
-import type { AvatarSpec, FoldInstructionNode, FoldStepCommand, PiecePlacement3D, ThreePreviewSettings } from './cad/cad-types'
+import type { AvatarSpec, FoldInstructionNode, FoldStepCommand, PieceBend, PiecePlacement3D, ThreePreviewSettings } from './cad/cad-types'
 import { DEFAULT_THREE_PREVIEW_SETTINGS } from './editor-constants'
 
 function parseThreePreviewMode(value: unknown) {
@@ -89,8 +89,29 @@ export function parseFoldTimeline(value: unknown): FoldInstructionNode[] | undef
   return nodes.length > 0 ? nodes : undefined
 }
 
+function sanitizePieceBend(value: unknown): PieceBend | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined
+  }
+  const { origin, directionDeg, startMm, spans } = value as Partial<PieceBend>
+  const numbers = [origin?.x, origin?.y, directionDeg, startMm]
+  if (!numbers.every(Number.isFinite) || !Array.isArray(spans) || spans.length === 0) {
+    return undefined
+  }
+  if (!spans.every((span) => Number.isFinite(span?.lengthMm) && span.lengthMm >= 0 && Number.isFinite(span.turnDeg))) {
+    return undefined
+  }
+  return {
+    origin: { x: origin!.x, y: origin!.y },
+    directionDeg: directionDeg!,
+    startMm: startMm!,
+    spans: spans.map(({ lengthMm, turnDeg }) => ({ lengthMm, turnDeg })),
+  }
+}
+
 export function sanitizePiecePlacement3d(value: PiecePlacement3D): PiecePlacement3D {
   const numberOrZero = (candidate: unknown) => (typeof candidate === 'number' && Number.isFinite(candidate) ? candidate : 0)
+  const bend = sanitizePieceBend(value.bend)
   return {
     pieceId: value.pieceId,
     translationMm: {
@@ -104,6 +125,7 @@ export function sanitizePiecePlacement3d(value: PiecePlacement3D): PiecePlacemen
       z: numberOrZero(value.rotationDeg?.z),
     },
     flipped: value.flipped === true,
+    ...(bend ? { bend } : {}),
   }
 }
 
@@ -130,6 +152,7 @@ export function parsePiecePlacement3d(value: unknown): PiecePlacement3D | null {
       z: typeof candidate.rotationDeg?.z === 'number' ? candidate.rotationDeg.z : 0,
     },
     flipped: candidate.flipped === true,
+    bend: candidate.bend,
   })
 }
 

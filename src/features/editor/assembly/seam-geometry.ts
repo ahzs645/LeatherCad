@@ -23,6 +23,7 @@ import { resolveSeamSpans, type SeamSide } from './seam-spans'
  * 1/48 chord.
  */
 export type SeamSideStretch = {
+  pieceId: string
   edge: PieceOutlineEdge
   t0: number
   t1: number
@@ -59,6 +60,7 @@ export function stretchesForSpan(piece: PieceMeshData, span: PieceEdgeSpan): Sea
       continue
     }
     stretches.push({
+      pieceId: piece.pieceId,
       edge,
       t0: (overlapStart - edgeStartMm) / edge.lengthMm,
       t1: (overlapEnd - edgeStartMm) / edge.lengthMm,
@@ -68,11 +70,49 @@ export function stretchesForSpan(piece: PieceMeshData, span: PieceEdgeSpan): Sea
   return stretches
 }
 
+/** Whether the boundary walk leaves one run where it enters the next. */
+function follows(previous: SeamSideStretch[], next: SeamSideStretch[]) {
+  const [last, first] = [previous[previous.length - 1], next[0]]
+  if (last.pieceId !== first.pieceId) {
+    return false
+  }
+  const [end, start] = [stretchPoint(last, last.t1), stretchPoint(first, first.t0)]
+  return Math.hypot(end.x - start.x, end.y - start.y) < 1e-3
+}
+
+/**
+ * The runs of a side in the order the boundary is walked.
+ *
+ * Each run resolves in walk order, but the list can name them the other way
+ * round: "up the left, across the bottom, down the right" on an outline that is
+ * walked right, bottom, left. Joined as listed, the side would jump from the end
+ * of one run to the far end of the next. Runs that do not touch keep the order
+ * they were given in, since there is no walk to put them in.
+ */
+function inWalkOrder(runs: SeamSideStretch[][]) {
+  if (runs.length < 2 || runs.every((run, index) => index === 0 || follows(runs[index - 1], run))) {
+    return runs
+  }
+  for (const first of runs) {
+    const ordered = [first]
+    const left = new Set(runs)
+    left.delete(first)
+    for (let next = first; left.size > 0; ordered.push(next)) {
+      const found = [...left].find((run) => follows(next, run))
+      if (!found) break
+      left.delete(found)
+      next = found
+    }
+    if (ordered.length === runs.length) return ordered
+  }
+  return runs
+}
+
 export function resolveSeamSide(
   pieceMeshesById: Map<string, PieceMeshData>,
   spans: PieceEdgeSpan[],
 ): { stretches: SeamSideStretch[]; lengthMm: number; pieceIds: string[] } | null {
-  const stretches: SeamSideStretch[] = []
+  const runs: SeamSideStretch[][] = []
   const pieceIds: string[] = []
   for (const span of spans) {
     const piece = pieceMeshesById.get(span.pieceId)
@@ -93,8 +133,9 @@ export function resolveSeamSide(
     // flip twice. A `to` side carrying both flags then resolves head to head and
     // the seam twists: on a fold-over closure it pairs a corner with the fold
     // point instead of fold with fold.
-    stretches.push(...spanStretches)
+    runs.push(spanStretches)
   }
+  const stretches = inWalkOrder(runs).flat()
   if (stretches.length === 0) {
     return null
   }
@@ -103,6 +144,12 @@ export function resolveSeamSide(
     lengthMm: stretches.reduce((sum, stretch) => sum + stretch.lengthMm, 0),
     pieceIds,
   }
+}
+
+/** A stretch's point at `t` along its edge. */
+export function stretchPoint(stretch: SeamSideStretch, t: number) {
+  const { start, end } = stretch.edge
+  return { x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t }
 }
 
 export function flipStretch(stretch: SeamSideStretch): SeamSideStretch {
@@ -142,11 +189,7 @@ export function resolveConnectionSide(
 export function seamSideEndpoints(side: ResolvedSeamSide) {
   const first = side.stretches[0]
   const last = side.stretches[side.stretches.length - 1]
-  const at = (stretch: SeamSideStretch, t: number) => ({
-    x: stretch.edge.start.x + (stretch.edge.end.x - stretch.edge.start.x) * t,
-    y: stretch.edge.start.y + (stretch.edge.end.y - stretch.edge.start.y) * t,
-  })
-  return { start: at(first, first.t0), end: at(last, last.t1) }
+  return { start: stretchPoint(first, first.t0), end: stretchPoint(last, last.t1) }
 }
 
 /**
@@ -156,21 +199,14 @@ export function seamSideEndpoints(side: ResolvedSeamSide) {
  * creasing — so callers need the turns, not just the two ends.
  */
 export function seamSidePolyline(side: ResolvedSeamSide) {
-  const at = (stretch: SeamSideStretch, t: number) => ({
-    x: stretch.edge.start.x + (stretch.edge.end.x - stretch.edge.start.x) * t,
-    y: stretch.edge.start.y + (stretch.edge.end.y - stretch.edge.start.y) * t,
-  })
-  const points = side.stretches.map((stretch) => at(stretch, stretch.t0))
+  const points = side.stretches.map((stretch) => stretchPoint(stretch, stretch.t0))
   const last = side.stretches[side.stretches.length - 1]
-  points.push(at(last, last.t1))
+  points.push(stretchPoint(last, last.t1))
   return points
 }
 
 /** Midpoint of a seam side, for pointing a diagnostic at something visible. */
 export function seamSideMidpoint(side: ResolvedSeamSide) {
   const { stretch, t } = sampleSide(side.stretches, side.lengthMm / 2)
-  return {
-    x: stretch.edge.start.x + (stretch.edge.end.x - stretch.edge.start.x) * t,
-    y: stretch.edge.start.y + (stretch.edge.end.y - stretch.edge.start.y) * t,
-  }
+  return stretchPoint(stretch, t)
 }
