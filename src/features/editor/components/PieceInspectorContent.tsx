@@ -9,6 +9,7 @@ import type {
 } from '../cad/cad-types'
 import { RAW_EDGE } from '../ops/edge-finish'
 import { ClothFields } from './ClothFields'
+import { SkiveFields } from './SkiveFields'
 import { EdgeFinishFields } from './EdgeFinishFields'
 import { AVAILABLE_PIECE_LABEL_TOKENS } from '../ops/pattern-piece-ops'
 import type { SeamSide, SeamSideMeasure } from '../assembly/seam-spans'
@@ -176,6 +177,11 @@ export function PieceInspectorContent({
       <div className="control-block">
         <h3>Edge Finish</h3>
         <EdgeFinishFields finish={piece.edgeFinish ?? RAW_EDGE} onChange={(update) => onUpdatePiece({ edgeFinish: update(piece.edgeFinish) })} />
+      </div>
+
+      <div className="control-block">
+        <h3>Skiving</h3>
+        <SkiveFields key={piece.id} skive={piece.skive} onChange={(skive) => onUpdatePiece({ skive })} />
       </div>
 
       <div className="control-block">

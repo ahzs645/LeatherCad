@@ -85,6 +85,7 @@ export type EditorDocumentState = {
   projectMemo: string
   communityProvenance: CommunityPatternProvenance[]
   manufacturing: DocFile['manufacturing']
+  making: DocFile['making']
   stitchAlwaysShapeIds: string[]
   stitchThreadColor: string
   threePreviewSettings: ThreePreviewSettings

@@ -253,6 +253,18 @@ export function cutWrapper<Doc extends Helped>(document: Doc, marker: HardwareMa
   }), { name: `Wrapper for ${marker.label}`, material: `Thin leather, about ${WRAPPER_MM} mm` }, [marker.id], layerId)
 }
 
+/** Leather glued to both sides of a magnet reaches this far out past it, to be sewn or glued down. */
+const COVER_LIP_MM = 8
+
+/** Two thin discs with the magnet between them, to show through a round opening as leather and not as metal. */
+export function cutCover<Doc extends Helped>(document: Doc, marker: HardwareMarker, layerId: string): Doc {
+  const radius = partOf(marker).lengthMm / 2 + COVER_LIP_MM
+  return put(document, marker, 'cover', (like) => ({
+    outline: [{ ...like, id: uid(), type: 'ellipse', center: { x: 0, y: 0 }, radiusX: radius, radiusY: radius, rotationDeg: 0, startAngleDeg: 0, sweepDeg: 360 }],
+    cutOuts: [],
+  }), { name: `Disc for ${marker.label}`, material: `Thin leather, about ${WRAPPER_MM} mm`, quantity: 2 }, [marker.id], layerId)
+}
+
 const tidy = (value: number) => String(Number(value.toFixed(1)))
 
 /** From this thick the edges are likely to show through wallet leather with no filler beside them. A judgement. */

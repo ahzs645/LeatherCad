@@ -87,6 +87,7 @@ export type MobileFileAction =
   | 'import-pattern-pdf'
   | 'print-preview'
   | 'cutting-list'
+  | 'instructions'
   | 'undo'
   | 'redo'
   | 'copy'
@@ -155,6 +156,7 @@ export type EditorSnapshot = {
   projectMemo: string
   communityProvenance?: CommunityPatternProvenance[]
   manufacturing?: import('./cad/cad-types').DocFile['manufacturing']
+  making?: import('./cad/cad-types').DocFile['making']
   stitchAlwaysShapeIds: string[]
   stitchThreadColor: string
   threePreviewSettings: ThreePreviewSettings

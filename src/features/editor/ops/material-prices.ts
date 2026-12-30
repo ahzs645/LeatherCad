@@ -1,10 +1,11 @@
 import type { CuttingList } from './cutting-list'
+import { leatherNeeded } from './leather-needed'
 import { safeLocalStorageGet, safeLocalStorageSet } from './safe-storage'
 
 /** What materials cost, as the user last typed it. Kept in this browser, not in the drawing. */
 export type MaterialPrices = {
   currency: string
-  /** Leather that ends up as offcuts, added to what the pieces take. */
+  /** Leather that ends up as offcuts, on top of the area of the pieces. */
   wastePercent: number
   /** For a square decimetre of each material. */
   leather: Record<string, number>
@@ -40,7 +41,7 @@ export type CostLine = { kind: 'leather' | 'thread' | 'fitting'; label: string; 
 export function costsOf(list: CuttingList, prices: MaterialPrices): { lines: CostLine[]; total: number; isComplete: boolean } {
   const line = (kind: CostLine['kind'], label: string, amount: number, each: number | null | undefined): CostLine => ({ kind, label, amount, each: each ?? null, cost: each == null ? null : amount * each })
   const lines = [
-    ...list.leather.map(({ material, areaMm2 }) => line('leather', material, (areaMm2 / 1e4) * (1 + prices.wastePercent / 100), prices.leather[material])),
+    ...list.leather.map(({ material, areaMm2 }) => line('leather', material, leatherNeeded(list, material, areaMm2, prices.wastePercent) / 1e4, prices.leather[material])),
     ...list.cloths.map((cloth) => ({ ...line('leather', cloth.label, (cloth.areaMm2 / 1e4) * (1 + prices.wastePercent / 100), prices.leather[cloth.label]), cloth })),
     ...(list.threadMm > 0 ? [line('thread', 'Thread', list.threadMm / 1000, prices.threadPerM)] : []),
     ...list.fittings.map(({ key, label, count }) => line('fitting', label, count, prices.fittings[key])),

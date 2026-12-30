@@ -70,6 +70,7 @@ import { migrateLegacySeamAllowances } from './ops/pattern-piece-ops'
 import { validateGroupHierarchy } from './ops/shape-access'
 import { parseManufacturingSettings } from './io/manufacturing/manufacturing-settings'
 import { parseCommunityProvenance } from './ops/community-provenance'
+import { parseMakingPlan } from './ops/making-plan'
 import { leatherOnRenamedShapes } from './ops/leather-cover'
 import { assertImportGeometryBudget, assertImportLayerBudget, assertImportTextBudget, assertImportTreeBudget } from './io/import-budget'
 
@@ -99,6 +100,7 @@ type ImportedJsonCandidate = {
   backdrops?: unknown[]
   projectMemo?: unknown
   communityProvenance?: unknown
+  making?: unknown
   stitchAlwaysShapeIds?: unknown[]
   stitchThreadColor?: unknown
   threePreviewSettings?: unknown
@@ -365,6 +367,7 @@ export function parseImportedJsonDocument(raw: string, options: { preserveShapeI
   const nextShapeIdSet = new Set(nextShapes.map((shape) => shape.id))
   const projectMemo = typeof parsed.projectMemo === 'string' ? parsed.projectMemo.slice(0, 8000) : ''
   const communityProvenance = parseCommunityProvenance(parsed.communityProvenance)
+  const making = parseMakingPlan(parsed.making)
   const stitchAlwaysShapeIds = Array.isArray(parsed.stitchAlwaysShapeIds)
     ? parsed.stitchAlwaysShapeIds
         .map((shapeId) => (typeof shapeId === 'string' ? shapeIdMap.get(shapeId) ?? null : null))
@@ -609,6 +612,7 @@ export function parseImportedJsonDocument(raw: string, options: { preserveShapeI
       backdrops: nextBackdrops,
       projectMemo,
       communityProvenance,
+      making,
       stitchAlwaysShapeIds,
       stitchThreadColor,
       threePreviewSettings,

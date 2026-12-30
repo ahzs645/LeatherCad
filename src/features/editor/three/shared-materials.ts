@@ -51,6 +51,28 @@ function hexOf(color: ColorRepresentation) {
 const [WEAVE_THREADS, WEAVE_MM] = [4, 2]
 const PX_PER_THREAD = 8
 
+/** Turns of the strands in one stitch. */
+const TWISTS = 3
+
+/** Strands lying aslant round the thread, darker where they meet. */
+function twistTexture() {
+  const size = 32
+  const pixels = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y += 1) for (let x = 0; x < size; x += 1) {
+    const strand = Math.abs(Math.sin(Math.PI * ((2 * x) / size + y / size)))
+    const shade = Math.round(255 * (0.62 + 0.38 * strand ** 0.6))
+    pixels.set([shade, shade, shade, 255], (y * size + x) * 4)
+  }
+  const texture = new DataTexture(pixels, size, size)
+  texture.wrapS = texture.wrapT = RepeatWrapping
+  texture.repeat.set(1, TWISTS)
+  texture.magFilter = LinearFilter
+  texture.minFilter = LinearMipmapLinearFilter
+  texture.generateMipmaps = true
+  texture.needsUpdate = true
+  return texture
+}
+
 /** Threads over and under each other: two over and two under for twill, which makes its diagonal ribs. */
 function weaveTexture(weave: 'twill' | 'plain', scale: number) {
   const size = WEAVE_THREADS * PX_PER_THREAD
@@ -134,7 +156,6 @@ export class SharedMaterials {
     )
   }
 
-  /** Stitch holes and the thread running through them. */
   /** The hairlines round the pieces help while drawing and get in the way of a picture. */
   showOutlines(shown: boolean) {
     this.outlinesShown = shown
@@ -152,11 +173,29 @@ export class SharedMaterials {
     })
   }
 
+  /** Waxed thread, its strands twisted round each other. */
   stitchThread(color: ColorRepresentation) {
-    return this.reuse(
-      `stitch-thread:${hexOf(color)}`,
-      () => new MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05 }),
-    )
+    return this.reuse(`stitch-thread:${hexOf(color)}`, () => {
+      const map = twistTexture()
+      const material = new MeshStandardMaterial({ color, roughness: 0.5, metalness: 0, map, bumpMap: map, bumpScale: 0.5 })
+      material.addEventListener('dispose', () => map.dispose())
+      return material
+    })
+  }
+
+  /** A hole with nothing in it yet. */
+  punched() {
+    return this.reuse('punched', () => new MeshStandardMaterial({ color: '#17120d', roughness: 1, metalness: 0 }))
+  }
+
+  /** Glue that is still wet. */
+  glue() {
+    return this.reuse('glue', () => new MeshStandardMaterial({ color: '#f3e3a1', roughness: 0.25, metalness: 0 }))
+  }
+
+  /** Edges that a step is about. */
+  worked() {
+    return this.reuse('worked', () => new MeshStandardMaterial({ color: '#f97316', emissive: '#f97316', emissiveIntensity: 0.55, roughness: 0.6, metalness: 0 }))
   }
 
   /** Rivets, snaps and the rest of what is punched through leather. */

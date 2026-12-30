@@ -7,6 +7,7 @@ import { layOutCuttingList, type SheetOptions } from '../preview/cutting-list-do
 import { saidText } from '../preview/cutting-list-sheet'
 import { trifoldWallet } from '../three/face-join-fixtures'
 import { buildCuttingList, TAILS_MM, threadFor, type CuttingListDocument } from './cutting-list'
+import { layoutOf } from './leather-needed'
 import { costsOf, loadPrices, NO_PRICES, savePrices } from './material-prices'
 
 const open = (doc: DocFile): CuttingListDocument => ({
@@ -21,7 +22,7 @@ const piece = (id: string, more: object = {}) => ({ id, name: id, boundaryShapeI
 const row = (shapeId: string, at: (index: number) => { x: number; y: number }, count: number) =>
   Array.from({ length: count }, (_, index) => ({ id: `${shapeId}-${index}`, shapeId, point: at(index), angleDeg: 0, holeType: 'round', diameterMm: 1, sequence: index })) as StitchHole[]
 const snap = (id: string, x: number, y: number) => ({ id, layerId: 'l', point: { x, y }, kind: 'snap', label: 'Snap', holeDiameterMm: 4, spacingMm: 0 }) as unknown as HardwareMarker
-const said = (list: ReturnType<typeof buildCuttingList>) => list.steps.map((step) => saidText(step, (text) => text))
+const said = (list: ReturnType<typeof buildCuttingList>) => list.steps.map((step) => saidText(step.said, (text) => text))
 
 /** A 100 × 80 back and a 100 × 50 pocket drawn beside it, sewn down both sides and along the bottom. */
 function pouch(more: { back?: object; pocket?: object; holes?: boolean; hardware?: HardwareMarker[] } = {}): CuttingListDocument {
@@ -76,17 +77,24 @@ describe('counting off a drawing', () => {
     // On the back at (50, 50) and on the pocket, which lies 30 down on it, at (250, 20).
     const list = buildCuttingList(pouch({ hardware: [snap('a', 50, 50), snap('b', 250, 20)] }), 2)
     expect(list.fittings).toMatchObject([{ label: 'Snap', count: 1 }])
-    expect(said(list)).toEqual(['Cut the pieces and punch the holes', 'Sew back and pocket together (45 stitches)', 'Set through back and pocket: Snap', 'Finish the edges'])
+    expect(said(list)).toEqual([
+      'Cut out the pieces', 'Punch the holes for the fittings', 'Punch the stitch holes in back and pocket', 'Finish the edges of pocket that are out of reach later',
+      'Lay the pieces on each other without glue, and check that they line up', 'Glue pocket onto back', 'Sew back and pocket together (45 stitches)', 'Set through back and pocket: Snap',
+      'Finish the edges', 'Open the pockets with a bone folder',
+    ])
     const apart = buildCuttingList(pouch({ hardware: [snap('a', 50, 10), snap('b', 250, 20)] }), 2)
     expect(apart.fittings).toMatchObject([{ count: 2 }])
-    expect(said(apart)[1]).toBe('Set on back and pocket: Snap')
+    // Each on its own piece, so while that still lies flat.
+    expect(said(apart).indexOf('Set on back and pocket: Snap')).toBeGreaterThan(said(apart).indexOf('Punch the holes for the fittings'))
+    expect(said(apart).indexOf('Set on back and pocket: Snap')).toBeLessThan(said(apart).indexOf('Glue pocket onto back'))
   })
 
   it('glues a hidden plate in before the leather over it is sewn on', () => {
     const plate = { ...snap('p', 50, 50), kind: 'plate' as const, label: 'Hidden plate', holeDiameterMm: 0, lengthMm: 40, widthMm: 6, thicknessMm: 0.5, face: 'front' as const }
     const list = buildCuttingList(pouch({ hardware: [plate] }), 2)
     expect(list.fittings).toMatchObject([{ label: 'Hidden plate (40 × 6 mm)', count: 1 }])
-    expect(said(list).slice(1, 3)).toEqual(['Glue under what is sewn over it, on back: Hidden plate (40 × 6 mm)', 'Sew back and pocket together (45 stitches)'])
+    const order = ['Glue under what is sewn over it, on back: Hidden plate (40 × 6 mm)', 'Glue pocket onto back', 'Sew back and pocket together (45 stitches)']
+    expect(said(list).filter((step) => order.includes(step))).toEqual(order)
   })
 
   it('finishes edges that are sewn on each other as one, and says how', () => {
@@ -96,10 +104,10 @@ describe('counting off a drawing', () => {
     expect(list.edges).toHaveLength(1)
     expect(list.edges[0].lengthMm).toBeGreaterThan(360 + 94)
     expect(list.edges[0].lengthMm).toBeLessThan(360 + 101)
-    expect(said(list).slice(-1)).toEqual(['Paint the edges (Black), then seal them with wax'])
+    expect(said(list).slice(-2)).toEqual(['Paint the edges (Black), then seal them with wax', 'Open the pockets with a bone folder'])
     const natural = buildCuttingList(pouch({ back: { edgeFinish: { enabled: true, style: 'burnish' } } }), 2)
     expect(natural.edges.map(({ lengthMm }) => Math.round(lengthMm))).toEqual([360])
-    expect(said(natural).slice(-1)).toEqual(['Burnish the edges'])
+    expect(said(natural).slice(-2)).toEqual(['Burnish the edges', 'Open the pockets with a bone folder'])
     expect(buildCuttingList(pouch(), 2).edges).toEqual([])
   })
 
@@ -134,9 +142,13 @@ describe('what it costs', () => {
   it('adds up only what has a price', () => {
     expect(costsOf(list, NO_PRICES)).toMatchObject({ total: 0, isComplete: false })
     const priced = costsOf(list, { currency: '€', wastePercent: 50, leather: { Leather: 2 }, threadPerM: 0.5, fittings: {} })
-    expect(priced.lines[0]).toMatchObject({ amount: 1.3 * 1.5, cost: 1.3 * 1.5 * 2 })
+    expect(priced.lines[0].amount).toBeCloseTo(1.3 * 1.5, 9)
+    expect(priced.lines[0].cost).toBeCloseTo(1.3 * 1.5 * 2, 9)
     expect(priced.lines[2]).toMatchObject({ label: 'Snap', cost: null })
     expect(priced.total).toBeCloseTo(3.9 + (list.threadMm / 1000) * 0.5, 9)
+    // However little is said to be lost, it is never less than the pieces lie on.
+    const { widthMm, heightMm } = layoutOf(list, 'Leather')!
+    expect(costsOf(list, { ...NO_PRICES, wastePercent: 0 }).lines[0].amount).toBeCloseTo((widthMm * heightMm) / 1e4, 9)
     expect(costsOf(list, { ...NO_PRICES, leather: { Leather: 0 }, threadPerM: 1, fittings: { [list.fittings[0].key]: 1 } }).isComplete).toBe(true)
   })
 
@@ -155,7 +167,7 @@ describe('what it costs', () => {
 })
 
 describe('the page', () => {
-  const options: SheetOptions = { title: 'Pouch <1>', thicknessMm: 2, unit: 'mm', paper: 'a4', prices: NO_PRICES, date: 'today', t: (key) => key }
+  const options: SheetOptions = { title: 'Pouch <1>', thicknessMm: 2, unit: 'mm', paper: 'a4', prices: NO_PRICES, date: 'today', t: (key) => key, own: new Set() }
   const list = buildCuttingList(pouch(), 2)
   const read = async (more: Partial<SheetOptions> = {}) => (await layOutCuttingList(list, { ...options, ...more }, facesFromDisk().load)).pageText.join('\n')
 

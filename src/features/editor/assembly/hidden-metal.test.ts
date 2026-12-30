@@ -110,9 +110,10 @@ describe('what goes round hidden metal', () => {
     const list = buildCuttingList({ ...after, objects: after.shapes }, 1.2)
     expect(list.pieces.map(({ name }) => name)).toEqual(expect.arrayContaining(['Filler for Hidden plate', 'Wrapper for Hidden plate']))
     expect(list.pieces.find(({ name }) => name.startsWith('Wrapper'))).toMatchObject({ widthMm: 62, heightMm: 25 })
-    const steps = list.steps.map(({ text, values }) => text.replace(/\{(\w+)\}/g, (_, key: string) => [values[key]].flat().join(' and ')))
+    const steps = list.steps.map(({ said: { text, values } }) => text.replace(/\{(\w+)\}/g, (_, key: string) => [values[key]].flat().join(' and ')))
     const label = 'Hidden plate (50 × 8 × 0.5 mm, Stainless steel)'
-    expect(steps.slice(2, 5)).toEqual([
+    const first = steps.findIndex((step) => step.startsWith('Fold Wrapper'))
+    expect(steps.slice(first, first + 3)).toEqual([
       `Fold Wrapper for Hidden plate round it and glue it shut: ${label}`,
       `Glue Filler for Hidden plate round it, so that no edge shows: ${label}`,
       `Glue under what is sewn over it, on Outside: ${label}`,

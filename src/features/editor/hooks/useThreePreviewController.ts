@@ -37,6 +37,7 @@ import { buildFoldTimelinePreview, retargetFoldTimeline } from '../three/fold-ti
 import type { SeamGap } from '../assembly/seam-gaps'
 import { useOpening } from './useOpening'
 import { useOpeningFilm } from './useOpeningFilm'
+import { useMakingSteps } from './useMakingSteps'
 import { useResize } from './useResize'
 import { useWhatFits } from './useWhatFits'
 import { useSeamAssembly } from './useSeamAssembly'
@@ -463,6 +464,13 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     ],
   )
   const film = useOpeningFilm(bridgeRef, openClose, documentState)
+  const { setSelectedShapeIds, setSelectedSeamId } = useEditorSelectionActions()
+  const selectPieces = useCallback((pieceIds: readonly string[]) => {
+    setSelectedSeamId(null)
+    setSelectedShapeIds([...new Set(pieceMeshes.filter(({ pieceId }) => pieceIds.includes(pieceId)).flatMap(({ shapeSegments }) => shapeSegments.map(({ shapeId }) => shapeId)))])
+  }, [pieceMeshes, setSelectedSeamId, setSelectedShapeIds])
+  const making = useMakingSteps({ enabled: threePreviewSettings.mode === 'assembled', document: documentState, openedAt: openClose.openedAt, onSelect: selectPieces })
+  const shownStep = making.shown
 
   const leatherCoversIn3d = useMemo(
     () => (leatherImageFills.length > 0 ? leatherCovers(leatherImageFills, shapesIn3dView, lineTypes) : NO_COVERS),
@@ -478,6 +486,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       textureShapeIds: threeTextureShapeIds,
       leatherCovers: leatherCoversIn3d,
       threadColor: stitchThreadColor,
+      threadMm: making.plan?.threadMm,
       material: materialState,
     }),
     [
@@ -488,6 +497,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       threeTextureShapeIds,
       leatherCoversIn3d,
       stitchThreadColor,
+      making.plan?.threadMm,
       materialState,
     ],
   )
@@ -583,6 +593,11 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     if (!isBridgeReady || !bridge) {
       return
     }
+    if (shownStep) {
+      drawnRef.current = null
+      bridge.updateDocument(shownStep.document, shownStep.opened, shownStep.view)
+      return
+    }
     // Opening a finished piece only moves it, so the view is not framed again.
     if (drawnRef.current?.bridge === bridge && drawnRef.current.documentState === documentState) {
       bridge.setOpened(openClose.opened())
@@ -591,7 +606,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       bridge.updateDocument(documentState, openClose.opened())
     }
     return openClose.player.subscribe(() => bridge.setOpened(openClose.opened()))
-  }, [documentState, isBridgeReady, openClose])
+  }, [documentState, isBridgeReady, openClose, shownStep])
 
   useEffect(() => {
     if (isBridgeReady) {
@@ -601,7 +616,6 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
 
   // What is selected in one view is selected in the other: there is one selection.
   const selectedSeamId = useEditorSelectionSelector((state) => state.selectedSeamId)
-  const { setSelectedShapeIds, setSelectedSeamId } = useEditorSelectionActions()
   useEffect(() => {
     if (isBridgeReady) {
       bridgeRef.current?.setSelection(selectedShapeIds, selectedSeamId)
@@ -612,10 +626,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     return new Set(pieceMeshes.filter(({ shapeSegments }) => shapeSegments.some(({ shapeId }) => selected.has(shapeId))).map(({ pieceId }) => pieceId))
   }, [pieceMeshes, selectedShapeIds])
   const handleSelectPiece = (pieceId: string) => {
-    const mesh = pieceMeshes.find((entry) => entry.pieceId === pieceId)
-    if (!mesh) return
-    setSelectedSeamId(null)
-    setSelectedShapeIds([...new Set(mesh.shapeSegments.map(({ shapeId }) => shapeId))])
+    if (pieceMeshes.some((entry) => entry.pieceId === pieceId)) selectPieces([pieceId])
   }
 
   const handleViewportSelect = (clientX: number, clientY: number, extend: boolean) => {
@@ -1046,6 +1057,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     openClose,
     whyItStops: whatFits.filled ? describeStop(whatFits.filled.closing, displayUnit) : null,
     film,
+    making,
     whatFits,
     selectedPieceIds,
     handleSelectPiece,

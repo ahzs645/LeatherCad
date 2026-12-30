@@ -10,12 +10,15 @@ import { distance } from '../cad/cad-geometry'
 import type { DocFile, HardwareKind, HardwareMarker, PatternPiece, PieceEdgeFinish, Point, Shape, StitchHole } from '../cad/cad-types'
 import { resolveFaceJoins } from '../assembly/face-join-spots'
 import { resolveConnectionSide, seamSidePolyline } from '../assembly/seam-geometry'
-import { distanceToPolyline, piecesLyingOn } from '../fit/pockets'
+import { distanceToPolyline, piecesLyingOn, type Lying } from '../fit/pockets'
 import { buildFinishedMeshes, joinedShapes, onFinished } from '../three/turned-mesh'
 import type { PieceMeshData } from '../three/piece-mesh-data'
 import { CLOTHS, clothColorName } from './piece-cloth'
 import { colorName, edgeColor, edgeKey } from './edge-finish'
 import { hardwareLabel, isBar } from './hardware-parts'
+import { makingSteps, type MakingStep } from './making-steps'
+import { toolsFor, type Tool } from './making-tools'
+import { usualThreadMm } from './thread-size'
 import { resolvePatternPieceChains } from './pattern-piece-ops'
 import { documentOutlines, type PieceOutline } from './piece-outline'
 import { placedOn, type Placing } from './piece-stretch'
@@ -39,12 +42,12 @@ export type CutPiece = {
   folds: Array<[Point, Point]>
 }
 /** Rows alike, such as those down both sides of a pocket, are one entry. Lengths and thread are for all of them. */
-export type SewnRow = { id: string; pieceNames: string[]; rows: number; /** In one row. */ stitches: number; lengthMm: number; layers: number; threadMm: number; isDrawn: boolean }
+export type SewnRow = { id: string; pieceIds: string[]; /** Its holes, in every piece it goes through. */ holeIds: string[]; insetMm: number; pitchMm: number; pieceNames: string[]; rows: number; /** In one row. */ stitches: number; lengthMm: number; layers: number; threadMm: number; isDrawn: boolean }
 /** Cut edges finished the same way. Edges that are sewn on each other are finished as one. */
 export type FinishedEdge = { key: string; finish: PieceEdgeFinish; lengthMm: number }
 export type Fitting = { key: string; label: string; count: number }
 /** What to say, with {gaps} for the values, so that it can be translated. */
-export type Said = { text: string; values: Record<string, string | string[]> }
+export type Said = { text: string; values: Record<string, string | string[]>; /** Values that are lengths, in mm. */ lengths?: Record<string, number> }
 export type Punch = Said & { count: number }
 
 export type CuttingList = {
@@ -60,15 +63,28 @@ export type CuttingList = {
   edges: FinishedEdge[]
   punches: Punch[]
   folds: number
-  steps: Said[]
+  steps: MakingStep[]
+  tools: Tool[]
+  /** How thick the thread is, and how thick it would be if nothing was said. Null with nothing to sew. */
+  thread: { sizeMm: number; usualMm: number } | null
+  study: PatternStudy
 }
 
-export type CuttingListDocument = Pick<DocFile, 'objects' | 'lineTypes' | 'foldLines'> & Required<Pick<DocFile, 'patternPieces' | 'stitchHoles' | 'hardwareMarkers' | 'seamConnections' | 'faceJoins'>>
+/** The pieces as they lie on each other once they are sewn. */
+export type PatternStudy = {
+  outlines: ReadonlyArray<PieceOutline & { piece: PatternPiece }>
+  contents: Contents
+  placed: Placed
+  lying: readonly Lying[]
+  meshById: ReadonlyMap<string, PieceMeshData>
+}
+
+export type CuttingListDocument = Pick<DocFile, 'objects' | 'lineTypes' | 'foldLines'> & Required<Pick<DocFile, 'patternPieces' | 'stitchHoles' | 'hardwareMarkers' | 'seamConnections' | 'faceJoins'>> & Pick<DocFile, 'making'>
 
 /** What is left hanging at both ends of a row to hold and to finish with. */
 export const TAILS_MM = 300
 /** A row without holes yet is counted at this pitch. */
-const USUAL_PITCH_MM = 3.5
+const [USUAL_PITCH_MM, USUAL_INSET_MM] = [3.5, 3]
 /** Two holes this near once laid on each other are one hole through both. */
 const SAME_HOLE_MM = 0.8
 const MATCH = 0.6
@@ -78,7 +94,7 @@ export const PLAIN_LEATHER = 'Leather'
 export const threadFor = (lengthMm: number, stitches: number, layers: number, thicknessMm: number) =>
   2 * lengthMm + 2 * (stitches + 1) * layers * thicknessMm + TAILS_MM
 
-const say = (text: string, values: Said['values'] = {}): Said => ({ text, values })
+export const say = (text: string, values: Said['values'] = {}): Said => ({ text, values })
 
 type Run = { pieceId: string; holes: StitchHole[]; at: Point[]; lengthMm: number; pitch: number }
 
@@ -153,10 +169,14 @@ export function buildCuttingList(document: CuttingListDocument, thicknessMm: num
     if (pieceId && HOLED.includes(marker.kind)) punch(say('Hole for {fitting}, {size} mm', { fitting: marker.label, size: tidy(marker.holeDiameterMm) }), countOf(pieceId))
   }
 
+  const study: PatternStudy = { outlines, contents, placed, lying, meshById }
+  const steps = makingSteps({ document, study, sewing, spots, edges })
+  const usualMm = sewing.length > 0 ? usualThreadMm(sewing.reduce((long, row) => (row.lengthMm > long.lengthMm ? row : long)).pitchMm) : null
+  const thread = usualMm === null ? null : { sizeMm: document.making?.threadMm ?? usualMm, usualMm }
   return {
     pieces, unmeasured: patternPieces.filter(({ id }) => !pieces.some((piece) => piece.id === id)).map(({ name }) => name || 'Piece'),
     leather: [...leather].map(([material, areaMm2]) => ({ material, areaMm2 })), cloths: [...cloths.values()], sewing, threadMm: sewing.reduce((sum, row) => sum + row.threadMm, 0),
-    fittings, edges, punches: [...punches.values()], folds, steps: stepsFor({ lined: [...cloths.keys()].map((cloth) => ({ cloth, pieces: pieces.filter((piece) => piece.cloth === cloth).map(({ name }) => name) })), sewing, spots, folds, edges, nameOf, turned: pieceMeshes.filter((mesh) => mesh.turned).map(({ pieceId }) => pieceId), helpers: patternPieces.filter(({ goesWith }) => goesWith) }),
+    fittings, edges, punches: [...punches.values()], folds, study, steps, thread, tools: toolsFor({ steps, study, sewing, thread }, document),
   }
 }
 
@@ -164,16 +184,16 @@ export const copiesOf = ({ quantity, mirrorPair }: PatternPiece) => Math.max(mir
 export const tidy = (value: number) => String(Number(value.toFixed(1)))
 const HOLED: HardwareKind[] = ['snap', 'rivet', 'buckle', 'custom']
 
-function holeSaid({ holeType, widthMm, heightMm, diameterMm }: StitchHole): Said {
+export function holeSaid({ holeType, widthMm, heightMm, diameterMm }: StitchHole): Said {
   const isSlit = holeType === 'slit'
   const size = isSlit ? Math.max(heightMm ?? 0, widthMm ?? 0) : diameterMm ?? widthMm
   if (!size) return say(isSlit ? 'Slanted stitch slit' : 'Round stitch hole')
   return say(isSlit ? 'Slanted stitch slit, {size} mm' : 'Round stitch hole, {size} mm', { size: tidy(size) })
 }
 
-type Contents = ReadonlyMap<string, ReturnType<typeof pieceContents>>
-type Placed = ReadonlyMap<string, { root: string; placing: Placing }>
-const pieceUnder = (marker: HardwareMarker, contents: Contents) => [...contents].find(([, { holds }]) => holds(marker.point))?.[0]
+export type Contents = ReadonlyMap<string, ReturnType<typeof pieceContents>>
+export type Placed = ReadonlyMap<string, { root: string; placing: Placing }>
+export const pieceUnder = (marker: HardwareMarker, contents: Contents) => [...contents].find(([, { holds }]) => holds(marker.point))?.[0]
 
 /** Groups things that are to be counted as one. */
 function together<T>(items: readonly T[], belongs: (a: T, b: T) => boolean): T[][] {
@@ -236,13 +256,19 @@ function sewnRows({ runs, meshById, document, placed, nameOf, countOf, thickness
     return sides.some(({ seam, from, to }) => (seam.from.pieceId === a.pieceId && seam.to.pieceId === b.pieceId && along(a, from) && along(b, to)) ||
       (seam.from.pieceId === b.pieceId && seam.to.pieceId === a.pieceId && along(b, from) && along(a, to)))
   }
+  /** How far in from the edge a row runs, for the most part. */
+  const insetOf = ({ pieceId, holes }: Run) => {
+    const outer = meshById.get(pieceId)?.outer ?? []
+    const off = outer.length < 3 ? [] : holes.map(({ point }) => distanceToPolyline(point, [...outer, outer[0]])).sort((a, b) => a - b)
+    return off[Math.floor(off.length / 2)] ?? USUAL_INSET_MM
+  }
   const drawn = together(runs, sewnTogether).map((group, index): SewnRow => {
     const longest = group.reduce((best, run) => (run.lengthMm > best.lengthMm ? run : best))
     const stitches = Math.max(1, longest.holes.length - 1)
     const ids = [...new Set(group.map(({ pieceId }) => pieceId))]
     const copies = Math.max(...ids.map(countOf))
     return {
-      id: `row-${index}`, pieceNames: ids.map(nameOf), rows: copies, stitches, lengthMm: longest.lengthMm * copies, layers: ids.length,
+      id: `row-${index}`, pieceIds: ids, holeIds: group.flatMap(({ holes }) => holes.map(({ id }) => id)), insetMm: insetOf(longest), pitchMm: longest.pitch, pieceNames: ids.map(nameOf), rows: copies, stitches, lengthMm: longest.lengthMm * copies, layers: ids.length,
       threadMm: threadFor(longest.lengthMm, stitches, ids.length, thicknessMm) * copies, isDrawn: true,
     }
   })
@@ -266,12 +292,12 @@ function sewnRows({ runs, meshById, document, placed, nameOf, countOf, thickness
     const [stitches, ids] = [Math.max(1, Math.round(lengthMm / USUAL_PITCH_MM)), [...new Set(group[0].ids)]]
     const copies = Math.max(...ids.map(countOf))
     return {
-      id: `bare-${index}`, pieceNames: ids.map(nameOf), rows: copies, stitches, lengthMm: lengthMm * copies, layers: 2,
+      id: `bare-${index}`, pieceIds: ids, holeIds: [], insetMm: USUAL_INSET_MM, pitchMm: USUAL_PITCH_MM, pieceNames: ids.map(nameOf), rows: copies, stitches, lengthMm: lengthMm * copies, layers: 2,
       threadMm: threadFor(lengthMm, stitches, 2, thicknessMm) * copies, isDrawn: false,
     }
   })
   return together([...drawn, ...joined], (a, b) => a.isDrawn && b.isDrawn && a.stitches === b.stitches && a.pieceNames.join('|') === b.pieceNames.join('|'))
-    .map((alike) => alike.reduce((all, row) => ({ ...all, rows: all.rows + row.rows, lengthMm: all.lengthMm + row.lengthMm, threadMm: all.threadMm + row.threadMm })))
+    .map((alike) => alike.reduce((all, row) => ({ ...all, holeIds: [...all.holeIds, ...row.holeIds], rows: all.rows + row.rows, lengthMm: all.lengthMm + row.lengthMm, threadMm: all.threadMm + row.threadMm })))
     .sort((a, b) => a.layers - b.layers || a.lengthMm - b.lengthMm)
 }
 
@@ -323,7 +349,7 @@ export function edgeSaid(finish: PieceEdgeFinish): Said {
 }
 
 /** One place a fitting is set in, and the pieces it goes through there. */
-type Spot = { pieceIds: string[]; label: string; isHidden: boolean; markerIds: string[] }
+export type Spot = { pieceIds: string[]; label: string; kind: HardwareKind; markerIds: string[] }
 
 /** A cap over a facing goes through both, and a snap is a top and a bottom: each is one thing to buy. */
 function fittingsOf({ faceJoins, hardwareMarkers }: CuttingListDocument, contents: Contents, placed: Placed, countOf: (id: string) => number): { fittings: Fitting[]; spots: Spot[] } {
@@ -350,49 +376,6 @@ function fittingsOf({ faceJoins, hardwareMarkers }: CuttingListDocument, content
   }
   return {
     fittings: [...fittings.values()],
-    spots: spots.map((set) => ({ label: labelOf(main(set)), isHidden: main(set).kind === 'plate', markerIds: set.map(({ marker }) => marker.id), pieceIds: [...new Set(set.flatMap(({ pieceId }) => pieceId ?? []))] })),
+    spots: spots.map((set) => ({ label: labelOf(main(set)), kind: main(set).kind, markerIds: set.map(({ marker }) => marker.id), pieceIds: [...new Set(set.flatMap(({ pieceId }) => pieceId ?? []))] })),
   }
-}
-
-/** From the flat pieces to the finished thing: what is easier while a piece lies flat comes first. */
-function stepsFor({ lined, sewing, spots, folds, edges, nameOf, turned, helpers }: { lined: { cloth: string; pieces: string[] }[]; sewing: SewnRow[]; spots: Spot[]; folds: number; edges: FinishedEdge[]; nameOf: (id: string) => string; turned: string[]; helpers: PatternPiece[] }): Said[] {
-  const set = (through: boolean, isHidden = false) => {
-    const labels = new Map<string, { label: string; pieceIds: Set<string> }>()
-    for (const { label, pieceIds, ...spot } of spots) {
-      if (pieceIds.length > 1 !== through || spot.isHidden !== isHidden) continue
-      const key = through ? `${label}|${pieceIds.join('|')}` : label
-      const entry = labels.get(key) ?? { label, pieceIds: new Set() }
-      pieceIds.forEach((id) => entry.pieceIds.add(id))
-      labels.set(key, entry)
-    }
-    return [...labels.values()].map(({ label, pieceIds }) => {
-      const pieces = [...pieceIds].map(nameOf)
-      return pieces.length === 0 ? say('Set: {fitting}', { fitting: label })
-        : isHidden ? say('Glue under what is sewn over it, on {pieces}: {fitting}', { fitting: label, pieces })
-        : say(through ? 'Set through {pieces}: {fitting}' : 'Set on {pieces}: {fitting}', { fitting: label, pieces })
-    })
-  }
-  // Wrapped first, and then let into its filler.
-  const hiding = (['wrapper', 'filler'] as const).flatMap((as) => helpers.filter(({ goesWith }) => goesWith!.as === as).flatMap(({ name, goesWith }) => {
-    const labels = [...new Set(spots.filter(({ markerIds }) => markerIds.some((id) => goesWith!.markerIds.includes(id))).map(({ label }) => label))]
-    if (labels.length === 0) return []
-    return [say(as === 'wrapper' ? 'Fold {piece} round it and glue it shut: {fitting}' : 'Glue {piece} round it, so that no edge shows: {fitting}', { piece: name, fitting: labels })]
-  }))
-  return [
-    ...lined.map(({ cloth, pieces }) => say('Glue to the leather for {pieces}: {cloth}', { cloth, pieces })),
-    say('Cut the pieces and punch the holes'),
-    ...(folds > 0 ? [folds === 1 ? say('Crease the fold') : say('Crease the {count} folds', { count: String(folds) })] : []),
-    ...set(false),
-    ...hiding,
-    ...set(false, true),
-    ...(turned.length > 0 ? [say('Fold the edge of {pieces} under, before it is sewn', { pieces: turned.map(nameOf) })] : []),
-    ...sewing.map(({ pieceNames, rows, stitches, isDrawn }) => {
-      const values = { pieces: pieceNames, stitches: String(stitches), rows: String(rows) }
-      if (!isDrawn) return say('Sew {pieces} together (about {stitches} stitches)', values)
-      const many = rows > 1 ? '{rows} rows of {stitches} stitches' : '{stitches} stitches'
-      return say(pieceNames.length === 1 ? `Sew {pieces} (${many})` : `Sew {pieces} together (${many})`, values)
-    }),
-    ...set(true),
-    ...(edges.length === 0 ? [say('Finish the edges')] : edges.map(({ finish }) => edgeSaid(finish))),
-  ]
 }

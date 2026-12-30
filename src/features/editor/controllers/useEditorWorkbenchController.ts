@@ -545,7 +545,10 @@ export function useEditorWorkbenchController({
         handleExportDxf()
         break
       case 'cutting-list':
-        showCuttingList(true)
+        showCuttingList('list')
+        break
+      case 'instructions':
+        showCuttingList('steps')
         break
       case 'print-preview':
         setShowPrintPreviewModal(true)

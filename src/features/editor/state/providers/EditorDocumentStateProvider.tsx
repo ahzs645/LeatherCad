@@ -51,6 +51,7 @@ const initialEditorDocumentState: EditorDocumentState = {
   projectMemo: '',
   communityProvenance: [],
   manufacturing: undefined,
+  making: undefined,
   stitchAlwaysShapeIds: [],
   stitchThreadColor: '#fb923c',
   threePreviewSettings: DEFAULT_THREE_PREVIEW_SETTINGS,
@@ -128,6 +129,8 @@ function createEditorDocumentStateActions(dispatch: React.Dispatch<PropertyActio
       dispatch({ type: 'activeBackdropId', value }),
     setManufacturing: (value: React.SetStateAction<EditorDocumentState['manufacturing']>) =>
       dispatch({ type: 'manufacturing', value }),
+    setMaking: (value: React.SetStateAction<EditorDocumentState['making']>) =>
+      dispatch({ type: 'making', value }),
     setCommunityProvenance: (value: React.SetStateAction<EditorDocumentState['communityProvenance']>) =>
       dispatch({ type: 'communityProvenance', value }),
     setProjectMemo: (value: React.SetStateAction<EditorDocumentState['projectMemo']>) =>

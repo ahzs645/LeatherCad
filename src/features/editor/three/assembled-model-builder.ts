@@ -12,7 +12,6 @@ import {
   MathUtils,
   Material,
   Matrix4,
-  Quaternion,
   type MeshStandardMaterial,
   Mesh,
   Float32BufferAttribute,
@@ -69,8 +68,10 @@ import { buildStitchChains } from './final-product-stitch-pairing'
 import type { ModelBuilderMaterials, ModelTransform, RebuildAssembledModelParams } from './model-builder-types'
 import { buildSeamSewPlan, connectionIdForPair, sewnFractionForSeam } from '../assembly/seam-sew-order'
 import type { StitchPair } from './final-product-types'
-import { buildThreadSegments, saddleStitchSegments } from './stitch-thread'
+import { addSewing } from './stitches'
 import { stitchesByPiece } from './stitches-of-piece'
+import { addStepLines, raisePieces } from './step-marks'
+import type { StepView } from './step-view'
 
 /** Leather is drawn as thick as it is, however large the drawing. Without any thickness its two faces would flicker. */
 const THINNEST_MM = 0.2
@@ -579,7 +580,7 @@ function addRegionOutline(
       continue
     }
     const project = (point: Point) =>
-      flatToWorld(projectPiecePoint(point, transform.scale, transform.centerX, transform.centerY), yOffset + 0.004)
+      flatToWorld(projectPiecePoint(point, transform.scale, transform.centerX, transform.centerY), yOffset)
     points.push(project(a), project(b))
   }
   if (points.length === 0) {
@@ -1101,8 +1102,8 @@ function addFoldDrapeShell(params: {
   }
 }
 
-/** Waxed thread is some 0.8 mm across. Not drawn thinner than can be seen on a bag, nor thicker than looks like thread on a wallet. */
-const threadRadius = ({ scale }: ModelTransform) => Math.min(0.4 * scale, 0.0035)
+/** Holes that nothing goes through yet are marked at least so big that they can be seen. */
+const dotRadius = ({ scale }: ModelTransform) => Math.min(0.4 * scale, 0.0035)
 
 /**
  * Stitch holes and thread runs carried onto the draped surface.
@@ -1119,49 +1120,30 @@ function addDrapedStitchHoles(
   halfThickness: number,
   side: 1 | -1,
   holes: StitchHole[],
-  threadColor: string,
+  yarn: Yarn,
   shared: SharedMaterials,
 ) {
-  if (holes.length === 0) {
-    return
-  }
   const scale = transform.scale === 0 ? 1 : transform.scale
-  const surfacePoint = (point: Point, extraLift: number) => {
-    const solved = drape.mapPoint(point)
-    const normal = drape.mapNormal(point)
-    // A skived crease is thinner, and its holes sink with it.
-    const lift = side * (halfThickness * (drape.surface.sample(drape.thicknessScale, point) ?? 1) + extraLift)
-    return new Vector3(
-      (solved.x - transform.centerX) * scale + normal.x * lift,
-      solved.y * scale + normal.y * lift,
-      (solved.z - transform.centerY) * scale + normal.z * lift,
-    )
+  const upAt = (point: Point) => {
+    const { x, y, z } = drape.mapNormal(point)
+    return new Vector3(x, y, z).multiplyScalar(side)
   }
-
-  const thread = threadRadius(transform)
-  const geometry = new CylinderGeometry(thread * 1.25, thread * 1.25, thread, 10)
-  const material = shared.stitchThread(threadColor)
-  const instances = new InstancedMesh(geometry, material, holes.length)
-  const matrix = new Matrix4()
-  const lies = new Quaternion()
-  holes.forEach((hole, index) => {
-    const { x, y, z } = drape.mapNormal(hole.point)
-    lies.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(x, y, z).normalize())
-    matrix.compose(surfacePoint(hole.point, 0.0005), lies, new Vector3(1, 1, 1))
-    instances.setMatrixAt(index, matrix)
+  addSewing(group, buildStitchChains(holes).chains, {
+    surface: {
+      at: (point, over) => {
+        const solved = drape.mapPoint(point)
+        // A skived crease is thinner, and its holes sink with it.
+        const lift = halfThickness * (drape.surface.sample(drape.thicknessScale, point) ?? 1) + over
+        return new Vector3((solved.x - transform.centerX) * scale, solved.y * scale, (solved.z - transform.centerY) * scale).addScaledVector(upAt(point), lift)
+      },
+      up: (point) => upAt(point).normalize(),
+    },
+    side, scale, threadMm: yarn.sizeMm, thread: shared.stitchThread(yarn.color), hole: shared.punched(), name: `assembled-stitch-run-${piece.id}`,
   })
-  instances.instanceMatrix.needsUpdate = true
-  group.add(instances)
-
-  const { chains } = buildStitchChains(holes)
-  for (const chain of chains) {
-    const points = chain.holes.map((hole) => surfacePoint(hole.point, thread * 0.7))
-    const runs = buildThreadSegments(saddleStitchSegments(points), material, thread, `assembled-stitch-run-${piece.id}-${chain.id}`)
-    if (runs) {
-      group.add(runs)
-    }
-  }
 }
+
+/** The thread all rows are sewn with. */
+type Yarn = { color: string; sizeMm?: number }
 
 /**
  * The material for a piece's cut edges.
@@ -1179,47 +1161,48 @@ function edgeMaterialForPiece(piece: PatternPiece, materials: ModelBuilderMateri
   return materials.shared.finishedEdge(base.multiplyScalar(BURNISH_DARKEN), roughness)
 }
 
+const NOT_MAKING: Pick<StepView, 'emptyHoleIds' | 'newHoleIds'> = { emptyHoleIds: new Set(), newHoleIds: new Set() }
+
+function addStitchDots(group: Group, holes: readonly StitchHole[], y: number, material: Material, transform: ModelTransform) {
+  const size = dotRadius(transform)
+  const instances = new InstancedMesh(new CylinderGeometry(size * 1.25, size * 1.25, size, 10), material, holes.length)
+  const matrix = new Matrix4()
+  holes.forEach((hole, index) => {
+    const world = flatToWorld(projectPiecePoint(hole.point, transform.scale, transform.centerX, transform.centerY), y)
+    matrix.makeTranslation(world.x, world.y, world.z)
+    instances.setMatrixAt(index, matrix)
+  })
+  instances.instanceMatrix.needsUpdate = true
+  group.add(instances)
+}
+
 function addAssembledStitchHoles(
   group: Group,
   piece: PatternPiece,
   topY: number,
   side: 1 | -1,
   holes: StitchHole[],
-  threadColor: string,
+  yarn: Yarn,
   transform: ModelTransform,
   shared: SharedMaterials,
+  { emptyHoleIds, newHoleIds }: Pick<StepView, 'emptyHoleIds' | 'newHoleIds'> = NOT_MAKING,
 ) {
-  if (holes.length === 0) {
+  const empty = holes.filter(({ id }) => emptyHoleIds.has(id))
+  if (empty.length > 0) {
+    const sewn = holes.filter(({ id }) => !emptyHoleIds.has(id))
+    for (const [some, material] of [[empty.filter(({ id }) => newHoleIds.has(id)), shared.worked()], [empty.filter(({ id }) => !newHoleIds.has(id)), shared.punched()]] as const) {
+      if (some.length > 0) addStitchDots(group, some, side * (topY + 0.0005), material, transform)
+    }
+    addAssembledStitchHoles(group, piece, topY, side, sewn, yarn, transform, shared)
     return
   }
-
-  const thread = threadRadius(transform)
-  const geometry = new CylinderGeometry(thread * 1.25, thread * 1.25, thread, 10)
-  const material = shared.stitchThread(threadColor)
-  const instances = new InstancedMesh(geometry, material, holes.length)
-  const matrix = new Matrix4()
-
-  holes.forEach((hole, index) => {
-    const projected = projectPiecePoint(hole.point, transform.scale, transform.centerX, transform.centerY)
-    const world = flatToWorld(projected, side * (topY + 0.0005))
-    matrix.makeTranslation(world.x, world.y, world.z)
-    instances.setMatrixAt(index, matrix)
+  addSewing(group, buildStitchChains(holes).chains, {
+    surface: {
+      at: (point, over) => flatToWorld(projectPiecePoint(point, transform.scale, transform.centerX, transform.centerY), side * (topY + over)),
+      up: () => new Vector3(0, side, 0),
+    },
+    side, scale: transform.scale, threadMm: yarn.sizeMm, thread: shared.stitchThread(yarn.color), hole: shared.punched(), name: `assembled-stitch-run-${piece.id}`,
   })
-  instances.instanceMatrix.needsUpdate = true
-  group.add(instances)
-
-  // The visible saddle-stitch runs between consecutive holes of each chain.
-  const { chains } = buildStitchChains(holes)
-  for (const chain of chains) {
-    const points = chain.holes.map((hole) => {
-      const projected = projectPiecePoint(hole.point, transform.scale, transform.centerX, transform.centerY)
-      return flatToWorld(projected, side * (topY + thread * 0.7))
-    })
-    const runs = buildThreadSegments(saddleStitchSegments(points), material, thread, `assembled-stitch-run-${piece.id}-${chain.id}`)
-    if (runs) {
-      group.add(runs)
-    }
-  }
 }
 
 function assemblyFoldTargets(
@@ -1342,6 +1325,8 @@ function createAssembledPieceGroup({
   pieceMeshById,
   stitchHoles,
   threadColor,
+  threadMm,
+  step,
   foldDrape,
   carried,
   openings = [],
@@ -1364,6 +1349,8 @@ function createAssembledPieceGroup({
   pieceMeshById: Map<string, PieceMeshData>
   stitchHoles: StitchHole[]
   threadColor: string
+  threadMm?: number
+  step: StepView | null
   /** Where finished drapes are kept. Absent solves each fold in place. */
   foldDrape?: FoldDrapeStore
   carried?: ReadonlySet<string>
@@ -1494,17 +1481,18 @@ function createAssembledPieceGroup({
       materials.shared,
     )
 
-    // Rows show on cloth as they do on the front of the leather.
-    for (const side of cloth?.side === -1 ? [1, -1] as const : [1] as const) {
+    // Rows show on cloth as they do on the front of the leather, and on both sides while it is being made.
+    for (const side of cloth?.side === -1 || step ? [1, -1] as const : [1] as const) {
       addAssembledStitchHoles(
         target,
         piece,
         faceAt(side),
         side,
         holeBuckets[regionIndex],
-        threadColor,
+        { color: threadColor, sizeMm: threadMm },
         transform,
         materials.shared,
+        step ?? undefined,
       )
     }
   })
@@ -1539,7 +1527,7 @@ function createAssembledPieceGroup({
         faceAt(side),
         side,
         pieceHoles,
-        threadColor,
+        { color: threadColor, sizeMm: threadMm },
         materials.shared,
       )
     }
@@ -1834,6 +1822,7 @@ export function rebuildAssembledModel({
   pieceMeshes,
   transform,
   threadColor,
+  threadMm,
   texturedShapeIdSet,
   hasActiveTexture,
   materials,
@@ -1853,6 +1842,7 @@ export function rebuildAssembledModel({
   filled = null,
   hardware = [],
   laidLeather = new Map(),
+  step = null,
 }: RebuildAssembledModelParams): AssembledModel {
   const models = new Map<string, AssembledPieceModel>()
   let placements = piecePlacements3d
@@ -1864,7 +1854,8 @@ export function rebuildAssembledModel({
   clearGroup(foldingSideGroup, preservedMaterials)
   clearGroup(foldGuideGroup, preservedMaterials)
 
-  const pieces = patternPieces.filter((piece) => layers.some((layer) => layer.id === piece.layerId && layer.visible))
+  // What only goes round hidden metal is as hidden as the metal, but for the step that is about it.
+  const pieces = patternPieces.filter((piece) => (step ? step.pieceIds.has(piece.id) : !piece.goesWith) && layers.some((layer) => layer.id === piece.layerId && layer.visible))
 
   // A document with no pattern pieces is a valid empty state, not a failure: keep
   // going so the avatar rebuild below still runs. Bailing out here used to leave
@@ -1901,6 +1892,8 @@ export function rebuildAssembledModel({
         pieceMeshById,
         stitchHoles: stitches.get(pieceId) ?? [],
         threadColor,
+        threadMm,
+        step,
         foldDrape,
         // A flap that closes on its own piece is held by that, open or shut, and folds as joined leather does.
         carried: new Set([...(neighbours?.get(pieceId) ?? []), ...(closesOnItself.has(pieceId) ? [pieceId] : [])]),
@@ -1955,6 +1948,7 @@ export function rebuildAssembledModel({
       })
       if (placement) reshape(placement)
     }
+    if (step) raisePieces(step, models, drawnAt, transform.scale)
     if (contents) {
       addContents(assembledGroup, contents, {
         onLeather: leatherAt(true), thicknessMm: previewSettings.thicknessMm, scale: transform.scale,
@@ -1973,9 +1967,12 @@ export function rebuildAssembledModel({
     addHardwareParts(assembledGroup, {
       hardware, faceJoins: shownJoins, models, drawnAt, scale: transform.scale, metal: materials.shared.metal(), steel: materials.shared.steel(),
       shutJoinIds,
+      dressed: new Map(patternPieces.flatMap(({ id, goesWith }) => (goesWith?.as === 'cover' ? goesWith.markerIds.map((markerId) => [markerId, materials.leather?.skinFor(id, materials.assembledFrontMaterial)?.front ?? materials.assembledFrontMaterial] as const) : []))),
     })
 
-    if (previewSettings.showSeams) {
+    if (step) addStepLines(assembledGroup, step, { models, drawnAt, scale: transform.scale, shared: materials.shared })
+
+    if (previewSettings.showSeams && !step) {
       // Seams are laid end to end on one stitch axis, so a partly-sewn project
       // shows its finished seams whole, the seam under the needle part-way, and
       // the rest not yet joined.

@@ -7,6 +7,7 @@ import { SPECIALIST_CONTROL_DICTIONARIES } from './locale-specialist-controls'
 import { JAPANESE_SPECIALIST } from './locale-ja-specialist'
 import { JAPANESE_PHOTO_TRACE } from './locale-photo-trace'
 import { JAPANESE_CUTTING_LIST } from './locale-cutting-list'
+import { JAPANESE_MAKING } from './locale-making'
 import { NATIVE_EDITOR_DICTIONARIES } from './locale-native-editor'
 
 export const EDITOR_LANGUAGES = [
@@ -42,6 +43,7 @@ export function isEditorLocale(value: unknown): value is EditorLocale {
 // never pass through this dictionary.
 export const JAPANESE_UI: TranslationMap = {
   ...JAPANESE_CUTTING_LIST,
+  ...JAPANESE_MAKING,
   ...JAPANESE_OPTIONS,
   ...JAPANESE_INTERFACE,
   ...RECOVERY_DICTIONARIES.ja,

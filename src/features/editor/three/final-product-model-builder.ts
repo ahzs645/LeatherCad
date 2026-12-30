@@ -30,7 +30,7 @@ import { analyzeFinalProductFoldSweep, type FinalProductFoldSweepResult } from '
 import type { CommonRebuildParams } from './model-builder-types'
 import {
   buildThreadSegments,
-  saddleStitchSegments,
+  chainRunSegments,
   createThreadMaterial,
   type ThreadSegment,
 } from './stitch-thread'
@@ -376,7 +376,7 @@ function addStitchHoles(
     }
     // The visible saddle-stitch run between consecutive holes of the chain.
     const runs = buildThreadSegments(
-      saddleStitchSegments(runPoints),
+      chainRunSegments(runPoints),
       material,
       STITCH_THREAD_RADIUS,
       `final-product-stitch-run-${chain.id}`,

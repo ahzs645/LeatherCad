@@ -229,7 +229,12 @@ export function useMobileActions(params: UseMobileActionsParams) {
     }
 
     if (mobileFileAction === 'cutting-list') {
-      showCuttingList(true)
+      showCuttingList('list')
+      return
+    }
+
+    if (mobileFileAction === 'instructions') {
+      showCuttingList('steps')
       return
     }
 

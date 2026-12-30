@@ -38,6 +38,7 @@ import {
 } from './editor-constants'
 import type { DimensionAnchor, DimensionKind, DimensionLine, PrintArea } from './cad/cad-types'
 import { isPart, parsePart } from './ops/hardware-parts'
+import { parsePieceSkive } from './ops/making-plan'
 import { parsePieceCloth } from './ops/piece-cloth'
 
 export { parseAvatarSpec, parsePiecePlacement3d, parseThreePreviewSettings, sanitizePiecePlacement3d, sanitizeThreePreviewSettings } from './editor-preview-parsers'
@@ -291,13 +292,14 @@ export function parsePatternPiece(value: unknown): PatternPiece | null {
     fill: typeof candidate.fill === 'string' ? candidate.fill : undefined,
     edgeFinish: parsePieceEdgeFinish(candidate.edgeFinish),
     ...parsePieceCloth(candidate.cloth),
+    ...parsePieceSkive(candidate.skive),
     ...parseGoesWith(candidate.goesWith),
   }
 }
 
 function parseGoesWith(value: unknown): Pick<PatternPiece, 'goesWith'> {
   const { markerIds, as } = (value ?? {}) as Partial<NonNullable<PatternPiece['goesWith']>>
-  if (!Array.isArray(markerIds) || (as !== 'filler' && as !== 'wrapper')) return {}
+  if (!Array.isArray(markerIds) || (as !== 'filler' && as !== 'wrapper' && as !== 'cover')) return {}
   return { goesWith: { as, markerIds: markerIds.filter((id): id is string => typeof id === 'string') } }
 }
 

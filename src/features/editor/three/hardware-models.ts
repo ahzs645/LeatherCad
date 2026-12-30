@@ -31,6 +31,9 @@ const tinted = (material: Material, color: string) => {
 
 type DrawnAt = (model: AssembledPieceModel, point: Point, height: number) => Vector3
 
+/** Skived leather round a magnet, and how far it stands proud of the opening it shows in. */
+const [DISC_MM, DOME_MM] = [0.5, 0.2]
+
 const other = (face: PieceFace): PieceFace => (face === 'front' ? 'back' : 'front')
 const outward = (face: PieceFace) => (face === 'front' ? 1 : -1)
 
@@ -44,8 +47,10 @@ export function addHardwareParts(group: Group, params: {
   scale: number
   metal: Material
   steel: Material
+  /** Magnets between two discs of leather, by the colour of the discs. */
+  dressed?: ReadonlyMap<string, Material>
 }) {
-  const { hardware, faceJoins, shutJoinIds, models, drawnAt, scale, metal, steel } = params
+  const { hardware, faceJoins, shutJoinIds, models, drawnAt, scale, metal, steel, dressed } = params
   const meshes = [...models.values()].map(({ pieceMesh }) => pieceMesh)
   for (const { marker, pieceId } of hardware) {
     const model = models.get(pieceId)
@@ -92,6 +97,12 @@ export function addHardwareParts(group: Group, params: {
       // Shut, it stands across the window. Undone, it lies along it and the flap lifts off.
       head.rotation.y = shut ? Math.PI / 2 : 0
       holder.add(slab(base, BASE_PLATE_MM, metal), post, head)
+    } else if (marker.kind === 'magnet' && dressed?.has(marker.id)) {
+      // It fills the opening it is glued behind, level with the leather round it.
+      const height = halfMm + covers(part.face) * 2 * halfMm
+      const button = new Mesh(new CylinderGeometry(part.lengthMm / 2 + DISC_MM * 0.6, part.lengthMm / 2 + DISC_MM * 1.6, height, 48), dressed.get(marker.id))
+      button.name = `hardware-magnet-dressed-${marker.id}`
+      stand(part.face, height / 2 + DOME_MM).add(button)
     } else if (marker.kind === 'magnet') {
       const covered = covers(part.face) > 0 || (shut && inner === part.face)
       const thick = covered ? Math.min(part.thicknessMm, HIDDEN_SHARE * 2 * halfMm) : part.thicknessMm

@@ -41,7 +41,7 @@ type Bounds3 = {
   maxZ: number
 }
 
-export type CameraFitMode = 'orbit' | 'pattern' | 'top' | 'front' | 'side'
+export type CameraFitMode = 'orbit' | 'pattern' | 'top' | 'front' | 'side' | 'step'
 
 const SLOW_FRAME_MS = 250
 
@@ -258,6 +258,12 @@ export class EngineRuntime {
       const distance = Math.max(1.2, (fitSpan * 0.62) / Math.tan((camera.fov * Math.PI) / 360))
       camera.up.set(0, 0, -1)
       camera.position.set(center.x, center.y + distance, center.z + 0.0001)
+    } else if (mode === 'step') {
+      // Flat on the table, close enough to see the holes, from where whoever makes it sits.
+      const reach = size.length() / 2
+      controls.minDistance = Math.max(0.1, reach * 0.4)
+      camera.up.set(0, 1, 0)
+      camera.position.set(0.35, 1.1, 0.8).setLength((reach * 1.2) / Math.sin((camera.fov * Math.PI) / 360)).add(center)
     } else if (mode === 'front') {
       camera.up.set(0, 1, 0)
       camera.position.set(center.x, center.y + radius * 0.15, center.z + radius * 2.2)

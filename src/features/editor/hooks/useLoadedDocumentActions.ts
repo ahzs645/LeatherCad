@@ -88,6 +88,7 @@ type UseLoadedDocumentActionsParams = {
   advanceDocumentSession?: () => void
   setCommunityProvenance?: Dispatch<SetStateAction<NonNullable<DocFile['communityProvenance']>>>
   setManufacturing?: Dispatch<SetStateAction<DocFile['manufacturing']>>
+  setMaking?: Dispatch<SetStateAction<DocFile['making']>>
   setProjectMemo: Dispatch<SetStateAction<string>>
   setStitchAlwaysShapeIds: Dispatch<SetStateAction<string[]>>
   setStitchThreadColor: Dispatch<SetStateAction<string>>
@@ -166,6 +167,7 @@ export function useLoadedDocumentActions(params: UseLoadedDocumentActionsParams)
     advanceDocumentSession,
     setCommunityProvenance,
     setManufacturing,
+    setMaking,
     setStitchAlwaysShapeIds,
     setStitchThreadColor,
     setThreePreviewSettings,
@@ -365,6 +367,7 @@ export function useLoadedDocumentActions(params: UseLoadedDocumentActionsParams)
     setProjectMemo(normalizedProjectMemo)
     setCommunityProvenance?.(normalizedCommunityProvenance)
     setManufacturing?.(doc.manufacturing)
+    setMaking?.(doc.making)
     setStitchAlwaysShapeIds(normalizedStitchAlwaysShapeIds)
     setStitchThreadColor(normalizedStitchThreadColor)
     setThreePreviewSettings(normalizedThreePreviewSettings)
@@ -426,6 +429,7 @@ export function useLoadedDocumentActions(params: UseLoadedDocumentActionsParams)
     advanceDocumentSession,
     setCommunityProvenance,
     setManufacturing,
+    setMaking,
     setStitchAlwaysShapeIds,
     setStitchThreadColor,
     setThreePreviewSettings,

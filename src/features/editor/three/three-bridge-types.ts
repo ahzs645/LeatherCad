@@ -80,5 +80,6 @@ export type ThreeBridgePresentationState = {
   /** Leather laid on the pattern, from the bottom up. */
   leatherCovers: readonly LeatherCover[]
   threadColor: string
+  threadMm?: number
   material: ThreeMaterialState
 }

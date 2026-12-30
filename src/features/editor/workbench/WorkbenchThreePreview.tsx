@@ -5,6 +5,7 @@ import { EdgePanel } from './EdgePanel'
 import { FilmPanel } from './FilmPanel'
 import { LeatherBendingFields } from './LeatherBendingFields'
 import { LeatherThicknessField } from './LeatherThicknessField'
+import { MakingStepBar, MakingStepsPanel } from './MakingStepsPanel'
 import { OpenCloseBar } from './OpenCloseBar'
 import { SeamGapReport } from './SeamGapReport'
 import { describeSeamGaps } from './seam-gap-text'
@@ -71,9 +72,11 @@ const drawFoldsLabel = (count: number) => `Add ${count} fold line${count === 1 ?
 
 /** Whether the seams really meet, measured on the model, and the way to shut them. */
 function SeamClosure({ controller, interactive }: { controller: WorkbenchThreePreviewController; interactive: boolean }) {
-  const { seamGaps, displayUnit, seamClosureNote, handleCloseSeams, isClosingSeams, undrawnFoldCount, handleDrawSuggestedFolds, openClose } = controller
+  const { seamGaps, displayUnit, seamClosureNote, handleCloseSeams, isClosingSeams, undrawnFoldCount, handleDrawSuggestedFolds, openClose, making } = controller
   const { faceJoins, threePreviewSettings, onSetThreePreviewSettings } = controller
   const isOpened = useIsOpened(openClose)
+  // Part of the way through there is nothing to close yet.
+  if (making.shown) return null
   if (interactive && threePreviewSettings.mode === 'fold' && faceJoins.length > 0) {
     // Fold mode bends each piece where it was drawn, so nothing is seen of the joins there.
     return (
@@ -183,7 +186,7 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
           <GroundGridScale controller={controller} />
           <SeamClosure controller={controller} interactive={interactive} />
         </div>
-        {interactive && <OpenCloseBar openClose={controller.openClose} film={controller.film} why={controller.whyItStops} />}
+        {interactive && (controller.making.shown ? <MakingStepBar making={controller.making} /> : <OpenCloseBar openClose={controller.openClose} film={controller.film} why={controller.whyItStops} />)}
       </div>
       {interactive && seamToolActive && seamToolStatus ? (
         <p className="hint workbench-three-seam-hint">{seamToolStatus}</p>
@@ -658,6 +661,7 @@ export function WorkbenchThreePreviewInspector({
         </div>
       )}
 
+      <MakingStepsPanel making={controller.making} />
       <EdgePanel />
       <FilmPanel film={controller.film} />
       <WhatFitsPanel whatFits={controller.whatFits} resize={controller.resize} unit={displayUnit} selectedPieceIds={controller.selectedPieceIds} onSelectPiece={controller.handleSelectPiece} />

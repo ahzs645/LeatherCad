@@ -1,13 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { openPrintWindow, printPages } from '../documents/document-pages'
 import { downloadFile } from '../editor-utils'
 import { useEditorLocale, useTranslate } from '../hooks/useTranslate'
 import { buildCuttingList } from '../ops/cutting-list'
+import { LEATHER_SOURCES } from '../ops/leather-needed'
 import { costsOf, loadPrices, savePrices, type CostLine, type MaterialPrices } from '../ops/material-prices'
-import { layOutCuttingList, type CuttingListPages, type SheetOptions } from '../preview/cutting-list-document'
-import { amountText, DM2_PER_FT2, M_PER_YARD, moneyText } from '../preview/cutting-list-sheet'
+import { useOwnTools } from '../ops/making-tools'
+import { showCuttingList, type PrintedSheet } from '../ops/cutting-list-store'
+import { layOutCuttingList, type SheetOptions, type SheetPages } from '../preview/cutting-list-document'
+import { layOutInstructions } from '../preview/instructions-document'
+import { layoutNotes, amountText, DM2_PER_FT2, M_PER_YARD, moneyText } from '../preview/cutting-list-sheet'
 import type { PrintPaper } from '../preview/print-preview'
 import { useEditorDocumentSelector } from '../state/providers/EditorDocumentStateProvider'
+import { ToolList } from './ToolList'
 import { useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
 import { useEditorUISelector } from '../state/providers/EditorUIStateProvider'
 
@@ -39,37 +44,41 @@ const WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
 /** The pages wait for the typing to stop. */
 const PAUSE_MS = 200
 
-export function CuttingListModal({ onClose }: { onClose: () => void }) {
+export function CuttingListModal({ sheet, onClose }: { sheet: PrintedSheet; onClose: () => void }) {
   const t = useTranslate()
   const language = useEditorLocale()
-  const drawing = useEditorDocumentSelector(({ shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins, threePreviewSettings, documentName }) =>
-    ({ shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins, thicknessMm: threePreviewSettings.thicknessMm, documentName }))
+  const drawing = useEditorDocumentSelector(({ shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins, making, threePreviewSettings, documentName }) =>
+    ({ shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins, making, thicknessMm: threePreviewSettings.thicknessMm, documentName }))
   const displayUnit = useEditorUISelector((state) => state.displayUnit)
   const printPaper = useEditorPanelSelector((state) => state.printPaper)
+  const own = useOwnTools()
   const [prices, setPrices] = useState(loadPrices)
   const [paper, setPaper] = useState<PrintPaper>(printPaper)
   const [title, setTitle] = useState((drawing.documentName ?? '').replace(/(\.doc)?\.(json|lcad|lcc)$/i, ''))
   const [notice, setNotice] = useState('')
   const hasPages = useRef(false)
-  const [shown, setShown] = useState<{ options: SheetOptions; laid: CuttingListPages } | null>(null)
+  const [shown, setShown] = useState<{ options: SheetOptions; sheet: PrintedSheet; laid: SheetPages } | null>(null)
 
-  const { shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins, thicknessMm } = drawing
-  const list = useMemo(() => buildCuttingList({ objects: shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins }, thicknessMm),
-    [shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins, thicknessMm])
+  const { shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins, making, thicknessMm } = drawing
+  const document = useMemo(() => ({ objects: shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins, making }),
+    [shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins, making])
+  const list = useMemo(() => buildCuttingList(document, thicknessMm), [document, thicknessMm])
   const { lines, total, isComplete } = costsOf(list, prices)
   const options = useMemo<SheetOptions>(() => ({
-    title: title.trim() || t('Untitled pattern'), thicknessMm, unit: displayUnit, paper, prices, t, date: dateIn(language),
-  }), [title, thicknessMm, displayUnit, paper, prices, t, language])
+    title: title.trim() || t('Untitled pattern'), thicknessMm, unit: displayUnit, paper, prices, t, date: dateIn(language), own,
+  }), [title, thicknessMm, displayUnit, paper, prices, t, language, own])
+
+  const layOut = useCallback(() => (sheet === 'list' ? layOutCuttingList(list, options) : layOutInstructions(list, document, options)), [document, list, options, sheet])
 
   // The pages on screen are the pages of the file: they come from the same layout.
   useEffect(() => {
     if (list.pieces.length === 0) return
     let isWanted = true
     const timer = setTimeout(() => {
-      layOutCuttingList(list, options).then((laid) => {
+      layOut().then((laid) => {
         if (!isWanted) return
         hasPages.current = true
-        setShown({ options, laid })
+        setShown({ options, sheet, laid })
         setNotice('')
       }, () => {
         if (isWanted) setNotice(t('The page could not be made. Check the connection and try again.'))
@@ -79,9 +88,9 @@ export function CuttingListModal({ onClose }: { onClose: () => void }) {
       isWanted = false
       clearTimeout(timer)
     }
-  }, [list, options, t])
-  const isCurrent = shown?.options === options
-  const laidNow = () => (isCurrent ? Promise.resolve(shown.laid) : layOutCuttingList(list, options))
+  }, [layOut, list, options, sheet, t])
+  const isCurrent = shown?.options === options && shown.sheet === sheet
+  const laidNow = () => (isCurrent ? Promise.resolve(shown.laid) : layOut())
 
   const save = async (kind: 'pdf' | 'docx') => {
     try {
@@ -107,6 +116,7 @@ export function CuttingListModal({ onClose }: { onClose: () => void }) {
     }
   }
 
+  const source = LEATHER_SOURCES.find(({ wastePercent }) => wastePercent === prices.wastePercent)?.id ?? 'own'
   const change = (next: MaterialPrices) => {
     setPrices(next)
     savePrices(next)
@@ -128,7 +138,8 @@ export function CuttingListModal({ onClose }: { onClose: () => void }) {
     <div className="modal-backdrop" onClick={onClose} onKeyDown={(event) => { if (event.key === 'Escape') onClose() }} role="presentation">
       <div className="cutting-list-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="cutting-list-title">
         <div className="layer-color-modal-header">
-          <h2 id="cutting-list-title">{t('Cutting list')}</h2>
+          <h2 id="cutting-list-title">{t(sheet === 'list' ? 'Cutting list' : 'Making instructions')}</h2>
+          <button type="button" onClick={() => showCuttingList(sheet === 'list' ? 'steps' : 'list')}>{t(sheet === 'list' ? 'Making instructions' : 'Cutting list')}</button>
           <button type="button" autoFocus onClick={onClose}>{t('Done')}</button>
         </div>
         {list.pieces.length === 0
@@ -144,6 +155,8 @@ export function CuttingListModal({ onClose }: { onClose: () => void }) {
                     <option value="a4">{t('A4 (210 x 297mm)')}</option>
                   </select>
                 </label>
+                {sheet === 'steps' && <p className="hint">{t('The steps are read off the drawing. Change their order, add your own or write notes under “Making steps” in the 3D view.')}</p>}
+                {sheet === 'list' && <>
                 <h3>{t('What you pay')}</h3>
                 <p className="hint">{t('Leave a price empty if you do not know it. Prices stay in this browser for the next pattern.')}</p>
                 <label className="field-row"><span>{t('Currency')}</span><input type="text" maxLength={4} value={prices.currency} onChange={(event) => change({ ...prices, currency: event.target.value })} /></label>
@@ -157,10 +170,20 @@ export function CuttingListModal({ onClose }: { onClose: () => void }) {
                   )
                 })}
                 <label className="field-row">
+                  <span>{t('Leather cut from')}</span>
+                  <select value={source} onChange={(event) => { const chosen = LEATHER_SOURCES.find(({ id }) => id === event.target.value); if (chosen) change({ ...prices, wastePercent: chosen.wastePercent }) }}>
+                    {LEATHER_SOURCES.map(({ id, name, wastePercent }) => <option key={id} value={id}>{`${t(name)} (+${wastePercent}%)`}</option>)}
+                    {source === 'own' && <option value="own">{`${t('Your own figure')} (+${prices.wastePercent}%)`}</option>}
+                  </select>
+                </label>
+                <label className="field-row">
                   <span>{t('Extra leather for offcuts (%)')}</span>
                   <input type="number" min={0} max={300} step={5} value={prices.wastePercent} onChange={(event) => change({ ...prices, wastePercent: Math.min(300, Math.max(0, Number(event.target.value) || 0)) })} />
                 </label>
+                {layoutNotes(list, t, displayUnit).map((note) => <p className="hint" key={note}>{note}</p>)}
                 {lines.some(({ cost }) => cost !== null) && <p className="cutting-list-total" role="status"><span>{t(isComplete ? 'Total' : 'Total so far')}</span> <strong>{moneyText(total, prices.currency)}</strong></p>}
+                </>}
+                <ToolList tools={list.tools} />
                 <div className="cutting-list-actions">
                   <button type="button" onClick={() => void save('pdf')}>{t('Save PDF')}</button>
                   <button type="button" onClick={() => void print()}>{t('Print')}</button>

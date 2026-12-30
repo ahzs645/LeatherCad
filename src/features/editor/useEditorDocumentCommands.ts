@@ -39,6 +39,7 @@ type UseEditorDocumentCommandsParams = {
   projectMemo: string
   communityProvenance?: DocFile['communityProvenance']
   manufacturing?: DocFile['manufacturing']
+  making?: DocFile['making']
   stitchAlwaysShapeIds: string[]
   stitchThreadColor: string
   threePreviewSettings: DocFile['threePreviewSettings']
@@ -101,6 +102,7 @@ export function useEditorDocumentCommands({
   projectMemo,
   communityProvenance,
   manufacturing,
+  making,
   stitchAlwaysShapeIds,
   stitchThreadColor,
   threePreviewSettings,
@@ -162,6 +164,7 @@ export function useEditorDocumentCommands({
       projectMemo,
       communityProvenance,
       manufacturing,
+      making,
       stitchAlwaysShapeIds: stitchAlwaysShapeIds.filter((shapeId) => shapes.some((shape) => shape.id === shapeId)),
       stitchThreadColor,
       piecePlacements3d: (piecePlacements3d ?? []).filter((placement) => (patternPieces ?? []).some((piece) => piece.id === placement.pieceId)),
@@ -207,6 +210,7 @@ export function useEditorDocumentCommands({
       projectMemo,
       communityProvenance,
       manufacturing,
+      making,
       seamAllowances,
       seamConnections,
       faceJoins,

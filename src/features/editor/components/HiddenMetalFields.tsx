@@ -1,4 +1,4 @@
-import { cutFiller, cutWrapper, hardwareSceneOf, helperOf, hidingPlace, mostMetal, RIDGE_FROM_MM, withoutHelper, type MostMetal } from '../assembly/hidden-metal'
+import { cutCover, cutFiller, cutWrapper, hardwareSceneOf, helperOf, hidingPlace, mostMetal, RIDGE_FROM_MM, withoutHelper, type MostMetal } from '../assembly/hidden-metal'
 import type { HardwareMarker, HiddenHelper } from '../cad/cad-types'
 import { usePieceWorkspace } from '../hooks/canvas-interactions/usePieceWorkspace'
 import { useTranslate } from '../hooks/useTranslate'
@@ -17,13 +17,13 @@ export function HiddenMetalFields({ marker, onChange }: { marker: HardwareMarker
   const scene = hardwareSceneOf(document)
   const place = hidingPlace(scene, marker, document)
   // A plate with nothing over it is told about among the problems. A magnet may well lie open.
-  if (!place) return null
-  const helpers = { filler: helperOf(document.patternPieces, marker.id, 'filler'), wrapper: helperOf(document.patternPieces, marker.id, 'wrapper') }
-  const most = mostMetal(place, marker, helpers.wrapper !== null)
+  if (!place && marker.kind !== 'magnet') return null
+  const helpers = { filler: helperOf(document.patternPieces, marker.id, 'filler'), wrapper: helperOf(document.patternPieces, marker.id, 'wrapper'), cover: helperOf(document.patternPieces, marker.id, 'cover') }
+  const most = place && mostMetal(place, marker, helpers.wrapper !== null)
 
   const put = (after: PieceDocument) => applyDocument({ before: document, after })
-  const layerId = document.patternPieces.find(({ id }) => id === place.cover.pieceId)?.layerId ?? marker.layerId
-  const cut = { filler: () => put(cutFiller(document, scene, marker, place)), wrapper: () => put(cutWrapper(document, marker, layerId)) }
+  const layerId = document.patternPieces.find(({ id }) => id === place?.cover.pieceId)?.layerId ?? marker.layerId
+  const cut = { filler: () => place && put(cutFiller(document, scene, marker, place)), wrapper: () => put(cutWrapper(document, marker, layerId)), cover: () => put(cutCover(document, marker, layerId)) }
   const part = partOf(marker)
   const sized = ({ lengthMm, widthMm }: MostMetal) => (marker.kind === 'magnet' ? `⌀${lengthMm} mm` : `${lengthMm} × ${widthMm} mm`)
   const offer = (label: string, found: MostMetal | null, testId: string) => found && (found.lengthMm > part.lengthMm || found.widthMm > part.widthMm) && (
@@ -38,6 +38,8 @@ export function HiddenMetalFields({ marker, onChange }: { marker: HardwareMarker
       </>
     )
   }
+  const cover = marker.kind === 'magnet' && helper('cover', { cut: 'Dress it in leather, for a round opening', again: 'Cut the leather discs again', remove: 'Take the leather discs out' })
+  if (!place || !most || helpers.cover) return <div className="hidden-metal-fields" data-testid="hidden-metal">{cover}{helpers.cover && <p className="hint">{t('Two discs go round the magnet. It then shows in a round opening as leather, not as metal.')}</p>}</div>
   return (
     <div className="hidden-metal-fields" data-testid="hidden-metal">
       <h4>{t('Hidden between two layers')}</h4>
@@ -46,6 +48,7 @@ export function HiddenMetalFields({ marker, onChange }: { marker: HardwareMarker
         ? <>{offer('Longest this wide', most.same, 'hidden-longest')}{offer('Largest plate', most.largest, 'hidden-largest')}</>
         : offer('Largest magnet sold', most.same, 'hidden-longest')}
       {helper('filler', { cut: 'Cut a filler to go round it', again: 'Cut the filler again', remove: 'Take the filler out' })}
+      {cover}
       {isBar(marker.kind) && helper('wrapper', { cut: 'Cut a wrapper for it', again: 'Cut the wrapper again', remove: 'Take the wrapper out' })}
       <p className="hint" data-testid="hidden-metal-note">
         {helpers.filler ? t('The filler is a piece of its own, as thick as the metal, and is on the cutting list.')

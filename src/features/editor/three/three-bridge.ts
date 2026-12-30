@@ -44,6 +44,7 @@ import { measureSeamGaps, type SeamGap } from '../assembly/seam-gaps'
 import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import type { FaceJoinGap } from './face-join-placement'
 import type { FilledPockets } from './contents-model'
+import type { StepView } from './step-view'
 import type { LaidLeather } from './joined-models'
 import type { RollPlan } from './opening'
 import { poseFromPlacement } from './piece-pose'
@@ -158,6 +159,8 @@ export class ThreeBridge {
   private hardware: PlacedHardware[] = []
   private opened: OpenedLeather | null = null
   private filled: FilledPockets | null = null
+  private step: StepView | null = null
+  private isTurnedOver = false
   private readonly laidLeather: LaidLeather = new Map()
   private readonly openLeather: LaidLeather = new Map()
   private rolled: { plan: RollPlan; temper: number; isShut: boolean; model: RolledModel } | null = null
@@ -230,6 +233,8 @@ export class ThreeBridge {
     this.materialManager.threadColor = value
   }
 
+  private threadMm: number | undefined
+
   constructor(canvas: HTMLCanvasElement) {
     this.runtimeManager = new EngineRuntime(canvas)
     this.preservedMaterials = this.materialManager.preservedMaterials
@@ -262,7 +267,7 @@ export class ThreeBridge {
     if (!this.fitAfterRebuild) {
       return
     }
-    this.runtimeManager.fitControlsToModel(this.modelRoot, cameraForMode(this.threePreviewSettings))
+    this.runtimeManager.fitControlsToModel(this.modelRoot, this.step ? 'step' : cameraForMode(this.threePreviewSettings))
   }
 
   private async rebuildAvatarModel() {
@@ -335,7 +340,8 @@ export class ThreeBridge {
     this.buildModeModel()
     this.placeGround()
     this.markSelection()
-    this.onSeamGapsChange?.(this.rolled ? this.exactGaps : this.measureSeamGaps())
+    // What is not sewn yet is not wrong.
+    if (!this.step) this.onSeamGapsChange?.(this.rolled ? this.exactGaps : this.measureSeamGaps())
     // Last, because the model may be moved to where it stops right away.
     this.onReachChange?.(this.rolled?.model.reach() ?? null)
   }
@@ -354,8 +360,9 @@ export class ThreeBridge {
       pieceMeshes: this.pieceMeshes,
       seamConnections: this.seamConnections,
       faceJoins: this.faceJoins,
-      selectedShapeIds: this.selection.shapeIds,
-      selectedSeamId: this.selection.seamId,
+      // A step marks what it is about itself.
+      selectedShapeIds: this.step ? [] : this.selection.shapeIds,
+      selectedSeamId: this.step ? null : this.selection.seamId,
     })
     this.modelRoot.updateMatrixWorld(true)
     this.runtimeManager.setMarkedLines('selected-shapes', pathSegments(shapes, this.placeOnLeather), SELECTION_LINE)
@@ -458,6 +465,7 @@ export class ThreeBridge {
         transform: this.transform,
         documentBounds,
         threadColor: this.threadColor,
+      threadMm: this.threadMm,
         texturedShapeIdSet: this.texturedShapeIdSet,
         hasActiveTexture: this.materialManager.currentAlbedo !== null,
         materials: {
@@ -517,6 +525,7 @@ export class ThreeBridge {
       transform: this.transform,
       documentBounds,
       threadColor: this.threadColor,
+      threadMm: this.threadMm,
       texturedShapeIdSet: this.texturedShapeIdSet,
       hasActiveTexture: this.materialManager.currentAlbedo !== null,
       materials: {
@@ -562,6 +571,7 @@ export class ThreeBridge {
       transform: this.transform,
       documentBounds,
       threadColor: this.threadColor,
+      threadMm: this.threadMm,
       texturedShapeIdSet: this.texturedShapeIdSet,
       hasActiveTexture: this.materialManager.currentAlbedo !== null,
       materials: {
@@ -587,14 +597,32 @@ export class ThreeBridge {
       foldDrape: opened ? NO_DRAPE : this.foldDrape,
       faceJoins: this.faceJoins,
       releasedJoinIds: opened?.releasedJoinIds,
-      filled: this.filled,
+      filled: this.step ? null : this.filled,
+      step: this.step,
       latchedJoinIds: opened?.roll && opened.roll.closed >= 1 && !this.isOverfull() ? opened.releasedJoinIds : [],
       hardware: this.hardware,
-      laidLeather: opened?.roll ? this.openLeather : this.laidLeather,
+      laidLeather: opened?.roll ? this.openLeather : this.step ? new Map() : this.laidLeather,
     })
     this.assembledPieces = assembled.pieces
     this.faceJoinGaps = assembled.faceJoinGaps
     this.drawnPlacements = assembled.placements
+    this.turnUp()
+  }
+
+  /** Puts the face that is worked on on top. */
+  private turnUp() {
+    if (this.isTurnedOver) this.modelRoot.quaternion.identity()
+    this.isTurnedOver = false
+    const up = this.step?.up
+    const mesh = up && this.pieceMeshes.find(({ pieceId }) => pieceId === up.pieceId)
+    const model = up && this.assembledPieces.get(up.pieceId)
+    if (!mesh || !model) return
+    this.modelRoot.updateMatrixWorld(true)
+    const at = (height: number) => pieceFramePointWorld(mesh.outer[0], model.frames, model.pieceMesh, model.group, this.transform, model.drape, height)
+    if ((at(1).y - at(0).y) * (up.side === 'front' ? 1 : -1) >= 0) return
+    this.modelRoot.quaternion.setFromAxisAngle(new Vector3(1, 0, 0), Math.PI)
+    this.isTurnedOver = true
+    this.fitControlsToModel()
   }
 
   /** With too much in it the two halves of a snap no longer meet. */
@@ -817,8 +845,12 @@ export class ThreeBridge {
     }
   }
 
-  updateDocument(document: ThreeBridgeDocument, opened: OpenedLeather | null = null) {
+  /** `step` shows it part of the way through being made. */
+  updateDocument(document: ThreeBridgeDocument, opened: OpenedLeather | null = null, step: StepView | null = null) {
     this.opened = opened
+    const isFramed = step !== null && this.step?.key === step.key
+    this.step = step
+    this.fitAfterRebuild = !isFramed
     this.hardware = document.hardware ?? []
     this.setDocument(
       document.layers,
@@ -835,6 +867,7 @@ export class ThreeBridge {
       document.stitchPairs ?? [],
       document.faceJoins ?? [],
     )
+    this.fitAfterRebuild = true
   }
 
   async updatePresentation(presentation: ThreeBridgePresentationState) {
@@ -855,7 +888,7 @@ export class ThreeBridge {
 
     const previewChanged =
       !previous || JSON.stringify(previous.previewSettings) !== JSON.stringify(next.previewSettings)
-    const threadChanged = !previous || previous.threadColor !== next.threadColor
+    const threadChanged = !previous || previous.threadColor !== next.threadColor || previous.threadMm !== next.threadMm
     const themeChanged = !previous || previous.themeMode !== next.themeMode
     const textureChanged =
       !previous || this.textureSignature(previous.textureSource) !== this.textureSignature(next.textureSource)
@@ -882,6 +915,7 @@ export class ThreeBridge {
     }
 
     if (threadChanged) {
+      this.threadMm = next.threadMm
       this.setThreadColor(next.threadColor)
     }
 

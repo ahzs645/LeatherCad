@@ -624,7 +624,9 @@ export type PatternPiece = {
   fill?: string
   edgeFinish?: PieceEdgeFinish
   cloth?: PieceCloth
-  /** It only goes round metal that is hidden between two other pieces. */
+  /** Pared thinner along its edges, on the back. */
+  skive?: PieceSkive
+  /** It only goes round metal that is hidden between two other pieces, or on both sides of a magnet. */
   goesWith?: HiddenHelper
 }
 
@@ -633,8 +635,10 @@ export type ClothKind = 'twill' | 'canvas' | 'satin' | 'nylon' | 'suede'
 /** Fabric or thin suede glued to one face of the leather. */
 export type PieceCloth = { kind: ClothKind; color: string; thicknessMm: number; side: PieceFace }
 
-/** A filler lies round the metal and is as thick; a wrapper is folded over it. */
-export type HiddenHelper = { markerIds: string[]; as: 'filler' | 'wrapper' }
+export type PieceSkive = { toMm: number; widthMm: number }
+
+/** A filler lies round the metal and is as thick; a wrapper is folded over it; a cover is glued to both sides of a magnet that shows in an opening. */
+export type HiddenHelper = { markerIds: string[]; as: 'filler' | 'wrapper' | 'cover' }
 
 export type PieceGrainline = {
   pieceId: string
@@ -935,6 +939,25 @@ export type CommunityPatternProvenance = {
   attribution: string
 }
 
+/** What was changed by hand about one step. */
+export type StepChange = { note?: string; isHidden?: boolean; isDone?: boolean }
+
+/** How it is made. The steps themselves are read off the drawing; this is what the drawing cannot say. */
+export type MakingPlan = {
+  /** Stitch holes are punched in the flat pieces, or pierced through all the layers once they are glued. Flat when nothing is said. */
+  holes?: 'flat' | 'glued'
+  /** Round corners are cut on every piece, or trimmed through all the layers once they are glued. Flat when nothing is said. */
+  corners?: 'flat' | 'glued'
+  threadEnds?: 'melted' | 'glued' | 'inside'
+  /** How thick the thread is. As goes with the distance between the stitches when nothing is said. */
+  threadMm?: number
+  /** By the id of the step. */
+  changes?: Record<string, StepChange>
+  own?: Array<{ id: string; text: string }>
+  /** Ids of steps in the order they were put in. */
+  order?: string[]
+}
+
 export type DocFile = {
   version: 1
   units: 'mm'
@@ -965,6 +988,7 @@ export type DocFile = {
   backdrops?: Backdrop[]
   projectMemo?: string
   communityProvenance?: CommunityPatternProvenance[]
+  making?: MakingPlan
   stitchAlwaysShapeIds?: string[]
   stitchThreadColor?: string
   piecePlacements3d?: PiecePlacement3D[]

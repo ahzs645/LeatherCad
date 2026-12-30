@@ -19,7 +19,7 @@ const wallet = (change: (piece: NonNullable<typeof doc.patternPieces>[number]) =
 }, 1.2)
 const english = (key: string) => key
 const japanese = (key: string) => getBuiltinTranslation('ja', key) ?? key
-const options: SheetOptions = { title: 'Trifold wallet', thicknessMm: 1.2, unit: 'mm', paper: 'a4', prices: NO_PRICES, date: '30 Dec 2026', t: english }
+const options: SheetOptions = { title: 'Trifold wallet', thicknessMm: 1.2, unit: 'mm', paper: 'a4', prices: NO_PRICES, date: '30 Dec 2026', t: english, own: new Set() }
 const layOut = (list: CuttingList, more: Partial<SheetOptions> = {}, faces = facesFromDisk()) => layOutCuttingList(list, { ...options, ...more }, faces.load)
 /** Where lines end differs between readers; the words do not. */
 const words = (text: string) => text.replace(/\s+/g, '')
@@ -45,14 +45,15 @@ async function readPdf(bytes: Uint8Array) {
 
 /** Everything there is to say about a list, as the page has to say it. */
 const allOf = (list: CuttingList, { unit, t }: Pick<SheetOptions, 'unit' | 't'>) => [
-  ...['Cut', 'No.', 'Piece', 'How many', 'Size', 'Material', 'Materials', 'Item', 'Amount', 'Punch', 'Sew', 'Layers of leather', 'Stitches', 'Length', 'Thread', 'Put it together'].map(t),
+  ...['Cut', 'No.', 'Piece', 'How many', 'Size', 'Material', 'Materials', 'Item', 'Amount', 'Punch', 'Sew', 'Layers of leather', 'Stitches', 'Length', 'Thread', 'Tools'].map(t),
   ...list.pieces.flatMap((piece) => [piece.name, sizeText(piece, unit), `${piece.count} ×`, ...piece.notes.map(t)]),
   ...list.fittings.map(({ label }) => label),
   ...list.punches.map((punch) => `${punch.count} × ${saidText(punch, t)}`),
   ...list.sewing.flatMap(({ lengthMm, threadMm, stitches }) => [lengthText(lengthMm, unit), threadText(threadMm / 1000, unit), String(stitches)]),
   ...list.edges.map(({ finish, lengthMm }) => `${saidText(edgeSaid(finish), t)}: ${threadText(lengthMm / 1000, unit)}`),
-  ...list.steps.map((step) => saidText(step, t)),
+  ...list.tools.map((tool) => saidText(tool.said, t)),
 ]
+const stepsOf = (list: CuttingList, t: SheetOptions['t']) => ['Put it together'].map(t).concat(list.steps.map((step) => saidText(step.said, t)))
 
 describe('the cutting list as a document', () => {
   it.each([['mm', 'a4', [595.28, 841.89]], ['in', 'letter', [612, 792]]] as const)('says all of it on one page, in %s on %s', async (unit, paper, size) => {
@@ -62,7 +63,13 @@ describe('the cutting list as a document', () => {
     expect(laid.pages).toHaveLength(1)
     expect(laid.missing).toEqual([])
     for (const said of [...allOf(list, { unit, t: english }), 'Trifold wallet', 'Cutting list · 30 Dec 2026', 'Leather, 1.2 mm'.replace('1.2 mm', unit === 'in' ? '0.05 in' : '1.2 mm')]) expect(words(laid.pageText[0])).toContain(words(said))
+    // Letter paper is shorter. What does not fit is what the instructions say as well.
+    const isWhole = !laid.pageText[0].includes('How it goes together is in the making instructions.')
+    expect(isWhole).toBe(paper === 'a4')
+    expect(laid.pageText[0].includes('Put it together')).toBe(isWhole)
+    if (isWhole) for (const said of stepsOf(list, english)) expect(words(laid.pageText[0])).toContain(words(said))
     expect(laid.pageText[0]).toContain(`Leather is ${areaText(list.leather[0].areaMm2 / 1e4, unit)} in the pieces, plus 25% for offcuts.`)
+    expect(laid.pageText[0]).toMatch(paper === 'a4' ? /the pieces fit on \d+ cm × \d+ cm\./ : /the pieces fit on \d+ in × \d+ in\./)
     expect(laid.pageText[0]).toContain('Rows marked “about” have no holes in the drawing yet.')
     expect(laid.pageSizes[0].widthPt).toBeCloseTo(size[0], 0)
     expect(laid.pageSizes[0].heightPt).toBeCloseTo(size[1], 0)
@@ -112,7 +119,7 @@ describe('the cutting list as a document', () => {
     expect(faces.asked).toEqual(['regular', 'bold', 'japanese'])
     expect(laid.missing).toEqual([])
     expect(laid.pages).toHaveLength(1)
-    for (const said of [...allOf(list, { unit: 'mm', t: japanese }), '三つ折り財布', '裁断リスト']) expect(words(laid.pageText[0])).toContain(words(said))
+    for (const said of [...allOf(list, { unit: 'mm', t: japanese }), ...stepsOf(list, japanese), '三つ折り財布', '裁断リスト']) expect(words(laid.pageText[0])).toContain(words(said))
     const { pages } = await readPdf(laid.pdf())
     expect(words(pages[0].text)).toBe(inPdfOrder(laid.pageText[0], list))
   })
