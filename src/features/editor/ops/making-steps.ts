@@ -356,13 +356,26 @@ function cornersOf({ id }: PatternPiece, study: PatternStudy, shapeById: Readonl
     const shape = shapeById.get(shapeId)
     const segment = chain.segments.find((entry) => entry.shapeId === shapeId)
     const arc = !shape || !segment ? null : shape.type === 'arc' ? circleThrough(shape.start, shape.mid, shape.end)
-      : shape.type === 'ellipse' && Math.abs(shape.radiusX - shape.radiusY) < 0.01 && Math.abs(shape.sweepDeg) < 200 ? { radius: shape.radiusX, center: shape.center } : null
+      : shape.type === 'ellipse' && Math.abs(shape.radiusX - shape.radiusY) < 0.01 && Math.abs(shape.sweepDeg) < 200 ? { radius: shape.radiusX, center: shape.center }
+      : shape.type === 'cubic' ? roundCurve(shape) : null
     if (!arc || !segment || arc.radius > LARGEST_CORNER_MM) return []
     const count = (segment.endIndex - segment.startIndex + chain.polygon.length) % chain.polygon.length
     const points = Array.from({ length: count + 1 }, (_, step) => chain.polygon[(segment.startIndex + step) % chain.polygon.length])
     // Round outwards only: into the piece it is a notch.
     return contains(chain.polygon, middleOf({ start: points[0], end: points[points.length - 1] })) ? [{ pieceId: id, radiusMm: arc.radius, points }] : []
   })
+}
+
+/** Drawing programs and PDFs write a round corner as a curve that is almost an arc. */
+function roundCurve({ start, control1, control2, end }: Extract<Shape, { type: 'cubic' }>) {
+  const at = (t: number) => {
+    const of = (key: 'x' | 'y') => (1 - t) ** 3 * start[key] + 3 * (1 - t) ** 2 * t * control1[key] + 3 * (1 - t) * t * t * control2[key] + t ** 3 * end[key]
+    return { x: of('x'), y: of('y') }
+  }
+  const circle = circleThrough(start, at(0.5), end)
+  if (!circle || [0.15, 0.3, 0.7, 0.85].some((t) => Math.abs(distance(circle.center, at(t)) - circle.radius) > circle.radius * 0.01)) return null
+  // They are never written quite to the round millimetre they were drawn with.
+  return { ...circle, radius: Math.abs(circle.radius - Math.round(circle.radius * 2) / 2) < 0.06 ? Math.round(circle.radius * 2) / 2 : circle.radius }
 }
 
 function circleThrough(a: Point, b: Point, c: Point) {

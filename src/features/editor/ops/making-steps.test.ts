@@ -48,6 +48,35 @@ describe('the steps of a pattern', () => {
     expect(steps[early].parts.lines.length).toBeGreaterThan(0)
   })
 
+  it('know a round corner by its shape, however a PDF wrote it', () => {
+    const common = { layerId: 'l', lineTypeId: 'type-cut' }
+    const plate = (kind: 'arc' | 'cubic') => {
+      const tips = [[0, 0], [100, 0], [100, 60], [0, 60]].map(([x, y]) => ({ x, y }))
+      const near = (from: typeof tips[number], to: typeof from, by: number) => {
+        const length = Math.hypot(to.x - from.x, to.y - from.y)
+        return { x: from.x + ((to.x - from.x) * by) / length, y: from.y + ((to.y - from.y) * by) / length }
+      }
+      return tips.flatMap((tip, index): Shape[] => {
+        const [before, after, last] = [tips[(index + 3) % 4], tips[(index + 1) % 4], 10 * (1 - 0.5523)]
+        const [start, end] = [near(tip, before, 10), near(tip, after, 10)]
+        const middle = 10 * (1 - Math.SQRT1_2)
+        const mid = { x: tip.x + Math.sign(50 - tip.x) * middle, y: tip.y + Math.sign(30 - tip.y) * middle }
+        return [
+          kind === 'arc' ? { id: `c${index}`, type: 'arc', ...common, start, mid, end } : { id: `c${index}`, type: 'cubic', ...common, start, control1: near(tip, before, last), control2: near(tip, after, last), end },
+          { id: `e${index}`, type: 'line', ...common, start: end, end: near(after, tip, 10) },
+        ]
+      })
+    }
+    const cut = (kind: 'arc' | 'cubic') => {
+      const base = trifoldWallet()
+      const [piece] = base.patternPieces!
+      const doc = { ...base, objects: plate(kind), foldLines: [], stitchHoles: [], hardwareMarkers: [], seamConnections: [], faceJoins: [], patternPieces: [{ ...piece, name: 'Plate', boundaryShapeId: 'e0', internalShapeIds: [] }] }
+      return details(buildCuttingList(open(doc), 1.2).steps.slice(0, 1))
+    }
+    expect(cut('arc')).toContain('Round the corners of Plate to 10 mm')
+    expect(cut('cubic')).toEqual(cut('arc'))
+  })
+
   it('are pierced through all layers once glued, when that is how it is done', () => {
     const { doc } = parseImportedJsonDocument(readFileSync('docs/fixtures/trifold-wallet.doc.json', 'utf8'))
     const list = buildCuttingList(open(doc, { holes: 'glued', corners: 'glued', threadEnds: 'inside' }), 1.2)

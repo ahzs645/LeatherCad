@@ -2,10 +2,8 @@
 
 import type { Point } from '../cad/cad-types'
 import type { CuttingList, CuttingListDocument } from '../ops/cutting-list'
-import { distanceToPolyline } from '../fit/pockets'
 import { bodiesAfter, ringOf, standingAfter } from '../ops/making-steps'
-import { contains } from '../three/face-join-placement'
-import { drawing, numberMark, ring, round, shelved, type Drawing } from './cutting-list-sheet'
+import { clearSpot, drawing, numberMark, ring, round, shelved, type Drawing } from './cutting-list-sheet'
 
 const INK = { leather: '#f0e4d4', line: '#5b4630', worked: '#d9480f', glue: '#f2b705' }
 type Placing = (point: Point) => Point
@@ -52,7 +50,7 @@ export function stepPicture({ steps, study, pieces }: CuttingList, index: number
   }
   const own = lying.find(({ pieceId, ontoPieceId }) => parts.pieceIds.includes(pieceId) && parts.pieceIds.includes(ontoPieceId))
   const lastGlue = [...done].reverse().find((one) => one.glue && shown.includes(one.glue.ontoPieceId))?.glue
-  const seenFrom = glue ?? (step.does.sews || step.does.punches ? own : undefined) ?? lastGlue
+  const seenFrom = glue ?? (step.does.sews || step.does.punches || step.id === 'dry-fit' ? own : undefined) ?? lastGlue
   const from = isLaid && seenFrom ? Math.sign(heightOf(seenFrom.pieceId) - heightOf(seenFrom.ontoPieceId)) || 1 : 1
   const gluedAt = (id: string) => steps.findIndex((one) => one.glue?.pieceId === id)
   const view = (id: string): Drawn => {
@@ -95,12 +93,8 @@ export function stepPicture({ steps, study, pieces }: CuttingList, index: number
     const numbers = box.drawn.flatMap((one, at) => {
       const own = outlineOf(one)
       const above = box.drawn.slice(at + 1).map(outlineOf)
-      const [xs, ys] = [own.map(({ x }) => x), own.map(({ y }) => y)]
-      const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
-      const best = Array.from({ length: 169 }, (_, cell) => ({ x: x0 + ((x1 - x0) * ((cell % 13) + 0.5)) / 13, y: y0 + ((y1 - y0) * (Math.floor(cell / 13) + 0.5)) / 13 }))
-        .filter((point) => contains(own, point) && !above.some((other) => contains(other, point)))
-        .map((point) => ({ point, room: Math.min(...[own, ...above].map((other) => distanceToPolyline(point, other)), ...fittings.map(({ x, y, radius }) => Math.hypot(x - point.x, y - point.y) - radius)) - Math.hypot(point.x - (x0 + x1) / 2, point.y - (y0 + y1) / 2) * 0.02 }))
-        .sort((a, b) => b.room - a.room)[0]
+      const openings = (contents.get(one.id)?.cutOuts ?? []).map(({ chain }) => chain.polygon.map(one.at))
+      const best = clearSpot(own, { above, openings, fittings })
       const number = pieces.findIndex(({ id }) => id === one.id) + 1
       return best && number > 0 && best.room * scale > 1.2 ? [numberMark(best.point.x, best.point.y, number, mm, Math.min(1.9, best.room * scale))] : []
     })

@@ -1,5 +1,8 @@
 /** How the cutting list says its amounts, and its picture of the pieces. */
 
+import type { Point } from '../cad/cad-types'
+import { distanceToPolyline } from '../fit/pockets'
+import { pointInPolygon } from '../ops/outline-detection'
 import { CUT_GAP_MM, layoutOf } from '../ops/leather-needed'
 import type { CuttingList, CutPiece, Said } from '../ops/cutting-list'
 import { FAMILY } from '../documents/typeface'
@@ -108,16 +111,36 @@ export function numberMark(x: number, y: number, number: number, mm: (paper: num
   return `<circle cx="${round(x)}" cy="${round(y)}" r="${mm(radius)}" fill="#fff" stroke="#5b4630" stroke-width="${mm(0.2)}"/><text x="${round(x)}" y="${round(y)}" font-size="${mm(radius * 1.23)}" font-weight="700" text-anchor="middle" dominant-baseline="central">${number}</text>`
 }
 
+/** Where a number is seen best: on the leather, away from its openings, from what lies over it and from fittings. `room` is what is free round it. */
+export function clearSpot(outline: Point[], { above = [], openings = [], fittings = [] }: { above?: Point[][]; openings?: Point[][]; fittings?: Array<Point & { radius: number }> }) {
+  const [xs, ys] = [outline.map(({ x }) => x), outline.map(({ y }) => y)]
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  const closed = (points: Point[]) => [...points, points[0]]
+  const inTheWay = [...above, ...openings]
+  return Array.from({ length: 169 }, (_, cell) => ({ x: x0 + ((x1 - x0) * ((cell % 13) + 0.5)) / 13, y: y0 + ((y1 - y0) * (Math.floor(cell / 13) + 0.5)) / 13 }))
+    .filter((point) => pointInPolygon(point, outline) && !inTheWay.some((other) => pointInPolygon(point, other)))
+    .map((point) => ({ point, room: Math.min(...[outline, ...inTheWay].map((other) => distanceToPolyline(point, closed(other))), ...fittings.map(({ x, y, radius }) => Math.hypot(x - point.x, y - point.y) - radius)) - Math.hypot(point.x - (x0 + x1) / 2, point.y - (y0 + y1) / 2) * 0.02 }))
+    .sort((a, b) => b.room - a.room)[0]
+}
+
+/** A material may say how thick it is itself. */
+export const leatherText = (label: string, thicknessMm: number, unit: DisplayUnit) => (/\d mm$/.test(label) ? label : `${label}, ${thickText(thicknessMm, unit)}`)
+
 /** All the pieces at one scale, side by side in rows, each with its number in the list. At most as wide and high as given, in mm. */
 export function piecesPicture(pieces: CutPiece[], width: number, height: number) {
   if (pieces.length === 0) return null
   const boxes = pieces.map((piece, index) => ({ piece, index, widthMm: piece.widthMm, heightMm: piece.heightMm, x: Math.min(...piece.outline.map((point) => point.x)), y: Math.min(...piece.outline.map((point) => point.y)) }))
   const { at, wide, high, scale } = shelved(boxes, width, height)
   const mm = (paper: number) => round(paper / scale)
-  const drawn = at.map(({ box: { piece, index, x, y }, left, top }) => `<g transform="translate(${round(left - x)} ${round(top - y)})">
+  const drawn = at.map(({ box: { piece, index, x, y }, left, top }) => {
+    const middle = { x: x + piece.widthMm / 2, y: y + piece.heightMm / 2 }
+    const isCovered = piece.cutOuts.some((hole) => pointInPolygon(middle, hole) || distanceToPolyline(middle, [...hole, hole[0]]) < mm(3))
+    const spot = isCovered ? clearSpot(piece.outline, { openings: piece.cutOuts })?.point ?? middle : middle
+    return `<g transform="translate(${round(left - x)} ${round(top - y)})">
 <path d="${[piece.outline, ...piece.cutOuts].map(ring).join('')}" fill="#f0e4d4" fill-rule="evenodd" stroke="#5b4630" stroke-width="${mm(0.25)}"/>
 ${piece.folds.map(([a, b]) => `<line x1="${round(a.x)}" y1="${round(a.y)}" x2="${round(b.x)}" y2="${round(b.y)}" stroke="#5b4630" stroke-width="${mm(0.18)}" stroke-dasharray="${mm(1.2)} ${mm(0.8)}"/>`).join('')}
 ${piece.holes.map((hole) => `<circle cx="${round(hole.x)}" cy="${round(hole.y)}" r="${mm(0.16)}" fill="#5b4630"/>`).join('')}</g>
-${numberMark(left + piece.widthMm / 2, top + piece.heightMm / 2, index + 1, mm)}`)
+${numberMark(left - x + spot.x, top - y + spot.y, index + 1, mm)}`
+  })
   return drawing(drawn.join(''), { wide, high, scale })
 }

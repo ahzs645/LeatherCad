@@ -7,7 +7,7 @@ import type { CuttingList, CuttingListDocument } from '../ops/cutting-list'
 import { STAGES } from '../ops/making-steps'
 import { NO_PRICES, costsOf } from '../ops/material-prices'
 import { INK, MARGINS, NO_BORDERS, PAPERS, pictured, points, sheet, sheetHead, sheetPages, type SheetOptions } from './cutting-list-document'
-import { amountText, piecesPicture, threadName, layoutNotes, toolLines, saidText, sizeText, thickText, type Drawing } from './cutting-list-sheet'
+import { amountText, leatherText, piecesPicture, threadName, layoutNotes, toolLines, saidText, sizeText, type Drawing } from './cutting-list-sheet'
 import { stepPicture, thingsOnPieces } from './step-picture'
 
 const SIZE = 9.5
@@ -36,7 +36,7 @@ export function instructionsDocument(list: CuttingList, drawings: Drawings, { ti
   const pngOfStep = new Map([...drawings.steps.keys()].map((id, index) => [id, pngs[index + (first ? 1 : 0)]]))
   const leatherName = (name: string) => (name === 'Leather' ? t('Leather') : name)
   const needed = costsOf(list, { ...NO_PRICES, wastePercent: prices.wastePercent }).lines.map((entry) =>
-    `${entry.kind === 'leather' ? `${entry.cloth ? t(entry.label) : leatherName(entry.label)}, ${thickText(entry.cloth?.thicknessMm ?? thicknessMm, unit)}` : entry.kind === 'thread' ? threadName(list, t) : entry.label}: ${amountText(entry, unit)}`)
+    `${entry.kind === 'leather' ? leatherText(entry.cloth ? t(entry.label) : leatherName(entry.label), entry.cloth?.thicknessMm ?? thicknessMm, unit) : entry.kind === 'thread' ? threadName(list, t) : entry.label}: ${amountText(entry, unit)}`)
   const line = (name: string, values: string[]) => (values.length === 0 ? [] : [paragraph([...say(`${t(name)}  `, { bold: true }), ...say(values.join(' · '))], { spacing: { after: SIZE * 0.35 } })])
   const steps = shownSteps(list)
 

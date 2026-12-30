@@ -10,7 +10,7 @@ import { NO_PRICES } from '../ops/material-prices'
 import { getDocument, OPS } from '../ops/pdfjs'
 import { clothOf } from '../ops/piece-cloth'
 import { layOutCuttingList, type SheetOptions } from './cutting-list-document'
-import { areaText, lengthText, piecesPicture, saidText, sizeText, threadText } from './cutting-list-sheet'
+import { areaText, clearSpot, leatherText, lengthText, piecesPicture, saidText, sizeText, threadText } from './cutting-list-sheet'
 
 const { doc } = parseImportedJsonDocument(readFileSync('docs/fixtures/trifold-wallet.doc.json', 'utf8'))
 const wallet = (change: (piece: NonNullable<typeof doc.patternPieces>[number]) => object = () => ({})) => buildCuttingList({
@@ -168,5 +168,27 @@ describe('the letters of a font', () => {
     for (const letter of 'aéğЖΩ²×–“') expect(latin.has(letter.codePointAt(0)!), letter).toBe(true)
     for (const letter of '革縫コバ、（') expect(latin.has(letter.codePointAt(0)!), letter).toBe(false)
     for (const letter of '革縫コバ、（') expect(japaneseLetters.has(letter.codePointAt(0)!), letter).toBe(true)
+  })
+})
+
+describe('clearSpot', () => {
+  const plate = [{ x: 0, y: 0 }, { x: 60, y: 0 }, { x: 60, y: 60 }, { x: 0, y: 60 }]
+  const opening = [{ x: 20, y: 20 }, { x: 40, y: 20 }, { x: 40, y: 40 }, { x: 20, y: 40 }]
+
+  it('puts a number on the leather, not in the opening in its middle', () => {
+    const { point, room } = clearSpot(plate, { openings: [opening] })!
+    expect(point.x > 20 && point.x < 40 && point.y > 20 && point.y < 40).toBe(false)
+    expect(room).toBeGreaterThan(8)
+  })
+
+  it('stays in the middle with nothing in the way', () => {
+    expect(clearSpot(plate, {})!.point).toEqual({ x: 30, y: 30 })
+  })
+})
+
+describe('leatherText', () => {
+  it('says how thick it is once', () => {
+    expect(leatherText('Leather', 1.2, 'mm')).toBe('Leather, 1.2 mm')
+    expect(leatherText('Thin leather, about 0.5 mm', 1.2, 'mm')).toBe('Thin leather, about 0.5 mm')
   })
 })

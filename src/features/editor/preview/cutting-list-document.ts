@@ -7,7 +7,7 @@ import { FAMILY, typefaceFor, type LoadFace, type Typeface } from '../documents/
 import { edgeSaid, type CuttingList } from '../ops/cutting-list'
 import { costsOf, type MaterialPrices } from '../ops/material-prices'
 import type { DisplayUnit } from '../ops/unit-ops'
-import { amountText, areaText, lengthText, listOf, moneyText, piecesPicture, saidText, sizeText, thickText, threadText, threadName, layoutNotes, toolLines, type Drawing, type Translate } from './cutting-list-sheet'
+import { amountText, leatherText, areaText, lengthText, listOf, moneyText, piecesPicture, saidText, sizeText, thickText, threadText, threadName, layoutNotes, toolLines, type Drawing, type Translate } from './cutting-list-sheet'
 import type { PrintPaper } from './print-preview'
 
 export type SheetOptions = { title: string; thicknessMm: number; unit: DisplayUnit; paper: PrintPaper; prices: MaterialPrices; date: string; t: Translate; /** Tools that are there already. */ own: ReadonlySet<string> }
@@ -71,7 +71,7 @@ export function cuttingListDocument(list: CuttingList, { title, thicknessMm, uni
   const priceColumn = isPriced ? [{ head: 'Cost', isRight: true }] : []
   const materials = lines.map((entry) => [
     entry.cloth ? `${t(entry.label)} (${entry.cloth.colors.map((color) => t(color)).join(', ')}), ${thickText(entry.cloth.thicknessMm, unit)}`
-      : entry.kind === 'leather' ? `${entry.label === 'Leather' ? t('Leather') : entry.label}, ${thickText(thicknessMm, unit)}` : entry.kind === 'thread' ? threadName(list, t) : entry.label,
+      : entry.kind === 'leather' ? leatherText(entry.label === 'Leather' ? t('Leather') : entry.label, thicknessMm, unit) : entry.kind === 'thread' ? threadName(list, t) : entry.label,
     amountText(entry, unit),
     ...(isPriced ? [entry.cost === null ? '–' : moneyText(entry.cost, prices.currency)] : []),
   ])
