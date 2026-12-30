@@ -7,6 +7,7 @@ shown is what is saved. The same document is also written for Word.
 | Document | Made with | Why |
 |---|---|---|
 | Cutting list (**Output › Cutting list**) | document-kit | text, tables and a picture |
+| Making instructions (**Output › Making instructions**) | document-kit | the same, with a picture for every step |
 | Pattern PDF (`io/io-pdf.ts`) | its own writer | lines in millimetres on a page as large as the pattern, which is not a document of paragraphs |
 | Print preview and tiled printing (`preview/print-output.ts`) | an SVG page per sheet | the same, with print calibration and rulers |
 | Printer fit checklist | plain text | not moved yet |

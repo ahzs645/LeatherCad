@@ -97,3 +97,17 @@ yet isolated, and worth isolating — it is the only document seen to do this.
   outside roughly 0.5–3 mm are enough to catch every false positive above.
 - Page selection is worth fixing first: it is cheap, and it is the only
   failure mode demonstrated to be recoverable.
+
+## Added on 30 December 2026
+
+- Outlines drawn stroke by stroke are joined where exactly two ends meet within 0.15 mm.
+- **All pages with pieces** brings a pattern in whole, with its pages side by side. It is the
+  first choice when more than one page has pieces.
+- A round shape inside a piece that is too small to be a piece is kept as an opening.
+- **Lay pieces on each other where their holes meet** gives rows of holes their stitch lines
+  and joins the pieces whose rows match. It never guesses which way up a piece lies: turn it
+  in **Join faces** when it is wrong.
+- A fold found on import is a guess. In 3D, each fold card can move or delete it.
+
+Tried on a bought pattern of five pieces over three pages that came in as no pieces at all
+before: 5 pieces, 329 holes, 2 openings, 2 snaps and 4 joins.

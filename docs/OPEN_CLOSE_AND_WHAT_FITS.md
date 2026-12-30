@@ -11,7 +11,9 @@ model and never the pattern: nothing is saved and there is nothing to undo.
   as the two of a spine, move together. The narrowest spine closes first, because
   the wider one goes round it. A fold timeline made by hand is followed instead.
 - Pieces sewn on follow the part of the leather they are sewn to.
-- Snaps and buckles let go as soon as it is not fully closed.
+- A piece sewn on by one side of its fold only is a flap, and opens too. It shuts before
+  the leather folds over it, or last where it goes round the outside.
+- Snaps and buckles let go as soon as one of the folds between them starts to open.
 - With a card sticking out into a fold, or too much in it, it goes only as far as
   it can get to, and the bar says how far that is and what is in the way. The
   slider, the button and the video all stop there. On exact folds that point is a
