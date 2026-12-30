@@ -17,8 +17,12 @@ import type {
   Viewport,
 } from '../cad/cad-types'
 import { resolveExtendPreview } from '../ops/geometry/line-editing'
+import { dimensionTargets } from '../ops/dimension-links'
+import { dimensionNumberAt, shownDimensions } from '../ops/dimension-drawing'
+import { aimDimension, setDimensionTool } from '../ops/dimension-tool'
 import { constrainToArmed, constrainToShift, drawsByDragging } from '../ops/armed-sizes'
 import { applyEditResult, applyStitchEdit, connectedRunIds, cornerEdit, editableShapes, offsetEdit, stitchEdit, type EditResult, type StitchEditResult } from '../ops/edit-commands'
+import { isPointingCommand, POINTING_COMMANDS, type PointingAim } from '../ops/pointing-commands'
 import { aimAt, aimScale, isMagnified, keepLevel, stopAiming, useMagnified } from '../ops/aiming'
 import { magnifiedGridStep, resolveGridStep } from '../ops/reference-grid'
 import { COMMAND_HINTS } from '../ops/tool-shortcuts'
@@ -29,6 +33,7 @@ import { computeMandalaIntersectionCandidates, snapPointToContext } from '../ops
 import { fixingSpot } from '../tools/face-join-tools'
 import { SEAM_TOOLS } from '../tools/tool-session'
 import type { ToolRuntime } from '../tools/tool-types'
+import { usePieceWorkspace } from './canvas-interactions/usePieceWorkspace'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 import { useOptionalEditorSelection } from '../state/providers/EditorSelectionStateProvider'
 import { useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
@@ -95,6 +100,9 @@ export type UseCanvasInteractionsParams = {
   setSelectedHardwareMarkerId: Dispatch<SetStateAction<string | null>>
   setFoldLines: Dispatch<SetStateAction<FoldLine[]>>
   setDimensionLines: Dispatch<SetStateAction<DimensionLine[]>>
+  dimensionLines?: DimensionLine[]
+  showDimensions?: boolean
+  setShowDimensions?: Dispatch<SetStateAction<boolean>>
   setSelectedShapeIds: Dispatch<SetStateAction<string[]>>
   ensureActiveLayerWritable: () => boolean
   ensureActiveLineTypeWritable: () => boolean
@@ -160,6 +168,9 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     setSelectedHardwareMarkerId,
     setFoldLines,
     setDimensionLines,
+    dimensionLines = [],
+    showDimensions = false,
+    setShowDimensions,
     setSelectedShapeIds,
     ensureActiveLayerWritable,
     ensureActiveLineTypeWritable,
@@ -171,6 +182,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     cursorPoint,
     draftPoints,
     markedSnapPoints,
+    commandPicks,
     stitchHoleDefaults,
     stitchPitchMm,
     textDraftValue,
@@ -185,6 +197,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     cursorPoint: state.cursorPoint,
     draftPoints: state.draftPoints,
     markedSnapPoints: state.markedSnapPoints,
+    commandPicks: state.commandPicks,
     stitchHoleDefaults: state.stitchHoleDefaults,
     stitchPitchMm: state.stitchPitchMm,
     textDraftValue: state.textDraftValue,
@@ -202,7 +215,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       dimensionDefaults: state.dimensionDefaults,
     }),
   )
-  const { setStatus } = useEditorUIActions()
+  const { setStatus, setShowDimensionInspectorModal } = useEditorUIActions()
   const documentApi = useOptionalEditorDocumentApi()
   const selectSeam = useOptionalEditorSelection()?.actions.setSelectedSeamId
   const displayUnit = useEditorUISelector((state) => state.displayUnit)
@@ -213,6 +226,8 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     setCommandPreviewHoles,
     setCommandPreviewCut,
     setCommandPreviewNote,
+    setCommandPreviewMarks,
+    setCommandPicks,
     setCommandPreviewShapes,
     setDraftPoints,
     setCursorPoint,
@@ -295,7 +310,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     },
   })
 
-  const { handleStitchHolePointerDown, handleHardwarePointerDown } = useCanvasSelectionInteractions({
+  const { handleStitchHolePointerDown: pressStitchHole, handleHardwarePointerDown: pressHardware } = useCanvasSelectionInteractions({
     tool,
     stitchHoles,
     hardwareMarkers,
@@ -323,7 +338,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   const {
     interactionPreview,
     handleShapePointerDown: pressShape,
-    handleShapeHandlePointerDown,
+    handleShapeHandlePointerDown: pressHandle,
     handleDragPointerMove,
     handleDragPointerUp,
   } = useCanvasShapeDragInteractions({
@@ -360,6 +375,9 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       lastLineAngleRad,
       tangentCircleMode,
       dimensionLineTypeId,
+      dimensionTargets: tool === 'dimension' ? dimensionTargets(snapShapes, foldLines, visibleHardwareMarkers) : undefined,
+      showDimensions: () => setShowDimensions?.(true),
+      displayUnit,
       arcDrawMode,
       arcRadiusMm,
       arcHalfMoonRatio,
@@ -426,6 +444,9 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     // whichever edge happened to share it.
     if (SEAM_TOOLS.includes(tool) || tool === 'face-sew') return { point, reason: null }
     const snap = keys.ctrlKey || keys.metaKey ? { point, reason: null } : getSnappedPoint(point)
+    if (tool === 'dimension') {
+      return aimDimension({ pointer: point, snap, draftPoints, shapes: snapShapes, scale: aimScale(viewport.scale), square: keys.shiftKey, free: keys.ctrlKey || keys.metaKey })
+      }
     if (tool === 'face-fixing') {
       const spot = fixingSpot(point, snap.point, createToolRuntime())
       return spot === snap.point ? snap : { point: spot, reason: null }
@@ -467,7 +488,8 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   }
 
   const updateAngleGuides = (point: Point | null) => {
-    if (!point || (markedSnapPoints.length === 0 && draftPoints.length === 0)) {
+    const placing = tool === 'dimension' && draftPoints.length >= 2
+    if (!point || placing || (markedSnapPoints.length === 0 && draftPoints.length === 0)) {
       setAngleGuideLines([])
       return
     }
@@ -498,6 +520,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
 
   const preferences = useInterfacePreferences()
   const lastRawPointRef = useRef<Point | null>(null)
+  const { workspace, applyDocument } = usePieceWorkspace(layers)
   const drawPressRef = useRef<{ pointerId: number; x: number; y: number } | null>(null)
 
   // Offset is mostly aimed at areas, so a line has to be pointed at closely there.
@@ -551,7 +574,35 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   const buildTrim = (point: Point, pointerType: string) =>
     trimEdit(displayShapes, editableShapes(displayShapes, layers), point, pickRadiusPx(pointerType) / viewport.scale)
 
+  const aimPointing = (point: Point | null, pointerType = 'mouse'): PointingAim | null =>
+    isPointingCommand(cadCommandMode)
+      ? POINTING_COMMANDS[cadCommandMode]({
+          shapes: displayShapes,
+          editable: editableShapes(displayShapes, layers),
+          foldLines,
+          stitchHoles,
+          workspace,
+          selectedShapeIds,
+          picks: commandPicks,
+          point,
+          snapped: point && getSnappedPoint(point).point,
+          reachMm: pickRadiusPx(pointerType) / viewport.scale,
+          layerId: activeLayerId,
+          lineTypeId: activeLineTypeId,
+          holeDefaults: stitchHoleDefaults,
+          preferences,
+        })
+      : null
+
   const previewEdit = (point: Point | null, pointerType = 'mouse') => {
+    const aimed = aimPointing(point, pointerType)
+    if (aimed) {
+      setCommandPreviewShapes(aimed.preview ?? [])
+      setCommandPreviewHoles(aimed.previewHoles ?? [])
+      setCommandPreviewMarks(aimed.marked ?? [])
+      setCommandPreviewNote(aimed.message)
+      return
+    }
     if (cadCommandMode === 'trim') {
       const trim = point && buildTrim(point, pointerType)
       setCommandPreviewShapes(trim ? [...trim.updated, ...trim.created] : [])
@@ -574,11 +625,11 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   // A change of size, style or selection redraws the preview without waiting for
   // the pointer to move. Offset needs a side, so it waits for one.
   useEffect(() => {
-    if (cadCommandMode !== 'offset' && cadCommandMode !== 'corner' && cadCommandMode !== 'stitch') return
+    if (cadCommandMode !== 'offset' && cadCommandMode !== 'corner' && cadCommandMode !== 'stitch' && !isPointingCommand(cadCommandMode)) return
     if (cadCommandMode === 'offset' && !lastRawPointRef.current) return
     previewEdit(lastRawPointRef.current)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the pointer handlers cover the rest
-  }, [cadCommandMode, preferences, stitchPitchMm, stitchHoleDefaults, selectedShapeIds, displayShapes])
+  }, [cadCommandMode, preferences, stitchPitchMm, stitchHoleDefaults, selectedShapeIds, displayShapes, commandPicks, workspace])
 
   /**
    * A click in trim, offset, corner or stitch mode. The mode stays on, so several can be
@@ -590,6 +641,25 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       if (picked) {
         setSelectedShapeIds(selectedShapeIds.includes(picked.id) ? selectedShapeIds.filter((id) => id !== picked.id) : [...selectedShapeIds, picked.id])
       }
+      return
+    }
+    const aimed = aimPointing(point, pointerType)
+    if (aimed) {
+      if (aimed.select) setSelectedShapeIds(aimed.select)
+      if (aimed.pick) setCommandPicks([...commandPicks, aimed.pick])
+      if (aimed.change) {
+        // A changed piece stays on its own layers; only new lines go on the active one.
+        if (!aimed.change.document && !ensureActiveLayerWritable()) return
+        if (aimed.change.shapes) setShapes(aimed.change.shapes)
+        if (aimed.change.stitchHoles) setStitchHoles(aimed.change.stitchHoles)
+        if (aimed.change.dimensionLines) setDimensionLines(aimed.change.dimensionLines)
+        if (aimed.change.document) applyDocument(aimed.change.document)
+        if (!aimed.keepPicks) {
+          setCommandPicks([])
+          setSelectedShapeIds([])
+        }
+      }
+      setStatus(aimed.done ?? aimed.message)
       return
     }
     if (cadCommandMode === 'trim') {
@@ -678,6 +748,15 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   // leaving it to bubble lets the canvas handler below run it.
   const handleShapePointerDown = (event: ReactPointerEvent<SVGElement>, shapeId: string) => {
     if (!cadCommandMode) pressShape(event, shapeId)
+  }
+  const handleShapeHandlePointerDown: typeof pressHandle = (...args) => {
+    if (!cadCommandMode) pressHandle(...args)
+  }
+  const handleStitchHolePointerDown = (event: ReactPointerEvent<SVGElement>, stitchHoleId: string) => {
+    if (!cadCommandMode) pressStitchHole(event, stitchHoleId)
+  }
+  const handleHardwarePointerDown = (event: ReactPointerEvent<SVGGElement>, markerId: string) => {
+    if (!cadCommandMode) pressHardware(event, markerId)
   }
 
   const handlePointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
@@ -915,10 +994,16 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   useEffect(() => resnapRef.current(), [magnified])
   useEffect(() => stopAiming, [tool, draftPoints.length])
 
-  /** Double-clicking a line selects everything joined to it. */
+  /** Double-clicking a line selects everything joined to it; the number of a dimension opens it. */
   const handleDoubleClick = (event: ReactMouseEvent<SVGSVGElement>) => {
     if (tool !== 'pan' || cadCommandMode) return
     const point = toWorldPoint(event.clientX, event.clientY)
+    const dimension = point && showDimensions && dimensionNumberAt(shownDimensions(dimensionLines, layers), point, displayUnit, viewport.scale)
+    if (dimension) {
+      setDimensionTool({ editing: dimension.id })
+      setShowDimensionInspectorModal(true)
+      return
+    }
     const picked = point && nearestShape(point, 'mouse')?.shape
     if (!picked) return
     const run = connectedRunIds(displayShapes, picked)

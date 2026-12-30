@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { uid } from '../cad/cad-geometry'
 import type {
+  DimensionLine,
   HardwareMarker,
   Layer,
   PatternPiece,
@@ -16,6 +17,7 @@ import type {
 import { normalizeStitchHoleSequences } from '../ops/stitch-hole-ops'
 import { computeBoundsFromShapes, translateShape } from '../ops/pattern-ops'
 import { SUB_SKETCH_COPY_OFFSET_MM } from '../editor-constants'
+import { copyDimensions } from '../ops/dimension-links'
 import { newSketchGroupName } from '../editor-utils'
 import { clonePatternPieceSelection } from '../ops/pattern-piece-ops'
 import { copyFaceJoins } from '../ops/face-join-ops'
@@ -47,6 +49,7 @@ type UseSketchGroupActionsParams = {
   setSeamAllowances: Dispatch<SetStateAction<PieceSeamAllowance[]>>
   setPieceNotches: Dispatch<SetStateAction<PieceNotch[]>>
   setHardwareMarkers: Dispatch<SetStateAction<HardwareMarker[]>>
+  setDimensionLines: Dispatch<SetStateAction<DimensionLine[]>>
   setSelectedShapeIds: Dispatch<SetStateAction<string[]>>
   setActiveSketchGroupId: Dispatch<SetStateAction<string | null>>
   setLayers: Dispatch<SetStateAction<Layer[]>>
@@ -89,6 +92,7 @@ export function useSketchGroupActions(params: UseSketchGroupActionsParams) {
     setSeamAllowances,
     setPieceNotches,
     setHardwareMarkers,
+    setDimensionLines,
     setSelectedShapeIds,
     setActiveSketchGroupId,
     setLayers,
@@ -420,11 +424,17 @@ export function useSketchGroupActions(params: UseSketchGroupActionsParams) {
       pieceNotches,
       shapeIdMap,
     )
+    const copyOf = new Map(shapeIdMap)
+    const copyId = (id: string) => {
+      const next = uid()
+      copyOf.set(id, next)
+      return next
+    }
     const sourceHardware = hardwareMarkers.filter((marker) => marker.groupId === activeSketchGroup.id)
     const duplicatedHardware = sourceHardware
       .map((marker) => ({
         ...marker,
-        id: uid(),
+        id: copyId(marker.id),
         point: {
           x: marker.point.x + SUB_SKETCH_COPY_OFFSET_MM,
           y: marker.point.y + SUB_SKETCH_COPY_OFFSET_MM,
@@ -446,6 +456,10 @@ export function useSketchGroupActions(params: UseSketchGroupActionsParams) {
     setPieceNotches((previous) => [...previous, ...duplicatedPieceMetadata.pieceNotches])
     setHardwareMarkers((previous) => [...previous, ...duplicatedHardware])
     if (duplicatedJoins.length > 0) documentApi?.actions.setFaceJoins((previous) => [...previous, ...duplicatedJoins])
+    setDimensionLines((previous) => [
+      ...previous,
+      ...copyDimensions(previous, copyOf, { place: (point) => ({ x: point.x + SUB_SKETCH_COPY_OFFSET_MM, y: point.y + SUB_SKETCH_COPY_OFFSET_MM }) }),
+    ])
     setSelectedShapeIds(Array.from(duplicatedShapeIds))
     setStatus(`Placed ${duplicatedShapes.length} copied sub-sketch shape${duplicatedShapes.length === 1 ? '' : 's'}`)
   }

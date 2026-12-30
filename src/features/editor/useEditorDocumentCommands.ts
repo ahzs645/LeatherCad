@@ -64,6 +64,7 @@ type UseEditorDocumentCommandsParams = {
   setExportStitchHoleRenderMode: Dispatch<SetStateAction<StitchHoleExportRenderMode>>
   setExportStitchDotRadiusMm: Dispatch<SetStateAction<number>>
   setDxfFlipY: Dispatch<SetStateAction<boolean>>
+  setDxfLayersBy: Dispatch<SetStateAction<'purpose' | 'drawing'>>
   setDxfVersion: Dispatch<SetStateAction<DxfVersion>>
   setFoldLines: Dispatch<SetStateAction<DocFile['foldLines']>>
   setStatus: (status: string) => void
@@ -125,6 +126,7 @@ export function useEditorDocumentCommands({
   setExportStitchHoleRenderMode,
   setExportStitchDotRadiusMm,
   setDxfFlipY,
+  setDxfLayersBy,
   setDxfVersion,
   setFoldLines,
   setStatus,
@@ -345,6 +347,7 @@ export function useEditorDocumentCommands({
     setExportStitchHoleRenderMode('native')
     setExportStitchDotRadiusMm(0.6)
     setDxfFlipY(true)
+    setDxfLayersBy('purpose')
     setDxfVersion('r12')
   }
 

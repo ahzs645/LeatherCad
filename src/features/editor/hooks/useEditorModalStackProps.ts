@@ -45,6 +45,7 @@ export type UseEditorModalStackPropsParams = {
   handleExportPdf: () => void
   handleExportDxf: () => void
   handleExportLaserSvg: () => void
+  handleCopySvg: (kind: 'drawing' | 'cutter') => void
   activeExportRoleCount: number
   handleResetExportOptions: () => void
   templateRepository: TemplateRepositoryEntry[]
@@ -173,6 +174,7 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
     handleExportPdf,
     handleExportDxf,
     handleExportLaserSvg,
+    handleCopySvg,
     activeExportRoleCount,
     handleResetExportOptions,
     templateRepository,
@@ -306,6 +308,7 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
     exportRoleFilters,
     dxfVersion,
     dxfFlipY,
+    dxfLayersBy,
     showTemplateRepositoryModal,
     showPatternToolsModal,
     showAiBuilderModal,
@@ -351,6 +354,7 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
     exportRoleFilters: state.exportRoleFilters,
     dxfVersion: state.dxfVersion,
     dxfFlipY: state.dxfFlipY,
+    dxfLayersBy: state.dxfLayersBy,
     showTemplateRepositoryModal: state.showTemplateRepositoryModal,
     showPatternToolsModal: state.showPatternToolsModal,
     showAiBuilderModal: state.showAiBuilderModal,
@@ -397,6 +401,7 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
     setExportRoleFilters,
     setDxfVersion,
     setDxfFlipY,
+    setDxfLayersBy,
     setShowTemplateRepositoryModal,
     setShowPatternToolsModal,
     setShowAiBuilderModal,
@@ -564,6 +569,7 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
       onExportPdf: handleExportPdf,
       onExportDxf: handleExportDxf,
       onExportLaserSvg: handleExportLaserSvg,
+      onCopySvg: handleCopySvg,
     },
     exportOptionsModalProps: {
       open: showExportOptionsModal,
@@ -579,6 +585,7 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
       exportRoleFilters,
       dxfVersion,
       dxfFlipY,
+      dxfLayersBy,
       onExportOnlySelectedShapesChange: setExportOnlySelectedShapes,
       onExportOnlyVisibleLineTypesChange: setExportOnlyVisibleLineTypes,
       onExportForceSolidStrokesChange: setExportForceSolidStrokes,
@@ -593,6 +600,7 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
         })),
       onDxfVersionChange: setDxfVersion,
       onDxfFlipYChange: setDxfFlipY,
+      onDxfLayersByChange: setDxfLayersBy,
       onResetDefaults: handleResetExportOptions,
     },
     localProjectsModalProps: {

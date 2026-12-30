@@ -68,9 +68,9 @@ export function useKeyboardShortcuts(params: UseKeyboardShortcutsParams) {
     handleOpenOptions,
     hasSelection = false,
   } = params
-  const { clearDraft, setCadCommandMode } = useEditorToolActions()
+  const { clearDraft, setCadCommandMode, setCommandPicks } = useEditorToolActions()
   const { setStatus } = useEditorUIActions()
-  const { tool, draftPointCount, cadCommandMode } = useEditorToolSelector((state) => ({ tool: state.tool, draftPointCount: state.draftPoints.length, cadCommandMode: state.cadCommandMode }))
+  const { tool, draftPointCount, cadCommandMode, commandPickCount } = useEditorToolSelector((state) => ({ tool: state.tool, draftPointCount: state.draftPoints.length, cadCommandMode: state.cadCommandMode, commandPickCount: state.commandPicks.length }))
   const previousToolRef = useRef<Tool | null>(null)
 
   useEffect(() => {
@@ -82,7 +82,11 @@ export function useKeyboardShortcuts(params: UseKeyboardShortcutsParams) {
       if (event.key === 'Escape') {
         // Cascade: cancel the shape in progress → back to Select → clear the
         // selection → return to the tool used before (reference behaviour).
-        if (cadCommandMode) {
+        if (cadCommandMode && commandPickCount > 0) {
+          // Take back the picks first; the command itself ends on the next press.
+          setCommandPicks([])
+          setStatus(`${COMMAND_LABELS[cadCommandMode]}: ${COMMAND_HINTS[cadCommandMode]}`)
+        } else if (cadCommandMode) {
           clearDraft()
           setStatus('Command ended')
         } else if (draftPointCount > 0) {
@@ -350,6 +354,8 @@ export function useKeyboardShortcuts(params: UseKeyboardShortcutsParams) {
     tool,
     draftPointCount,
     cadCommandMode,
+    commandPickCount,
+    setCommandPicks,
     hasSelection,
     handleSelectTool,
     handleToggleDisplayUnit,

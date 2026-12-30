@@ -496,6 +496,31 @@
   white-space: nowrap;
 }
 
+/* Several settings: they wrap, and a line of its own says what the click does. */
+.edit-command-piece {
+  .tool-option-group:not(.edit-command-end) {
+    display: contents;
+  }
+
+  .tool-option-field input[type='text'] {
+    width: 56px;
+    min-width: 0;
+  }
+
+  /* Always two lines, so the drawing keeps its place while the text changes. */
+  > .tool-option-note {
+    flex: 1 1 100%;
+    order: 1;
+    min-height: 2.6em;
+    line-height: 1.3;
+    white-space: normal;
+  }
+}
+
+:has(> .edit-command-piece) .canvas-tool-hint {
+  display: none;
+}
+
 .tool-option-result {
   flex: none;
   margin-left: auto;
@@ -974,6 +999,19 @@
       order: 1;
       width: 100%;
     }
+
+    &.edit-command-piece > .tool-option-note {
+      display: block;
+    }
+
+    &.edit-command-piece .tool-option-aside {
+      display: none;
+    }
+
+    &.edit-command-piece .tool-option-field input[type='text'] {
+      width: 52px;
+      min-width: 0;
+    }
   }
 
   /* The drawing takes whatever the command bar and the leather sheet leave. */
@@ -982,7 +1020,13 @@
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
 
-  .canvas-stage:has(.edit-command-bar) .canvas-tool-hint,
+  .dimension-tool-bar .tool-option-group {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    border-left: 0;
+  }
+
+  .canvas-stage:has(.edit-command-bar:not(.dimension-tool-bar)) .canvas-tool-hint,
   .canvas-stage:has(.mobile-leather-body) :is(.canvas-touch-pad, .canvas-view-controls, .legend-stack) {
     display: none;
   }
@@ -1186,6 +1230,10 @@
 
 .canvas-trim-cut {
   stroke: #dc2626;
+}
+
+.canvas-command-mark {
+  stroke: #d97706;
 }
 
 .drawing-check-markers circle {

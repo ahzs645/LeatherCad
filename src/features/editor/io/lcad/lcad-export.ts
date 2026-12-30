@@ -1,9 +1,10 @@
-import type { DocFile, Point, Shape } from '../../cad/cad-types'
+import type { DimensionLine, DocFile, Point, Shape } from '../../cad/cad-types'
 import { quadraticToCubicPoints as cubicPoints, type LcadRecord } from './lcad-geometry'
 import { exportLcadStitchParameters } from './lcad-stitches'
 import { lcadCapHeightRatio } from './lcad-palettes'
 import { lineTypeColorForSurface } from '../../cad/line-types'
 import { parseCommunityProvenance } from '../../ops/community-provenance'
+import { dimensionText } from '../../ops/dimension-drawing'
 import { nativeCurveToEditable } from '../../cad/native-curve-ops'
 
 function exportArc(shape: Extract<Shape, { type: 'arc' }>): LcadRecord {
@@ -17,6 +18,16 @@ function exportArc(shape: Extract<Shape, { type: 'arc' }>): LcadRecord {
   const normalize = (value: number) => ((value % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)
   const startAngle = angle(a), endAngle = angle(c)
   return { type: 'arc', cx, cy, r: Math.hypot(a.x - cx, a.y - cy), startAngle, endAngle, ccw: normalize(angle(b) - startAngle) > normalize(endAngle - startAngle) }
+}
+
+/** The format only knows a line between two points, so the other kinds are written as one. */
+function linearDimension(dimension: DimensionLine) {
+  const { kind, start, end, offsetMm, text } = dimension
+  const along = (from: Point, to: Point, offsetDist: number, textOverride = text) => ({ x1: from.x, y1: from.y, x2: to.x, y2: to.y, offsetDist, textOverride })
+  if (kind === 'horizontal') return along(start, { x: end.x, y: start.y }, end.x < start.x ? -offsetMm : offsetMm)
+  if (kind === 'vertical') return along(start, { x: start.x, y: end.y }, end.y < start.y ? offsetMm : -offsetMm)
+  if (kind === 'diameter' || kind === 'radius') return along(start, end, 0, dimensionText(dimension, 'mm'))
+  return along(start, end, offsetMm)
 }
 
 export function exportLcadDocument(doc: DocFile): { text: string; warnings: string[] } {
@@ -53,7 +64,8 @@ export function exportLcadDocument(doc: DocFile): { text: string; warnings: stri
     const base = style({ id: hole.id, layerId: parent?.layerId ?? doc.activeLayerId, lineTypeId: parent?.lineTypeId ?? doc.activeLineTypeId })
     shapes.push({ ...base, type: 'stitch_hole', ...exportLcadStitchParameters(hole), cx: hole.point.x, cy: hole.point.y, runId: hole.chainId ?? hole.shapeId, seq: hole.sequence, endHole: hole.endHole === true })
   }
-  for (const dimension of doc.dimensionLines ?? []) shapes.push({ ...style(dimension), type: 'dimension', kind: 'linear', x1: dimension.start.x, y1: dimension.start.y, x2: dimension.end.x, y2: dimension.end.y, offsetDist: dimension.offsetMm, textOverride: dimension.text })
+  for (const dimension of doc.dimensionLines ?? []) shapes.push({ ...style(dimension), type: 'dimension', kind: 'linear', ...linearDimension(dimension) })
+  if (doc.dimensionLines?.some(dimension => dimension.startAnchor || dimension.endAnchor)) warnings.push('Dimensions are exported with their present size and no longer follow the drawing in .lcad; use Document JSON to keep the links')
   for (const backdrop of doc.backdrops ?? []) shapes.push({ id: backdrop.id, type: 'tracing_image', layerId: doc.activeLayerId, locked: backdrop.locked, imageData: backdrop.bitmapDataUrl, sourceFile: backdrop.name, x: backdrop.leftTop.x, y: backdrop.leftTop.y, width: backdrop.width, height: backdrop.height, rotation: (backdrop.angleDeg * Math.PI) / 180, alpha: backdrop.opacity, dpi: backdrop.dpi ?? 300, srcWidthPx: backdrop.bitmapWidth, srcHeightPx: backdrop.bitmapHeight })
   if (doc.foldLines.length > 0) {
     for (const fold of doc.foldLines) shapes.push({ id: fold.id, type: 'centerline', layerId: doc.activeLayerId, x1: fold.start.x, y1: fold.start.y, x2: fold.end.x, y2: fold.end.y, strokeColor: '#cc4444', strokeWidth: 0.35, strokeDash: 'center' })

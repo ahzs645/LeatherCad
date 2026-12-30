@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type { UseEditorScreenShellsParams } from '../../editorScreenShellTypes'
+import { dimensionTargets } from '../../ops/dimension-links'
 import type { BoxStitchHelperSettings } from '../../ops/box-stitch-settings'
 import type { StitchSimulatorSettings } from '../../ops/stitch-simulator-ops'
 import type { useAiBuilderActions } from '../../hooks/useAiBuilderActions'
@@ -72,6 +73,8 @@ export function useEditorScreenOverlay({
     pieceGrainlines,
     dimensionLines,
     setDimensionLines,
+    foldLines,
+    hardwareMarkers,
   } = documentState
   const {
     setStatus,
@@ -252,7 +255,7 @@ export function useEditorScreenOverlay({
     handleUpdateSelectedShapePoint,
     handleResetExportOptions,
   } = documentCommands
-  const { handleExportSvg, handleExportPdf, handleExportDxf, handleExportLaserSvg } = exportActions
+  const { handleExportSvg, handleExportPdf, handleExportDxf, handleExportLaserSvg, handleCopySvg } = exportActions
   const {
     handleSaveJson,
     handleSaveLcad,
@@ -442,6 +445,7 @@ export function useEditorScreenOverlay({
       handleExportPdf,
       handleExportDxf,
       handleExportLaserSvg,
+      handleCopySvg,
       activeExportRoleCount,
       handleResetExportOptions,
       templateRepository: repositoryState.templateRepository,
@@ -686,6 +690,8 @@ export function useEditorScreenOverlay({
       showDimensionInspectorModal,
       setShowDimensionInspectorModal,
       dimensionLines,
+      getDimensionTargets: () => dimensionTargets(shapes, foldLines, hardwareMarkers),
+      displayUnit: uiState.displayUnit,
       setDimensionLines,
       shapes,
       selectedShapeIdSet,

@@ -29,6 +29,7 @@ import { useEditorToolSelector } from '../state/providers/EditorToolStateProvide
 import { safeLocalStorageGet } from '../ops/safe-storage'
 import type { CanvasInteractionPreview, HandlePointKey } from '../hooks/useCanvasInteractions'
 import { LayerLegendPanel } from './LayerLegendPanel'
+import { shownDimensions } from '../ops/dimension-drawing'
 import { CanvasAnnotationLayer } from './canvas/CanvasAnnotationLayer'
 import { CanvasHardwareLayer } from './canvas/CanvasHardwareLayer'
 import { CanvasInteractionOverlay } from './canvas/CanvasInteractionOverlay'
@@ -249,11 +250,13 @@ export function EditorCanvasPane({
   drawFirstPos = false,
 }: EditorCanvasPaneProps) {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null)
-  const { cadCommandMode, commandPreviewCut, commandPreviewHoles, commandPreviewNote, angleGuideLines, commandPreviewShapes, markedSnapPoints, snapIndicator, activeTool, cursorPoint, draftPoints } = useEditorToolSelector((state) => ({
+  const { cadCommandMode, commandPreviewCut, commandPreviewMarks, commandPicks, commandPreviewHoles, commandPreviewNote, angleGuideLines, commandPreviewShapes, markedSnapPoints, snapIndicator, activeTool, cursorPoint, draftPoints } = useEditorToolSelector((state) => ({
     cadCommandMode: state.cadCommandMode,
     commandPreviewHoles: state.commandPreviewHoles,
     commandPreviewNote: state.commandPreviewNote,
     commandPreviewCut: state.commandPreviewCut,
+    commandPreviewMarks: state.commandPreviewMarks,
+    commandPicks: state.commandPicks,
     // Leather is placed by area, so nothing about points is shown then.
     angleGuideLines: state.cadCommandMode === 'leather' ? NO_GUIDES : state.angleGuideLines,
     commandPreviewShapes: state.commandPreviewShapes,
@@ -309,6 +312,7 @@ export function EditorCanvasPane({
   }, [detailPadding, viewport.scale, viewport.x, viewport.y])
 
   const ignoredLayerIds = useMemo(() => new Set(layers.filter((layer) => layer.ignored).map((layer) => layer.id)), [layers])
+  const visibleDimensions = useMemo(() => shownDimensions(dimensionLines, layers), [dimensionLines, layers])
   const renderModel = useMemo(
     () =>
       buildCanvasRenderModel({
@@ -337,7 +341,7 @@ export function EditorCanvasPane({
         foldLines,
         seamGuides,
         annotationLabels,
-        dimensionLines,
+        dimensionLines: visibleDimensions,
         showAnnotations,
         showDimensions,
         showOpenPathLabels,
@@ -359,7 +363,7 @@ export function EditorCanvasPane({
       displayLayerColorsById,
       commandPreviewShapes,
       annotationLabels,
-      dimensionLines,
+      visibleDimensions,
       displayUnit,
       fallbackLayerStroke,
       foldLines,
@@ -644,6 +648,12 @@ export function EditorCanvasPane({
           )}
           <HoveredShapeOutline shapes={visibleShapes} selectedShapeIdSet={selectedShapeIdSet} viewportScale={viewport.scale} />
           {commandPreviewCut && <ShapeOutline shape={commandPreviewCut} className="canvas-trim-cut" widthPx={3} viewportScale={viewport.scale} />}
+          {commandPreviewMarks.map((shape) => (
+            <ShapeOutline key={shape.id} shape={shape} className="canvas-command-mark" widthPx={3} viewportScale={viewport.scale} />
+          ))}
+          {commandPicks.filter((pick) => !pick.shapeId).map((pick, index) => (
+            <circle key={index} className="canvas-command-mark" cx={pick.point.x} cy={pick.point.y} r={5 / viewport.scale} fill="none" strokeWidth={2 / viewport.scale} pointerEvents="none" />
+          ))}
           <DrawingCheckMarkers viewportScale={viewport.scale} />
           {interfacePreferences.snapDots && cadCommandMode !== 'leather' && <SnapDots viewportScale={viewport.scale} />}
           <SuggestedFoldMarks viewportScale={viewport.scale} />

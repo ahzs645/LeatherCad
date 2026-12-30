@@ -184,7 +184,6 @@ export function useEditorScreenTopbarProps({
     handleDistanceMarkSelectedPath,
     handleConvertSelectionToPath,
     handleNotchSelectedShape,
-    handleLineSymmetry,
     handleCenterLineBetweenSelection,
     handleDrawBoundaryAroundSelection,
   } = geometryActions
@@ -292,7 +291,6 @@ export function useEditorScreenTopbarProps({
     handleMakeSelectedLineVertical,
     hasCustomRotationPivot: customRotationPivot !== null,
     hasCustomSnapPoint: customSnapPoint !== null,
-    handleLineSymmetry,
     handleCenterLineBetweenSelection,
     catalogRepository: repositoryState.catalogRepository,
     selectedCatalogShopId: repositoryState.selectedCatalogShopId,

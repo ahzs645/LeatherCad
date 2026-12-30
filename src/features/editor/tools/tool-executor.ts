@@ -1,7 +1,7 @@
 import type { LineShape, Point, Tool } from '../cad/cad-types'
 import { applyEditResult, applyStitchEdit, stitchEdit, cornerEdit, editableShapes, offsetEdit, type EditResult } from '../ops/edit-commands'
 import { getInterfacePreferences, updateInterfacePreferences } from '../ops/interface-preferences'
-import { COMMAND_HINTS } from '../ops/tool-shortcuts'
+import { COMMAND_HINTS, COMMAND_LABELS } from '../ops/tool-shortcuts'
 import { extendLineToShape, trimShapeAtPoint } from '../ops/geometry/line-editing'
 import { flipSelection, mirrorSelectionAcrossAxis } from '../ops/transform-ops'
 import type { EditorToolSession } from './tool-session'
@@ -165,6 +165,20 @@ function executeGlobalCadCommand(commandName: string, args: string[], runtime: T
     }))
   }
 
+  if (commandName === 'spread' || commandName === 'slash' || commandName === 'dart' || commandName === 'darts') {
+    const mode = commandName.startsWith('dart') ? 'dart' : 'spread'
+    runtime.setActiveTool('pan')
+    runtime.setCadCommandMode(mode)
+    return `${COMMAND_LABELS[mode]}: ${COMMAND_HINTS[mode]}`
+  }
+
+  if (commandName === 'tangent' || commandName === 'tan' || ((commandName === 'mirror' || commandName === 'mi') && args[0] === 'line')) {
+    const mode = commandName.startsWith('t') ? 'tangent' : 'mirror'
+    runtime.setActiveTool('pan')
+    runtime.setCadCommandMode(mode)
+    return `${COMMAND_LABELS[mode]}: ${COMMAND_HINTS[mode]}`
+  }
+
   if (commandName === 'mirror' || commandName === 'mi') {
     const selected = new Set(runtime.selectedShapeIds)
     if (selected.size === 0) {
@@ -181,7 +195,7 @@ function executeGlobalCadCommand(commandName: string, args: string[], runtime: T
     }
     const angleDeg = parseNumber(axis)
     if (!Number.isFinite(angleDeg)) {
-      return 'Mirror axis must be h, v, or an angle in degrees'
+      return 'Mirror axis must be h, v, line, or an angle in degrees'
     }
     const pivot = runtime.cursorPoint ?? runtime.toolSession.getReferencePoint()
     runtime.setShapes((previous) => mirrorSelectionAcrossAxis(previous, selected, pivot, angleDeg))

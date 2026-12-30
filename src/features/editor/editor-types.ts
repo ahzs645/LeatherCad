@@ -2,6 +2,7 @@ import type {
   Backdrop,
   CommunityPatternProvenance,
   FaceJoin,
+  DimensionLine,
   FoldLine,
   HardwareMarker,
   Layer,
@@ -80,7 +81,9 @@ export type MobileFileAction =
   | 'local-projects'
   | 'template-repository'
   | 'pattern-tools'
+  | 'pattern-generators'
   | 'import-tracing'
+  | 'photo-trace'
   | 'import-pattern-pdf'
   | 'print-preview'
   | 'undo'
@@ -143,6 +146,7 @@ export type EditorSnapshot = {
   seamAllowances: PieceSeamAllowance[]
   pieceNotches: PieceNotch[]
   hardwareMarkers: HardwareMarker[]
+  dimensionLines: DimensionLine[]
   snapSettings: SnapSettings
   showAnnotations: boolean
   tracingOverlays: TracingOverlay[]

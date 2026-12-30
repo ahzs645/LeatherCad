@@ -7,7 +7,7 @@ import { buildRibbonModel } from './workbench-models'
 /** Phone buttons whose desktop entry has its own ribbon command. */
 const ELSEWHERE = new Set([
   'onFlipSelectionHorizontally', 'onSpecifyRotationAngle', 'onSpecifyScaleRatio', 'onSpecifyScaleRatioHorizontally', 'onSpecifyScaleRatioVertically',
-  'onClearRotationCenter', 'onSetAsRotationCenter', 'onClearSnapPoint', 'onSetAsSnapPoint', 'onLineSymmetry', 'onFilletSelectedCorner',
+  'onClearRotationCenter', 'onSetAsRotationCenter', 'onClearSnapPoint', 'onSetAsSnapPoint', 'onFilletSelectedCorner',
 ])
 
 describe('More commands', () => {

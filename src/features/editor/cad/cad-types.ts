@@ -183,6 +183,8 @@ export type SketchGroup = {
   linkMode?: 'copy' | 'mirror-x' | 'mirror-y'
   linkOffsetX?: number
   linkOffsetY?: number
+  /** Made by a pattern generator from these settings, and can be made again with others. */
+  generator?: { type: string; values: Record<string, number | string | boolean> }
 }
 
 export type FoldDirection = 'mountain' | 'valley'
@@ -823,12 +825,33 @@ export type LeatherImageFill = {
   areas?: LeatherArea[]
 }
 
+/** The place on a shape that one end of a dimension stays with. */
+export type DimensionAnchor =
+  /** `t` runs from 0 at the start to 1 at the end; the middle is 0.5. */
+  | { shapeId: string; at: 'along'; t: number }
+  | { shapeId: string; at: 'center' }
+  /** Where two shapes cross. `t` tells several crossings of the same two apart. */
+  | { shapeId: string; at: 'crossing'; otherShapeId: string; t: number }
+
+export type DimensionKind = 'aligned' | 'horizontal' | 'vertical' | 'diameter' | 'radius'
+
 export type DimensionLine = {
   id: string
+  /** Absent on dimensions from older files, which keep the look they had. */
+  kind?: DimensionKind
+  /** What each end is on. An end without one is a fixed point. */
+  startAnchor?: DimensionAnchor
+  endAnchor?: DimensionAnchor
+  /** A shape it measured is gone: the points below are where it last was. */
+  loose?: boolean
   start: Point
   end: Point
+  /** Across the measured line. On a circle or arc, how far the number stands beyond the rim. */
   offsetMm: number
+  /** Shown instead of the measured number. */
   text?: string
+  /** `text` was typed by a person, so it is marked as not measured. */
+  textByHand?: boolean
   fontSizeMm?: number
   labelPoint?: Point
   labelRotationDeg?: number

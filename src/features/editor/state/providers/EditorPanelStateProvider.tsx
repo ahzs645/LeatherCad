@@ -19,6 +19,7 @@ const initialEditorPanelState: EditorPanelState = {
   exportStitchHoleRenderMode: 'native',
   exportStitchDotRadiusMm: 0.6,
   dxfFlipY: true,
+  dxfLayersBy: 'purpose',
   dxfVersion: 'r12',
   showTracingModal: false,
   showPatternToolsModal: false,
@@ -52,8 +53,8 @@ const initialEditorPanelState: EditorPanelState = {
   customHardwareDiameterMm: 4,
   customHardwareSpacingMm: 0,
   dimensionDefaults: {
-    fontSizeMm: 5,
-    precision: 1,
+    fontSizeMm: 3,
+    precision: 2,
     arrowOnly: false,
     singleLine: false,
     textInside: true,
@@ -87,6 +88,8 @@ function createEditorPanelStateActions(dispatch: React.Dispatch<PropertyAction<E
       dispatch({ type: 'exportStitchHoleRenderMode', value }),
     setExportStitchDotRadiusMm: (value: React.SetStateAction<EditorPanelState['exportStitchDotRadiusMm']>) =>
       dispatch({ type: 'exportStitchDotRadiusMm', value }),
+    setDxfLayersBy: (value: React.SetStateAction<EditorPanelState['dxfLayersBy']>) =>
+      dispatch({ type: 'dxfLayersBy', value }),
     setDxfFlipY: (value: React.SetStateAction<EditorPanelState['dxfFlipY']>) =>
       dispatch({ type: 'dxfFlipY', value }),
     setDxfVersion: (value: React.SetStateAction<EditorPanelState['dxfVersion']>) =>

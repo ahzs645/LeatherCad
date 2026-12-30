@@ -13,7 +13,7 @@ import type { FoldLine, PieceFit, PiecePlacement3D, SeamConnection } from '../ca
 import { measureSeamGaps, widestSeamGap, type SeamGap } from '../assembly/seam-gaps'
 import { splitPieceByFolds, type AssembledFoldRegion } from './assembled-fold-regions'
 import { closeFaceJoins, type FaceClosure } from './close-face-joins'
-import { creaseFolds, inferCreases, signedArea, turnRestingFolds, type CreasePlan } from './crease-inference'
+import { creaseFolds, dartTip, inferCreases, signedArea, turnRestingFolds, type CreasePlan } from './crease-inference'
 import { EASY_STRAIN } from './leather-limits'
 import type { PieceMeshData } from './piece-mesh-data'
 import { outlineKey, placementPivot, posedPiece, poseFromPlacement, turningFolds, type PiecePose } from './piece-pose'
@@ -237,8 +237,10 @@ function closeEdgeSeams(assembly: Assembly): SeamClosure {
     tangled: join.crossings > 0,
   })
   // Folds drawn by hand are the maker's to set; seams on them are not chased.
+  // A dart is the exception: no fold shuts it, only the leather doming does.
+  const meshById = new Map(assembly.pieceMeshes.map((mesh) => [mesh.pieceId, mesh]))
   const drawn = (seam: SeamConnection) =>
-    [seam.from.pieceId, seam.to.pieceId].some((pieceId) => assembly.drawnFolds?.has(pieceId))
+    [seam.from.pieceId, seam.to.pieceId].some((pieceId) => assembly.drawnFolds?.has(pieceId)) && !dartTip(meshById, seam)
   const seamById = new Map(assembly.seamConnections.map((seam) => [seam.id, seam]))
   if (placed.stillOpen.every((gap) => drawn(seamById.get(gap.seamId)!))) {
     if (!isFlatPile(assembly, placed.placements)) return closure(placed, 'placing')

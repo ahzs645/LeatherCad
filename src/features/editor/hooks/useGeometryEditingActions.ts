@@ -15,7 +15,6 @@ import {
   makeBezierCpFlat,
   makeBezierCpSameLength,
   makeBezierCpSymmetric,
-  mirrorShape,
   removeDuplicateShapes,
   resizeShapeToDimensions,
   setLineAngle,
@@ -385,38 +384,6 @@ export function useGeometryEditingActions(params: UseGeometryEditingActionsParam
   }
 
   // ---------------------------------------------------------------------------
-  // handleMirrorShapes
-  // ---------------------------------------------------------------------------
-
-  const handleMirrorShapes = (axis?: { start: Point; end: Point }) => {
-    const selected = getSelectedShapes()
-
-    if (selected.length === 0) {
-      setStatus('Select one or more shapes to mirror')
-      return
-    }
-
-    // Determine the mirror axis
-    let axisStart: Point
-    let axisEnd: Point
-
-    if (axis) {
-      axisStart = axis.start
-      axisEnd = axis.end
-    } else {
-      // Default: vertical axis through the center of selection bounding box
-      const bbox = getSelectionBoundingBox(selected)
-      axisStart = { x: bbox.centerX, y: bbox.minY - 10 }
-      axisEnd = { x: bbox.centerX, y: bbox.maxY + 10 }
-    }
-
-    const mirroredCopies = selected.map((shape) => mirrorShape(shape, axisStart, axisEnd))
-
-    setShapes((prev) => [...prev, ...mirroredCopies])
-    setStatus(`Mirrored ${selected.length} shape(s)`)
-  }
-
-  // ---------------------------------------------------------------------------
   // handleToggleBezierOffsetLines
   // ---------------------------------------------------------------------------
 
@@ -472,50 +439,6 @@ export function useGeometryEditingActions(params: UseGeometryEditingActionsParam
     setStatus(
       `Resized ${selected.length} shape(s) to ${targetWidth.toFixed(1)} \u00d7 ${targetHeight.toFixed(1)} mm`,
     )
-  }
-
-  // ---------------------------------------------------------------------------
-  // handleLineSymmetry
-  // ---------------------------------------------------------------------------
-
-  const handleLineSymmetry = (axis?: { start: Point; end: Point }) => {
-    const selected = getSelectedShapes()
-
-    if (selected.length === 0) {
-      setStatus('Select one or more shapes to create symmetric copies')
-      return
-    }
-
-    let axisStart: Point
-    let axisEnd: Point
-    let sourceShapes = selected
-
-    if (axis) {
-      axisStart = axis.start
-      axisEnd = axis.end
-    } else {
-      const selectedLines = selected.filter((shape): shape is LineShape => shape.type === 'line')
-      if (selected.length > 1 && selectedLines.length === 1) {
-        const axisLine = selectedLines[0]
-        axisStart = axisLine.start
-        axisEnd = axisLine.end
-        sourceShapes = selected.filter((shape) => shape.id !== axisLine.id)
-      } else {
-        const bbox = getSelectionBoundingBox(selected)
-        axisStart = { x: bbox.centerX, y: bbox.minY - 10 }
-        axisEnd = { x: bbox.centerX, y: bbox.maxY + 10 }
-      }
-    }
-
-    if (sourceShapes.length === 0) {
-      setStatus('Select shapes plus one line to use as the symmetry axis')
-      return
-    }
-
-    const mirroredCopies = sourceShapes.map((shape) => mirrorShape(shape, axisStart, axisEnd))
-
-    setShapes((prev) => [...prev, ...mirroredCopies])
-    setStatus(`Created ${mirroredCopies.length} symmetric ${mirroredCopies.length === 1 ? 'copy' : 'copies'}`)
   }
 
   // ---------------------------------------------------------------------------
@@ -751,10 +674,8 @@ export function useGeometryEditingActions(params: UseGeometryEditingActionsParam
     handleMakeBezierCpSymmetric,
     handleSmoothBezierJointAtControl,
     handleExtendOrTrimLines,
-    handleMirrorShapes,
     handleToggleBezierOffsetLines,
     handleResizeShapes,
-    handleLineSymmetry,
     handleCenterLineBetweenSelection,
     handleEditSelectedLineAngle,
     handleDeleteDuplicates,

@@ -69,7 +69,7 @@ export const TOOL_IDLE_HINTS: Record<Tool, string> = {
   text: 'Click where the text goes',
   freehand: 'Drag to draw',
   'cut-line': 'Click the start point',
-  dimension: 'Click the first point',
+  dimension: 'Click the first point, or a circle or arc',
 }
 
 /** Next step while a modify command waits for a click. */
@@ -80,16 +80,26 @@ export const COMMAND_HINTS = {
   corner: 'Click where two lines meet',
   stitch: 'Click a line to put holes along it',
   leather: 'Click an area to cover or bare it, drag to move the leather',
+  mirror: 'Click a line to mirror across, or two points',
+  tangent: 'Click the things to touch, then the answer to keep',
+  spread: 'Click where the cut turns, then the edge to open',
+  dart: 'Click the edge of a piece to cut a dart into it',
 }
 
-export const COMMAND_LABELS = { trim: 'Trim', extend: 'Extend', offset: 'Offset', corner: 'Corner', stitch: 'Stitch', leather: 'Leather' }
+export type CadCommandMode = keyof typeof COMMAND_HINTS
+
+export const COMMAND_LABELS: Record<CadCommandMode, string> = {
+  trim: 'Trim', extend: 'Extend', offset: 'Offset', corner: 'Corner', stitch: 'Stitch', leather: 'Leather', mirror: 'Mirror', tangent: 'Tangent',
+  spread: 'Slash and spread', dart: 'Darts',
+}
 
 /** Keys that start a modify command. */
-export const COMMAND_KEYS: ReadonlyArray<{ key: string; label: string; command: keyof typeof COMMAND_HINTS }> = [
+export const COMMAND_KEYS: ReadonlyArray<{ key: string; label: string; command: CadCommandMode }> = [
   { key: 'o', label: 'O', command: 'offset' },
   { key: 'x', label: 'X', command: 'corner' },
   { key: '!', label: '!', command: 'trim' },
   { key: 'P', label: 'Shift+P', command: 'stitch' },
+  { key: 'm', label: 'M', command: 'mirror' },
 ]
 
 export const commandForKey = (key: string) => COMMAND_KEYS.find((entry) => entry.key === key)?.command ?? null

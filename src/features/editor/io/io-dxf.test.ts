@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildDxfFromShapes } from './io-dxf'
-import type { ArcShape, BezierShape, LineShape, StitchHole } from '../cad/cad-types'
+import type { ArcShape, EllipseShape, BezierShape, LineShape, StitchHole } from '../cad/cad-types'
 import { importDxfDocument } from './io-dxf-import'
 
 function makeLineShape(overrides: Partial<LineShape> = {}): LineShape {
@@ -45,9 +45,9 @@ describe('buildDxfFromShapes', () => {
     expect(result.warnings).toEqual([])
   })
 
-  it('uses a physical tolerance instead of a fixed segment count for large R12 arcs', () => {
-    const arc: ArcShape = { id: 'large', type: 'arc', layerId: 'L', lineTypeId: 'cut', start: { x: 1000, y: 0 }, mid: { x: 0, y: 1000 }, end: { x: -1000, y: 0 } }
-    const result = buildDxfFromShapes([arc], { version: 'r12', curveToleranceMm: 0.01 })
+  it('uses a physical tolerance instead of a fixed segment count for large R12 curves', () => {
+    const half: EllipseShape = { id: 'large', type: 'ellipse', layerId: 'L', lineTypeId: 'cut', center: { x: 0, y: 0 }, radiusX: 1000, radiusY: 1000, rotationDeg: 0, startAngleDeg: 0, sweepDeg: 180 }
+    const result = buildDxfFromShapes([half], { version: 'r12', curveToleranceMm: 0.01 })
     expect(result.segmentCount).toBeGreaterThan(300)
     expect(1000 * (1 - Math.cos(Math.PI / (2 * result.segmentCount)))).toBeLessThanOrEqual(0.01)
   })
@@ -168,7 +168,7 @@ describe('buildDxfFromShapes', () => {
     expect(result.content).toContain('layer-1')
   })
 
-  it('r14 emits native ARC entity for arc shapes instead of sampled lines', () => {
+  it('r12 and r14 emit native ARC and CIRCLE entities instead of sampled lines', () => {
     const arc: ArcShape = {
       id: 'arc-1',
       type: 'arc',
@@ -183,9 +183,12 @@ describe('buildDxfFromShapes', () => {
     expect(r14.segmentCount).toBe(0)
     expect(r14.content).toMatch(/\nARC\n/)
     const r12 = buildDxfFromShapes([arc], { version: 'r12' })
-    expect(r12.arcCount).toBe(0)
-    expect(r12.segmentCount).toBeGreaterThan(10)
-    expect(r12.content).not.toMatch(/\nARC\n/)
+    // Arcs and circles are as old as DXF itself, so R12 keeps them too.
+    expect(r12.arcCount).toBe(1)
+    expect(r12.segmentCount).toBe(0)
+    expect(importDxfDocument(r12.content).shapes[0]).toMatchObject({ type: 'arc' })
+    const round: EllipseShape = { id: 'c', type: 'ellipse', layerId: 'L', lineTypeId: 'lt', center: { x: 5, y: 7 }, radiusX: 3, radiusY: 3, rotationDeg: 0, startAngleDeg: 0, sweepDeg: 360 }
+    expect(buildDxfFromShapes([round], { version: 'r12' })).toMatchObject({ circleCount: 1, segmentCount: 0, warnings: [] })
   })
 
   it('r14 emits native SPLINE entity for bezier shapes instead of sampled lines', () => {

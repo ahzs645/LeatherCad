@@ -1,14 +1,14 @@
-import { isNativeCurve, nativeCurvePath } from '../cad/native-curve-ops'
 import { useLayoutEffect, useRef } from 'react'
 import type { DocumentTransferReview } from '../components/DocumentTransferReviewModal'
-import { arcPath, getBounds, round } from '../cad/cad-geometry'
-import { lineTypeStrokeDasharray, resolveLineTypeStrokeWidthMm, shouldIgnoreLineTypeInPrint } from '../cad/line-types'
-import type { FoldLine, Layer, LineType, PatternPiece, Shape, SketchGroup, StitchHole } from '../cad/cad-types'
+import { resolveLineTypeStrokeWidthMm, shouldIgnoreLineTypeInPrint } from '../cad/line-types'
+import type { FoldLine, HardwareMarker, Layer, LineType, PatternPiece, Shape, SketchGroup, StitchHole } from '../cad/cad-types'
 import { downloadFile } from '../editor-utils'
 import { buildAnnotationExportShapes } from '../ops/annotation-export-shapes'
-import { createStitchHolePrimitive } from '../ops/stitch-hole-render'
-import { buildTextGlyphPlacements, normalizeTextShape, textBaselineAngleDeg } from '../ops/text-shape-ops'
-import { MM_PER_INCH, type DisplayUnit } from '../ops/unit-ops'
+import { CUTTER_STEPS, cutterStep, HARDWARE_HOLE_PREFIX } from '../ops/cutter-plan'
+import { buildCutterSvg, buildDrawingSvg } from '../io/io-svg-export'
+import type { DisplayUnit } from '../ops/unit-ops'
+import { dimensionShapes } from '../ops/dimension-drawing'
+import { useEditorDocumentSelector } from '../state/providers/EditorDocumentStateProvider'
 import { useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
 import { useEditorUIActions, useEditorUISelector } from '../state/providers/EditorUIStateProvider'
 
@@ -18,6 +18,7 @@ type UseExportActionsParams = {
   layers?: Layer[]
   shapes: Shape[]
   foldLines: FoldLine[]
+  hardwareMarkers?: HardwareMarker[]
   stitchHoles: StitchHole[]
   lineTypes: LineType[]
   lineTypesById: Record<string, LineType>
@@ -35,6 +36,7 @@ type UseExportActionsParams = {
 }
 
 const FOLD_EXPORT_TYPE: LineType = { id: 'fold-export', name: 'Fold', role: 'fold', style: 'dashed', color: '#dc2626', visible: true }
+const HOLE_EXPORT_TYPE: LineType = { id: 'hardware-hole-export', name: 'Hardware holes', role: 'cut', style: 'solid', color: '#0f172a', visible: true }
 
 export function useExportActions(params: UseExportActionsParams) {
   const documentSession = useRef(params.documentSessionKey)
@@ -42,6 +44,7 @@ export function useExportActions(params: UseExportActionsParams) {
   const {
     shapes,
     foldLines,
+    hardwareMarkers = [],
     stitchHoles,
     lineTypes,
     lineTypesById,
@@ -66,6 +69,7 @@ export function useExportActions(params: UseExportActionsParams) {
     exportStitchDotRadiusMm,
     dxfFlipY,
     dxfVersion,
+    dxfLayersBy,
   } = useEditorPanelSelector((state) => ({
     exportOnlySelectedShapes: state.exportOnlySelectedShapes,
     exportOnlyVisibleLineTypes: state.exportOnlyVisibleLineTypes,
@@ -75,9 +79,12 @@ export function useExportActions(params: UseExportActionsParams) {
     exportStitchDotRadiusMm: state.exportStitchDotRadiusMm,
     dxfFlipY: state.dxfFlipY,
     dxfVersion: state.dxfVersion,
+    dxfLayersBy: state.dxfLayersBy,
   }))
   const { setStatus } = useEditorUIActions()
-  const { exportIncludeText, exportIncludeTemplateMetadata } = useEditorUISelector((state) => ({
+  const { dimensionLines, showDimensions } = useEditorDocumentSelector((state) => ({ dimensionLines: state.dimensionLines, showDimensions: state.showDimensions }))
+  const { displayUnit, exportIncludeText, exportIncludeTemplateMetadata } = useEditorUISelector((state) => ({
+    displayUnit: state.displayUnit,
     exportIncludeText: state.exportIncludeText,
     exportIncludeTemplateMetadata: state.exportIncludeTemplateMetadata,
   }))
@@ -132,8 +139,14 @@ export function useExportActions(params: UseExportActionsParams) {
 
   const annotationLineTypeId = lineTypes.find((lineType) => lineType.role === 'mark')?.id ?? lineTypes[0]?.id ?? 'annotation'
 
-  const getExportableAnnotationShapes = () =>
-    buildAnnotationExportShapes({
+  const getExportableAnnotationShapes = (withDimensions = true) =>
+    [...(withDimensions && showDimensions ? dimensionShapes({
+      dimensions: dimensionLines,
+      unit: displayUnit,
+      onlyShapeIds: exportOnlySelectedShapes ? selectedShapeIdSet : null,
+      lineTypesById,
+      markLineTypeId: annotationLineTypeId,
+    }) : []), ...buildAnnotationExportShapes({
       showAnnotations,
       onlySelected: exportOnlySelectedShapes,
       selectedShapeIdSet,
@@ -144,7 +157,7 @@ export function useExportActions(params: UseExportActionsParams) {
       piecePlacementGuides,
       fallbackLayerId: Array.from(visibleLayerIdSet)[0] ?? shapes[0]?.layerId ?? 'layer-1',
       annotationLineTypeId,
-    }).filter(
+    })].filter(
       (shape) =>
         visibleLayerIdSet.has(shape.layerId) &&
         exportRoleFilters[lineTypesById[shape.lineTypeId]?.role ?? 'mark'] &&
@@ -160,211 +173,65 @@ export function useExportActions(params: UseExportActionsParams) {
         }))
       : []
 
-  const escapeXml = (value: string) =>
-    value.replace(/[<>&"]/g, (char) => {
-      if (char === '<') {
-        return '&lt;'
-      }
-      if (char === '>') {
-        return '&gt;'
-      }
-      if (char === '&') {
-        return '&amp;'
-      }
-      return '&quot;'
-    })
+  /** Rivet and snap holes: something to cut, though no line of the drawing. */
+  const getExportableHardwareHoles = (): Shape[] =>
+    exportRoleFilters.cut && !exportOnlySelectedShapes
+      ? hardwareMarkers
+          .filter((marker) => marker.visible && marker.holeDiameterMm > 0 && visibleLayerIdSet.has(marker.layerId) && !(marker.groupId && sketchGroupsById[marker.groupId]?.visible === false))
+          .map((marker) => ({
+            id: `${HARDWARE_HOLE_PREFIX}${marker.id}`, type: 'ellipse', layerId: marker.layerId, lineTypeId: HOLE_EXPORT_TYPE.id,
+            center: marker.point, radiusX: marker.holeDiameterMm / 2, radiusY: marker.holeDiameterMm / 2, rotationDeg: 0, startAngleDeg: 0, sweepDeg: 360,
+          }))
+      : []
 
-  const buildExportBounds = (exportShapes: Shape[], exportStitchHoles: StitchHole[], includeFoldLines: boolean) => {
-    let minX = Number.POSITIVE_INFINITY
-    let minY = Number.POSITIVE_INFINITY
-    let maxX = Number.NEGATIVE_INFINITY
-    let maxY = Number.NEGATIVE_INFINITY
+  const exportTypes = [...lineTypes, FOLD_EXPORT_TYPE, HOLE_EXPORT_TYPE]
+  const exportTypesById = { ...lineTypesById, [FOLD_EXPORT_TYPE.id]: FOLD_EXPORT_TYPE, [HOLE_EXPORT_TYPE.id]: HOLE_EXPORT_TYPE }
 
-    const includePoint = (x: number, y: number) => {
-      minX = Math.min(minX, x)
-      minY = Math.min(minY, y)
-      maxX = Math.max(maxX, x)
-      maxY = Math.max(maxY, y)
-    }
+  const svgInput = (kind: 'drawing' | 'cutter') => ({
+    // A machine would burn the numbers of dimensions into the leather.
+    shapes: [...getExportableShapes(), ...getExportableHardwareHoles(), ...getExportableAnnotationShapes(kind === 'drawing')],
+    stitchHoles: getExportableStitchHoles(),
+    foldLines: exportRoleFilters.fold ? foldLines : [],
+    lineTypesById: exportTypesById,
+    stitchHoleRenderMode: exportStitchHoleRenderMode,
+    stitchDotRadiusMm: exportStitchDotRadiusMm,
+    unit: exportUnit,
+  })
+  const countOf = (input: ReturnType<typeof svgInput>) =>
+    `${input.shapes.length} shapes, ${input.stitchHoles.length} stitch holes, ${input.foldLines.length} folds`
 
-    const includeCircle = (cx: number, cy: number, radius: number) => {
-      includePoint(cx - radius, cy - radius)
-      includePoint(cx + radius, cy + radius)
-    }
-
-    if (exportShapes.length > 0) {
-      const shapeBounds = getBounds(exportShapes)
-      includePoint(shapeBounds.minX, shapeBounds.minY)
-      includePoint(shapeBounds.minX + shapeBounds.width, shapeBounds.minY + shapeBounds.height)
-    }
-
-    for (const stitchHole of exportStitchHoles) {
-      const primitive = createStitchHolePrimitive(stitchHole, {
-        mode: exportStitchHoleRenderMode,
-        dotRadiusMm: exportStitchDotRadiusMm,
-      })
-
-      if (primitive.kind === 'circle') {
-        includeCircle(primitive.center.x, primitive.center.y, primitive.radiusMm)
-        continue
-      }
-
-      if (primitive.kind === 'segment') {
-        includePoint(primitive.start.x, primitive.start.y)
-        includePoint(primitive.end.x, primitive.end.y)
-        continue
-      }
-
-      primitive.points.forEach((point) => includePoint(point.x, point.y))
-    }
-
-    if (includeFoldLines) {
-      for (const foldLine of foldLines) {
-        includePoint(foldLine.start.x, foldLine.start.y)
-        includePoint(foldLine.end.x, foldLine.end.y)
-      }
-    }
-
-    if (!Number.isFinite(minX) || !Number.isFinite(minY) || !Number.isFinite(maxX) || !Number.isFinite(maxY)) {
-      return null
-    }
-
-    return {
-      minX,
-      minY,
-      maxX,
-      maxY,
-      width: Math.max(1, maxX - minX),
-      height: Math.max(1, maxY - minY),
-    }
+  /** The finished text of an SVG, or null after saying why there is none. */
+  const buildSvg = (kind: 'drawing' | 'cutter') => {
+    const input = svgInput(kind)
+    // Guide lines are for the eye; a machine would cut or draw them.
+    if (kind === 'cutter') input.shapes = input.shapes.filter((shape) => exportTypesById[shape.lineTypeId]?.role !== 'guide')
+    const comment = exportIncludeTemplateMetadata
+      ? `leathercad:template shapes=${input.shapes.length} stitchHoles=${input.stitchHoles.length} folds=${input.foldLines.length} unit=${exportUnit}`
+      : undefined
+    const nothing = input.shapes.length === 0 && input.stitchHoles.length === 0
+    const svg = nothing ? null : kind === 'cutter' ? buildCutterSvg(input) : buildDrawingSvg(input, { solidStrokes: exportForceSolidStrokes, comment })
+    if (!svg) setStatus('No shapes matched the current export filters')
+    return svg && { svg, counts: countOf(input) }
   }
 
-  const shapeToExportSvg = (shape: Shape) => {
-    const lineType = lineTypesById[shape.lineTypeId]
-    const stroke = lineType?.color ?? '#0f172a'
-    const shapeStrokeWidth =
-      'strokeWidthOverride' in shape && typeof shape.strokeWidthOverride === 'number'
-        ? shape.strokeWidthOverride
-        : undefined
-    const strokeWidth = round(shapeStrokeWidth ?? resolveLineTypeStrokeWidthMm(lineType))
-    const strokeDasharray = exportForceSolidStrokes ? undefined : lineTypeStrokeDasharray(lineType?.style ?? 'solid')
-    const dashAttribute = strokeDasharray ? ` stroke-dasharray="${strokeDasharray}"` : ''
-    const arrowParts: string[] = []
-    if ('arrowStart' in shape && shape.arrowStart) arrowParts.push('marker-start="url(#arrow-start)"')
-    if ('arrowEnd' in shape && shape.arrowEnd) arrowParts.push('marker-end="url(#arrow-end)"')
-    const opacityAttribute = shape.opacity === undefined ? '' : ` opacity="${round(shape.opacity)}"`
-    const arrowAttribute = (arrowParts.length > 0 ? ' ' + arrowParts.join(' ') : '') + opacityAttribute
-
-    if (isNativeCurve(shape)) return `<path d="${nativeCurvePath(shape)}" stroke="${stroke}" stroke-width="${strokeWidth}" fill="none"${dashAttribute}${arrowAttribute} />`
-    if (shape.type === 'line') {
-      return `<line x1="${round(shape.start.x)}" y1="${round(shape.start.y)}" x2="${round(shape.end.x)}" y2="${round(shape.end.y)}" stroke="${stroke}" stroke-width="${strokeWidth}" fill="none"${dashAttribute}${arrowAttribute} />`
-    }
-
-    if (shape.type === 'arc') {
-      return `<path d="${arcPath(shape.start, shape.mid, shape.end)}" stroke="${stroke}" stroke-width="${strokeWidth}" fill="none"${dashAttribute}${arrowAttribute} />`
-    }
-
-    if (shape.type === 'bezier') {
-      return `<path d="M ${round(shape.start.x)} ${round(shape.start.y)} Q ${round(shape.control.x)} ${round(shape.control.y)} ${round(shape.end.x)} ${round(shape.end.y)}" stroke="${stroke}" stroke-width="${strokeWidth}" fill="none"${dashAttribute}${arrowAttribute} />`
-    }
-
-    const textShape = normalizeTextShape(shape)
-    const fontFamily = textShape.fontFamily.replace(/"/g, '&quot;')
-    const content = textShape.text.replace(/[<>&]/g, (char) => (char === '<' ? '&lt;' : char === '>' ? '&gt;' : '&amp;'))
-    const fontSize = Math.max(4, round(textShape.fontSizeMm))
-
-    if (textShape.transform === 'none') {
-      const angle = round(textBaselineAngleDeg(textShape))
-      return `<text x="${round(textShape.start.x)}" y="${round(textShape.start.y)}" fill="${stroke}" font-size="${fontSize}" font-family="${fontFamily}"${opacityAttribute} transform="rotate(${angle} ${round(textShape.start.x)} ${round(textShape.start.y)})">${content}</text>`
-    }
-
-    const glyphs = buildTextGlyphPlacements(textShape)
-    return glyphs
-      .map(
-        (glyph) =>
-          `<text x="${round(glyph.x)}" y="${round(glyph.y)}" text-anchor="middle" dominant-baseline="middle" fill="${stroke}" font-size="${fontSize}" font-family="${fontFamily}"${opacityAttribute} transform="rotate(${round(glyph.rotationDeg)} ${round(glyph.x)} ${round(glyph.y)})">${glyph.char.replace(/[<>&]/g, (char) => (char === '<' ? '&lt;' : char === '>' ? '&gt;' : '&amp;'))}</text>`,
-      )
-      .join('')
-  }
-
-  const stitchHoleToExportSvg = (stitchHole: StitchHole) => {
-    const parentShape = shapesById[stitchHole.shapeId]
-    const lineType = parentShape ? lineTypesById[parentShape.lineTypeId] : undefined
-    const stroke = lineType?.color ?? '#0f172a'
-    const primitive = createStitchHolePrimitive(stitchHole, {
-      mode: exportStitchHoleRenderMode,
-      dotRadiusMm: exportStitchDotRadiusMm,
-    })
-
-    if (primitive.kind === 'circle') {
-      return `<circle cx="${round(primitive.center.x)}" cy="${round(primitive.center.y)}" r="${round(primitive.radiusMm)}" fill="${stroke}" data-type="stitch-hole" />`
-    }
-
-    if (primitive.kind === 'segment') {
-      return `<line x1="${round(primitive.start.x)}" y1="${round(primitive.start.y)}" x2="${round(primitive.end.x)}" y2="${round(primitive.end.y)}" stroke="${stroke}" stroke-width="${round(Math.max(0.2, primitive.strokeWidthMm))}" fill="none" stroke-linecap="round" data-type="stitch-hole" />`
-    }
-
-    return `<polygon points="${primitive.points.map((point) => `${round(point.x)},${round(point.y)}`).join(' ')}" stroke="${stroke}" stroke-width="${round(Math.max(0.2, stitchHole.widthMm ?? 0.9))}" fill="none" stroke-linejoin="round" data-type="stitch-hole" />`
-  }
-
-  // Outlines only: a filled hole would be engraved instead of cut.
-  const stitchHoleToLaserSvg = (stitchHole: StitchHole) => {
-    const primitive = createStitchHolePrimitive(stitchHole, {
-      mode: exportStitchHoleRenderMode,
-      dotRadiusMm: exportStitchDotRadiusMm,
-    })
-    const attributes = 'stroke="#000000" stroke-width="0.1" fill="none" data-type="stitch-hole"'
-
-    if (primitive.kind === 'circle') {
-      return `<circle cx="${round(primitive.center.x)}" cy="${round(primitive.center.y)}" r="${round(primitive.radiusMm)}" ${attributes} />`
-    }
-    if (primitive.kind === 'segment') {
-      return `<line x1="${round(primitive.start.x)}" y1="${round(primitive.start.y)}" x2="${round(primitive.end.x)}" y2="${round(primitive.end.y)}" ${attributes} />`
-    }
-    return `<polygon points="${primitive.points.map((point) => `${round(point.x)},${round(point.y)}`).join(' ')}" ${attributes} />`
+  const handleCopySvg = (kind: 'drawing' | 'cutter') => {
+    const built = buildSvg(kind)
+    if (!built) return
+    const failed = () => setStatus('The browser did not allow copying. Export the file instead')
+    if (!navigator.clipboard) return failed()
+    navigator.clipboard.writeText(built.svg).then(() => setStatus(`Copied SVG (${built.counts})`), failed)
   }
 
   const handleExportSvg = () => {
-    const exportShapes = [...getExportableShapes(), ...getExportableAnnotationShapes()]
-    const exportStitchHoles = getExportableStitchHoles()
-    if (exportShapes.length === 0 && exportStitchHoles.length === 0) {
-      setStatus('No shapes matched the current export filters')
-      return
-    }
-
-    const includeFoldLines = exportRoleFilters.fold
-    const bounds = buildExportBounds(exportShapes, exportStitchHoles, includeFoldLines)
-    if (!bounds) {
-      setStatus('No shapes matched the current export filters')
-      return
-    }
-    const exportWidth = exportUnit === 'in' ? bounds.width / MM_PER_INCH : bounds.width
-    const exportHeight = exportUnit === 'in' ? bounds.height / MM_PER_INCH : bounds.height
-    const objectMarkup = exportShapes.map(shapeToExportSvg).join('\n  ')
-    const stitchHoleMarkup = exportStitchHoles.map(stitchHoleToExportSvg).join('\n  ')
-    const foldMarkup = includeFoldLines
-      ? foldLines
-          .map(
-            (foldLine) =>
-              `<line x1="${round(foldLine.start.x)}" y1="${round(foldLine.start.y)}" x2="${round(foldLine.end.x)}" y2="${round(foldLine.end.y)}" stroke="#dc2626" stroke-width="1.5" stroke-dasharray="6 4" fill="none" data-type="fold-line"/>`,
-          )
-          .join('\n  ')
-      : ''
-
-    const templateMetadata = exportIncludeTemplateMetadata
-      ? `<!-- leathercad:template shapes=${exportShapes.length} stitchHoles=${exportStitchHoles.length} folds=${includeFoldLines ? foldLines.length : 0} unit=${exportUnit} -->\n  `
-      : ''
-    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="${round(bounds.minX)} ${round(bounds.minY)} ${round(bounds.width)} ${round(bounds.height)}" width="${round(exportWidth)}${exportUnit}" height="${round(exportHeight)}${exportUnit}">\n  ${templateMetadata}<rect x="${round(bounds.minX)}" y="${round(bounds.minY)}" width="${round(bounds.width)}" height="${round(bounds.height)}" fill="white"/>\n  ${objectMarkup}\n  ${stitchHoleMarkup}\n  ${foldMarkup}\n</svg>`
-
-    downloadFile('leathercraft-export.svg', svg, 'image/svg+xml;charset=utf-8')
-    setStatus(
-      `Exported SVG (${exportShapes.length} shapes, ${exportStitchHoles.length} stitch holes, ${includeFoldLines ? foldLines.length : 0} folds)`,
-    )
+    const built = buildSvg('drawing')
+    if (!built) return
+    downloadFile('leathercraft-export.svg', built.svg, 'image/svg+xml;charset=utf-8')
+    setStatus(`Exported SVG (${built.counts})`)
   }
 
   const handleExportDxf = () => {
     const startedSession = documentSession.current
-    const exportShapes = [...getExportableShapes(), ...getExportableFoldShapes(), ...getExportableAnnotationShapes()]
+    const exportShapes = [...getExportableShapes(), ...getExportableHardwareHoles(), ...getExportableFoldShapes(), ...getExportableAnnotationShapes()]
     const exportStitchHoles = getExportableStitchHoles()
     if (exportShapes.length === 0 && exportStitchHoles.length === 0) {
       setStatus('No shapes matched the current export filters')
@@ -373,7 +240,9 @@ export function useExportActions(params: UseExportActionsParams) {
     void import('../io/io-dxf')
       .then(({ buildDxfFromShapes }) => {
         if (documentSession.current !== startedSession) return
-        const { content, segmentCount, warnings } = buildDxfFromShapes(exportShapes, {
+        const byPurpose = dxfLayersBy === 'purpose'
+        const { content, segmentCount, warnings } = buildDxfFromShapes(byPurpose ? exportShapes.map((shape) => ({ ...shape, layerId: cutterStep(shape, exportTypesById[shape.lineTypeId]?.role) })) : exportShapes, {
+          stitchHoleLayerId: byPurpose ? 'HOLES' : undefined,
           stitchHoles: exportStitchHoles,
           stitchHoleRenderMode: exportStitchHoleRenderMode,
           stitchDotRadiusMm: exportStitchDotRadiusMm,
@@ -381,8 +250,8 @@ export function useExportActions(params: UseExportActionsParams) {
           version: dxfVersion,
           unit: exportUnit,
           forceSolidLineStyle: exportForceSolidStrokes,
-          lineTypeStyles: { ...lineTypeStylesById, [FOLD_EXPORT_TYPE.id]: FOLD_EXPORT_TYPE.style },
-          layers: params.layers, lineTypes: [...lineTypes, FOLD_EXPORT_TYPE], curveToleranceMm: 0.02,
+          lineTypeStyles: { ...lineTypeStylesById, [FOLD_EXPORT_TYPE.id]: FOLD_EXPORT_TYPE.style, [HOLE_EXPORT_TYPE.id]: HOLE_EXPORT_TYPE.style },
+          layers: byPurpose ? CUTTER_STEPS.map(({ id }) => ({ id, name: id, visible: true, locked: false })) : params.layers, lineTypes: exportTypes, curveToleranceMm: 0.02,
         })
         const download = () => {
           if (documentSession.current !== startedSession) return
@@ -402,7 +271,7 @@ export function useExportActions(params: UseExportActionsParams) {
   }
 
   const handleExportPdf = () => {
-    const exportShapes = [...getExportableShapes(), ...getExportableFoldShapes(), ...getExportableAnnotationShapes()]
+    const exportShapes = [...getExportableShapes(), ...getExportableHardwareHoles(), ...getExportableFoldShapes(), ...getExportableAnnotationShapes()]
     const exportStitchHoles = getExportableStitchHoles()
     if (exportShapes.length === 0 && exportStitchHoles.length === 0) {
       setStatus('No shapes matched the current export filters')
@@ -416,11 +285,11 @@ export function useExportActions(params: UseExportActionsParams) {
           stitchHoleRenderMode: exportStitchHoleRenderMode,
           stitchDotRadiusMm: exportStitchDotRadiusMm,
           forceSolidLineStyle: exportForceSolidStrokes,
-          lineTypeStyles: { ...lineTypeStylesById, [FOLD_EXPORT_TYPE.id]: FOLD_EXPORT_TYPE.style },
+          lineTypeStyles: { ...lineTypeStylesById, [FOLD_EXPORT_TYPE.id]: FOLD_EXPORT_TYPE.style, [HOLE_EXPORT_TYPE.id]: HOLE_EXPORT_TYPE.style },
           lineTypeStrokeWidthsMm: Object.fromEntries(
-            lineTypes.map((lineType) => [lineType.id, resolveLineTypeStrokeWidthMm(lineType)]),
+            exportTypes.map((lineType) => [lineType.id, resolveLineTypeStrokeWidthMm(lineType)]),
           ),
-          lineTypeColors: Object.fromEntries([...lineTypes, FOLD_EXPORT_TYPE].map((lineType) => [lineType.id, lineType.color])),
+          lineTypeColors: Object.fromEntries(exportTypes.map((lineType) => [lineType.id, lineType.color])),
         })
 
         downloadFile('leathercraft-export.pdf', pdf, 'application/pdf')
@@ -432,68 +301,10 @@ export function useExportActions(params: UseExportActionsParams) {
   }
 
   const handleExportLaserSvg = () => {
-    const laserRoleSet = new Set(['cut', 'stitch', 'mark'])
-    const exportShapes = shapes.filter((shape) => {
-      if (!visibleLayerIdSet.has(shape.layerId)) {
-        return false
-      }
-      if (shape.groupId) {
-        const group = sketchGroupsById[shape.groupId]
-        if (group && !group.visible) {
-          return false
-        }
-      }
-      const lineType = lineTypesById[shape.lineTypeId]
-      if (shouldIgnoreLineTypeInPrint(lineType)) {
-        return false
-      }
-      const role = lineType?.role ?? 'cut'
-      return laserRoleSet.has(role)
-    })
-
-    if (exportShapes.length === 0) {
-      setStatus('No cut/stitch/mark shapes available for laser export')
-      return
-    }
-
-    const exportShapeIds = new Set(exportShapes.map((shape) => shape.id))
-    const exportStitchHoles = stitchHoles.filter((stitchHole) => {
-      const shape = shapesById[stitchHole.shapeId]
-      return shape && exportShapeIds.has(shape.id)
-    })
-    const bounds = buildExportBounds(exportShapes, exportStitchHoles, false) ?? getBounds(exportShapes)
-    const shapeMarkup = exportShapes
-      .map((shape) => {
-        if (isNativeCurve(shape)) return `<path d="${nativeCurvePath(shape)}" stroke="#000000" stroke-width="0.1" fill="none" />`
-        if (shape.type === 'line') {
-          return `<line x1="${round(shape.start.x)}" y1="${round(shape.start.y)}" x2="${round(shape.end.x)}" y2="${round(shape.end.y)}" stroke="#000000" stroke-width="0.1" fill="none" />`
-        }
-        if (shape.type === 'arc') {
-          return `<path d="${arcPath(shape.start, shape.mid, shape.end)}" stroke="#000000" stroke-width="0.1" fill="none" />`
-        }
-        if (shape.type === 'bezier') {
-          return `<path d="M ${round(shape.start.x)} ${round(shape.start.y)} Q ${round(shape.control.x)} ${round(shape.control.y)} ${round(shape.end.x)} ${round(shape.end.y)}" stroke="#000000" stroke-width="0.1" fill="none" />`
-        }
-        const textShape = normalizeTextShape(shape)
-        const fontSize = Math.max(4, round(textShape.fontSizeMm))
-        const fontFamily = escapeXml(textShape.fontFamily)
-        if (textShape.transform === 'none') {
-          const angle = round(textBaselineAngleDeg(textShape))
-          return `<text x="${round(textShape.start.x)}" y="${round(textShape.start.y)}" font-size="${fontSize}" fill="none" stroke="#000000" stroke-width="0.1" font-family="${fontFamily}" transform="rotate(${angle} ${round(textShape.start.x)} ${round(textShape.start.y)})">${escapeXml(textShape.text)}</text>`
-        }
-
-        return buildTextGlyphPlacements(textShape)
-          .map(
-            (glyph) =>
-              `<text x="${round(glyph.x)}" y="${round(glyph.y)}" text-anchor="middle" dominant-baseline="middle" font-size="${fontSize}" fill="none" stroke="#000000" stroke-width="0.1" font-family="${fontFamily}" transform="rotate(${round(glyph.rotationDeg)} ${round(glyph.x)} ${round(glyph.y)})">${escapeXml(glyph.char)}</text>`,
-          )
-          .join('')
-      })
-      .join('\n  ')
-
-    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="${round(bounds.minX)} ${round(bounds.minY)} ${round(bounds.width)} ${round(bounds.height)}" width="${round(bounds.width)}mm" height="${round(bounds.height)}mm">\n  ${[shapeMarkup, ...exportStitchHoles.map(stitchHoleToLaserSvg)].join('\n  ')}\n</svg>`
-    downloadFile('leathercraft-laser-export.svg', svg, 'image/svg+xml;charset=utf-8')
-    setStatus(`Exported laser SVG (${exportShapes.length} shapes, ${exportStitchHoles.length} stitch holes)`)
+    const built = buildSvg('cutter')
+    if (!built) return
+    downloadFile('leathercraft-laser-export.svg', built.svg, 'image/svg+xml;charset=utf-8')
+    setStatus(`Exported SVG for a cutter (${built.counts})`)
   }
 
   return {
@@ -501,5 +312,6 @@ export function useExportActions(params: UseExportActionsParams) {
     handleExportDxf,
     handleExportPdf,
     handleExportLaserSvg,
+    handleCopySvg,
   }
 }

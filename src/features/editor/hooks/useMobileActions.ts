@@ -1,5 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { MobileFileAction, MobileLayerAction } from '../editor-types'
+import { openPhotoTrace } from '../ops/photo-trace/photo-trace-store'
 
 type UseMobileActionsParams = {
   mobileLayerAction: MobileLayerAction
@@ -36,6 +37,7 @@ type UseMobileActionsParams = {
   setShowLocalProjectsModal: Dispatch<SetStateAction<boolean>>
   setShowTemplateRepositoryModal: Dispatch<SetStateAction<boolean>>
   setShowPatternToolsModal: Dispatch<SetStateAction<boolean>>
+  setShowWizardModal: Dispatch<SetStateAction<boolean>>
   setShowPrintPreviewModal: Dispatch<SetStateAction<boolean>>
   setShowThreePreview: Dispatch<SetStateAction<boolean>>
 }
@@ -76,6 +78,7 @@ export function useMobileActions(params: UseMobileActionsParams) {
     setShowLocalProjectsModal,
     setShowTemplateRepositoryModal,
     setShowPatternToolsModal,
+    setShowWizardModal,
     setShowPrintPreviewModal,
     setShowThreePreview,
   } = params
@@ -204,8 +207,18 @@ export function useMobileActions(params: UseMobileActionsParams) {
       return
     }
 
+    if (mobileFileAction === 'pattern-generators') {
+      setShowWizardModal(true)
+      return
+    }
+
     if (mobileFileAction === 'import-tracing') {
       tracingInputRef.current?.click()
+      return
+    }
+
+    if (mobileFileAction === 'photo-trace') {
+      openPhotoTrace()
       return
     }
 

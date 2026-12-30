@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ThreePreviewControllerProps } from '../hooks/useThreePreviewController'
 import { useThreePreviewController } from '../hooks/useThreePreviewController'
+import { OpenCloseBar } from '../workbench/OpenCloseBar'
 import { ThreePreviewEmptyState, WorkbenchThreePreviewInspector } from '../workbench/WorkbenchThreePreview'
 
 type ThreePreviewPanelProps = ThreePreviewControllerProps & {
@@ -93,6 +94,7 @@ export function ThreePreviewPanel({
 
       <div ref={containerRef} className="three-preview-canvas-wrap">
         <canvas ref={canvasRef} className="three-preview-canvas" />
+        <OpenCloseBar openClose={controller.openClose} />
       </div>
 
       {/* Self-gates on controller.showPatternPieceEmptyState, so it costs no height

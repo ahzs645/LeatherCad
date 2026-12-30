@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import { uid } from '../cad/cad-geometry'
 import type {
+  DimensionLine,
   HardwareMarker,
   ParametricConstraint,
   PatternPiece,
@@ -36,6 +37,7 @@ import {
 } from '../ops/shape-selection-ops'
 import { rotateSelectionAround, scaleSelectionNonUniform } from '../ops/transform-ops'
 import { safeLocalStorageGet, safeLocalStorageSet } from '../ops/safe-storage'
+import { measuresOnly } from '../ops/dimension-links'
 import { normalizeStitchHoleSequences } from '../ops/stitch-hole-ops'
 import { joinsOnPieces } from '../ops/face-join-ops'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
@@ -54,6 +56,8 @@ type UseSelectionActionsParams = {
   piecePlacementLabels: PiecePlacementLabel[]
   seamAllowances: PieceSeamAllowance[]
   pieceNotches: PieceNotch[]
+  dimensionLines: DimensionLine[]
+  sketchGroups?: SketchGroup[]
   activeLayerId: string | null
   /** Layers that are only looked at: Select all leaves them out. */
   ignoredLayerIds?: ReadonlySet<string>
@@ -77,6 +81,7 @@ type UseSelectionActionsParams = {
   setSelectedStitchHoleId: Dispatch<SetStateAction<string | null>>
   setSelectedHardwareMarkerId: Dispatch<SetStateAction<string | null>>
   setHardwareMarkers: Dispatch<SetStateAction<HardwareMarker[]>>
+  setDimensionLines: Dispatch<SetStateAction<DimensionLine[]>>
   setStatus: Dispatch<SetStateAction<string>>
 }
 
@@ -100,6 +105,8 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
     piecePlacementLabels,
     seamAllowances,
     pieceNotches,
+    dimensionLines,
+    sketchGroups,
     activeLayerId,
   ignoredLayerIds,
     customRotationPivot,
@@ -122,6 +129,7 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
     setSelectedStitchHoleId,
     setSelectedHardwareMarkerId,
     setHardwareMarkers,
+    setDimensionLines,
     setStatus,
   } = params
 
@@ -188,6 +196,8 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
         seamAllowances,
         pieceNotches,
         selectedShapeIdSet,
+        dimensionLines,
+        sketchGroups,
       ),
       ...joinsOnPieces(getSelectedBoundaryPieceIds(selectedShapeIdSet, patternPieces), faceJoins ?? [], hardwareMarkers ?? []),
     }),
@@ -203,6 +213,8 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
       selectedShapeIdSet,
       faceJoins,
       hardwareMarkers,
+      dimensionLines,
+      sketchGroups,
     ],
   )
 
@@ -302,6 +314,8 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
     const deleteCount = selectedShapeIdSet.size
     const deletedPieceIdSet = getSelectedBoundaryPieceIds(selectedShapeIdSet, patternPieces)
 
+    // They went onto the clipboard with their shapes.
+    setDimensionLines((previous) => previous.filter((dim) => !measuresOnly(dim, selectedShapeIdSet)))
     setShapes((previous) => previous.filter((shape) => !selectedShapeIdSet.has(shape.id)))
     setStitchHoles((previous) => previous.filter((hole) => !selectedShapeIdSet.has(hole.shapeId)))
     setPatternPieces((previous) => previous.filter((piece) => !deletedPieceIdSet.has(piece.id)))
@@ -345,6 +359,7 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
     setSeamConnections,
     setSeamAllowances,
     setPieceNotches,
+    setDimensionLines,
     setConstraints,
     setSelectedShapeIds,
     setSelectedStitchHoleId,
@@ -355,6 +370,7 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
     (payload: ClipboardPayload, offset: { x: number; y: number }) => {
       const pasted = pasteClipboardPayload(payload, offset, activeLayerId)
       setShapes((previous) => [...previous, ...pasted.shapes])
+      if (pasted.sketchGroups.length > 0) setSketchGroups((previous) => [...previous, ...pasted.sketchGroups])
       setStitchHoles((previous) => normalizeStitchHoleSequences([...previous, ...pasted.stitchHoles]))
       setPatternPieces((previous) => [...previous, ...pasted.patternPieces])
       setPieceGrainlines((previous) => [...previous, ...pasted.pieceGrainlines])
@@ -364,6 +380,7 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
       setPieceNotches((previous) => [...previous, ...pasted.pieceNotches])
       if (pasted.hardwareMarkers.length > 0) setHardwareMarkers((previous) => [...previous, ...pasted.hardwareMarkers])
       if (pasted.faceJoins.length > 0) setFaceJoins?.((previous) => [...previous, ...pasted.faceJoins])
+      setDimensionLines((previous) => [...previous, ...pasted.dimensionLines])
       setSelectedShapeIds(pasted.shapeIds)
       setSelectedStitchHoleId(null)
       return pasted
@@ -380,6 +397,8 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
       setPieceNotches,
       setHardwareMarkers,
       setFaceJoins,
+      setDimensionLines,
+      setSketchGroups,
       setSelectedShapeIds,
       setSelectedStitchHoleId,
     ],

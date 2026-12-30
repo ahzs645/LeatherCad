@@ -1,18 +1,12 @@
 import { useEffect, useMemo } from 'react'
-import type {
-  BoxJointParams,
-  CapPatternParams,
-  DiceCupParams,
-  JigsawParams,
-  PassCaseParams,
-  WatchStrapParams,
-  WizardType,
-} from '../ops/wizard-ops'
+import { flushSync } from 'react-dom'
+import type { GeneratedPattern } from '../ops/generated-patterns'
+import type { GeneratorParams, WizardType } from '../ops/wizard-types'
 import type { BoxStitchParams } from '../ops/box-stitch-ops'
 import type { GoldenSpiralParams, MandalaSettings } from '../ops/mandala-ops'
 import type { LetterStampParams } from '../ops/letter-stamp-ops'
 import type { BoxStitchHelperSettings } from '../ops/box-stitch-settings'
-import type { Shape, StitchHole, TextTransformMode } from '../cad/cad-types'
+import type { PatternPiece, Shape, SketchGroup, StitchHole, TextTransformMode } from '../cad/cad-types'
 import { uid } from '../cad/cad-geometry'
 import { isNativeCurve, transformNativeCurve } from '../cad/native-curve-ops'
 import { getSelectionCenter } from '../ops/shape-selection-ops'
@@ -54,6 +48,9 @@ type UseEditorCreationControllerParams = {
   setShapes: React.Dispatch<React.SetStateAction<Shape[]>>
   stitchHoles: StitchHole[]
   setStitchHoles: React.Dispatch<React.SetStateAction<StitchHole[]>>
+  setPatternPieces: React.Dispatch<React.SetStateAction<PatternPiece[]>>
+  setSketchGroups: React.Dispatch<React.SetStateAction<SketchGroup[]>>
+  setSelectedShapeIds: React.Dispatch<React.SetStateAction<string[]>>
   selectedShapeIdSet: Set<string>
   selectedStitchHole: StitchHole | null
   activeLayerId: string
@@ -84,6 +81,9 @@ export function useEditorCreationController(params: UseEditorCreationControllerP
     setShapes,
     stitchHoles,
     setStitchHoles,
+    setPatternPieces,
+    setSketchGroups,
+    setSelectedShapeIds,
     selectedShapeIdSet,
     selectedStitchHole,
     activeLayerId,
@@ -382,51 +382,38 @@ export function useEditorCreationController(params: UseEditorCreationControllerP
     })
   }
 
-  const handleGenerateWizardPattern = (
-    type: WizardType,
-    params:
-      | WatchStrapParams
-      | PassCaseParams
-      | BoxJointParams
-      | JigsawParams
-      | DiceCupParams
-      | CapPatternParams,
-  ) => {
-    void import('../ops/wizard-ops')
-      .then(({
-        generateWatchStrap,
-        generatePassCase,
-        generateBoxJoint,
-        generateJigsaw,
-        generateDiceCup,
-        generateCapPattern,
-      }) => {
-        let result: { shapes: Shape[]; description: string }
-        switch (type) {
-          case 'watch-strap':
-            result = generateWatchStrap(params as WatchStrapParams)
-            break
-          case 'pass-case':
-            result = generatePassCase(params as PassCaseParams)
-            break
-          case 'box-joint':
-            result = generateBoxJoint(params as BoxJointParams)
-            break
-          case 'jigsaw':
-            result = generateJigsaw(params as JigsawParams)
-            break
-          case 'dice-cup':
-            result = generateDiceCup(params as DiceCupParams)
-            break
-          case 'cap-pattern':
-            result = generateCapPattern(params as CapPatternParams)
-            break
-        }
-        setShapes((prev) => [...prev, ...result.shapes])
-        setShowWizardModal(false)
-        setStatus(result.description)
+  /** With `replace`, the new shapes take the place of that generated pattern. */
+  const handleGenerateWizardPattern = (type: WizardType, params: GeneratorParams, replace?: GeneratedPattern) => {
+    void Promise.all([import('../ops/generator-fields'), import('../ops/generated-patterns')])
+      .then(([{ cleanValues, generatePattern, generatorOf }, { updateGeneratedPattern }]) => {
+        const { shapes: made, description } = generatePattern(type, params)
+        const source = generatorOf(type)!
+        const generator = { type, values: cleanValues(source, params) }
+        // Drawn at once, as after a click: otherwise an undo right after it goes back one step too many.
+        flushSync(() => {
+          if (replace) {
+            const next = updateGeneratedPattern(replace, made, shapes)
+            const left = new Set(next.map((shape) => shape.id))
+            setShapes(() => next)
+            setStitchHoles((previous) => previous.filter((hole) => !replace.shapeIds.has(hole.shapeId)))
+            setPatternPieces((previous) => previous.filter((piece) => left.has(piece.boundaryShapeId)))
+            setSketchGroups((previous) => previous.map((group) => (group.id === replace.group.id ? { ...group, generator } : group)))
+            setSelectedShapeIds(next.filter((shape) => shape.groupId === replace.group.id).map((shape) => shape.id))
+          } else {
+            const id = uid()
+            setShapes((previous) => [...previous, ...made.map((shape) => ({ ...shape, groupId: id }))])
+            setSketchGroups((previous) => {
+              const taken = previous.filter((group) => group.generator?.type === type).length
+              return [...previous, { id, name: taken > 0 ? `${source.label} ${taken + 1}` : source.label, layerId: params.layerId, visible: true, locked: false, generator }]
+            })
+            setSelectedShapeIds(made.map((shape) => shape.id))
+          }
+          setShowWizardModal(false)
+          setStatus(description)
+        })
       })
       .catch(() => {
+        setShowWizardModal(false)
         setStatus('Pattern wizard tools failed to load')
       })
   }

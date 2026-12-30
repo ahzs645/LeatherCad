@@ -11,7 +11,7 @@ import { copySelectionToClipboard, parseClipboardPayload, pasteClipboardPayload,
 
 const stateOf = (doc: DocFile) => ({
   shapes: doc.objects, lineTypes: doc.lineTypes, sketchGroups: [], patternPieces: doc.patternPieces!, hardwareMarkers: doc.hardwareMarkers!,
-  faceJoins: doc.faceJoins!,
+  faceJoins: doc.faceJoins!, foldLines: doc.foldLines, dimensionLines: doc.dimensionLines ?? [],
 }) as unknown as EditorDocumentState
 const shapesOf = (doc: DocFile, piece: string) => new Set(doc.objects.filter(({ id }) => id.startsWith(`${piece}-`)).map(({ id }) => id))
 const markerAt = (state: EditorDocumentState, id: string) => state.hardwareMarkers.find((marker) => marker.id === id)?.point

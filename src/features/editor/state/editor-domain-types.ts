@@ -213,6 +213,8 @@ export type EditorPanelState = {
   exportStitchHoleRenderMode: StitchHoleExportRenderMode
   exportStitchDotRadiusMm: number
   dxfFlipY: boolean
+  /** DXF layers named after what a machine does, or the layers of the drawing. */
+  dxfLayersBy: 'purpose' | 'drawing'
   dxfVersion: DxfVersion
   showTracingModal: boolean
   showPatternToolsModal: boolean
@@ -268,11 +270,14 @@ export type EditorToolState = {
   snapIndicator: { point: import('../cad/cad-types').Point; reason: string } | null
   markedSnapPoints: Array<{ point: import('../cad/cad-types').Point; reason: string; markedAt: number }>
   angleGuideLines: Array<{ id: string; start: import('../cad/cad-types').Point; end: import('../cad/cad-types').Point }>
-  cadCommandMode: 'trim' | 'extend' | 'offset' | 'corner' | 'stitch' | 'leather' | null
+  cadCommandMode: import('../ops/tool-shortcuts').CadCommandMode | null
   commandPreviewShapes: import('../cad/cad-types').Shape[]
   commandPreviewHoles: import('../cad/cad-types').StitchHole[]
   /** The part a trim would take away. */
   commandPreviewCut: import('../cad/cad-types').Shape | null
+  /** Lines a command is working with, and earlier picks it is waiting on. */
+  commandPreviewMarks: import('../cad/cad-types').Shape[]
+  commandPicks: import('../ops/pointing-commands').PointingPick[]
   /** What the command would do here, or why it cannot. */
   commandPreviewNote: string | null
   textDraftValue: string

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PiecePlacement3D, ThreePreviewSettings } from '../cad/cad-types'
+import { useIsOpened } from '../hooks/useOpening'
+import { OpenCloseBar } from './OpenCloseBar'
 import { SeamGapReport } from './SeamGapReport'
 import { describeSeamGaps } from './seam-gap-text'
 import {
@@ -62,8 +64,9 @@ const drawFoldsLabel = (count: number) => `Add ${count} fold line${count === 1 ?
 
 /** Whether the seams really meet, measured on the model, and the way to shut them. */
 function SeamClosure({ controller, interactive }: { controller: WorkbenchThreePreviewController; interactive: boolean }) {
-  const { seamGaps, displayUnit, seamClosureNote, handleCloseSeams, isClosingSeams, undrawnFoldCount, handleDrawSuggestedFolds } = controller
+  const { seamGaps, displayUnit, seamClosureNote, handleCloseSeams, isClosingSeams, undrawnFoldCount, handleDrawSuggestedFolds, openClose } = controller
   const { faceJoins, threePreviewSettings, onSetThreePreviewSettings } = controller
+  const isOpened = useIsOpened(openClose)
   if (interactive && threePreviewSettings.mode === 'fold' && faceJoins.length > 0) {
     // Fold mode bends each piece where it was drawn, so nothing is seen of the joins there.
     return (
@@ -80,7 +83,7 @@ function SeamClosure({ controller, interactive }: { controller: WorkbenchThreePr
     <>
       <div className="workbench-three-seams">
         <span className={closed ? 'seam-gap-closed' : 'seam-gap-open'}>{describeSeamGaps(seamGaps, displayUnit)}</span>
-        {interactive && !closed && <button type="button" disabled={isClosingSeams} onClick={handleCloseSeams}>{isClosingSeams ? 'Closing…' : 'Close seams'}</button>}
+        {interactive && !closed && !isOpened && <button type="button" disabled={isClosingSeams} onClick={handleCloseSeams}>{isClosingSeams ? 'Closing…' : 'Close seams'}</button>}
         {interactive && undrawnFoldCount > 0 && <button type="button" onClick={handleDrawSuggestedFolds}>{drawFoldsLabel(undrawnFoldCount)}</button>}
       </div>
       {interactive && seamClosureNote && <p className="workbench-three-seam-note" role="status">{seamClosureNote}</p>}
@@ -173,6 +176,7 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
           <GroundGridScale controller={controller} />
           <SeamClosure controller={controller} interactive={interactive} />
         </div>
+        {interactive && <OpenCloseBar openClose={controller.openClose} />}
       </div>
       {interactive && seamToolActive && seamToolStatus ? (
         <p className="hint workbench-three-seam-hint">{seamToolStatus}</p>

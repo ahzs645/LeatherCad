@@ -243,7 +243,6 @@ export function TransformSection({
   onSetAsSnapPoint,
   onMakeSelectedLineHorizontal,
   onMakeSelectedLineVertical,
-  onLineSymmetry,
   onCenterLineBetweenSelection,
   onEditSelectedLineAngle,
   onDeleteDuplicates,
@@ -287,7 +286,6 @@ export function TransformSection({
       </button>
       <button onClick={onMakeSelectedLineHorizontal} disabled={selectedShapeCount === 0}>{t('Make Horiz')}</button>
       <button onClick={onMakeSelectedLineVertical} disabled={selectedShapeCount === 0}>{t('Make Vert')}</button>
-      <button onClick={onLineSymmetry} disabled={selectedShapeCount === 0}>{t('Line Symmetry')}</button>
       <button onClick={onCenterLineBetweenSelection} disabled={selectedShapeCount !== 2}>{t('Center Line')}</button>
       <button onClick={onEditSelectedLineAngle} disabled={selectedShapeCount === 0}>{t('Edit Angle…')}</button>
       <button onClick={onDeleteDuplicates}>{t('Dedupe')}</button>
@@ -727,6 +725,7 @@ export function FileSection({
               <option value="import-svg">{t('Import SVG')}</option>
               <option value="load-preset">{t('Load Preset')}</option>
               <option value="import-tracing">{t('Import Image / PDF Tracing')}</option>
+              <option value="photo-trace">{t('Photo to lines')}</option>
               <option value="import-pattern-pdf">{t('Import Pattern PDF')}</option>
             </optgroup>
             <optgroup label={t('Exports')}>
@@ -743,6 +742,7 @@ export function FileSection({
               <option value="local-projects">{t('Local Projects')}</option>
               <option value="template-repository">{t('Template Repository')}</option>
               <option value="pattern-tools">{t('Pattern Tools')}</option>
+              <option value="pattern-generators">{t('Pattern generators')}</option>
             </optgroup>
             <optgroup label={t('Edit')}>
               <option value="undo">{t('Undo')}</option>

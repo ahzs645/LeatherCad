@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
 import { clamp } from '../cad/cad-geometry'
 import type { TracingOverlay } from '../cad/cad-types'
+import { useTranslate } from '../hooks/useTranslate'
+import { openPhotoTrace } from '../ops/photo-trace/photo-trace-store'
 
 type TracingModalProps = {
   open: boolean
@@ -32,6 +34,7 @@ export function TracingModal({
   onUpdateTracingOverlay,
   onSetPdfTracingPage,
 }: TracingModalProps) {
+  const t = useTranslate()
   const dragStateRef = useRef<DragState | null>(null)
   const [isDragging, setIsDragging] = useState(false)
   const [livePreview, setLivePreview] = useState<{ overlayId: string; offsetX: number; offsetY: number } | null>(null)
@@ -106,6 +109,7 @@ export function TracingModal({
         </div>
         <div className="line-type-modal-actions">
           <button onClick={onImportTracing}>Import Image/PDF</button>
+          <button onClick={() => { onClose(); openPhotoTrace(activeTracingOverlay?.id ?? null) }}>{t('Turn into lines…')}</button>
           <button onClick={onDeleteActiveTracing} disabled={!activeTracingOverlay}>
             Delete Active
           </button>
@@ -187,13 +191,13 @@ export function TracingModal({
               <span>Scale</span>
               <input
                 type="number"
-                min={0.05}
+                min={0.001}
                 max={20}
-                step={0.05}
+                step="any"
                 value={activeTracingOverlay.scale}
                 onChange={(event) =>
                   onUpdateTracingOverlay(activeTracingOverlay.id, {
-                    scale: clamp(Number(event.target.value) || 1, 0.05, 20),
+                    scale: clamp(Number(event.target.value) || 1, 0.001, 20),
                   })
                 }
               />

@@ -1,5 +1,7 @@
-import type { ArcShape, LineShape, Point } from '../../cad/cad-types'
+import type { ArcShape, LineShape, Point, Shape } from '../../cad/cad-types'
 import { distance, round, uid } from '../../cad/cad-geometry'
+import { cutCurvedCorner, isCorner } from './curved-corner'
+import { shapeEnds, shapeSection } from './shape-intersections'
 
 export type CornerStyle = 'round' | 'straight'
 
@@ -97,65 +99,98 @@ export function filletCorner(
 }
 
 export type CornerBatchResult = {
-  /** Every supplied line that is left, trimmed where one of its corners was cut. */
-  trimmedLinesById: Map<string, LineShape>
+  /** Every supplied shape that is left, trimmed where one of its corners was cut. */
+  trimmedById: Map<string, Shape>
   /** Sides the corners used up completely. */
-  removedLineIds: Set<string>
+  removedIds: Set<string>
   connectors: Array<ArcShape | LineShape>
   appliedCornerCount: number
   /** The smallest amount used, when a side was too short for the one asked for. */
   reducedToMm: number | null
 }
 
+type Corner = { a: Shape; endA: LineEnd; b: Shape; endB: LineEnd }
+
 /**
- * Round or cut every corner where two of the supplied lines meet. A pair that
- * does not touch is first extended to its crossing, so two lines picked by hand
- * work with a gap between them. An amount too large for a side is shrunk to fit;
- * a side with a corner at each end gives half its length to each.
+ * Round or cut every corner where two of the supplied shapes meet. Two straight
+ * lines that do not touch are first extended to their crossing, so a pair picked by
+ * hand works with a gap between them. An amount too large for a side is shrunk to
+ * fit; a side with a corner at each end gives half its length to each.
  */
-export function applyCorners(lines: LineShape[], amountMm: number, style: CornerStyle): CornerBatchResult {
-  const pairs: Array<{ a: LineShape; b: LineShape }> = []
+export function applyCorners(shapes: Shape[], amountMm: number, style: CornerStyle): CornerBatchResult {
+  const corners: Corner[] = []
   const usedEnds = new Set<string>()
-  const cornersOnLine = new Map<string, number>()
-  const ends: LineEnd[] = ['start', 'end']
-  const pair = (a: LineShape, b: LineShape) => {
-    pairs.push({ a, b })
-    for (const line of [a, b]) cornersOnLine.set(line.id, (cornersOnLine.get(line.id) ?? 0) + 1)
+  const cornersOn = new Map<string, number>()
+  const add = (corner: Corner) => {
+    corners.push(corner)
+    for (const { id } of [corner.a, corner.b]) cornersOn.set(id, (cornersOn.get(id) ?? 0) + 1)
   }
-  for (let i = 0; i < lines.length; i += 1) {
-    for (let j = i + 1; j < lines.length; j += 1) {
-      const a = lines[i]
-      const b = lines[j]
-      for (const endA of ends) {
-        for (const endB of ends) {
+  const endsOf = (shape: Shape) => {
+    const ends = shapeEnds(shape)
+    return ends ? ([['start', ends[0]], ['end', ends[1]]] as Array<[LineEnd, Point]>) : []
+  }
+  for (let i = 0; i < shapes.length; i += 1) {
+    for (let j = i + 1; j < shapes.length; j += 1) {
+      const a = shapes[i]
+      const b = shapes[j]
+      for (const [endA, atA] of endsOf(a)) {
+        for (const [endB, atB] of endsOf(b)) {
           const keys = [`${a.id}:${endA}`, `${b.id}:${endB}`]
-          if (distance(a[endA], b[endB]) > CORNER_TOLERANCE_MM || keys.some((key) => usedEnds.has(key))) continue
-          if (!infiniteLineIntersection(a, b)) continue
+          if (distance(atA, atB) > CORNER_TOLERANCE_MM || keys.some((key) => usedEnds.has(key))) continue
+          if (a.type === 'line' && b.type === 'line' ? !infiniteLineIntersection(a, b) : !isCorner(a, endA, b, endB)) continue
           for (const key of keys) usedEnds.add(key)
-          pair(a, b)
+          add({ a, endA, b, endB })
         }
       }
     }
   }
-  if (pairs.length === 0 && lines.length === 2 && infiniteLineIntersection(lines[0], lines[1])) pair(lines[0], lines[1])
+  if (corners.length === 0 && shapes.length === 2) {
+    const [a, b] = shapes
+    if (a.type === 'line' && b.type === 'line' && infiniteLineIntersection(a, b)) add({ a, endA: 'end', b, endB: 'start' })
+  }
 
-  const working = new Map(lines.map((line) => [line.id, line]))
+  const working = new Map(shapes.map((shape) => [shape.id, shape]))
+  /** What is left of each curve, as positions along the original. */
+  const kept = new Map<string, [number, number]>()
+  const trim = (shape: Shape, end: LineEnd, t: number, point: Point) => {
+    if (shape.type === 'line') {
+      working.set(shape.id, { ...(working.get(shape.id) as LineShape), [end]: point })
+      return
+    }
+    const [from, to] = kept.get(shape.id) ?? [0, 1]
+    const range: [number, number] = end === 'start' ? [t, to] : [from, t]
+    kept.set(shape.id, range)
+    working.set(shape.id, shapeSection(shape, ...range))
+  }
   const connectors: Array<ArcShape | LineShape> = []
   let reducedToMm: number | null = null
-  for (const { a, b } of pairs) {
-    const cut = cutCorner(a, b, amountMm, style, 1 / cornersOnLine.get(a.id)!, 1 / cornersOnLine.get(b.id)!)
-    if (!cut) continue
-    working.set(a.id, { ...working.get(a.id)!, [cut.endA]: cut.pointA })
-    working.set(b.id, { ...working.get(b.id)!, [cut.endB]: cut.pointB })
-    connectors.push(cut.connector)
-    if (cut.amountMm < amountMm - 1e-6) reducedToMm = Math.min(reducedToMm ?? Infinity, cut.amountMm)
+  for (const { a, endA, b, endB } of corners) {
+    const shareA = 1 / cornersOn.get(a.id)!
+    const shareB = 1 / cornersOn.get(b.id)!
+    let amount: number
+    if (a.type === 'line' && b.type === 'line') {
+      const cut = cutCorner(a, b, amountMm, style, shareA, shareB)
+      if (!cut) continue
+      trim(a, cut.endA, 0, cut.pointA)
+      trim(b, cut.endB, 0, cut.pointB)
+      connectors.push(cut.connector)
+      amount = cut.amountMm
+    } else {
+      const cut = cutCurvedCorner(a, endA, b, endB, amountMm, style, shareA, shareB)
+      if (!cut) continue
+      trim(a, endA, cut.tA, cut.pointA)
+      trim(b, endB, cut.tB, cut.pointB)
+      connectors.push(cut.connector)
+      amount = cut.amountMm
+    }
+    if (amount < amountMm - 1e-6) reducedToMm = Math.min(reducedToMm ?? Infinity, amount)
   }
-  const removedLineIds = new Set<string>()
-  for (const [id, line] of working) {
-    if (distance(line.start, line.end) <= USED_UP_MM) {
-      removedLineIds.add(id)
+  const removedIds = new Set<string>()
+  for (const [id, shape] of working) {
+    if (shape.type === 'line' && distance(shape.start, shape.end) <= USED_UP_MM) {
+      removedIds.add(id)
       working.delete(id)
     }
   }
-  return { trimmedLinesById: working, removedLineIds, connectors, appliedCornerCount: connectors.length, reducedToMm }
+  return { trimmedById: working, removedIds, connectors, appliedCornerCount: connectors.length, reducedToMm }
 }

@@ -25,6 +25,8 @@ type DxfExportOptions = {
   forceSolidLineStyle?: boolean
   lineTypeStyles?: Record<string, LineTypeStyle>
   stitchHoles?: StitchHole[]
+  /** Puts every stitch hole on this layer instead of its line's. */
+  stitchHoleLayerId?: string
   stitchHoleRenderMode?: StitchHoleRenderMode
   stitchDotRadiusMm?: number
 }
@@ -134,6 +136,7 @@ function toSegments(shape: Shape, options: Required<Pick<DxfExportOptions, 'flip
 }
 
 type CircleEntity = EntityAppearance & {
+  lineTypeName: Segment['lineTypeName']
   center: { x: number; y: number }
   radius: number
   layerName: string
@@ -153,6 +156,8 @@ type SplineEntity = EntityAppearance & {
   layerName: string
   lineTypeName: Segment['lineTypeName']
 }
+
+const isCircle = (shape: EllipseShape) => Math.abs(shape.radiusX - shape.radiusY) < 1e-9 && Math.abs(shape.sweepDeg) >= 360 - 1e-8
 
 function circleThroughPoints(p1: Point, p2: Point, p3: Point) {
   const denominator = 2 * (p1.x * (p2.y - p3.y) + p2.x * (p3.y - p1.y) + p3.x * (p1.y - p2.y))
@@ -232,6 +237,7 @@ function stitchHoleToPrimitives(
     unit: 'mm' | 'in'
     stitchHoleRenderMode: StitchHoleRenderMode
     stitchDotRadiusMm: number
+    stitchHoleLayerId?: string
     layerNames?: Record<string, string>
     typesById?: Record<string, LineType>
   },
@@ -244,7 +250,8 @@ function stitchHoleToPrimitives(
     mode: options.stitchHoleRenderMode,
     dotRadiusMm: options.stitchDotRadiusMm,
   })
-  const layerName = options.layerNames?.[parentShape.layerId] ?? sanitizeLayerName(parentShape.layerId)
+  const layerId = options.stitchHoleLayerId ?? parentShape.layerId
+  const layerName = options.layerNames?.[layerId] ?? sanitizeLayerName(layerId)
   const type = options.typesById?.[parentShape.lineTypeId]
   const meta = { layerName, lineTypeName: 'CONTINUOUS' as const, color: type?.color, strokeWidthMm: parentShape.strokeWidthOverride ?? type?.strokeWidthMm }
 
@@ -294,6 +301,8 @@ function encodeCircleEntity(circle: CircleEntity, version: DxfVersion) {
     '8',
     circle.layerName,
     ...encodeAppearance(circle, version),
+    '6',
+    circle.lineTypeName,
     '10',
     circle.center.x.toFixed(6),
     '20',
@@ -530,7 +539,7 @@ export function buildDxfFromShapes(shapes: Shape[], options: DxfExportOptions = 
   const stitchHolePrimitives: Array<ReturnType<typeof stitchHoleToPrimitives>> = []
   let stitchEntityCount = 0
   for (const stitchHole of options.stitchHoles ?? []) {
-    const primitive = stitchHoleToPrimitives(stitchHole, shapesById[stitchHole.shapeId], { flipY, unit, stitchHoleRenderMode, stitchDotRadiusMm, layerNames, typesById })
+    const primitive = stitchHoleToPrimitives(stitchHole, shapesById[stitchHole.shapeId], { flipY, unit, stitchHoleRenderMode, stitchDotRadiusMm, stitchHoleLayerId: options.stitchHoleLayerId, layerNames, typesById })
     stitchEntityCount += primitive.segments.length + primitive.circles.length
     assertDxfExportBudget(stitchEntityCount)
     stitchHolePrimitives.push(primitive)
@@ -549,7 +558,14 @@ export function buildDxfFromShapes(shapes: Shape[], options: DxfExportOptions = 
       texts.push(shape)
       continue
     }
-    if (useNativeCurves && shape.type === 'arc') {
+    // Circles and arcs are in every DXF version. A cutter runs them in one sweep,
+    // where a string of short lines makes it stutter.
+    if (shape.type === 'ellipse' && isCircle(shape)) {
+      const scale = unit === 'in' ? 1 / 25.4 : 1
+      circles.push({ center: { x: shape.center.x * scale, y: shape.center.y * (flipY ? -scale : scale) }, radius: shape.radiusX * scale, ...buildShapeSegmentMeta(shape, shapeOptions) })
+      continue
+    }
+    if (shape.type === 'arc') {
       const meta = buildShapeSegmentMeta(shape, shapeOptions)
       const arc = arcShapeToArcEntity(shape, { flipY, unit }, meta)
       if (arc) {
@@ -578,7 +594,7 @@ export function buildDxfFromShapes(shapes: Shape[], options: DxfExportOptions = 
     ...shapeSegments,
     ...stitchHolePrimitives.flatMap((entry) => entry.segments),
   ]
-  const usedLineTypes = new Set<Segment['lineTypeName']>([...segments, ...arcs, ...splines, ...ellipses.map(entry => entry.meta), ...textMeta].map(entity => entity.lineTypeName))
+  const usedLineTypes = new Set<Segment['lineTypeName']>([...segments, ...circles, ...arcs, ...splines, ...ellipses.map(entry => entry.meta), ...textMeta].map(entity => entity.lineTypeName))
   usedLineTypes.add('CONTINUOUS')
   const versionCode = version === 'r2004' ? 'AC1018' : version === 'r14' ? 'AC1014' : 'AC1009'
   const insertUnitsCode = unit === 'in' ? '1' : '4'
@@ -620,6 +636,7 @@ export function buildDxfFromShapes(shapes: Shape[], options: DxfExportOptions = 
 
   body.push('0', 'ENDTAB')
   const layerIds = new Set(shapes.map(shape => shape.layerId))
+  if (options.stitchHoleLayerId && stitchHolePrimitives.length > 0) layerIds.add(options.stitchHoleLayerId)
   const hasDefaultLayer = [...layerIds].some(id => (layerNames[id] ?? sanitizeLayerName(id)) === '0')
   body.push('0', 'TABLE', '2', 'LAYER', '70', String(layerIds.size + (hasDefaultLayer ? 0 : 1)))
   if (!hasDefaultLayer) body.push('0', 'LAYER', '2', '0', '70', '0', '62', '7', '6', 'CONTINUOUS')
@@ -688,7 +705,7 @@ export function buildDxfFromShapes(shapes: Shape[], options: DxfExportOptions = 
   if (version !== 'r2004' && options.lineTypes?.length) warnings.push('R12/R14 use indexed colors and cannot preserve lineweight metadata; choose R2004 for RGB colors and lineweights.')
   if (shapes.some(shape => shape.locked || shape.groupId || (shape.opacity !== undefined && shape.opacity !== 1))) warnings.push('DXF does not retain per-shape locks, opacity or sketch group relationships; use Document JSON for a complete backup.')
   if (shapes.some(shape => shape.type === 'text')) warnings.push('Text is exported as DXF TEXT in whatever font the reader has, so its width can differ.')
-  if (version === 'r12' && shapes.some(shape => shape.type !== 'line' && shape.type !== 'text')) warnings.push(`R12 curves are converted to line segments with a ${curveToleranceMm} mm tolerance.`)
+  if (version === 'r12' && shapes.some(shape => shape.type === 'bezier' || shape.type === 'cubic' || (shape.type === 'ellipse' && !isCircle(shape)))) warnings.push(`R12 has no free curves or ovals; they are converted to line segments with a ${curveToleranceMm} mm tolerance.`)
   return {
     content: (version === 'r12' ? body : completeModernDxf(body)).join('\n') + '\n',
     segmentCount: segments.length,

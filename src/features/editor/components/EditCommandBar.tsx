@@ -5,6 +5,8 @@ import { fromDisplayValue, toDisplayValue, type DisplayUnit } from '../ops/unit-
 import { useEditorToolActions, useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
 import { useEditorUIActions } from '../state/providers/EditorUIStateProvider'
 import { ExpressionField } from './ExpressionField'
+import { MirrorFields, TangentFields } from './PointingCommandFields'
+import { DartFields, SpreadFields } from './PieceCommandFields'
 import { StitchRunFields } from './StitchRunFields'
 
 type EditCommandBarProps = {
@@ -20,6 +22,9 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
   const t = useTranslate()
   const preferences = useInterfacePreferences()
   const pitchMm = useEditorToolSelector((state) => state.stitchPitchMm)
+  const liveNote = useEditorToolSelector((state) => state.commandPreviewNote)
+  // These have more settings than fit one row, and say what comes out before the click.
+  const onPiece = mode === 'spread' || mode === 'dart'
   const { clearDraft } = useEditorToolActions()
   const { setStatus } = useEditorUIActions()
   const unit = displayUnit === 'in' ? 'in' : 'mm'
@@ -31,9 +36,13 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
   const run = (command: string) => setStatus(onRunCommand(command))
 
   return (
-    <div className="tool-options-bar edit-command-bar" role="toolbar" aria-label={t('Tool options')} data-testid="edit-command-bar">
+    <div className={`tool-options-bar edit-command-bar${onPiece ? ' edit-command-piece' : ''}`} role="toolbar" aria-label={t('Tool options')} data-testid="edit-command-bar">
       <span className="tool-options-name">{t(COMMAND_LABELS[mode])}</span>
       {mode === 'stitch' && <div className="tool-option-group"><StitchRunFields displayUnit={displayUnit} /></div>}
+      {mode === 'mirror' && <div className="tool-option-group"><MirrorFields /></div>}
+      {mode === 'tangent' && <div className="tool-option-group"><TangentFields displayUnit={displayUnit} /></div>}
+      {mode === 'spread' && <div className="tool-option-group"><SpreadFields displayUnit={displayUnit} /></div>}
+      {mode === 'dart' && <div className="tool-option-group"><DartFields displayUnit={displayUnit} /></div>}
       {(mode === 'offset' || mode === 'corner') && (
         <div className="tool-option-group">
           {mode === 'corner' && (
@@ -94,7 +103,7 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
           <button type="button" data-testid="stitch-apply" onClick={() => run(`stitch ${pitchMm}`)}>{t('Stitch selection')}</button>
         </div>
       )}
-      <span className="tool-option-note">{t(COMMAND_HINTS[mode])}</span>
+      <span className="tool-option-note">{t((onPiece && liveNote) || COMMAND_HINTS[mode])}</span>
       <div className="tool-option-group edit-command-end">
         <button type="button" data-testid="edit-command-done" onClick={() => { clearDraft(); setStatus(t('Command ended')) }}>
           {t('Done')}

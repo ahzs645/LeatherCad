@@ -1,6 +1,7 @@
 import { round } from '../../cad/cad-geometry'
 import type { CanvasRenderEntity } from '../../render/canvas-render-model'
 import { resolveAdaptiveTextFontSize } from './canvas-geometry'
+import { DimensionGraphic } from './DimensionGraphic'
 
 type CanvasAnnotationLayerProps = {
   showAnnotations: boolean
@@ -137,54 +138,9 @@ export function CanvasAnnotationLayer({
         </text>
       ))}
 
-      {dimensionLineEntities.map((entry) => {
-            const payload = entry.payload
-            const dim = payload.dimension
-            const label = payload.label
-            return (
-              <g key={`dimline-${dim.id}`} className={entry.paint.groupClassName}>
-                <line x1={payload.extensionStart.x} y1={payload.extensionStart.y} x2={payload.measureStart.x} y2={payload.measureStart.y} className={entry.paint.extensionClassName} />
-                <line x1={payload.extensionEnd.x} y1={payload.extensionEnd.y} x2={payload.measureEnd.x} y2={payload.measureEnd.y} className={entry.paint.extensionClassName} />
-                {payload.firstMeasureEnd && payload.secondMeasureStart ? (
-                  <>
-                    <line
-                      x1={payload.measureStart.x} y1={payload.measureStart.y} x2={payload.firstMeasureEnd.x} y2={payload.firstMeasureEnd.y}
-                      className={entry.paint.measureClassName}
-                      style={{ markerStart: 'url(#arrow-start)' }}
-                    />
-                    <line
-                      x1={payload.secondMeasureStart.x} y1={payload.secondMeasureStart.y} x2={payload.measureEnd.x} y2={payload.measureEnd.y}
-                      className={entry.paint.measureClassName}
-                      style={{ markerEnd: 'url(#arrow-end)' }}
-                    />
-                  </>
-                ) : (
-                  <line
-                    x1={payload.measureStart.x} y1={payload.measureStart.y} x2={payload.measureEnd.x} y2={payload.measureEnd.y}
-                    className={entry.paint.measureClassName}
-                    style={{ markerStart: 'url(#arrow-start)', markerEnd: 'url(#arrow-end)' }}
-                  />
-                )}
-                {label ? (
-                  <text
-                    x={label.point.x}
-                    y={label.point.y}
-                    textAnchor={label.center ? 'middle' : undefined}
-                    dominantBaseline={label.center ? 'middle' : undefined}
-                    className={entry.paint.labelClassName}
-                    style={dimensionLabelStyle(label.fontSizeMm)}
-                    transform={
-                      label.rotationDeg
-                        ? `rotate(${round(label.rotationDeg)} ${round(label.point.x)} ${round(label.point.y)})`
-                        : undefined
-                    }
-                  >
-                    {label.text}
-                  </text>
-                ) : null}
-              </g>
-            )
-          })}
+      {dimensionLineEntities.map((entry) => (
+        <DimensionGraphic key={`dimline-${entry.payload.dimension.id}`} drawing={entry.payload} viewportScale={viewportScale} className={entry.paint.groupClassName} />
+      ))}
     </>
   )
 }

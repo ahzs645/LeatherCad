@@ -78,6 +78,33 @@ function sameLine(a: CreaseLine, b: CreaseLine) {
     (apart(a.start, b.end) < TOUCHING_MM && apart(a.end, b.start) < TOUCHING_MM)
 }
 
+/**
+ * Where the two sides of a notch or dart come together, or null when leather lies
+ * between them. The tip may be rounded or drilled, so they can stop short of each
+ * other by the opening left there.
+ */
+function notchTip(mesh: Pick<PieceMeshData, 'outer'>, from: ResolvedSeamSide, to: ResolvedSeamSide, opposed: boolean) {
+  const at = (side: ResolvedSeamSide, share: number) => {
+    const found = sampleSide(side.stretches, side.lengthMm * share)
+    return stretchPoint(found.stretch, found.t)
+  }
+  const ends = [0, 1].map((share) => {
+    const [a, b] = [at(from, share), at(to, opposed ? 1 - share : share)]
+    return { point: middle(a, b), openMm: apart(a, b) }
+  }).sort((a, b) => a.openMm - b.openMm)
+  const [tip, mouth] = ends
+  const mostMm = Math.max(TOUCHING_MM, Math.min(mouth.openMm / 2, from.lengthMm / 4))
+  return tip.openMm < mostMm && !inside(mouth.point, mesh.outer) ? tip : null
+}
+
+/** The tip of a dart: a piece sewn to itself across a notch. Null for any other seam. */
+export function dartTip(meshById: Map<string, PieceMeshData>, seam: SeamConnection) {
+  if (seam.kind === 'aligned' || seam.from.pieceId !== seam.to.pieceId) return null
+  const [from, to] = [resolveConnectionSide(meshById, seam, 'from'), resolveConnectionSide(meshById, seam, 'to')]
+  const mesh = meshById.get(seam.from.pieceId)
+  return mesh && from?.pieceIds.length === 1 && to?.pieceIds.length === 1 ? notchTip(mesh, from, to, seam.reversed !== false) : null
+}
+
 /** The line one side of a self-seam mirrors onto the other in, or null. */
 function mirrorCrease(mesh: PieceMeshData, from: ResolvedSeamSide, to: ResolvedSeamSide, opposed: boolean): CreaseLine | null {
   const pairs = Array.from({ length: SAMPLES + 1 }, (_, index) => {
@@ -95,9 +122,7 @@ function mirrorCrease(mesh: PieceMeshData, from: ResolvedSeamSide, to: ResolvedS
   const normal = { x: span.x / length, y: span.y / length }
   const centre = middle(...widest)
   // Two sides of a notch draw together into a cone. No crease there.
-  if (apart(...pairs[0]) < TOUCHING_MM || apart(...pairs[SAMPLES]) < TOUCHING_MM) {
-    if (!inside(centre, mesh.outer)) return null
-  }
+  if (notchTip(mesh, from, to, opposed)) return null
   const mirrored = pairs.every(([a, b]) => {
     const off = 2 * dot(minus(a, centre), normal)
     return apart({ x: a.x - normal.x * off, y: a.y - normal.y * off }, b) <= MIRROR_TOLERANCE_MM

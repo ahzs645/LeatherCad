@@ -1,5 +1,6 @@
 import { isNativeCurve, nativeCurveEndpoints as curveEndpoints } from '../cad/native-curve-ops'
-import type { Shape as EndpointShape } from '../cad/cad-types'
+import type { DimensionLine, Shape as EndpointShape } from '../cad/cad-types'
+import { drawDimension } from '../ops/dimension-drawing'
 
 const endpoints = (shape: EndpointShape) => isNativeCurve(shape) ? curveEndpoints(shape) : { start: shape.start, end: shape.end }
 import { describe, expect, it } from 'vitest'
@@ -126,6 +127,24 @@ describe('LCAD native interchange', () => {
     const text = result.doc.objects.find(shape => shape.type === 'text')!
     expect(text.start.x).toBeCloseTo(text.end.x)
     expect(result.warnings).toContain('Filled source paths are imported as editable outlines')
+  })
+
+  it('writes every kind of dimension as a line between two points that lies where it was drawn', () => {
+    const { doc } = importLcadDocument(source([{ type: 'line', x1: 0, y1: 0, x2: 1, y2: 1 }]))
+    const style = { layerId: doc.layers[0].id, lineTypeId: doc.lineTypes[0].id }
+    const dimensions: DimensionLine[] = [
+      { id: 'h', kind: 'horizontal', start: { x: 40, y: 0 }, end: { x: 0, y: 30 }, offsetMm: 12, ...style },
+      { id: 'v', kind: 'vertical', start: { x: 0, y: 0 }, end: { x: 40, y: 30 }, offsetMm: -7, ...style },
+      { id: 'r', kind: 'radius', start: { x: 0, y: 0 }, end: { x: 25, y: 0 }, offsetMm: 4, ...style, startAnchor: { shapeId: 'x', at: 'center' } },
+    ]
+    const output = exportLcadDocument({ ...doc, dimensionLines: dimensions })
+    expect(output.warnings.join(' ')).toContain('no longer follow')
+    const back = importLcadDocument(output.text).doc.dimensionLines!
+    for (const index of [0, 1]) {
+      const [was, is] = [drawDimension(dimensions[index], 'mm')!, drawDimension(back[index], 'mm')!]
+      expect([is.measureStart, is.measureEnd]).toEqual([was.measureStart, was.measureEnd].map(point => ({ x: expect.closeTo(point.x), y: expect.closeTo(point.y) })))
+    }
+    expect(back[2].text).toBe('R25.00')
   })
 
   it('round-trips supported geometry, stitches, groups and document metadata through export', () => {

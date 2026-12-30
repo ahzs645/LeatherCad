@@ -128,6 +128,7 @@ export function resolveRibbonCommandIcon(item: Pick<RibbonCommandItem, 'id' | 'i
     case 'template-repository':
       return 'templates'
     case 'tracing':
+    case 'photo-trace':
       return 'tracing'
     case 'ai-builder':
       return 'ai'
@@ -145,9 +146,14 @@ export function resolveRibbonCommandIcon(item: Pick<RibbonCommandItem, 'id' | 'i
       return 'mirror'
     case 'extend-trim':
       return 'trim'
-    case 'mirror-shapes':
-    case 'line-symmetry':
+    case 'mirror-line':
       return 'mirror'
+    case 'tangent':
+      return 'tangent'
+    case 'spread':
+      return 'spread'
+    case 'dart':
+      return 'dart'
     case 'bezier-cp-symmetric':
       return 'bezier-cp'
     case 'toggle-bezier-lines':

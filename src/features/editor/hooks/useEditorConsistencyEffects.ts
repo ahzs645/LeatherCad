@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect } from 'react'
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react'
 import { createDefaultLineTypes } from '../cad/line-types'
 import type {
@@ -461,7 +461,9 @@ export function useEditorConsistencyEffects(params: UseEditorConsistencyEffectsP
     [tracingObjectUrlsRef],
   )
 
-  useEffect(() => {
+  // Before the screen shows the edit: undo pressed right after it would otherwise
+  // find the history one step short, and go back two.
+  useLayoutEffect(() => {
     if (applyingHistoryRef.current) {
       applyingHistoryRef.current = false
       lastSnapshotRef.current = deepClone(currentSnapshot)

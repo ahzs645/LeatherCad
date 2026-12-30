@@ -187,6 +187,7 @@ export function useEditorScreenController() {
     setExportStitchHoleRenderMode,
     setExportStitchDotRadiusMm,
     setDxfFlipY,
+    setDxfLayersBy,
     setDxfVersion,
     setShowTracingModal,
     setShowPatternToolsModal,
@@ -352,6 +353,7 @@ export function useEditorScreenController() {
     setSeamAllowances,
     setPieceNotches,
     setHardwareMarkers,
+    setDimensionLines,
     setSnapSettings,
     setShowAnnotations,
     setTracingOverlays,
@@ -456,6 +458,7 @@ export function useEditorScreenController() {
   const previewElement = useCombinedDraftAndSnapElement({
     activeLineTypeStrokeColor,
     activeLineTypeDasharray,
+    viewportScale: viewport.scale,
   })
 
   const historyActions = useHistoryActions({
@@ -465,6 +468,9 @@ export function useEditorScreenController() {
   const { handleUndo, handleRedo } = historyActions
 
   const selectionActions = useSelectionActions({
+    dimensionLines,
+    sketchGroups,
+    setDimensionLines,
     selectedShapeIdSet,
     selectedHardwareMarkerId,
     shapes,
@@ -582,6 +588,7 @@ export function useEditorScreenController() {
     setExportStitchHoleRenderMode,
     setExportStitchDotRadiusMm,
     setDxfFlipY,
+    setDxfLayersBy,
     setDxfVersion,
     setFoldLines,
     setStatus,
@@ -590,6 +597,7 @@ export function useEditorScreenController() {
     buildCurrentDocFile,
   } = documentCommands
   const templateActions = useTemplateActions({
+    setDimensionLines,
     templateRepository,
     templateRepositoryFolders,
     selectedTemplateFolderId,
@@ -625,6 +633,7 @@ export function useEditorScreenController() {
     setStatus,
   })
   const aiBuilderActions = useAiBuilderActions({
+    setDimensionLines,
     applyLoadedDocument,
     layers,
     lineTypes,
@@ -829,6 +838,9 @@ export function useEditorScreenController() {
     setSelectedHardwareMarkerId,
     setFoldLines,
     setDimensionLines,
+    dimensionLines,
+    showDimensions,
+    setShowDimensions,
     setSelectedShapeIds,
     setActiveLineTypeId,
     setStatus,
@@ -843,6 +855,7 @@ export function useEditorScreenController() {
     layers,
     shapes: assemblyShapes,
     foldLines,
+    hardwareMarkers,
     stitchHoles,
     lineTypes,
     lineTypesById,
@@ -930,6 +943,7 @@ export function useEditorScreenController() {
   }, [setStatus])
 
   const layerActions = useLayerActions({
+    setDimensionLines,
     activeLayer,
     layers,
     shapes,
@@ -980,6 +994,7 @@ export function useEditorScreenController() {
   })
 
   const sketchGroupActions = useSketchGroupActions({
+    setDimensionLines,
     activeLayer,
     activeSketchGroup,
     selectedShapeIdSet,
@@ -1120,6 +1135,9 @@ export function useEditorScreenController() {
     setShapes,
     stitchHoles,
     setStitchHoles,
+    setPatternPieces,
+    setSketchGroups,
+    setSelectedShapeIds,
     selectedShapeIdSet,
     selectedStitchHole,
     activeLayerId,
@@ -1179,6 +1197,7 @@ export function useEditorScreenController() {
     setShowTemplateRepositoryModal,
     setShowLocalProjectsModal,
     setShowPatternToolsModal,
+    setShowWizardModal,
     setShowPrintPreviewModal,
     setShowThreePreview,
   })

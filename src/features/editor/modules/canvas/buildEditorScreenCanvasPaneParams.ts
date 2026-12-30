@@ -1,5 +1,7 @@
 import type { HandlePointKey } from '../../hooks/useCanvasInteractions'
 import type { UseEditorScreenShellsParams } from '../../editorScreenShellTypes'
+import { generatedGroupOf } from '../../ops/generated-groups'
+import { editGeneratedGroup } from '../../ops/generator-session'
 import { buildCanvasPaneParams } from './buildCanvasPaneParams'
 
 export function buildEditorScreenCanvasPaneParams({
@@ -125,6 +127,7 @@ export function buildEditorScreenCanvasPaneParams({
     handleMarkSelectedStitchHoleAsEnd,
     handleClearSelectedStitchHoleEnd,
   } = creationController
+  const generatedGroup = generatedGroupOf(shapes.filter((shape) => selectedShapeIdSet.has(shape.id)), documentState.sketchGroups)
   const effectiveGridBackgroundMode = gridBackgroundMode === 'theme' ? resolvedThemeMode : gridBackgroundMode
 
   return buildCanvasPaneParams({
@@ -159,6 +162,12 @@ export function buildEditorScreenCanvasPaneParams({
       handleMoveSelectionBackward: selectionActions.handleMoveSelectionBackward,
       handleGroupSelection: selectionActions.handleGroupSelection,
       handleUngroupSelection: selectionActions.handleUngroupSelection,
+      handleEditInGenerator: generatedGroup
+        ? () => {
+            editGeneratedGroup(generatedGroup.id)
+            uiState.setShowWizardModal(true)
+          }
+        : undefined,
       handleRotateSelection: selectionActions.handleRotateSelection,
       handleFlipSelection: transformActions.handleFlipSelection,
       handleSetAsRotationCenter: transformActions.handleSetAsRotationCenter,

@@ -10,6 +10,7 @@ import type {
   CommunityPatternProvenance,
   Backdrop,
   FaceJoin,
+  DimensionLine,
   FoldLine,
   HardwareMarker,
   Layer,
@@ -67,6 +68,7 @@ type UseEditorStateActionsParams = {
   setSeamAllowances: Dispatch<SetStateAction<PieceSeamAllowance[]>>
   setPieceNotches: Dispatch<SetStateAction<PieceNotch[]>>
   setHardwareMarkers: Dispatch<SetStateAction<HardwareMarker[]>>
+  setDimensionLines: Dispatch<SetStateAction<DimensionLine[]>>
   setSnapSettings: Dispatch<SetStateAction<SnapSettings>>
   setShowAnnotations: Dispatch<SetStateAction<boolean>>
   setTracingOverlays: Dispatch<SetStateAction<TracingOverlay[]>>
@@ -126,6 +128,7 @@ export function useEditorStateActions(params: UseEditorStateActionsParams) {
     setSeamAllowances,
     setPieceNotches,
     setHardwareMarkers,
+    setDimensionLines,
     setSnapSettings,
     setShowAnnotations,
     setTracingOverlays,
@@ -178,6 +181,7 @@ export function useEditorStateActions(params: UseEditorStateActionsParams) {
     setSeamAllowances(snapshot.seamAllowances)
     setPieceNotches(snapshot.pieceNotches)
     setHardwareMarkers(snapshot.hardwareMarkers)
+    setDimensionLines(snapshot.dimensionLines)
     setSnapSettings(snapshot.snapSettings)
     setShowAnnotations(snapshot.showAnnotations)
     setTracingOverlays(snapshot.tracingOverlays)
@@ -225,6 +229,7 @@ export function useEditorStateActions(params: UseEditorStateActionsParams) {
     setSeamAllowances,
     setPieceNotches,
     setHardwareMarkers,
+    setDimensionLines,
     setSnapSettings,
     setShowAnnotations,
     setTracingOverlays,
@@ -326,6 +331,7 @@ export function useEditorStateActions(params: UseEditorStateActionsParams) {
     setSeamAllowances([])
     setPieceNotches([])
     setHardwareMarkers([])
+    setDimensionLines([])
     setSnapSettings(DEFAULT_SNAP_SETTINGS)
     setShowAnnotations(true)
     setTracingOverlays([])
@@ -378,6 +384,7 @@ export function useEditorStateActions(params: UseEditorStateActionsParams) {
     setSeamAllowances,
     setPieceNotches,
     setHardwareMarkers,
+    setDimensionLines,
     setSnapSettings,
     setShowAnnotations,
     setTracingOverlays,

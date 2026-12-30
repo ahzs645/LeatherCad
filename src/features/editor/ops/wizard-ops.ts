@@ -14,6 +14,7 @@ import type {
   BoxJointParams,
   CapPatternParams,
   DiceCupParams,
+  GeneratorMeasure,
   JigsawParams,
   PassCaseParams,
   WatchStrapParams,
@@ -24,6 +25,7 @@ export type {
   BoxJointParams,
   CapPatternParams,
   DiceCupParams,
+  GeneratorMeasure,
   JigsawParams,
   PassCaseParams,
   WatchStrapParams,
@@ -31,13 +33,18 @@ export type {
   WizardType,
 } from './wizard-types'
 
+type Measures = Record<string, GeneratorMeasure>
+
+const measure = (x1: number, y1: number, x2: number, y2: number, text?: string): GeneratorMeasure =>
+  ({ from: { x: x1, y: y1 }, to: { x: x2, y: y2 }, ...(text === undefined ? {} : { text }) })
+
 // ---------------------------------------------------------------------------
 // 1. Watch Strap
 // ---------------------------------------------------------------------------
 
 export function generateWatchStrap(params: WatchStrapParams): WizardResult {
   const {
-    totalLength, watchLength = 0, wristCircumference = 0, lugInnerWidth = 0, buckleInnerWidth = 0, buckleLength = 0,
+    totalLength, watchLength = 0, wristCircumference = 0, lengthTyped = false, lugInnerWidth = 0, buckleInnerWidth = 0, buckleLength = 0,
     width, buckleEndWidth, taperLength,
     holeCount, holeSpacing, holeStartOffset, holeDiameter,
     tipShape, keeperWidth, layerId, lineTypeId,
@@ -46,7 +53,7 @@ export function generateWatchStrap(params: WatchStrapParams): WizardResult {
   const shapes: Shape[] = []
   const groupId = uid()
   // A wrist measurement decides the length, shorter or longer than totalLength.
-  const workingTotalLength = wristCircumference > 0
+  const workingTotalLength = wristCircumference > 0 && !lengthTyped
     ? fitWatchStrapLength({ watchLength, wristCircumference, buckleLength, holeStartOffset })
     : totalLength
   const workingWidth = lugInnerWidth > 0 ? lugInnerWidth : width
@@ -117,8 +124,24 @@ export function generateWatchStrap(params: WatchStrapParams): WizardResult {
   const keeperY = workingWidth + 10
   shapes.push(...makeRect(0, keeperY, keeperWidth, keeperPerimeter, layerId, lineTypeId, keeperGroupId))
 
+  const firstHoleX = workingTotalLength - holeStartOffset
+  const measures: Measures = {
+    totalLength: measure(0, 0, workingTotalLength, 0),
+    lugInnerWidth: measure(workingTotalLength, 0, workingTotalLength, workingWidth),
+    keeperWidth: measure(0, keeperY, keeperWidth, keeperY),
+  }
+  if (workingBuckleWidth <= workingWidth) measures.buckleInnerWidth = measure(0, cy - halfBW, 0, cy + halfBW)
+  if (workingBuckleWidth < workingWidth) measures.taperLength = measure(0, 0, taperLength, 0)
+  if (holeCount > 0) {
+    measures.holeCount = measure(firstHoleX - (holeCount - 1) * holeSpacing - holeR, cy, firstHoleX + holeR, cy, String(holeCount))
+    measures.holeStartOffset = measure(firstHoleX, cy, workingTotalLength, cy)
+    measures.holeDiameter = measure(firstHoleX - holeR, cy, firstHoleX + holeR, cy)
+  }
+  if (holeCount > 1) measures.holeSpacing = measure(firstHoleX - holeSpacing, cy, firstHoleX, cy)
+
   return {
     shapes,
+    measures,
     description: `Watch strap: ${round(workingTotalLength)}mm total, ${workingWidth}mm lug width, ${workingBuckleWidth}mm buckle width, ${tipShape} tip, ${holeCount} holes, with keeper`,
   }
 }
@@ -151,6 +174,17 @@ export function generatePassCase(params: PassCaseParams): WizardResult {
 
   // Fold line at the center (between the two card halves)
   const foldY = round(oy + margin + cardHeight)
+  const cx = ox + bodyW / 2
+  const measures: Measures = {
+    cardWidth: measure(ox + margin, oy + margin, ox + margin + cardWidth, oy + margin),
+    cardHeight: measure(ox + margin, oy + margin, ox + margin, foldY),
+    sourceWidth: measure(ox, oy, ox + bodyW, oy),
+    sourceHeight: measure(ox, oy, ox, oy + bodyH),
+    margin: measure(cx, oy, cx, oy + margin),
+    cornerRadius: measure(ox, oy, ox + cornerRadius, oy),
+    flapHeight: measure(cx, oy + bodyH - margin - flapHeight, cx, oy + bodyH - margin),
+    pocketCount: measure(cx, foldY, cx, oy + bodyH - margin, String(pocketCount)),
+  }
   shapes.push(makeLine(
     { x: round(ox), y: foldY },
     { x: round(ox + bodyW), y: foldY },
@@ -181,6 +215,7 @@ export function generatePassCase(params: PassCaseParams): WizardResult {
     const stitchY = oy + stitchInset
     const stitchW = Math.max(1, bodyW - stitchInset * 2)
     const stitchH = Math.max(1, bodyH - stitchInset * 2)
+    measures.stitchSpaceMm = measure(ox, oy + bodyH / 2, stitchX, oy + bodyH / 2)
     shapes.push(...makeRoundedRect(
       stitchX,
       stitchY,
@@ -194,6 +229,7 @@ export function generatePassCase(params: PassCaseParams): WizardResult {
     if (stitchPitchMm > 0) {
       const pitch = Math.max(0.2, stitchPitchMm)
       const markRadius = Math.min(0.6, Math.max(0.25, pitch * 0.12))
+      measures.stitchPitchMm = measure(stitchX, stitchY, stitchX + pitch, stitchY)
       for (let x = stitchX; x <= stitchX + stitchW + 1e-6; x += pitch) {
         shapes.push(...makeCircleArcs(round(x), round(stitchY), markRadius, layerId, lineTypeId, groupId))
         shapes.push(...makeCircleArcs(round(x), round(stitchY + stitchH), markRadius, layerId, lineTypeId, groupId))
@@ -207,6 +243,7 @@ export function generatePassCase(params: PassCaseParams): WizardResult {
 
   return {
     shapes,
+    measures,
     description: `Pass case: ${round(bodyW)}x${round(bodyH)}mm body${sourceWidth && sourceHeight ? ` from ${sourceWidth}x${sourceHeight}mm source sizing` : ''}, pitch ${stitchPitchMm}mm, space ${stitchSpaceMm}mm, ${compactSourceMode ? 'compact source mode, ' : ''}${pocketCount} pocket(s)${flapHeight > 0 ? `, ${flapHeight}mm flap` : ''}`,
   }
 }
@@ -435,6 +472,27 @@ export function generateBoxJoint(params: BoxJointParams): WizardResult {
   shapes.push(...makeFingerEdgeVertical(rx, ry, effectiveHeight, effectiveFingerCount, -rightThickness, true, layerId, lineTypeId, groupId))
   shapes.push(...makeFingerEdgeVertical(rx + effectiveWidth, ry, effectiveHeight, effectiveFingerCount, rightThickness, false, layerId, lineTypeId, groupId))
 
+  const pinWidth = effectiveLength / (2 * effectiveFingerCount + 1)
+  const measures: Measures = {
+    length: measure(bx, by, bx + effectiveLength, by),
+    width: measure(bx, by, bx, by + effectiveWidth),
+    height: measure(fx, fy, fx, fy + height),
+    materialThickness: measure(fx, fy - frontThickness, fx, fy),
+    pinWidthMm: measure(fx, fy - frontThickness, fx + pinWidth, fy - frontThickness),
+    fingerCount: measure(fx, fy - frontThickness, fx + effectiveLength, fy - frontThickness, String(effectiveFingerCount)),
+    frontThicknessMm: measure(fx, fy - frontThickness, fx, fy),
+    backThicknessMm: measure(backX, backY + effectiveHeight, backX, backY + effectiveHeight + backThickness),
+    leftThicknessMm: measure(lx + effectiveWidth, ly, lx + effectiveWidth + leftThickness, ly),
+    rightThicknessMm: measure(rx - rightThickness, ry, rx, ry),
+  }
+  if (boxMode === 'closed') measures.pinOverhangMm = measure(fx, fy + height, fx, fy + effectiveHeight)
+  if (grooveDepthMm > 0) {
+    const grooveY = fy + Math.max(0, grooveOffsetMm)
+    const grooveX = fx + effectiveLength / 2
+    measures.grooveOffsetMm = measure(grooveX, fy, grooveX, grooveY)
+    measures.bottomThicknessMm = measure(grooveX, grooveY, grooveX, grooveY + bottomThickness)
+  }
+
   // Bottom-panel groove slots: when grooveDepthMm > 0 each side panel gets a pair of
   // parallel guide lines showing where the bottom panel's edge inserts.
   if (grooveDepthMm > 0) {
@@ -494,6 +552,7 @@ export function generateBoxJoint(params: BoxJointParams): WizardResult {
 
   return {
     shapes,
+    measures,
     description: `Box with finger joints: ${effectiveLength}x${effectiveWidth}x${effectiveHeight}mm, ${boxMode} box, ${sameThickness ? `${materialThickness}mm` : 'independent'} thickness, bottom ${bottomThickness}mm, ${effectiveFingerCount} fingers per edge${pinWidthMm > 0 ? ` from ${pinWidthMm}mm pin width` : ''}, lid ${lidMode}, groove ${grooveDepthMm}mm`,
   }
 }
@@ -586,6 +645,12 @@ export function generateJigsaw(params: JigsawParams): WizardResult {
     return seed / 4294967296
   }
 
+  const measures: Measures = {
+    columns: measure(0, 0, totalW, 0, String(columns)),
+    rows: measure(0, 0, 0, totalH, String(rows)),
+    pieceSize: measure(0, 0, pieceSize, 0),
+  }
+
   if (flatEdges) {
     shapes.push(...makeRect(0, 0, totalW, totalH, layerId, lineTypeId, groupId))
   } else {
@@ -626,6 +691,12 @@ export function generateJigsaw(params: JigsawParams): WizardResult {
       const yStart = row * pieceSize
       const yEnd = (row + 1) * pieceSize
       const tabOut = randomizeTabs ? nextRandom() >= 0.5 : (col + row) % 2 === 0
+      if (col === 1 && row === 0) {
+        const middle = pieceSize / 2
+        const top = x + (tabOut ? tabDepth : -tabDepth)
+        measures.tabDepth = measure(x, middle, top, middle)
+        measures.tabWidth = measure(x, middle - tabWidth / 2, x, middle + tabWidth / 2)
+      }
       shapes.push(...makeJigsawEdge(
         { x: round(x), y: round(yStart) },
         { x: round(x), y: round(yEnd) },
@@ -651,6 +722,7 @@ export function generateJigsaw(params: JigsawParams): WizardResult {
 
   return {
     shapes,
+    measures,
     description: `Jigsaw puzzle: ${columns}x${rows} grid, ${pieceSize}mm pieces, ${tabDepth}mm tab depth${flatEdges ? ', flat outer edges' : ', tabbed outer edges'}${randomizeTabs ? `, randomized seed ${randomSeed}` : ''}${flattenPath ? ', flattened path' : ''}`,
   }
 }
@@ -680,6 +752,12 @@ export function generateDiceCup(params: DiceCupParams): WizardResult {
   const rTop = Math.max(0, topDiameter / 2 - compensation)
   const rBottom = Math.max(0, bottomDiameter / 2 - compensation)
   const unroll = computeFrustumUnroll({ topRadius: rTop, bottomRadius: rBottom, height })
+  const measures: Measures = {}
+  const measureDisc = (x: number, y: number) => {
+    measures.bottomDiameter = measure(x - rBottom, y, x + rBottom, y)
+    measures.stitchOffsetBottomDisc = measure(x + rBottom - stitchOffsetBottomDisc, y, x + rBottom, y)
+  }
+  const rim = (diameter: number) => `⌀${diameter.toFixed(2)}`
 
   if (!unroll) {
     // Cylinder degenerate case: each panel unfolds to a rectangle.
@@ -687,6 +765,13 @@ export function generateDiceCup(params: DiceCupParams): WizardResult {
     const circumference = 2 * Math.PI * rBottom
     const panelWidth = circumference / segments
     const panelGap = 5
+    measures.topDiameter = measure(0, 0, panelWidth, 0, rim(topDiameter))
+    measures.bottomDiameter = measure(0, slantHeight, panelWidth, slantHeight, rim(bottomDiameter))
+    measures.height = measure(0, 0, 0, slantHeight)
+    measures.segments = measure(0, 0, segments * (panelWidth + panelGap) - panelGap, 0, String(segments))
+    measures.stitchOffsetBottomRim = measure(panelWidth / 2, slantHeight - stitchOffsetBottomRim, panelWidth / 2, slantHeight)
+    measures.stitchOffsetTopRim = measure(panelWidth / 2, 0, panelWidth / 2, stitchOffsetTopRim)
+    measures.stitchOffsetSide = measure(0, slantHeight / 2, stitchOffsetSide, slantHeight / 2)
 
     for (let i = 0; i < segments; i++) {
       const px = round(i * (panelWidth + panelGap))
@@ -723,6 +808,7 @@ export function generateDiceCup(params: DiceCupParams): WizardResult {
         const inner = Math.max(0, rBottom - stitchOffsetBottomDisc)
         shapes.push(...makeCircleArcs(bottomCx, bottomCy, inner, layerId, lineTypeId, groupId))
       }
+      measureDisc(bottomCx, bottomCy)
     }
   } else {
     // Truncated cone: unfolds to annular sector.
@@ -734,6 +820,18 @@ export function generateDiceCup(params: DiceCupParams): WizardResult {
     const stitchBottomR = bottomIsInner ? innerRadius + stitchOffsetBottomRim : outerRadius - stitchOffsetBottomRim
     const stitchTopR = bottomIsInner ? outerRadius - stitchOffsetTopRim : innerRadius + stitchOffsetTopRim
     const isOnPanel = (radius: number) => radius > innerRadius && radius < outerRadius
+
+    const spot = (r: number, a: number) => [r * Math.cos(a), r * Math.sin(a)] as const
+    const bottomR = bottomIsInner ? innerRadius : outerRadius
+    const topR = bottomIsInner ? outerRadius : innerRadius
+    const middleR = (innerRadius + outerRadius) / 2
+    measures.topDiameter = measure(...spot(topR, 0), ...spot(topR, segAngle), rim(topDiameter))
+    measures.bottomDiameter = measure(...spot(bottomR, 0), ...spot(bottomR, segAngle), rim(bottomDiameter))
+    measures.height = measure(innerRadius, 0, outerRadius, 0)
+    measures.segments = measure(...spot(outerRadius, 0), ...spot(outerRadius, sectorAngleRad), String(segments))
+    measures.stitchOffsetBottomRim = measure(...spot(stitchBottomR, segAngle / 2), ...spot(bottomR, segAngle / 2))
+    measures.stitchOffsetTopRim = measure(...spot(topR, segAngle / 2), ...spot(stitchTopR, segAngle / 2))
+    measures.stitchOffsetSide = measure(...spot(middleR, 0), ...spot(middleR, stitchOffsetSide / middleR))
 
     let angleOffset = 0
     for (let i = 0; i < segments; i++) {
@@ -801,11 +899,13 @@ export function generateDiceCup(params: DiceCupParams): WizardResult {
         const inner = Math.max(0, rBottom - stitchOffsetBottomDisc)
         shapes.push(...makeCircleArcs(bottomCx, bottomCy, inner, layerId, lineTypeId, groupId))
       }
+      measureDisc(bottomCx, bottomCy)
     }
   }
 
   return {
     shapes,
+    measures,
     description: `Dice cup: ${topDiameter}mm top, ${bottomDiameter}mm bottom, ${height}mm tall, ${segments} panels${includeBottom ? ', with bottom' : ''}${leatherThickness > 0 ? `, ${leatherThickness}mm leather (comp ${compensationFactor})` : ''}`,
   }
 }
@@ -868,8 +968,21 @@ export function generateCapPattern(params: CapPatternParams): WizardResult {
   shapes.push(makeLine(innerLeft, outerLeft, layerId, lineTypeId, brimGroupId))
   shapes.push(makeLine(innerRight, outerRight, layerId, lineTypeId, brimGroupId))
 
+  const middleX = panelBaseWidth / 2
+  const measures: Measures = {
+    panelCount: measure(0, panelHeight, crownSpan, panelHeight, String(safePanelCount)),
+    crownHeightMM: measure(middleX, 0, middleX, panelHeight),
+    baseSmile: measure(middleX, panelHeight, middleX, panelHeight + baseSmile),
+    seamMM: measure(middleX, panelHeight + baseSmile, middleX, panelHeight + baseSmile + s),
+    brimWidthMM: measure(innerLeft.x, innerLeft.y, innerRight.x, innerRight.y),
+    brimDepthMM: measure(innerLeft.x, innerLeft.y, innerLeft.x, innerLeft.y + brimDepthMM),
+    brimBackRiseMM: measure(brimCx, brimY - brimBackRiseMM, brimCx, brimY),
+  }
+  if (safePanelCount > 1) measures.panelGapMM = measure(panelBaseWidth, panelHeight, panelBaseWidth + panelGap, panelHeight)
+
   return {
     shapes,
+    measures,
     description: `Cap pattern: ${safePanelCount} crown panels (base ${round(panelBaseWidth)}mm, height ${round(panelHeight)}mm, gap ${panelGap}mm, bulge ${crownBulge}mm, smile ${baseSmile}mm), brim ${brimWidthMM}×${brimDepthMM}mm (back rise ${brimBackRiseMM}mm), seam ${seamMM}mm applied (all edges incl. apex)`,
   }
 }

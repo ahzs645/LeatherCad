@@ -34,6 +34,7 @@ import { uid } from '../cad/cad-geometry'
 import type { FinalProductDiagnostic } from '../three/final-product-types'
 import { buildFoldTimelinePreview, retargetFoldTimeline } from '../three/fold-timeline'
 import type { SeamGap } from '../assembly/seam-gaps'
+import { useOpening } from './useOpening'
 import { useSeamAssembly } from './useSeamAssembly'
 import { useUndoGesture } from './useUndoGesture'
 import { LEATHER_PRESETS } from '../three/material-presets'
@@ -121,6 +122,12 @@ function defaultPiecePlacement(pieceId: string): PiecePlacement3D {
     flipped: false,
   }
 }
+
+const sameGaps = (before: SeamGap[] | null, after: SeamGap[] | null) =>
+  before?.length === after?.length && (before ?? []).every((gap, index) => {
+    const other = after![index]
+    return gap.seamId === other.seamId && gap.name === other.name && gap.closed === other.closed && Math.abs(gap.gapMm - other.gapMm) < 0.05 && Math.abs(gap.swappedGapMm - other.swappedGapMm) < 0.05
+  })
 
 export function useThreePreviewController(props: ThreePreviewControllerProps) {
   const {
@@ -246,6 +253,17 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     layersFor3d,
     threePreviewSettings,
   })
+  const openClose = useOpening({
+    enabled: threePreviewSettings.mode === 'assembled',
+    patternPieces,
+    pieceMeshes,
+    foldLines,
+    piecePlacements3d,
+    seamConnections: effectiveSeamConnections,
+    faceJoins: resolvedFaceJoins,
+    timeline: threePreviewSettings.foldTimeline,
+  })
+  const drawnRef = useRef<{ bridge: ThreeBridgeClass; documentState: ThreeBridgeDocument } | null>(null)
   const outlineWarnings = useMemo(
     () => assemblyDiagnostics.filter((entry) => entry.code === 'piece.outline_open'),
     [assemblyDiagnostics],
@@ -454,7 +472,8 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
 
         const bridge = new ThreeBridge(canvasRef.current)
         bridge.onGridLadderChange = setGridLadder
-        bridge.onSeamGapsChange = setSeamGaps
+        // Swinging a flap measures every seam again and finds them as they were.
+        bridge.onSeamGapsChange = (gaps) => setSeamGaps((previous) => (sameGaps(previous, gaps) ? previous : gaps))
         activeBridge = bridge
         bridgeRef.current = bridge
         setIsBridgeReady(true)
@@ -522,11 +541,19 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   }, [isBridgeReady])
 
   useEffect(() => {
-    if (!isBridgeReady) {
+    const bridge = bridgeRef.current
+    if (!isBridgeReady || !bridge) {
       return
     }
-    bridgeRef.current?.updateDocument(documentState)
-  }, [documentState, isBridgeReady])
+    // Opening a finished piece only moves it, so the view is not framed again.
+    if (drawnRef.current?.bridge === bridge && drawnRef.current.documentState === documentState) {
+      bridge.setOpened(openClose.opened())
+    } else {
+      drawnRef.current = { bridge, documentState }
+      bridge.updateDocument(documentState, openClose.opened())
+    }
+    return openClose.player.subscribe(() => bridge.setOpened(openClose.opened()))
+  }, [documentState, isBridgeReady, openClose])
 
   // What is selected in one view is selected in the other: there is one selection.
   const selectedSeamId = useEditorSelectionSelector((state) => state.selectedSeamId)
@@ -962,6 +989,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     onViewportSelect: handleViewportSelect,
     handleSelectSeam,
     ...seamAssembly,
+    openClose,
     seamSewPlan,
     sewProgress,
     handleSpreadPieces,

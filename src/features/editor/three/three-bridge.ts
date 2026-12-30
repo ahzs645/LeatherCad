@@ -55,12 +55,16 @@ import {
   type PickedSeamEdge,
 } from './seam-edge-picking'
 import type {
+  OpenedLeather,
   OutlinePolygon,
   ThreeBridgeDocument,
   ThreeBridgePresentationState,
 } from './three-bridge-types'
 
 export type { OutlinePolygon, ThreeBridgeDocument, ThreeBridgePresentationState, ThreeMaterialState } from './three-bridge-types'
+
+/** Leather on the move is drawn folded, not draped: a drape lags behind the hand. */
+const NO_DRAPE = { resolve: () => null, dispose: () => {} }
 
 /**
  * Settings a timeline scrubber drives. These change on every frame of a drag, so
@@ -143,6 +147,7 @@ export class ThreeBridge {
   private seamConnections: SeamConnection[] = []
   private faceJoins: ResolvedFaceJoin[] = []
   private faceJoinGaps: FaceJoinGap[] = []
+  private opened: OpenedLeather | null = null
   private readonly laidLeather: LaidLeather = new Map()
   /** Placements as drawn, with what is joined to a face where that has gone. */
   private drawnPlacements: PiecePlacement3D[] = []
@@ -462,11 +467,11 @@ export class ThreeBridge {
         layers: this.layers,
         lineTypes: this.lineTypes,
         shapes: this.shapes,
-        foldLines: this.foldLines,
+        foldLines: this.opened?.foldLines ?? this.foldLines,
         stitchHoles: this.stitchHoles,
         outlinePolygons: this.outlinePolygons,
         patternPieces: this.patternPieces,
-        piecePlacements3d: this.piecePlacements3d,
+        piecePlacements3d: this.opened?.placements ?? this.piecePlacements3d,
         seamConnections: this.seamConnections,
         stitchPairs: this.stitchPairs,
         previewSettings: this.threePreviewSettings,
@@ -496,8 +501,9 @@ export class ThreeBridge {
         foldGuideGroup: this.foldGuideGroup,
         avatarGroup: this.avatarGroup,
         rebuildAvatarModel: () => this.rebuildAvatarModel(),
-        foldDrape: this.foldDrape,
+        foldDrape: this.opened ? NO_DRAPE : this.foldDrape,
         faceJoins: this.faceJoins,
+        releasedJoinIds: this.opened?.releasedJoinIds,
         laidLeather: this.laidLeather,
       })
       this.assembledPieces = assembled.pieces
@@ -647,7 +653,17 @@ export class ThreeBridge {
     this.runtimeManager.invalidate()
   }
 
-  updateDocument(document: ThreeBridgeDocument) {
+  /** Swing the leather open or shut without framing it again. Null leaves it as the document has it. */
+  setOpened(opened: OpenedLeather | null) {
+    if (this.disposed || this.opened === opened) return
+    this.closeCoupledTrial()
+    this.assemblyPresentationRevision += 1
+    this.opened = opened
+    this.rebuildInPlace()
+  }
+
+  updateDocument(document: ThreeBridgeDocument, opened: OpenedLeather | null = null) {
+    this.opened = opened
     this.setDocument(
       document.layers,
       document.shapes,

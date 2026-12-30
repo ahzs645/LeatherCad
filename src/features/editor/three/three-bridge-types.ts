@@ -50,6 +50,14 @@ export type ThreeBridgeDocument = {
   avatars: AvatarSpec[]
 }
 
+/** How a finished piece stands while it is being opened. */
+export type OpenedLeather = {
+  foldLines: FoldLine[]
+  placements: PiecePlacement3D[]
+  /** Snaps and buckles that are undone. */
+  releasedJoinIds: readonly string[]
+}
+
 export type ThreeMaterialState = {
   presetId: string | null
   leatherColor: string | null

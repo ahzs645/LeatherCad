@@ -395,6 +395,7 @@ export function buildRibbonModel(params: {
           { id: 'toggle-annotations', label: 'Notes', icon: 'notes' },
         ],
       },
+      { id: 'draft-dimensions', title: 'Dimensions', items: [{ id: 'tool-dimension', label: 'Dimension', icon: 'dimensions' }, { id: 'edit-dimensions', label: 'Edit dimensions', icon: 'settings' }] },
       { id: 'draft-curves', title: 'Curves', items: [{ id: 'tool-cubic', label: 'Cubic curve', icon: 'cubic' }, { id: 'tool-ellipse', label: 'Ellipse', icon: 'convert' }] },
     ],
     modify: [
@@ -434,12 +435,12 @@ export function buildRibbonModel(params: {
           { id: 'cad-corner', label: 'Corner', icon: 'corner' },
           { id: 'cad-trim', label: 'Trim', icon: 'trim' },
           { id: 'cad-extend', label: 'Extend', icon: 'trim' },
+          { id: 'mirror-line', label: 'Mirror', icon: 'mirror' },
+          { id: 'tangent', label: 'Tangent', icon: 'tangent' },
           { id: 'drawing-check', label: 'Check', icon: 'inspect' },
         ],
         menu: [
           ...MORE_COMMANDS.map(({ id, label, selection }) => ({ id, label, group: 'shape', disabled: moreCommandDisabled(selection, selectedShapeCount) })),
-          { id: 'mirror-shapes', label: 'Mirror across an axis', disabled: selectedShapeCount === 0 },
-          { id: 'line-symmetry', label: 'Mirror copy across an axis', disabled: selectedShapeCount === 0 },
           { id: 'extend-trim', label: 'Join two lines', disabled: selectedShapeCount < 2 },
           { id: 'arc-to-bezier', label: 'Arc→Bez', disabled: selectedShapeCount === 0 },
           { id: 'bezier-cp-symmetric', label: 'Symm CP', disabled: selectedShapeCount < 2 },
@@ -472,6 +473,14 @@ export function buildRibbonModel(params: {
         ],
       },
       {
+        id: 'piece-shape',
+        title: 'Shape',
+        items: [
+          { id: 'spread', label: 'Spread', icon: 'spread' },
+          { id: 'dart', label: 'Darts', icon: 'dart' },
+          ],
+        },
+        {
         id: 'piece-join',
         title: 'Join faces',
         items: [
@@ -530,6 +539,7 @@ export function buildRibbonModel(params: {
           { id: 'import-svg', label: 'SVG In', icon: 'import' },
           { id: 'import-dxf', label: 'DXF In', icon: 'import' },
           { id: 'import-pattern-pdf', label: 'Pattern PDF', icon: 'import' },
+          { id: 'photo-trace', label: 'Photo In', icon: 'tracing' },
         ],
       },
       {

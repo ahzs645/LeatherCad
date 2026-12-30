@@ -4,7 +4,7 @@ import { useTranslate } from '../../hooks/useTranslate'
 import { useOptionalEditorToolActions, useOptionalEditorToolState } from '../../state/providers/EditorToolStateProvider'
 import { useOptionalEditorUIApi } from '../../state/providers/EditorUIStateProvider'
 
-const COMMANDS = ['trim', 'extend', 'offset', 'corner', 'stitch', 'leather'] as const
+const COMMANDS = ['trim', 'extend', 'offset', 'corner', 'stitch', 'mirror', 'tangent', 'spread', 'dart', 'leather'] as const
 
 /** Phone buttons for the commands that are aimed on the drawing. */
 export function EditCommandButtons() {

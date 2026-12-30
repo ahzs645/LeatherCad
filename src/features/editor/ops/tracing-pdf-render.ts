@@ -8,6 +8,8 @@ export type PdfRenderResult = {
   pageNumber: number
   width: number
   height: number
+  /** Real size of one pixel, by the page size written in the PDF. */
+  mmPerPixel: number
 }
 
 export function clampPdfPage(requested: number, pageCount: number) {
@@ -17,6 +19,8 @@ export function clampPdfPage(requested: number, pageCount: number) {
 export async function renderPdfPageToTracingImage(
   source: string | Uint8Array,
   requestedPage: number,
+  /** Render as finely as a 300 dpi scan, within this many pixels, instead of at 144 dpi. */
+  mostPixels?: number,
 ): Promise<PdfRenderResult> {
   const loadingTask =
     typeof source === 'string' && source.startsWith('data:')
@@ -30,7 +34,9 @@ export async function renderPdfPageToTracingImage(
     const pageCount = Math.max(1, document.numPages)
     const pageNumber = clampPdfPage(requestedPage, pageCount)
     const page = await document.getPage(pageNumber)
-    const viewport = page.getViewport({ scale: 2 })
+    const natural = page.getViewport({ scale: 1 })
+    const scale = mostPixels === undefined ? 2 : Math.min(300 / 72, Math.sqrt(mostPixels / (natural.width * natural.height)))
+    const viewport = page.getViewport({ scale })
     const canvas = window.document.createElement('canvas')
     const context = canvas.getContext('2d')
     if (!context) {
@@ -47,6 +53,7 @@ export async function renderPdfPageToTracingImage(
       pageNumber,
       width: viewport.width,
       height: viewport.height,
+      mmPerPixel: 25.4 / 72 / scale,
     }
   } finally {
     await document.destroy()

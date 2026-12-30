@@ -15,7 +15,7 @@ const rectangle = () => loop(p(0, 0), p(100, 0), p(100, 60), p(0, 60))
 function rounded(radius: number): Shape[] {
   const lines = rectangle()
   const result = applyCorners(lines, radius, 'round')
-  return [...lines.map((entry) => result.trimmedLinesById.get(entry.id)!), ...result.connectors]
+  return [...lines.map((entry) => result.trimmedById.get(entry.id)!), ...result.connectors]
 }
 
 function offset(shapes: Shape[], mm: number, side: 1 | -1) {
@@ -117,7 +117,7 @@ describe('applyCorners', () => {
     const result = applyCorners(lines, 5, 'round')
     expect(result.appliedCornerCount).toBe(4)
     for (const entry of lines) {
-      const trimmed = result.trimmedLinesById.get(entry.id)!
+      const trimmed = result.trimmedById.get(entry.id) as LineShape
       expect(Math.sign(trimmed.end.x - trimmed.start.x)).toBe(Math.sign(entry.end.x - entry.start.x))
       expect(Math.sign(trimmed.end.y - trimmed.start.y)).toBe(Math.sign(entry.end.y - entry.start.y))
       expect(distance(trimmed.start, trimmed.end)).toBeCloseTo(distance(entry.start, entry.end) - 10)
@@ -138,15 +138,15 @@ describe('applyCorners', () => {
     const result = applyCorners(rectangle(), 40, 'round')
     expect(result.appliedCornerCount).toBe(4)
     expect(result.reducedToMm).toBeCloseTo(30)
-    expect([...result.removedLineIds].sort()).toEqual(['s1', 's3'])
-    const [chain] = detectOutlines([...result.trimmedLinesById.values(), ...result.connectors], [])
+    expect([...result.removedIds].sort()).toEqual(['s1', 's3'])
+    const [chain] = detectOutlines([...result.trimmedById.values(), ...result.connectors], [])
     expect(chain.isClosed).toBe(true)
   })
 
   it('joins two lines that do not meet', () => {
     const result = applyCorners([line('a', p(0, 0), p(47, 0)), line('b', p(50, 3), p(50, 40))], 5, 'round')
-    expect(result.trimmedLinesById.get('a')).toMatchObject({ start: p(0, 0), end: p(45, 0) })
-    expect(result.trimmedLinesById.get('b')).toMatchObject({ start: p(50, 5), end: p(50, 40) })
+    expect(result.trimmedById.get('a')).toMatchObject({ start: p(0, 0), end: p(45, 0) })
+    expect(result.trimmedById.get('b')).toMatchObject({ start: p(50, 5), end: p(50, 40) })
   })
 
   it('leaves parallel lines alone', () => {

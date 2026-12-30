@@ -106,7 +106,6 @@ export type EditorTopbarProps = {
   onMakeSelectedLineVertical: () => void
   hasCustomRotationPivot: boolean
   hasCustomSnapPoint: boolean
-  onLineSymmetry: () => void
   onCenterLineBetweenSelection: () => void
   onEditSelectedLineAngle: () => void
   onDeleteDuplicates: () => void

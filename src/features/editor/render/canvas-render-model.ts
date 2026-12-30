@@ -5,8 +5,10 @@ import type { AnnotationLabel, PiecePlacementGuide, SeamGuide, SketchWorkspaceMo
 import type { CanvasInteractionPreview } from '../hooks/useCanvasInteractions'
 import type { ConstraintSuggestion } from '../ops/auto-constraint-ops'
 import type { OutlineChain } from '../ops/outline-detection'
+import { drawDimension, type DimensionDrawing } from '../ops/dimension-drawing'
+import { dimensionTargets, followDimensions, measuresOnly } from '../ops/dimension-links'
 import { formatDisplayDistance, type DisplayUnit } from '../ops/unit-ops'
-import { type Bounds, boundsIntersect, lineBounds, pointInBounds, shapeBounds, withPreviewApplied } from '../components/canvas/canvas-geometry'
+import { type Bounds, boundsIntersect, lineBounds, pointInBounds, shapeBounds, resolveAdaptiveTextFontSize, withPreviewApplied } from '../components/canvas/canvas-geometry'
 
 export type CanvasRenderGroup = 'base' | 'guide' | 'detail' | 'annotation' | 'preview' | 'overlay'
 
@@ -55,22 +57,7 @@ export type CanvasRenderDimensionLabelPayload = {
   fontSizeMm: number
 }
 
-export type CanvasRenderDimensionLinePayload = {
-  dimension: DimensionLine
-  extensionStart: Point
-  extensionEnd: Point
-  measureStart: Point
-  measureEnd: Point
-  firstMeasureEnd: Point | null
-  secondMeasureStart: Point | null
-  label: {
-    point: Point
-    text: string
-    fontSizeMm: number
-    rotationDeg: number
-    center: boolean
-  } | null
-}
+export type CanvasRenderDimensionLinePayload = DimensionDrawing
 
 export type CanvasRenderPieceEdgeLabelPayload = {
   id: string
@@ -233,23 +220,8 @@ function selectionBoxBounds(start: Point, end: Point): Bounds {
   }
 }
 
-function dimensionLineBounds(dim: DimensionLine): Bounds {
-  const dx = dim.end.x - dim.start.x
-  const dy = dim.end.y - dim.start.y
-  const len = Math.hypot(dx, dy)
-  if (len < 0.01) {
-    return pointBounds(dim.start)
-  }
-
-  const nx = (-dy / len) * dim.offsetMm
-  const ny = (dx / len) * dim.offsetMm
-  const points = [
-    dim.start,
-    dim.end,
-    { x: dim.start.x + nx, y: dim.start.y + ny },
-    { x: dim.end.x + nx, y: dim.end.y + ny },
-    ...(dim.labelPoint ? [dim.labelPoint] : []),
-  ]
+function dimensionLineBounds(drawing: DimensionDrawing): Bounds {
+  const points = [drawing.extensionStart, drawing.extensionEnd, drawing.measureStart, drawing.measureEnd, ...(drawing.label ? [drawing.label.point] : [])]
   const xs = points.map((point) => point.x)
   const ys = points.map((point) => point.y)
   return {
@@ -257,21 +229,6 @@ function dimensionLineBounds(dim: DimensionLine): Bounds {
     minY: Math.min(...ys),
     maxX: Math.max(...xs),
     maxY: Math.max(...ys),
-  }
-}
-
-function pointAlong(from: Point, to: Point, distance: number) {
-  const dx = to.x - from.x
-  const dy = to.y - from.y
-  const length = Math.hypot(dx, dy)
-  if (length < 1e-6) {
-    return { ...from }
-  }
-
-  const ratio = Math.max(0, Math.min(1, distance / length))
-  return {
-    x: from.x + dx * ratio,
-    y: from.y + dy * ratio,
   }
 }
 
@@ -464,6 +421,19 @@ function buildPreviewShapeIdSet(interactionPreview: CanvasInteractionPreview | n
   return new Set([interactionPreview.shapeId, ...transientIds])
 }
 
+/** Dimensions of a shape being dragged move with its preview. */
+function dimensionsDuringEdit(dims: DimensionLine[], shapes: Shape[], previews: Shape[], foldLines: FoldLine[], markers: HardwareMarker[]): DimensionLine[] {
+  if (previews.length === 0 || !dims.some((dim) => dim.startAnchor || dim.endAnchor)) return dims
+  const before = dimensionTargets(shapes, foldLines, markers)
+  const previewById = new Map(previews.map((shape) => [shape.id, shape]))
+  const ids = new Set(before.map((target) => target.id))
+  const after = [...before.map((target) => previewById.get(target.id) ?? target), ...previews.filter((shape) => !ids.has(shape.id))]
+  // A shape on a hidden layer is out of view here, not gone.
+  const inView = dims.filter((dim) => measuresOnly(dim, ids))
+  const followed = new Map(followDimensions(inView, before, after).map((dim) => [dim.id, dim]))
+  return dims.map((dim) => followed.get(dim.id) ?? dim)
+}
+
 function buildSelectionBoxEntities(interactionPreview: CanvasInteractionPreview | null) {
   if (!interactionPreview || interactionPreview.kind !== 'selection-box') {
     return [] as Extract<CanvasRenderEntity, { kind: 'selection-box' }>[]
@@ -606,73 +576,11 @@ function buildAnnotationLabelEntities(
     .filter((entry) => pointInBounds(entry.payload.point, viewBounds, detailPadding))
 }
 
-function buildDimensionLinePayload(dim: DimensionLine, displayUnit: DisplayUnit): CanvasRenderDimensionLinePayload | null {
-  const dx = dim.end.x - dim.start.x
-  const dy = dim.end.y - dim.start.y
-  const len = Math.hypot(dx, dy)
-  if (len < 0.01) return null
-
-  const nx = (-dy / len) * dim.offsetMm
-  const ny = (dx / len) * dim.offsetMm
-  const measureStart = { x: dim.start.x + nx, y: dim.start.y + ny }
-  const measureEnd = { x: dim.end.x + nx, y: dim.end.y + ny }
-  const mx = (measureStart.x + measureEnd.x) / 2
-  const my = (measureStart.y + measureEnd.y) / 2
-  const precision =
-    typeof dim.precision === 'number' && Number.isFinite(dim.precision) && dim.precision >= 0
-      ? Math.min(6, Math.floor(dim.precision))
-      : displayUnit === 'in'
-        ? 3
-        : 1
-  const dimText = dim.text ?? formatDisplayDistance(len, displayUnit, precision)
-  const dimensionTextSizeMm = dim.fontSizeMm ?? 3.5
-  const measureLen = Math.hypot(measureEnd.x - measureStart.x, measureEnd.y - measureStart.y)
-  const labelGapMm = Math.min(
-    Math.max(0, measureLen - 2),
-    Math.max(dimensionTextSizeMm * 2.4, dimText.length * dimensionTextSizeMm * 0.62 + dimensionTextSizeMm * 1.2),
-  )
-  const halfGapMm = labelGapMm / 2
-  const arrowOnly = dim.arrowOnly === true
-  const textInside = dim.textInside !== false
-  const singleLine = dim.singleLine === true
-  const canGapMeasureLine = !singleLine && !arrowOnly && textInside && measureLen > labelGapMm + 2
-  const hasAuthoredLabelPlacement = Boolean(dim.labelPoint)
-  const baseLabelPoint = dim.labelPoint ?? { x: mx, y: my }
-  const outsideOffsetMm = dimensionTextSizeMm * 1.4
-  const labelPoint =
-    !textInside && !hasAuthoredLabelPlacement
-      ? {
-          x: mx + (-dy / len) * (dim.offsetMm > 0 ? outsideOffsetMm : -outsideOffsetMm),
-          y: my + (dx / len) * (dim.offsetMm > 0 ? outsideOffsetMm : -outsideOffsetMm),
-        }
-      : baseLabelPoint
-  const labelRotationDeg = dim.labelRotationDeg ?? 0
-  const reverseRotation = dim.textReverse ? 180 : 0
-
-  return {
-    dimension: dim,
-    extensionStart: dim.start,
-    extensionEnd: dim.end,
-    measureStart,
-    measureEnd,
-    firstMeasureEnd: canGapMeasureLine ? pointAlong(measureStart, measureEnd, measureLen / 2 - halfGapMm) : null,
-    secondMeasureStart: canGapMeasureLine ? pointAlong(measureStart, measureEnd, measureLen / 2 + halfGapMm) : null,
-    label: arrowOnly
-      ? null
-      : {
-          point: labelPoint,
-          text: dimText,
-          fontSizeMm: dimensionTextSizeMm,
-          rotationDeg: labelRotationDeg + reverseRotation,
-          center: !hasAuthoredLabelPlacement || dim.labelPlacement === 'center',
-        },
-  }
-}
-
 function buildDimensionLineEntities(
   dimensionLines: DimensionLine[],
   showDimensions: boolean,
   displayUnit: DisplayUnit,
+  viewportScale: number,
   viewBounds: Bounds,
   detailPadding: number,
 ) {
@@ -682,7 +590,7 @@ function buildDimensionLineEntities(
 
   return dimensionLines
     .map((dim, order): Extract<CanvasRenderEntity, { kind: 'dimension-line' }> | null => {
-      const payload = buildDimensionLinePayload(dim, displayUnit)
+      const payload = drawDimension(dim, displayUnit, (size) => resolveAdaptiveTextFontSize(size, viewportScale))
       if (!payload) return null
       return {
         ...makeEntity(
@@ -690,7 +598,7 @@ function buildDimensionLineEntities(
           'dimension-line',
           'annotation',
           payload,
-          dimensionLineBounds(dim),
+          dimensionLineBounds(payload),
           order,
           {
             className: 'dimension-line-group',
@@ -700,7 +608,7 @@ function buildDimensionLineEntities(
         ),
         paint: {
           className: 'dimension-line-group',
-          groupClassName: 'dimension-line-group',
+          groupClassName: dim.loose ? 'dimension-line-group dimension-loose' : 'dimension-line-group',
           extensionClassName: 'dimension-extension-line',
           measureClassName: 'dimension-measure-line',
           labelClassName: 'dimension-label',
@@ -960,8 +868,9 @@ export function buildCanvasRenderModel({
   }
   const linkedShapeEntities = toShapeEntities(linkedShapes, 'linked', previewShapeIdSet, params, layerStackLevels, viewBounds, detailPadding)
   const editableShapeEntities = toShapeEntities(visibleShapes, 'editable', previewShapeIdSet, params, layerStackLevels, viewBounds, detailPadding)
+  const previewShapes = buildPreviewShapes(visibleShapes, interactionPreview, transientPreviewShapes)
   const previewShapeEntities = toShapeEntities(
-    buildPreviewShapes(visibleShapes, interactionPreview, transientPreviewShapes),
+    previewShapes,
     'preview',
     previewShapeIdSet,
     params,
@@ -1054,7 +963,7 @@ export function buildCanvasRenderModel({
     .filter((entry) => pointInBounds(entry.payload.point, viewBounds, detailPadding))
   const seamGuideEntities = buildSeamGuideEntities(seamGuides, showAnnotations, viewportScale, viewBounds, detailPadding)
   const annotationLabelEntities = buildAnnotationLabelEntities(annotationLabels, viewportScale, viewBounds, detailPadding)
-  const dimensionLineEntities = buildDimensionLineEntities(dimensionLines, showDimensions, displayUnit, viewBounds, detailPadding)
+  const dimensionLineEntities = buildDimensionLineEntities(dimensionsDuringEdit(dimensionLines, visibleShapes, previewShapes, foldLines, visibleHardwareMarkers), showDimensions, displayUnit, viewportScale, viewBounds, detailPadding)
   const dimensionLabelEntities = buildGeneratedDimensionLabelEntities(
     editableShapeEntities.map((entry) => entry.shape),
     selectedShapeIdSet,

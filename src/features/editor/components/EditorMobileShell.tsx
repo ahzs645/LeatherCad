@@ -1,5 +1,7 @@
 import type { ComponentProps, RefObject } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
 import { useOptionalEditorToolState } from '../state/providers/EditorToolStateProvider'
+import { DimensionToolOptions } from './DimensionToolOptions'
 import { EditCommandBar } from './EditCommandBar'
 import { EditorCanvasPane } from './EditorCanvasPane'
 import { MobileFaceJoinBar } from './FaceJoinBar'
@@ -33,6 +35,7 @@ export function EditorMobileShell({
 }: EditorMobileShellProps) {
   const toolState = useOptionalEditorToolState()
   const commandMode = toolState?.cadCommandMode
+  const t = useTranslate()
   return (
     <>
       <EditorTopbar {...topbarProps} />
@@ -51,6 +54,11 @@ export function EditorMobileShell({
                 selectionCount={canvasPaneProps.selectedShapeIdSet.size}
                 onRunCommand={precisionPanelProps.onRunCommand}
               />
+            )}
+            {!commandMode && toolState?.tool === 'dimension' && (
+              <div className="tool-options-bar edit-command-bar dimension-tool-bar" role="toolbar" aria-label={t('Tool options')}>
+                <DimensionToolOptions displayUnit={canvasPaneProps.displayUnit} />
+              </div>
             )}
             {!commandMode && <MobileFaceJoinBar tool={toolState?.tool} onRunCommand={precisionPanelProps.onRunCommand} />}
             <EditorCanvasPane {...canvasPaneProps} hideCanvasPane={hideCanvasPane} />

@@ -1,3 +1,4 @@
+import { openPhotoTrace } from '../ops/photo-trace/photo-trace-store'
 import { updateDrawingCheck } from '../ops/drawing-check-store'
 import { useEffect, useMemo } from 'react'
 import { useFaceJoinActions } from '../hooks/useFaceJoinActions'
@@ -71,6 +72,7 @@ type UseEditorWorkbenchControllerParams = {
   handleUndo: () => void
   handleRedo: () => void
   setShowHelpModal: React.Dispatch<React.SetStateAction<boolean>>
+  setShowDimensionInspectorModal: React.Dispatch<React.SetStateAction<boolean>>
   handleFitView: () => void
   handleResetView: () => void
   setShowCanvasRuler: React.Dispatch<React.SetStateAction<boolean>>
@@ -115,8 +117,6 @@ type UseEditorWorkbenchControllerParams = {
   setShowAiBuilderModal: React.Dispatch<React.SetStateAction<boolean>>
   handleConvertArcToBezier: () => void
   handleExtendOrTrimLines: () => void
-  handleMirrorShapes: () => void
-  handleLineSymmetry: () => void
   handleMakeBezierCpSymmetric: () => void
   handleToggleBezierOffsetLines: () => void
   setShowChangeShapeSizeModal: React.Dispatch<React.SetStateAction<boolean>>
@@ -178,6 +178,7 @@ export function useEditorWorkbenchController({
   handleUndo,
   handleRedo,
   setShowHelpModal,
+  setShowDimensionInspectorModal,
   handleFitView,
   handleResetView,
   setShowCanvasRuler,
@@ -222,8 +223,6 @@ export function useEditorWorkbenchController({
   setShowAiBuilderModal,
   handleConvertArcToBezier,
   handleExtendOrTrimLines,
-  handleMirrorShapes,
-  handleLineSymmetry,
   handleMakeBezierCpSymmetric,
   handleToggleBezierOffsetLines,
   setShowChangeShapeSizeModal,
@@ -356,6 +355,8 @@ export function useEditorWorkbenchController({
     switch (commandId) {
       case 'tool-cubic': setActiveTool('cubic'); break
       case 'tool-ellipse': setActiveTool('ellipse'); break
+      case 'tool-dimension': setActiveTool('dimension'); break
+      case 'edit-dimensions': setShowDimensionInspectorModal(true); break
       case 'tool-face-fixing': setActiveTool('face-fixing'); break
       case 'tool-face-sew': setActiveTool('face-sew'); break
       case 'find-face-joins': findFaceJoins(); break
@@ -553,6 +554,9 @@ export function useEditorWorkbenchController({
       case 'tracing':
         setShowTracingModal(true)
         break
+      case 'photo-trace':
+        openPhotoTrace()
+        break
       case 'ai-builder':
         setShowAiBuilderModal(true)
         break
@@ -583,11 +587,15 @@ export function useEditorWorkbenchController({
       case 'extend-trim':
         handleExtendOrTrimLines()
         break
-      case 'mirror-shapes':
-        handleMirrorShapes()
+      case 'mirror-line':
+        runPrecisionCommand('mirror line')
         break
-      case 'line-symmetry':
-        handleLineSymmetry()
+      case 'tangent':
+        runPrecisionCommand('tangent')
+        break
+      case 'spread':
+      case 'dart':
+        runPrecisionCommand(commandId)
         break
       case 'bezier-cp-symmetric':
         handleMakeBezierCpSymmetric()

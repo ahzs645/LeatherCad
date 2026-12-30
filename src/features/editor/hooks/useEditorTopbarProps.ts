@@ -47,7 +47,6 @@ export type UseEditorTopbarPropsParams = {
   handleMakeSelectedLineVertical: () => void
   hasCustomRotationPivot: boolean
   hasCustomSnapPoint: boolean
-  handleLineSymmetry: () => void
   handleCenterLineBetweenSelection: (divisions?: number) => void
   centerLineDivisions?: number
   catalogRepository: import('../templates/catalog-repository').CatalogRepositoryShop[]
@@ -191,7 +190,6 @@ export function useEditorTopbarProps(params: UseEditorTopbarPropsParams): Editor
     handleMakeSelectedLineVertical,
     hasCustomRotationPivot,
     hasCustomSnapPoint,
-    handleLineSymmetry,
     handleCenterLineBetweenSelection,
     centerLineDivisions = 1,
     catalogRepository,
@@ -475,7 +473,6 @@ export function useEditorTopbarProps(params: UseEditorTopbarPropsParams): Editor
     onMakeSelectedLineVertical: handleMakeSelectedLineVertical,
     hasCustomRotationPivot,
     hasCustomSnapPoint,
-    onLineSymmetry: () => handleLineSymmetry(),
     onCenterLineBetweenSelection: () => handleCenterLineBetweenSelection(centerLineDivisions),
     onEditSelectedLineAngle: handleEditSelectedLineAnglePrompt,
     onDeleteDuplicates: handleDeleteDuplicatesSelection,
