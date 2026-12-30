@@ -3,7 +3,9 @@ import type { FoldLine } from '../cad/cad-types'
 import {
   buildFoldTimelinePreview,
   compileFoldTimeline,
+  finishedFoldAngleDeg,
   foldLinesAtTimelineProgress,
+  retargetFoldTimeline,
   validateFoldTimeline,
   type FoldInstructionNode,
 } from './fold-timeline'
@@ -83,5 +85,33 @@ describe('fold timeline', () => {
 
     expect(preview.foldLines[0].angleDeg).toBeCloseTo(30)
     expect(preview.diagnostics).toHaveLength(0)
+  })
+
+  describe('an angle set by hand', () => {
+    const folds = [foldLine('left', 180), foldLine('right', 180)]
+    const authored: FoldInstructionNode[] = [
+      { id: 'half', commands: [{ foldLineId: 'left', targetAngleDeg: 30 }] },
+      { id: 'rest', children: [
+        { id: 'shut', commands: [{ foldLineId: 'left', targetAngleDeg: 180 }] },
+        { id: 'other', commands: [{ foldLineId: 'right' }] },
+      ] },
+    ]
+    const drawn = (instructions?: FoldInstructionNode[]) =>
+      buildFoldTimelinePreview({ foldLines: folds, instructions, progress: 1 }).foldLines
+        .find((fold) => fold.id === 'left')?.angleDeg
+
+    it('is where the fold ends, over the target the timeline was written with', () => {
+      expect(drawn(authored)).toBe(180)
+      const next = retargetFoldTimeline(authored, 'left', 75)
+      expect(drawn(next)).toBe(75)
+      expect(finishedFoldAngleDeg(folds[0], next)).toBe(75)
+      expect(next?.[0].commands?.[0].targetAngleDeg).toBe(30)
+    })
+
+    it('leaves a timeline that fixes no angle for the fold alone', () => {
+      expect(retargetFoldTimeline(authored, 'right', 40)).toBe(authored)
+      expect(retargetFoldTimeline(undefined, 'left', 40)).toBeUndefined()
+      expect(finishedFoldAngleDeg(foldLine('right', 40), authored)).toBe(40)
+    })
   })
 })

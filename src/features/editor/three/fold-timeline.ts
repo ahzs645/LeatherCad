@@ -163,6 +163,44 @@ export function foldLinesAtTimelineProgress(
   }))
 }
 
+/** The command that leaves a fold where it ends, when the timeline fixes that angle. */
+function lastTargetFor(instructions: FoldInstructionNode[], foldLineId: string): FoldStepCommand | null {
+  const commands = instructions.flatMap(collectInstructionSteps).flatMap((step) => step.commands)
+  const last = commands.filter((command) => command.foldLineId === foldLineId).pop()
+  return last?.targetAngleDeg === undefined ? null : last
+}
+
+/** The angle a fold finishes at: the timeline's, where it sets one, else the fold's own. */
+export function finishedFoldAngleDeg(foldLine: FoldLine, instructions: FoldInstructionNode[] = []) {
+  return lastTargetFor(instructions, foldLine.id)?.targetAngleDeg ?? foldLine.angleDeg
+}
+
+/**
+ * The timeline with one fold finishing at a new angle.
+ *
+ * A step can carry a target of its own, which outranks the fold's angle. Setting
+ * the angle alone would then change nothing that is drawn. Angles a fold only
+ * passes through on the way are left as they were authored.
+ */
+export function retargetFoldTimeline(
+  instructions: FoldInstructionNode[] | undefined,
+  foldLineId: string,
+  angleDeg: number,
+): FoldInstructionNode[] | undefined {
+  const last = instructions ? lastTargetFor(instructions, foldLineId) : null
+  if (!instructions || !last || last.targetAngleDeg === angleDeg) {
+    return instructions
+  }
+  const retarget = (node: FoldInstructionNode): FoldInstructionNode => ({
+    ...node,
+    ...(node.commands
+      ? { commands: node.commands.map((command) => (command === last ? { ...command, targetAngleDeg: angleDeg } : command)) }
+      : {}),
+    ...(node.children ? { children: node.children.map(retarget) } : {}),
+  })
+  return instructions.map(retarget)
+}
+
 export function buildFoldTimelinePreview({
   foldLines,
   instructions,
