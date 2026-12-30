@@ -117,7 +117,7 @@ export function SelectionInspectorPanel({
       {selectedShapeCount > 0 && <SelectionGeometryControls />}
 
       {selectedShapeCount > 0 || canOpenPieceTab ? <div className="control-block context-actions">
-        <h3>Context Actions</h3>
+        <h3>Context actions</h3>
         {selectedShapeCount > 0 && <>
           <h4>Arrange</h4>
           <div className="workbench-action-grid">
@@ -132,34 +132,34 @@ export function SelectionInspectorPanel({
           <div className="workbench-action-grid">
             <button onClick={onCreateOffset}>Offset</button>
             {onConvertSelectionToPaintedPart && (
-              <button onClick={onConvertSelectionToPaintedPart} title="Mark closed shapes as painted/filled template parts">Paint Closed Parts</button>
+              <button onClick={onConvertSelectionToPaintedPart} title="Mark closed shapes as painted/filled template parts">Paint closed parts</button>
             )}
             {lineCount >= 2 && <>
               <button onClick={onBevelCorner}>Bevel</button>
               <button onClick={onRoundCorner}>Round</button>
             </>}
-            {textCount > 0 && <button onClick={onApplyTextDefaults}>Text Defaults</button>}
+            {textCount > 0 && <button onClick={onApplyTextDefaults}>Text defaults</button>}
           </div>
           <h4>Constraints</h4>
           <div className="workbench-action-grid">
-            <button onClick={onAddEdgeConstraint}>Edge Constraint</button>
-            {selectedShapeCount >= 2 && <button onClick={onAddAlignConstraints}>Align Constraint</button>}
-            <button onClick={onApplyConstraints}>Apply Constraints</button>
+            <button onClick={onAddEdgeConstraint}>Edge constraint</button>
+            {selectedShapeCount >= 2 && <button onClick={onAddAlignConstraints}>Align constraint</button>}
+            <button onClick={onApplyConstraints}>Apply constraints</button>
           </div>
           <h4>Stitching</h4>
           <div className="workbench-action-grid">
-            <button onClick={onCreateBoxStitch}>Box Stitch Helper</button>
-            {boxStitchSourceEligibleCount > 0 && <button onClick={onExtractBoxStitchSource}>Extract Box Source</button>}
-            {extractedBoxStitchSourceCount > 0 && <button onClick={onClearBoxStitchSource}>Clear Box Source</button>}
+            <button onClick={onCreateBoxStitch}>Box stitch helper</button>
+            {boxStitchSourceEligibleCount > 0 && <button onClick={onExtractBoxStitchSource}>Extract box source</button>}
+            {extractedBoxStitchSourceCount > 0 && <button onClick={onClearBoxStitchSource}>Clear box source</button>}
           </div>
         </>}
         <h4>Pattern piece</h4>
         <div className="workbench-action-grid">
-          {selectedShapeCount > 0 && <button onClick={onCreatePatternPiece}>Create Piece</button>}
-          {canOpenPieceTab && <button onClick={onOpenPieceTab}>Piece Tab</button>}
+          {selectedShapeCount > 0 && <button onClick={onCreatePatternPiece}>Create piece</button>}
+          {canOpenPieceTab && <button onClick={onOpenPieceTab}>Piece tab</button>}
           {selectedShapeCount > 0 && <>
-            <button onClick={onApplySeamAllowance}>Apply Seam</button>
-            <button onClick={onClearSeamAllowance}>Clear Seam</button>
+            <button onClick={onApplySeamAllowance}>Apply seam</button>
+            <button onClick={onClearSeamAllowance}>Clear seam</button>
           </>}
         </div>
       </div> : null}
@@ -258,10 +258,10 @@ export function SelectionInspectorPanel({
           {isBoxStitchSourceEligibleShape(selectedEditableShape) && (
             <div className="button-row">
               <button onClick={onExtractBoxStitchSource} disabled={hasExtractedBoxStitchSource(selectedEditableShape)}>
-                Extract as Box Stitch Line
+                Extract as box stitch line
               </button>
               <button onClick={onClearBoxStitchSource} disabled={!hasExtractedBoxStitchSource(selectedEditableShape)}>
-                Clear Box Stitch Source
+                Clear box stitch source
               </button>
             </div>
           )}
@@ -270,7 +270,7 @@ export function SelectionInspectorPanel({
 
       {selectedStitchHole && (
         <div className="control-block">
-          <h3>Stitch Hole</h3>
+          <h3>Stitch hole</h3>
           <p className="hint">
             Stitch end: <strong>{selectedStitchHole.endHole ? 'Terminal hole' : 'Not set'}</strong>
           </p>
@@ -374,10 +374,10 @@ export function SelectionInspectorPanel({
           </div>
           <div className="button-row">
             <button onClick={onMarkSelectedStitchHoleAsEnd} disabled={selectedStitchHole.endHole === true}>
-              End Stitch Here
+              End stitch here
             </button>
             <button onClick={onClearSelectedStitchHoleEnd} disabled={selectedStitchHole.endHole !== true}>
-              Clear End Stitch
+              Clear end stitch
             </button>
           </div>
         </div>
@@ -385,7 +385,7 @@ export function SelectionInspectorPanel({
 
       {selectedHardwareMarker && (
         <div className="control-block">
-          <h3>Hardware Marker</h3>
+          <h3>Hardware marker</h3>
           <div className="workbench-field-grid">
             <label className="field-row">
               <span>Kind</span>
@@ -453,7 +453,7 @@ export function SelectionInspectorPanel({
           <HardwarePositionFields key={`${selectedHardwareMarker.id}-at`} marker={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} />
           <HiddenMetalFields key={`${selectedHardwareMarker.id}-hidden`} marker={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} />
           <div className="button-row">
-            <button onClick={onDeleteSelectedHardwareMarker}>Delete Marker</button>
+            <button onClick={onDeleteSelectedHardwareMarker}>Delete marker</button>
           </div>
         </div>
       )}

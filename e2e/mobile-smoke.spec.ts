@@ -149,11 +149,11 @@ test('the phone can create a pattern piece and read its seams', async ({ page })
   // Every route to a pattern piece used to run through the workbench document
   // tree, which the compact shell does not render — so the Seam tool was in the
   // tool list with nothing to connect and nothing to show.
-  const createPiece = page.getByRole('button', { name: 'Create Piece' })
+  const createPiece = page.getByRole('button', { name: 'Create piece' })
   await expect(createPiece).toBeVisible()
   await expect(createPiece).toBeDisabled()
   await expect(page.getByText('Select a closed outline on the canvas')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Edit Piece' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit piece' })).toBeVisible()
   await expect(page.getByText(/^Seams \(\d+\)$/)).toBeVisible()
 })
 

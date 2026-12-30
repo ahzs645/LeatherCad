@@ -126,20 +126,13 @@
   gap: 6px;
   padding: 6px;
   border: 1px solid var(--border-color);
-  border-radius: 10px;
   background: var(--surface-legend);
   box-shadow: 0 8px 18px rgba(2, 6, 23, 0.18);
   backdrop-filter: blur(6px);
 }
 
-.canvas-view-controls button {
-  min-width: 40px;
-  padding: 6px 10px;
-}
-
 .canvas-view-controls button:nth-child(1),
 .canvas-view-controls button:nth-child(2) {
-  min-width: 34px;
   font-weight: 700;
 }
 

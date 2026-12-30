@@ -101,7 +101,7 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
           .map((label) => ({
             id: `piece-label:${piece.id}:${label.id}`,
             kind: 'piece-label' as const,
-            label: 'Piece Label',
+            label: 'Piece label',
             meta: label.visible ? 'visible' : 'hidden',
             selected: selectedPieceIds.includes(piece.id),
           })),
@@ -110,7 +110,7 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
           .map((label) => ({
             id: `pattern-label:${piece.id}:${label.id}`,
             kind: 'pattern-label' as const,
-            label: 'Pattern Label',
+            label: 'Pattern label',
             meta: label.visible ? 'visible' : 'hidden',
             selected: selectedPieceIds.includes(piece.id),
           })),
@@ -119,7 +119,7 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
           .map((entry) => ({
             id: `seam-allowance:${piece.id}:${entry.id}`,
             kind: 'seam-allowance' as const,
-            label: 'Seam Allowance',
+            label: 'Seam allowance',
             meta: entry.enabled ? `${entry.defaultOffsetMm}mm` : 'disabled',
             selected: selectedPieceIds.includes(piece.id),
           })),
@@ -245,13 +245,13 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
     {
       id: 'preview-settings',
       kind: 'preview-settings',
-      label: 'Preview Settings',
+      label: 'Preview settings',
       meta: 'global',
     },
     {
       id: 'texture-source',
       kind: 'texture-source',
-      label: 'Texture Source',
+      label: 'Texture source',
       meta: threeTextureSource?.sourceUrl ? 'configured' : 'default',
     },
     ...avatars.map((avatar) => ({
@@ -273,7 +273,7 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
     {
       id: 'section-assets',
       kind: 'section',
-      label: '3D Assets',
+      label: '3D assets',
       meta: `${assetChildren.length}`,
       children: assetChildren,
     },
@@ -291,7 +291,7 @@ export function buildInspectorContext(params: {
   if (selectedHardwareMarker) {
     return {
       kind: 'hardware',
-      title: selectedHardwareMarker.label || 'Hardware Marker',
+      title: selectedHardwareMarker.label || 'Hardware marker',
       description: `${selectedHardwareMarker.kind} on layer`,
       hardwareMarker: selectedHardwareMarker,
     }
@@ -300,7 +300,7 @@ export function buildInspectorContext(params: {
   if (selectedStitchHole) {
     return {
       kind: 'stitch-hole',
-      title: `Stitch Hole ${selectedStitchHole.sequence}`,
+      title: `Stitch hole ${selectedStitchHole.sequence}`,
       description: selectedStitchHole.holeType,
       stitchHole: selectedStitchHole,
     }
@@ -369,11 +369,11 @@ export function buildRibbonModel(params: {
     draft: [
       {
         id: 'draft-cad-aids',
-        title: 'CAD Aids',
+        title: 'CAD aids',
         items: [
-          { id: 'toggle-grid-snap', label: gridSnapEnabled ? 'Grid On' : 'Grid Off', icon: 'grid' },
-          { id: 'toggle-object-snap', label: objectSnapEnabled ? 'Snap On' : 'Snap Off', icon: 'snap' },
-          { id: 'toggle-guide-snap', label: guideSnapEnabled ? 'Guides On' : 'Guides Off', icon: 'ruler' },
+          { id: 'toggle-grid-snap', label: gridSnapEnabled ? 'Grid on' : 'Grid off', icon: 'grid' },
+          { id: 'toggle-object-snap', label: objectSnapEnabled ? 'Snap on' : 'Snap off', icon: 'snap' },
+          { id: 'toggle-guide-snap', label: guideSnapEnabled ? 'Guides on' : 'Guides off', icon: 'ruler' },
         ],
       },
       {
@@ -444,7 +444,7 @@ export function buildRibbonModel(params: {
           { id: 'extend-trim', label: 'Join two lines', disabled: selectedShapeCount < 2 },
           { id: 'arc-to-bezier', label: 'Arc→Bez', disabled: selectedShapeCount === 0 },
           { id: 'bezier-cp-symmetric', label: 'Symm CP', disabled: selectedShapeCount < 2 },
-          { id: 'toggle-bezier-lines', label: 'Bezier Guides' },
+          { id: 'toggle-bezier-lines', label: 'Bezier guides' },
           { id: 'rotate-ccw-5', label: 'Rot -5', disabled: selectedShapeCount === 0 },
           { id: 'rotate-ccw-1', label: 'Rot -1', disabled: selectedShapeCount === 0 },
           { id: 'rotate-cw-1', label: 'Rot +1', disabled: selectedShapeCount === 0 },
@@ -455,10 +455,10 @@ export function buildRibbonModel(params: {
           { id: 'scale-up-5', label: 'Scale +5%', disabled: selectedShapeCount === 0 },
           { id: 'specify-scale-x', label: 'Scale X...', disabled: selectedShapeCount === 0 },
           { id: 'specify-scale-y', label: 'Scale Y...', disabled: selectedShapeCount === 0 },
-          { id: 'set-rotation-pivot', label: 'Set Pivot', disabled: selectedShapeCount === 0 },
-          { id: 'clear-rotation-pivot', label: 'Clear Pivot' },
-          { id: 'set-snap-point', label: 'Set Snap', disabled: selectedShapeCount === 0 },
-          { id: 'clear-snap-point', label: 'Clear Snap' },
+          { id: 'set-rotation-pivot', label: 'Set pivot', disabled: selectedShapeCount === 0 },
+          { id: 'clear-rotation-pivot', label: 'Clear pivot' },
+          { id: 'set-snap-point', label: 'Set snap', disabled: selectedShapeCount === 0 },
+          { id: 'clear-snap-point', label: 'Clear snap' },
         ],
       },
     ],
@@ -496,7 +496,7 @@ export function buildRibbonModel(params: {
         title: 'Layout',
         items: [
           { id: 'open-nesting', label: 'Nest', icon: 'nest' },
-          { id: 'piece-tab', label: 'Piece Tab', icon: 'inspect', disabled: !selectedPatternPiece },
+          { id: 'piece-tab', label: 'Piece tab', icon: 'inspect', disabled: !selectedPatternPiece },
         ],
       },
     ],
@@ -525,7 +525,7 @@ export function buildRibbonModel(params: {
         title: 'Tools',
         items: [
           { id: 'stitch-simulator', label: 'Simulate', icon: 'simulator' },
-          { id: 'box-stitch', label: 'Box Stitch', icon: 'box-stitch' },
+          { id: 'box-stitch', label: 'Box stitch', icon: 'box-stitch' },
         ],
       },
     ],
@@ -538,10 +538,10 @@ export function buildRibbonModel(params: {
           { id: 'save-json', label: 'Save', icon: 'save' },
           { id: 'local-projects', label: 'Projects', icon: 'open' },
           { id: 'load-json', label: 'Open', icon: 'open' },
-          { id: 'import-svg', label: 'SVG In', icon: 'import' },
-          { id: 'import-dxf', label: 'DXF In', icon: 'import' },
+          { id: 'import-svg', label: 'SVG in', icon: 'import' },
+          { id: 'import-dxf', label: 'DXF in', icon: 'import' },
           { id: 'import-pattern-pdf', label: 'Pattern PDF', icon: 'import' },
-          { id: 'photo-trace', label: 'Photo In', icon: 'tracing' },
+          { id: 'photo-trace', label: 'Photo in', icon: 'tracing' },
         ],
       },
       {
@@ -554,7 +554,7 @@ export function buildRibbonModel(params: {
           { id: 'export-pdf', label: 'PDF', icon: 'pdf' },
           { id: 'export-dxf', label: 'DXF', icon: 'dxf' },
           { id: 'save-lcad', label: 'Save LCAD', icon: 'save' },
-          { id: 'export-stl', label: 'STL / Jig', icon: 'export' },
+          { id: 'export-stl', label: 'STL / jig', icon: 'export' },
           { id: 'print-preview', label: 'Print', icon: 'print' },
           { id: 'cutting-list', label: 'Cutting list', icon: 'notes' },
           { id: 'instructions', label: 'Making instructions', icon: 'notes' },
@@ -564,7 +564,7 @@ export function buildRibbonModel(params: {
         id: 'output-tools',
         title: 'Tools',
         items: [
-          { id: 'file-tools', label: 'File Tools', icon: 'import' },
+          { id: 'file-tools', label: 'File tools', icon: 'import' },
           { id: 'cloud-community', label: 'Cloud', icon: 'open' },
           { id: 'options', label: 'Options', icon: 'settings' },
           { id: 'template-repository', label: 'Templates', icon: 'templates' },

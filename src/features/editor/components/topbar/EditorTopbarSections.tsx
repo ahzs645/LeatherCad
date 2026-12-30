@@ -39,7 +39,7 @@ export function MobileQuickActions({
         {t('Precision')}
       </button>
       <button type="button" onClick={onOpenProjectMemoModal}>
-        {t('Project Memo')}
+        {t('Project memo')}
       </button>
       <button type="button" onClick={onOpenTemplateRepositoryModal}>
         {t('Catalog')}
@@ -86,16 +86,16 @@ export function MobilePiecesSection({
               : 'Select a closed outline first')
           }
         >
-          {t('Create Piece')}
+          {t('Create piece')}
         </button>
         <button type="button" onClick={onOpenPieceInspector} disabled={selectedPatternPieceId === null}>
-          {t('Edit Piece')}
+          {t('Edit piece')}
         </button>
       </div>
 
       {patternPieces.length === 0 ? (
         <p className="hint">
-          {t('No pattern pieces yet. Select a closed outline on the canvas, then Create Piece.')}
+          {t('No pattern pieces yet. Select a closed outline on the canvas, then Create piece.')}
         </p>
       ) : (
         <ul className="mobile-pieces-list">
@@ -189,24 +189,24 @@ export function WorkspaceViewSection({
           {t('Assembly')}
         </button>
         <button className={sketchWorkspaceMode === 'sketch' ? 'active' : ''} onClick={() => onSetSketchWorkspaceMode('sketch')}>
-          {t('Sketch Focus')}
+          {t('Sketch focus')}
         </button>
       </div>
-      <button onClick={onToggleDimensions}>{t(showDimensions ? 'Hide Dimensions' : 'Show Dimensions')}</button>
+      <button onClick={onToggleDimensions}>{t(showDimensions ? 'Hide dimensions' : 'Show dimensions')}</button>
       <div className="view-mode-toggle" role="group" aria-label={t('Grid background')}>
         <button
           className={gridBackgroundMode === 'light' ? 'active' : ''}
           onClick={onSetGridBackgroundLight}
           title={t('Set grid background to white')}
         >
-          {t('Grid: White')}
+          {t('Grid: white')}
         </button>
         <button
           className={gridBackgroundMode === 'dark' ? 'active' : ''}
           onClick={onSetGridBackgroundDark}
           title={t('Set grid background to black')}
         >
-          {t('Grid: Black')}
+          {t('Grid: black')}
         </button>
       </div>
       {isMobileLayout && (
@@ -265,7 +265,7 @@ export function TransformSection({
       <button onClick={onAlignSelectionMiddleV} disabled={selectedShapeCount < 2}>{t('Center V')}</button>
       <button onClick={onFlipSelectionHorizontally} disabled={selectedShapeCount === 0}>{t('Flip H')}</button>
       <button onClick={onFlipSelectionVertically} disabled={selectedShapeCount === 0}>{t('Flip V')}</button>
-      <button onClick={onReverseSelectedPaths} disabled={selectedShapeCount === 0}>{t('Reverse Path')}</button>
+      <button onClick={onReverseSelectedPaths} disabled={selectedShapeCount === 0}>{t('Reverse path')}</button>
       <button onClick={onSpecifyRotationAngle} disabled={selectedShapeCount === 0}>{t('Rotate…')}</button>
       <button onClick={onSpecifyScaleRatio} disabled={selectedShapeCount === 0}>{t('Scale…')}</button>
       <button onClick={onSpecifyScaleRatioHorizontally} disabled={selectedShapeCount === 0}>{t('Scale X…')}</button>
@@ -275,31 +275,31 @@ export function TransformSection({
         disabled={selectedShapeCount === 0 && !hasCustomRotationPivot}
         title={t(hasCustomRotationPivot ? 'Custom rotation pivot active — click to clear' : 'Set selection center as rotation pivot')}
       >
-        {t(hasCustomRotationPivot ? 'Clear Pivot' : 'Set Pivot')}
+        {t(hasCustomRotationPivot ? 'Clear pivot' : 'Set pivot')}
       </button>
       <button
         onClick={hasCustomSnapPoint ? onClearSnapPoint : onSetAsSnapPoint}
         disabled={selectedShapeCount === 0 && !hasCustomSnapPoint}
         title={t(hasCustomSnapPoint ? 'Custom snap anchor active — click to clear' : 'Set selection center as snap anchor')}
       >
-        {t(hasCustomSnapPoint ? 'Clear Snap Pt' : 'Set Snap Pt')}
+        {t(hasCustomSnapPoint ? 'Clear snap pt' : 'Set snap pt')}
       </button>
-      <button onClick={onMakeSelectedLineHorizontal} disabled={selectedShapeCount === 0}>{t('Make Horiz')}</button>
-      <button onClick={onMakeSelectedLineVertical} disabled={selectedShapeCount === 0}>{t('Make Vert')}</button>
-      <button onClick={onCenterLineBetweenSelection} disabled={selectedShapeCount !== 2}>{t('Center Line')}</button>
-      <button onClick={onEditSelectedLineAngle} disabled={selectedShapeCount === 0}>{t('Edit Angle…')}</button>
+      <button onClick={onMakeSelectedLineHorizontal} disabled={selectedShapeCount === 0}>{t('Make horiz')}</button>
+      <button onClick={onMakeSelectedLineVertical} disabled={selectedShapeCount === 0}>{t('Make vert')}</button>
+      <button onClick={onCenterLineBetweenSelection} disabled={selectedShapeCount !== 2}>{t('Center line')}</button>
+      <button onClick={onEditSelectedLineAngle} disabled={selectedShapeCount === 0}>{t('Edit angle…')}</button>
       <button onClick={onDeleteDuplicates}>{t('Dedupe')}</button>
       <button onClick={onSplitIntoN} disabled={selectedShapeCount === 0}>{t('Split N…')}</button>
       <button onClick={onDrawBoundaryAroundSelection} disabled={selectedShapeCount === 0}>{t('Boundary')}</button>
       <button onClick={onFilletSelectedCorner} disabled={selectedShapeCount !== 2}>{t('Fillet…')}</button>
       <button onClick={onDistanceMarkSelectedPath} disabled={selectedShapeCount !== 1}>
-        {t('Distance Marks…')}
+        {t('Distance marks…')}
       </button>
       <button onClick={onConvertSelectionToPath} disabled={selectedShapeCount === 0}>
         {t('→ Path')}
       </button>
       <button onClick={onConvertACopyToPath} disabled={selectedShapeCount === 0}>
-        {t('Copy → Path')}
+        {t('Copy → path')}
       </button>
       <button onClick={onNotchSelectedShape} disabled={selectedShapeCount !== 1}>
         {t('Notch (Kama)…')}
@@ -317,8 +317,8 @@ export function LineTypeSection({
 }: EditorTopbarProps) {
   const t = useTranslate()
   return (
-    <div className="group line-type-controls ribbon-section" data-section="Line Types">
-      <span className="line-type-label">{t('Line Type')}</span>
+    <div className="group line-type-controls ribbon-section" data-section="Line types">
+      <span className="line-type-label">{t('Line type')}</span>
       <select
         className="line-type-select"
         value={activeLineType?.id ?? ''}
@@ -333,7 +333,7 @@ export function LineTypeSection({
         ))}
       </select>
       <button onClick={onToggleActiveLineTypeVisibility} disabled={!activeLineType}>
-        {t(activeLineType?.visible ? 'Hide Type' : 'Show Type')}
+        {t(activeLineType?.visible ? 'Hide type' : 'Show type')}
       </button>
       <button onClick={onOpenLineTypePalette}>{t('Palette')}</button>
     </div>
@@ -469,18 +469,18 @@ export function LayerSection({
             value={mobileLayerAction}
             onChange={(event) => onSetMobileLayerAction(event.target.value as MobileLayerAction)}
           >
-            <option value="add">{t('Add Layer')}</option>
-            <option value="rename">{t('Rename Layer')}</option>
-            <option value="toggle-visibility">{t(activeLayer?.visible ? 'Hide Layer' : 'Show Layer')}</option>
-            <option value="toggle-lock">{t(activeLayer?.locked ? 'Unlock Layer' : 'Lock Layer')}</option>
-            <option value="move-up">{t('Move Layer Up')}</option>
-            <option value="move-down">{t('Move Layer Down')}</option>
-            <option value="delete">{t('Delete Layer')}</option>
-            <option value="show-all">{t('Show All Layers')}</option>
-            <option value="hide-others">{t('Hide Other Layers')}</option>
-            <option value="merge-below">{t('Merge Into Below')}</option>
-            <option value="flatten-all">{t('Flatten All Layers')}</option>
-            <option value="colors">{t('Layer Colors')}</option>
+            <option value="add">{t('Add layer')}</option>
+            <option value="rename">{t('Rename layer')}</option>
+            <option value="toggle-visibility">{t(activeLayer?.visible ? 'Hide layer' : 'Show layer')}</option>
+            <option value="toggle-lock">{t(activeLayer?.locked ? 'Unlock layer' : 'Lock layer')}</option>
+            <option value="move-up">{t('Move layer up')}</option>
+            <option value="move-down">{t('Move layer down')}</option>
+            <option value="delete">{t('Delete layer')}</option>
+            <option value="show-all">{t('Show all layers')}</option>
+            <option value="hide-others">{t('Hide other layers')}</option>
+            <option value="merge-below">{t('Merge into below')}</option>
+            <option value="flatten-all">{t('Flatten all layers')}</option>
+            <option value="colors">{t('Layer colors')}</option>
           </select>
           <button onClick={onRunMobileLayerAction} disabled={layers.length === 0}>
             {t('Apply')}
@@ -512,28 +512,28 @@ export function LayerSection({
             disabled={layers.length === 0}
             title={t('Show every layer')}
           >
-            {t('Show All')}
+            {t('Show all')}
           </button>
           <button
             onClick={onHideOtherLayers}
             disabled={!activeLayer || layers.length < 2}
             title={t('Hide every layer except the active layer')}
           >
-            {t('Hide Others')}
+            {t('Hide others')}
           </button>
           <button
             onClick={onMergeActiveLayerIntoBelow}
             disabled={!activeLayer || layers.length < 2}
             title={t('Merge the active layer into the layer directly below it')}
           >
-            {t('Merge Below')}
+            {t('Merge below')}
           </button>
           <button
             onClick={onFlattenAllLayers}
             disabled={layers.length < 2}
             title={t('Move all layer contents onto the active layer and remove the other layers')}
           >
-            {t('Flatten All')}
+            {t('Flatten all')}
           </button>
           <button onClick={onOpenLayerColorModal} disabled={layers.length === 0}>
             {t('Colors')}
@@ -543,35 +543,35 @@ export function LayerSection({
             disabled={selectedShapeCount === 0}
             title={t('Activate the layer containing the selected shape')}
           >
-            {t('Activate Selected')}
+            {t('Activate selected')}
           </button>
           <button
             onClick={onHighlightShapesOnCurrentLayer}
             disabled={!activeLayer}
             title={t('Select all shapes on the active layer')}
           >
-            {t('Highlight Layer')}
+            {t('Highlight layer')}
           </button>
           <button
             onClick={onMoveSelectionToAnotherLayer}
             disabled={selectedShapeCount === 0 || layers.length < 2}
             title={t('Move selection to another layer by name')}
           >
-            {t('Move To Layer…')}
+            {t('Move to layer…')}
           </button>
           <button
             onClick={onMoveSelectionToLayerBelow}
             disabled={selectedShapeCount === 0 || layers.length < 2}
             title={t('Move selection to the layer directly below the active one')}
           >
-            {t('Move To Below')}
+            {t('Move to below')}
           </button>
           <button
             onClick={onDuplicateSelectionOnLayerBelow}
             disabled={selectedShapeCount === 0 || layers.length < 2}
             title={t('Duplicate selection onto the layer directly below the active one')}
           >
-            {t('Duplicate To Below')}
+            {t('Duplicate to below')}
           </button>
           <button
             onClick={onToggleLayerIgnored}
@@ -585,7 +585,7 @@ export function LayerSection({
             disabled={!activeLayer}
             title={t('Toggle whether the active layer is independent of linked-group transforms')}
           >
-            {t(activeLayer?.independent ? 'Make Linked' : 'Make Independent')}
+            {t(activeLayer?.independent ? 'Make linked' : 'Make independent')}
           </button>
         </>
       )}
@@ -673,7 +673,7 @@ export function LeatherCatalogSection({
         }}
         title={t('Open this item in the Template Repository → Catalog tab')}
       >
-        {t('Open in Repository…')}
+        {t('Open in repository…')}
       </button>
     </div>
   )
@@ -723,10 +723,10 @@ export function FileSection({
             <optgroup label={t('Inputs')}>
               <option value="load-json">{t('Load JSON / LCC')}</option>
               <option value="import-svg">{t('Import SVG')}</option>
-              <option value="load-preset">{t('Load Preset')}</option>
-              <option value="import-tracing">{t('Import Image / PDF Tracing')}</option>
+              <option value="load-preset">{t('Load preset')}</option>
+              <option value="import-tracing">{t('Import image / PDF tracing')}</option>
               <option value="photo-trace">{t('Photo to lines')}</option>
-              <option value="import-pattern-pdf">{t('Import Pattern PDF')}</option>
+              <option value="import-pattern-pdf">{t('Import pattern PDF')}</option>
             </optgroup>
             <optgroup label={t('Exports')}>
               <option value="save-json">{t('Save JSON')}</option>
@@ -734,29 +734,29 @@ export function FileSection({
               <option value="export-svg">{t('Export SVG')}</option>
               <option value="export-pdf">{t('Export PDF')}</option>
               <option value="export-dxf">{t('Export DXF')}</option>
-              <option value="export-options">{t('Export Options')}</option>
-              <option value="print-preview">{t('Print Preview')}</option>
+              <option value="export-options">{t('Export options')}</option>
+              <option value="print-preview">{t('Print preview')}</option>
               <option value="cutting-list">{t('Cutting list')}</option>
               <option value="instructions">{t('Making instructions')}</option>
               <option value="closure-library">{t('Magnet library')}</option>
             </optgroup>
             <optgroup label={t('Tools')}>
               <option value="file-tools">{t('File tools')}</option>
-              <option value="local-projects">{t('Local Projects')}</option>
-              <option value="template-repository">{t('Template Repository')}</option>
-              <option value="pattern-tools">{t('Pattern Tools')}</option>
+              <option value="local-projects">{t('Local projects')}</option>
+              <option value="template-repository">{t('Template repository')}</option>
+              <option value="pattern-tools">{t('Pattern tools')}</option>
               <option value="pattern-generators">{t('Pattern generators')}</option>
             </optgroup>
             <optgroup label={t('Edit')}>
               <option value="undo">{t('Undo')}</option>
               <option value="redo">{t('Redo')}</option>
-              <option value="copy">{t('Copy Selection')}</option>
+              <option value="copy">{t('Copy selection')}</option>
               <option value="paste">{t('Paste')}</option>
-              <option value="delete">{t('Delete Selection')}</option>
+              <option value="delete">{t('Delete selection')}</option>
             </optgroup>
-            <optgroup label={t('View / Reset')}>
-              <option value="toggle-3d">{t(showThreePreview ? 'Hide 3D Panel' : 'Show 3D Panel')}</option>
-              <option value="clear">{t('Clear Document')}</option>
+            <optgroup label={t('View / reset')}>
+              <option value="toggle-3d">{t(showThreePreview ? 'Hide 3D panel' : 'Show 3D panel')}</option>
+              <option value="clear">{t('Clear document')}</option>
             </optgroup>
           </select>
           <button onClick={onRunMobileFileAction}>{t('Apply')}</button>
@@ -768,43 +768,43 @@ export function FileSection({
             <div className="file-action-row">
               <button onClick={onOpenLoadJson}>{t('Load JSON / LCC')}</button>
               <button onClick={onOpenImportSvg}>{t('Import SVG')}</button>
-              <button onClick={onLoadPreset}>{t('Load Preset')}</button>
-              <button onClick={onOpenTracingImport}>{t('Import Tracing (Image / PDF)')}</button>
-              <button onClick={onOpenPatternPdfImport}>{t('Import Pattern PDF')}</button>
+              <button onClick={onLoadPreset}>{t('Load preset')}</button>
+              <button onClick={onOpenTracingImport}>{t('Import tracing (image / PDF)')}</button>
+              <button onClick={onOpenPatternPdfImport}>{t('Import pattern PDF')}</button>
             </div>
           </div>
           <div className="file-action-cluster" role="group" aria-label={t('Export actions')}>
             <span className="file-action-cluster-label">{t('Exports')}</span>
             <div className="file-action-row">
-              <button onClick={onOpenInNewTab}>{t('Open in New Tab')}</button>
+              <button onClick={onOpenInNewTab}>{t('Open in new tab')}</button>
               <button onClick={onOpenLocalProjectsModal}>{t('Projects')}</button>
-              <button onClick={onOpenExportModal}>{t('Open Export Center')}</button>
+              <button onClick={onOpenExportModal}>{t('Open export center')}</button>
             </div>
           </div>
           <div className="file-action-cluster" role="group" aria-label={t('Output tools')}>
             <span className="file-action-cluster-label">{t('Tools')}</span>
             <div className="file-action-row">
-              <button onClick={onOpenPatternToolsModal}>{t('Pattern Tools')}</button>
+              <button onClick={onOpenPatternToolsModal}>{t('Pattern tools')}</button>
               <button onClick={onOpenTemplateRepositoryModal}>{t('Templates')}</button>
               <button onClick={onOpenTracingModal} disabled={!hasTracingOverlays}>
-                {t('Tracing Controls')}
+                {t('Tracing controls')}
               </button>
               <button onClick={onResetDocument}>{t('Clear')}</button>
-              <button onClick={onCloseProject}>{t('Close Project…')}</button>
-              <button onClick={onAddBackdrop}>{t('Add Backdrop')}</button>
+              <button onClick={onCloseProject}>{t('Close project…')}</button>
+              <button onClick={onAddBackdrop}>{t('Add backdrop')}</button>
               <button onClick={onOpenFontListModal}>{t('Fonts…')}</button>
-              <button onClick={onOpenSecretFeatures}>{t('Bonus Features…')}</button>
+              <button onClick={onOpenSecretFeatures}>{t('Bonus features…')}</button>
               <button onClick={onOpenOptionsModal}>{t('Options…')}</button>
-              <button onClick={onImportTranslation}>{t('Load Translation…')}</button>
+              <button onClick={onImportTranslation}>{t('Load translation…')}</button>
               <button onClick={onStampSimulator} disabled={selectedShapeCount === 0}>
-                {t('Stamp Simulator…')}
+                {t('Stamp simulator…')}
               </button>
-              <button onClick={onClearAll}>{t('Clear All')}</button>
+              <button onClick={onClearAll}>{t('Clear all')}</button>
               <button onClick={onSelectConnectedChain} disabled={selectedShapeCount !== 1}>
-                {t('Select Chain')}
+                {t('Select chain')}
               </button>
               <button onClick={onOpenLengthAdjustModal} disabled={selectedShapeCount === 0}>
-                {t('Length Adjust…')}
+                {t('Length adjust…')}
               </button>
             </div>
           </div>

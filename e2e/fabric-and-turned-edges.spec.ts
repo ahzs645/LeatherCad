@@ -5,7 +5,7 @@ test('a piece is lined with fabric: it takes up room and is on the cutting list'
   await page.locator('svg.canvas').waitFor()
   await page.locator('input[type="file"][accept*="application/json"]').first().setInputFiles('docs/fixtures/trifold-wallet.doc.json')
   await page.getByRole('button', { name: 'Replace current drawing', exact: true }).click()
-  await page.getByRole('button', { name: '3D Assembly', exact: true }).click()
+  await page.getByRole('button', { name: '3D assembly', exact: true }).click()
   await page.getByTestId('inspector-tab-preview3d').click()
   await page.locator('.what-fits > summary').click()
   const verdict = page.locator('.what-fits').getByRole('status')
@@ -44,7 +44,7 @@ test('an edge folds under, and a closed line inside a new piece is a hole', asyn
   await page.getByTestId('inspector-tab-piece').click()
   await expect(page.locator('.pattern-toggle-grid').first().getByRole('checkbox', { checked: true })).toHaveCount(1)
 
-  await page.getByRole('button', { name: '3D Assembly', exact: true }).click()
+  await page.getByRole('button', { name: '3D assembly', exact: true }).click()
   await page.getByTestId('inspector-tab-preview3d').click()
   await page.getByTestId('fold-turns-under').check()
   await expect(page.getByTestId('fold-turned-note')).toContainText('lies under the piece')

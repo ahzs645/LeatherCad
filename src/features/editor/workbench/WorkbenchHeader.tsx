@@ -70,9 +70,9 @@ function ThemeModeIcon({ mode }: { mode: ThemeMode }) {
 }
 
 const WORKSPACE_MODES: Array<{ mode: WorkspaceMode; label: string; title: string }> = [
-  { mode: '2d', label: '2D Draft', title: 'The flat pattern on its own' },
+  { mode: '2d', label: '2D draft', title: 'The flat pattern on its own' },
   { mode: 'both', label: 'Both', title: 'Flat pattern and model side by side' },
-  { mode: '3d', label: '3D Assembly', title: 'The assembled model on its own' },
+  { mode: '3d', label: '3D assembly', title: 'The assembled model on its own' },
 ]
 
 export function WorkbenchHeader({
@@ -115,7 +115,7 @@ export function WorkbenchHeader({
         <div className="workbench-brand">
           <div className="workbench-brand-copy">
             <strong>LeatherCad</strong>
-            <span>{t('Compact Workbench')}</span>
+            <span>{t('Compact workbench')}</span>
           </div>
         </div>
         <div className="workbench-doc-label" title={docLabel}>

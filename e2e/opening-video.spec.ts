@@ -5,7 +5,7 @@ async function openWallet(page: Page) {
   await page.goto('./')
   await page.locator('input[type="file"][accept*="application/json"]').first().setInputFiles('docs/fixtures/trifold-wallet.doc.json')
   await page.getByRole('button', { name: 'Replace current drawing', exact: true }).click()
-  await page.getByRole('button', { name: '3D Assembly', exact: true }).click()
+  await page.getByRole('button', { name: '3D assembly', exact: true }).click()
   await expect(page.getByLabel('How far closed')).toBeVisible()
   await page.getByTestId('inspector-tab-preview3d').click()
   await page.locator('.film-panel > summary').click()

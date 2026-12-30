@@ -130,7 +130,7 @@ test('terminal stitch editing and extracted curve box stitch flow work in the de
   expect(initialHoleCount).toBeGreaterThan(0)
 
   const lineCountBefore = await canvasShapeLines.count()
-  await page.getByRole('button', { name: 'Box Stitch Helper' }).click()
+  await page.getByRole('button', { name: 'Box stitch helper' }).click()
   await expect(page.getByRole('heading', { name: 'Box Stitch Helper' })).toBeVisible()
   await page.getByRole('button', { name: 'Create Stitch Path' }).click()
 
@@ -142,8 +142,8 @@ test('terminal stitch editing and extracted curve box stitch flow work in the de
   expect(holeCountAfterHelper).toBeGreaterThan(initialHoleCount)
 
   await stitchHoleDots.first().click({ force: true })
-  await expect(page.getByRole('button', { name: 'End Stitch Here' })).toBeVisible()
-  await page.getByRole('button', { name: 'End Stitch Here' }).click()
+  await expect(page.getByRole('button', { name: 'End stitch here' })).toBeVisible()
+  await page.getByRole('button', { name: 'End stitch here' }).click()
   await expect(page.locator('svg.canvas .stitch-hole-terminal-marker')).toHaveCount(1)
 
   // The terminal marker is the completed document update. Observe the tab
@@ -201,7 +201,7 @@ test('drawn closed outlines can become shaped pieces from the interface', async 
 
   // The separate Open 3D Workspace button folded into the workspace mode control.
   await page.getByTestId('workspace-mode-3d').click()
-  await expect(page.getByText('3D Preview 4 shapes | 1 pieces')).toBeVisible()
-  await expect(page.getByText('Piece Placement')).toBeVisible()
+  await expect(page.getByText('3D preview 4 shapes | 1 pieces')).toBeVisible()
+  await expect(page.getByText('Piece placement')).toBeVisible()
   await expect(page.locator('body')).toContainText('1 piece in the current 3D view.')
 })

@@ -9,7 +9,7 @@ test('walks through the steps on the model, and keeps what is changed about them
   await page.goto('./')
   await page.locator('input[type="file"][accept*="application/json"]').first().setInputFiles('docs/fixtures/trifold-wallet.doc.json')
   await page.getByRole('button', { name: 'Replace current drawing', exact: true }).click()
-  await page.getByRole('button', { name: '3D Assembly', exact: true }).click()
+  await page.getByRole('button', { name: '3D assembly', exact: true }).click()
   await panel(page).locator('> summary').click()
 
   // One after the other on the model.

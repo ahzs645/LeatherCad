@@ -32,7 +32,7 @@ function LayerToolbar({ commands, onRename, onMenu }: { commands: LayerCommands;
       <button type="button" data-testid="layer-rename" onClick={onRename} disabled={activeIndex < 0}>{t('Rename')}</button>
       <button type="button" data-testid="layer-up" onClick={() => commands.move(-1)} disabled={activeIndex <= 0} aria-label={t('Move layer up')} title={t('Move layer up')}>↑</button>
       <button type="button" data-testid="layer-down" onClick={() => commands.move(1)} disabled={activeIndex < 0 || activeIndex >= count - 1} aria-label={t('Move layer down')} title={t('Move layer down')}>↓</button>
-      <button type="button" data-testid="layer-delete" onClick={commands.remove} disabled={count < 2} title={t('Delete the active layer; its shapes move to the next one')}>{t('Delete')}</button>
+      <button type="button" data-testid="layer-delete" onClick={commands.remove} disabled={count < 2} aria-label={t('Delete')} title={t('Delete the active layer; its shapes move to the next one')}><WorkbenchIcon name="delete" /></button>
       <button
         type="button"
         data-testid="layer-more"
@@ -180,9 +180,11 @@ function renderNode(
                   event.stopPropagation()
                   props.onToggleLayerGroupVisibility(childLayerIds)
                 }}
+                aria-pressed={!node.dimmed}
+                aria-label={t('Toggle group visibility')}
                 title={t('Toggle group visibility')}
               >
-                V
+                <WorkbenchIcon name={node.dimmed ? 'eye-off' : 'eye'} />
               </button>
             </span>
           )}
@@ -235,11 +237,11 @@ function renderNode(
       )}
       {showTracingActions && (
         <div className="workbench-tree-actions">
-          <button type="button" onClick={() => props.onToggleTracingVisibility(targetId)} title={t('Toggle tracing visibility')}>
-            V
+          <button type="button" onClick={() => props.onToggleTracingVisibility(targetId)} aria-pressed={!node.dimmed} aria-label={t('Toggle tracing visibility')} title={t('Toggle tracing visibility')}>
+            <WorkbenchIcon name={node.dimmed ? 'eye-off' : 'eye'} />
           </button>
-          <button type="button" onClick={() => props.onToggleTracingLock(targetId)} title={t('Toggle tracing lock')}>
-            L
+          <button type="button" onClick={() => props.onToggleTracingLock(targetId)} aria-pressed={node.locked === true} aria-label={t('Toggle tracing lock')} title={t('Toggle tracing lock')}>
+            <WorkbenchIcon name={node.locked ? 'lock' : 'unlock'} />
           </button>
         </div>
       )}

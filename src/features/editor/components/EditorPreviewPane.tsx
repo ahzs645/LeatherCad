@@ -154,7 +154,7 @@ export function EditorPreviewPane({
             className={sidePanelTab === '3d' ? 'active' : ''}
             onClick={() => onSetSidePanelTab('3d')}
           >
-            3D Preview
+            3D preview
           </button>
           <button
             role="tab"

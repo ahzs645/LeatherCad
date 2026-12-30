@@ -2,7 +2,7 @@ import type { TranslationMap } from './translation-ops'
 
 /** The dialog that turns a photo into lines. */
 export const JAPANESE_PHOTO_TRACE: TranslationMap = {
-  'Photo In': '写真読込', 'Photo to lines': '写真から線を作成', 'Turn into lines…': '線に変換…', Photo: '写真', Steps: '手順',
+  'Photo in': '写真読込', 'Photo to lines': '写真から線を作成', 'Turn into lines…': '線に変換…', Photo: '写真', Steps: '手順',
   '1 Real size': '1 実寸', '2 Lines': '2 線', 'Other photo…': '別の写真…', 'Opening…': '開いています…',
   'Turn a photo or scan of a template, a piece of leather or a drawing into lines at its real size.': '型紙・革・図面の写真やスキャンを、実寸の線に変換します。',
   'Lay it flat on something of another colour and put a sheet of A4 or Letter paper under it, or a bank card beside it. Photograph it from above, from well back, with no hard shadow beside it.': '色の違うものの上に平らに置き、A4 またはレター用紙を下に敷くか、カードを横に置いて、濃い影が出ないようにして、離れた真上から撮影してください。',

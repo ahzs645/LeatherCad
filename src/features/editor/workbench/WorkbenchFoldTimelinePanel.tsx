@@ -59,7 +59,7 @@ export function WorkbenchFoldTimelinePanel({
 
   return (
     <div className="control-block">
-      <h3>Fold Timeline</h3>
+      <h3>Fold timeline</h3>
       <p className="hint">
         {authoredFoldTimeline.length > 0
           ? `Authored sequence: ${compiledFoldTimeline.length} step${compiledFoldTimeline.length === 1 ? '' : 's'}.`
@@ -79,14 +79,14 @@ export function WorkbenchFoldTimelinePanel({
             }))
           }
         >
-          Create From Folds
+          Create from folds
         </button>
         <button
           type="button"
           disabled={foldLines.length === 0}
           onClick={() => updateFoldTimeline((current) => [...current, createFoldTimelineStep(foldLines[0], current.length)])}
         >
-          Add Step
+          Add step
         </button>
         <button
           type="button"
@@ -98,7 +98,7 @@ export function WorkbenchFoldTimelinePanel({
             }))
           }
         >
-          Use Default
+          Use default
         </button>
       </div>
       {authoredFoldTimeline.length > 0 && (
@@ -174,7 +174,7 @@ function FoldTimelineStepEditor({
         </select>
       </label>
       <label className="field-row">
-        <span>Target Angle</span>
+        <span>Target angle</span>
         <input
           type="number"
           min={selectedFoldLine ? -selectedFoldLine.maxAngleDeg : -360}
@@ -213,10 +213,10 @@ function FoldTimelineStepEditor({
       </label>
       <div className="button-row">
         <button type="button" disabled={stepIndex === 0} onClick={() => moveStep(updateFoldTimeline, stepIndex, -1)}>
-          Move Up
+          Move up
         </button>
         <button type="button" disabled={stepIndex === stepCount - 1} onClick={() => moveStep(updateFoldTimeline, stepIndex, 1)}>
-          Move Down
+          Move down
         </button>
         <button type="button" onClick={() => updateFoldTimeline((current) => current.filter((_, index) => index !== stepIndex))}>
           Delete

@@ -5,7 +5,7 @@ async function openWhatFits(page: Page) {
   await page.locator('svg.canvas').waitFor()
   await page.locator('input[type="file"][accept*="application/json"]').first().setInputFiles('docs/fixtures/trifold-wallet.doc.json')
   await page.getByRole('button', { name: 'Replace current drawing', exact: true }).click()
-  await page.getByRole('button', { name: '3D Assembly', exact: true }).click()
+  await page.getByRole('button', { name: '3D assembly', exact: true }).click()
   await page.getByTestId('inspector-tab-preview3d').click()
   await page.locator('.what-fits > summary').click()
   await expect(page.locator('.what-fits-pocket')).toHaveCount(3)

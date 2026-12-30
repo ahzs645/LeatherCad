@@ -1,252 +1,244 @@
 /*
- * One control scale for the workbench. Loaded last so it is the single source
- * of truth for control size, radius and type; earlier partials keep layout and
- * colour. On coarse pointers the tokens grow together, so a group of controls
- * (zoom buttons, a tool bar, a header) never mixes touch and mouse sizes.
+ * One control scale for everything outside windows (docs/INTERFACE_STANDARD.md).
+ * Loaded after the chrome partials: those keep layout and colour, this keeps
+ * size, radius and type. On coarse pointers the tokens grow together, so a
+ * group of controls (zoom buttons, a tool bar, a header) never mixes touch and
+ * mouse sizes.
  *
- *   --ctl-h        compact control: header, tool bar, overlays, command line,
- *                  inspector fields and actions, browser row buttons
- *   --ctl-h-tab    segmented / tab controls
+ *   --ctl-h        buttons, fields and list rows
  *   --ctl-h-tool   tool rail buttons (icon only)
  *   --ctl-h-xs     status bar items
+ *   --ctl-h-row    a tick box with its text
  *   --ctl-radius   every control; panels and popovers use --panel-radius
+ *   --ctl-gap      between the rows of a group
+ *   --group-gap    between groups, and their padding
  */
 
 .app-shell {
   --ctl-h: 26px;
-  --ctl-h-tab: 26px;
   --ctl-h-tool: 36px;
   --ctl-h-xs: 20px;
+  --ctl-h-row: 18px;
   --ctl-pad-x: 10px;
   --ctl-radius: 4px;
   --panel-radius: 6px;
   --ctl-font: 12px;
   --ctl-font-small: 11px;
+  --tool-bar-h: 40px;
+  --ctl-gap: 6px;
+  --group-gap: 12px;
+  --panel-group-bg: color-mix(in srgb, var(--cad-chrome-raised) 55%, transparent);
 }
 
 @media (hover: none) and (pointer: coarse) {
   .app-shell {
     --ctl-h: 44px;
-    --ctl-h-tab: 44px;
     --ctl-h-tool: 44px;
     --ctl-h-xs: 32px;
+    --ctl-h-row: 44px;
     --ctl-pad-x: 12px;
+    --tool-bar-h: 52px;
   }
 }
 
-/* ---- Compact controls ---- */
-.app-shell .workbench-quick-action,
-.app-shell .workbench-mode-toggle button,
-.app-shell .workbench-theme-trigger,
-.app-shell .workbench-header-trailing select,
-.app-shell .tool-options-bar button,
-.app-shell .tool-options-bar input,
-.app-shell .tool-options-bar select,
-.app-shell .canvas-pane .canvas-view-controls button,
-.app-shell .legend-collapsed .legend-expand,
-.app-shell .legend-mode-tabs button,
-.app-shell .workbench-2d-surface .precision-strip input,
-.app-shell .workbench-2d-surface .precision-strip button,
-.app-shell .workbench-inspector-content button,
-.app-shell .workbench-inspector-content input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']),
-.app-shell .workbench-inspector-content select,
-.app-shell .workbench-tree-actions button,
-.app-shell .screen-tour-actions button {
+/* The phone's menu is made for fingers, whatever the screen says about itself. */
+.app-shell .topbar-mobile {
+  --ctl-h: 44px;
+  --ctl-h-row: 44px;
+}
+
+/* ---- Every button and field in the bars, docks and overlays ----
+   Kept at two classes, so a part that is meant to differ needs only one more. */
+.app-shell :is(
+    .workbench-header,
+    .workbench-browser-dock,
+    .workbench-inspector-dock,
+    .workbench-three-viewport,
+    .three-preview-shell,
+    .tool-options-bar,
+    .canvas-view-controls,
+    .legend-stack,
+    .precision-strip,
+    .drawing-check-bar,
+    .seam-issue-card,
+    .grid-options,
+    .canvas-context-menu,
+    .screen-tour-actions,
+    .topbar,
+    .mobile-leather-sheet
+  ) :where(
+    button,
+    .button-like-file-input,
+    select,
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'])
+  ) {
   box-sizing: border-box;
+  min-height: var(--ctl-h);
+  border-radius: var(--ctl-radius);
+  font-family: inherit;
+  font-size: var(--ctl-font);
+  line-height: 1.2;
+
+  &:where(button, .button-like-file-input) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--ctl-gap);
+    padding: 2px var(--ctl-pad-x);
+  }
+
+  &:where(select, input) {
+    height: var(--ctl-h);
+    padding: 0 8px;
+    border: 1px solid var(--cad-field-border);
+    background-color: var(--cad-field-bg);
+    color: var(--app-text);
+  }
+
+  &:where(select) {
+    padding: 0 2px 0 6px;
+  }
+
+  &:where([type='color']) {
+    width: 40px;
+    padding: 2px;
+  }
+}
+
+.app-shell .workbench-header .workbench-preset-selector select {
   height: var(--ctl-h);
   min-height: var(--ctl-h);
   border-radius: var(--ctl-radius);
-  font-size: var(--ctl-font);
-  line-height: 1;
 }
 
-.app-shell .workbench-quick-action,
+/* Only an icon or a sign in it: as wide as it is high. */
+.app-shell :is(.workbench-quick-action, .workbench-theme-trigger, .workbench-theme-option, .workbench-inspector-collapse, .workbench-layer-swatch),
 .app-shell .workbench-tree-actions button,
 .app-shell .tool-options-bar button.tool-option-icon {
   width: var(--ctl-h);
   min-width: var(--ctl-h);
   padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
 
-.app-shell .workbench-mode-toggle button,
-.app-shell .tool-options-bar button:not(.tool-option-icon),
-.app-shell .canvas-pane .canvas-view-controls button,
-.app-shell .legend-collapsed .legend-expand,
-.app-shell .legend-mode-tabs button,
-.app-shell .workbench-2d-surface .precision-strip button,
-.app-shell .workbench-inspector-content button,
-.app-shell .screen-tour-actions button {
-  padding: 0 var(--ctl-pad-x);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-.app-shell .canvas-pane .canvas-view-controls button {
-  min-width: var(--ctl-h);
-}
-
-.app-shell .canvas-pane .canvas-view-controls button.canvas-zoom-readout {
-  min-width: calc(var(--ctl-h) * 2);
-}
-
-.app-shell .workbench-mode-toggle {
-  height: calc(var(--ctl-h) + 4px);
-  padding: 2px;
-  border-radius: calc(var(--ctl-radius) + 2px);
-  box-sizing: border-box;
-}
-
-.app-shell .workbench-mode-toggle button {
-  height: var(--ctl-h);
+.app-shell :is(.workbench-shell, .topbar, .tool-options-bar) :is(input[type='checkbox'], input[type='radio']) {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  min-width: 0;
   min-height: 0;
+  margin: 0;
 }
 
-.app-shell .workbench-header-trailing select,
-.app-shell .tool-options-bar input,
-.app-shell .tool-options-bar select,
-.app-shell .workbench-inspector-content input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):not([type='file']),
-.app-shell .workbench-inspector-content select,
-.app-shell .workbench-2d-surface .precision-strip input {
-  padding: 0 8px;
-  border-width: 1px;
-  border-style: solid;
-}
-
-.app-shell .workbench-inspector-content textarea {
-  border-radius: var(--ctl-radius);
+/* ---- Type ---- */
+.app-shell :is(.workbench-shell, .topbar-body, .three-preview-shell) {
   font-size: var(--ctl-font);
-}
+  line-height: 1.4;
 
-/* Inspector action grids: same height, label on one line. */
-.app-shell .workbench-inspector-content .workbench-action-grid button {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* ---- Tabs and segmented controls ---- */
-.app-shell .workbench-header-tabs button {
-  height: var(--ctl-h-tab);
-  min-height: var(--ctl-h-tab);
-  padding: 0 10px;
-  border-radius: var(--ctl-radius);
-  font-size: var(--ctl-font);
-  line-height: 1;
-}
-
-.app-shell .workbench-inspector-dock {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.app-shell .workbench-inspector-tabs {
-  flex-wrap: wrap;
-  gap: 4px;
-
-  /* Tabs take the width of their own name, so a long one is not cut by the next. */
-  button[role='tab'] {
-    flex: 1 1 auto;
-    width: auto;
-    min-width: max-content;
-    padding: 0 2px;
+  .hint {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--ctl-font-small);
   }
 }
 
-.app-shell .workbench-inspector-tabs button,
-.app-shell .workbench-inspector-collapse {
-  height: var(--ctl-h-tab);
-  min-height: var(--ctl-h-tab);
-  padding: 0 8px;
-  border-radius: var(--ctl-radius);
+/* ---- Tick box and what it means, on one line ---- */
+.app-shell :is(.workbench-inspector-content, .grid-options, .topbar) :is(.layer-toggle-item, .checkbox-row, .selection-geometry-check),
+.app-shell .tool-option-check {
+  display: flex;
+  align-items: center;
+  gap: var(--ctl-gap);
+  min-height: var(--ctl-h-row);
+  margin: 0;
+  color: var(--app-text);
   font-size: var(--ctl-font);
-  line-height: 1;
-  white-space: nowrap;
 }
 
-.app-shell .workbench-inspector-collapse {
-  width: var(--ctl-h-tab);
-  min-width: var(--ctl-h-tab);
-  padding: 0;
+/* ---- Zoom buttons ---- */
+.app-shell .canvas-view-controls button {
+  min-width: var(--ctl-h);
+}
+
+.app-shell .canvas-view-controls button.canvas-zoom-readout {
+  min-width: calc(var(--ctl-h) * 2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Segmented control: its frame is 2 px larger than the buttons in it ---- */
+.app-shell .workbench-mode-toggle {
+  box-sizing: border-box;
+  height: calc(var(--ctl-h) + 4px);
+  padding: 1px;
+  border-radius: calc(var(--ctl-radius) + 2px);
 }
 
 /* ---- Tool rail ---- */
 .app-shell .workbench-tool-rail .tool-icon-button {
   height: var(--ctl-h-tool);
   min-height: var(--ctl-h-tool);
+  border-color: transparent;
   border-radius: var(--ctl-radius);
-}
+  background: transparent;
 
-.app-shell .workbench-tool-rail .tool-icon-button:not(:has(.tool-rail-label)) {
-  width: var(--ctl-h-tool);
-  min-width: var(--ctl-h-tool);
-}
+  &:not(:has(.tool-rail-label)) {
+    width: var(--ctl-h-tool);
+    min-width: var(--ctl-h-tool);
+  }
 
-/* ---- Ribbon commands keep their icon-over-label size, with the shared radius ---- */
-.app-shell .workbench-ribbon-command {
-  border-radius: var(--ctl-radius);
-  font-size: var(--ctl-font-small);
+  &:hover:not(.active) {
+    background: var(--cad-button-hover);
+    border-color: var(--cad-chrome-border);
+  }
+
+  /* Active tool: amber wash with an amber icon, as in the reference. */
+  &.active {
+    background: var(--cad-accent-soft);
+    border-color: var(--cad-accent);
+    color: var(--cad-accent-strong);
+
+    .tool-icon-badge img {
+      filter: var(--tool-icon-accent-filter);
+    }
+  }
 }
 
 /* ---- Status bar ---- */
 .app-shell .workbench-statusbar {
   font-size: var(--ctl-font-small);
-}
 
-.app-shell .workbench-statusbar button,
-.app-shell .workbench-statusbar button.statusbar-toggle {
-  height: var(--ctl-h-xs);
-  min-height: var(--ctl-h-xs);
-  padding: 0 8px;
-  border-radius: var(--ctl-radius);
-  font-size: var(--ctl-font-small);
-  line-height: 1;
+  > button,
+  > :not(.grid-options-popover) > select,
+  > :not(.grid-options-popover) > button {
+    box-sizing: border-box;
+    height: var(--ctl-h-xs);
+    min-height: 0;
+    padding: 0 8px;
+    border: 1px solid var(--cad-field-border);
+    border-radius: var(--ctl-radius);
+    font-family: inherit;
+    font-size: var(--ctl-font-small);
+    line-height: 1;
+  }
 }
 
 /* ---- Overlay panels and popovers share one radius ---- */
-.app-shell .canvas-pane .canvas-view-controls,
-.app-shell .canvas-pane .legend-panel,
-.app-shell .canvas-tool-hint,
-.app-shell .canvas-touch-pad,
-.app-shell .canvas-context-menu,
-.app-shell .tool-options-bar,
-.app-shell .workbench-2d-surface .precision-strip,
-.app-shell .screen-tour-card {
-  border-radius: var(--panel-radius);
-}
-
-.app-shell .canvas-touch-pad button {
-  border-radius: var(--ctl-radius);
-}
-
-/* Inspector and tool-bar field labels use the small size consistently. */
-.app-shell .tool-option-field,
-.app-shell .selection-geometry .tool-option-field {
-  font-size: var(--ctl-font-small);
-}
-
-/* ---- Document browser rows: one line, compact height, shared radius ---- */
-.app-shell .workbench-tree-node-button {
-  min-height: var(--ctl-h);
-  padding-top: 4px;
-  padding-bottom: 4px;
-  border-radius: var(--ctl-radius);
-  font-size: var(--ctl-font);
-  line-height: 1.25;
-}
-
-.app-shell .workbench-tree-node-button > span:first-child {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.app-shell .workbench-tree-branch-summary,
-.app-shell .workbench-tree-section {
+.app-shell :is(
+    .canvas-view-controls,
+    .legend-panel,
+    .canvas-tool-hint,
+    .canvas-touch-pad,
+    .canvas-context-menu,
+    .tool-options-bar,
+    .precision-strip,
+    .drawing-check-bar,
+    .seam-issue-card,
+    .grid-options-popover,
+    .screen-tour-card,
+    .open-close-bar,
+    .workbench-final-fold-panel,
+    .workbench-theme-dropdown,
+    .workbench-three-viewport,
+    .workbench-tree-section
+  ) {
   border-radius: var(--panel-radius);
 }
 
@@ -255,51 +247,5 @@
   width: var(--ctl-h);
   height: var(--ctl-h);
   min-height: var(--ctl-h);
-}
-
-/* ---- Phone top bar uses the same radius and type ---- */
-.app-shell .topbar button,
-.app-shell .topbar select {
   border-radius: var(--ctl-radius);
-  font-size: 13px;
-}
-
-/* ---- Active tool: amber wash with an amber icon, as in the reference ---- */
-.app-shell .workbench-tool-rail .tool-icon-button.active {
-  background: var(--cad-accent-soft);
-  border-color: var(--cad-accent);
-  color: var(--cad-accent-strong);
-}
-
-.app-shell .workbench-tool-rail .tool-icon-button.active .tool-icon-badge img {
-  filter: var(--tool-icon-accent-filter);
-}
-
-.app-shell .workbench-tool-rail .tool-icon-button {
-  background: transparent;
-  border-color: transparent;
-}
-
-.app-shell .workbench-tool-rail .tool-icon-button:hover:not(.active) {
-  background: var(--cad-button-hover);
-  border-color: var(--cad-chrome-border);
-}
-
-/* Header tabs share the header's vertical centre with its other controls. */
-.app-shell .workbench-header > .workbench-header-tabs {
-  align-self: center;
-  align-items: center;
-  height: var(--ctl-h-tab);
-  margin: 0;
-  padding-top: 0;
-  padding-bottom: 0;
-}
-
-.app-shell .workbench-header-tabs button.active::after {
-  bottom: 1px;
-}
-
-/* Document browser sections size to their content instead of stretching. */
-.app-shell .workbench-browser-tree {
-  align-content: start;
 }

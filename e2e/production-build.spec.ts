@@ -100,7 +100,7 @@ test('the built bundle opens lazy file tools and preserves editing when cloud is
   page.on('pageerror', (error) => errors.push(String(error)))
   await page.goto('./')
   await page.getByRole('tab', { name: 'Output' }).click()
-  await page.getByRole('button', { name: 'File Tools', exact: true }).click()
+  await page.getByRole('button', { name: 'File tools', exact: true }).click()
   const files = page.getByRole('dialog', { name: 'File tools', exact: true })
   await expect(files.getByRole('heading', { name: 'Local library backup' })).toBeVisible()
   const download = page.waitForEvent('download')

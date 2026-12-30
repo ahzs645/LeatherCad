@@ -48,8 +48,8 @@ export function ThreePreviewEmptyState({ controller }: { controller: WorkbenchTh
   return (
     <p className="hint workbench-three-warning">
       {threePreviewSettings.mode === 'avatar'
-        ? 'Avatar mode is showing the mannequin only: this document has no pattern pieces yet. Select a closed outline in the 2D canvas and use Create Piece to drape geometry on the avatar.'
-        : 'Assembled mode needs pattern pieces. Select a closed outline in the 2D canvas and use Create Piece, then return here to place it in 3D.'}
+        ? 'Avatar mode is showing the mannequin only: this document has no pattern pieces yet. Select a closed outline in the 2D canvas and use Create piece to drape geometry on the avatar.'
+        : 'Assembled mode needs pattern pieces. Select a closed outline in the 2D canvas and use Create piece, then return here to place it in 3D.'}
     </p>
   )
 }
@@ -145,7 +145,7 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
     <div className={`workbench-three-viewport ${compact ? 'compact' : ''} ${interactive ? '' : 'read-only'} ${showFinalFoldDrawer ? 'with-final-fold-drawer' : ''}`}>
       <div className="workbench-three-viewport-header">
         <div>
-          <strong>3D Preview</strong>
+          <strong>3D preview</strong>
           <span>{` ${shapesIn3dView.length} shapes | ${visiblePatternPieces.length} pieces`}</span>
         </div>
         {!compact && (
@@ -330,7 +330,7 @@ export function WorkbenchThreePreviewInspector({
   }
   const shows = (setting: keyof typeof SETTING_MODES) =>
     (SETTING_MODES[setting] as readonly string[]).includes(threePreviewSettings.mode)
-  // Both act on stitched seams. Final Product finds none on a pattern without any.
+  // Both act on stitched seams. Final product finds none on a pattern without any.
   const nothingSewn = threePreviewSettings.mode === 'final' && controller.finalProductSolveResult?.stitchPairs.length === 0
   const closeCoupledTrial = () => {
     coupledRequest.current++
@@ -340,7 +340,7 @@ export function WorkbenchThreePreviewInspector({
   return (
     <>
       <div className="control-block">
-        <h3>Preview Mode</h3>
+        <h3>Preview mode</h3>
         <label className="field-row">
           <span>Mode</span>
           <select
@@ -358,14 +358,14 @@ export function WorkbenchThreePreviewInspector({
             }
           >
             <option value="fold">Fold</option>
-            <option value="final">Final Product</option>
+            <option value="final">Final product</option>
             <option value="assembled">Assembled</option>
             <option value="avatar">Avatar</option>
           </select>
         </label>
         {shows('explodedFactor') && (
           <label className="field-row">
-            <span>Exploded View</span>
+            <span>Exploded view</span>
             <input
               type="range"
               min={0}
@@ -405,7 +405,7 @@ export function WorkbenchThreePreviewInspector({
         )}
         {threePreviewSettings.mode === 'final' && (
           <div className="field-row">
-            <span>{`Fold Progress ${Math.round((threePreviewSettings.finalFoldProgress ?? 1) * 100)}%`}</span>
+            <span>{`Fold progress ${Math.round((threePreviewSettings.finalFoldProgress ?? 1) * 100)}%`}</span>
             <div className="stacked-actions">
               <input
                 aria-label="Final fold progress"
@@ -432,7 +432,7 @@ export function WorkbenchThreePreviewInspector({
                     }))
                   }
                 >
-                  Pattern View
+                  Pattern view
                 </button>
                 <button
                   type="button"
@@ -444,7 +444,7 @@ export function WorkbenchThreePreviewInspector({
                     }))
                   }
                 >
-                  Half-Folded
+                  Half-folded
                 </button>
                 <button
                   type="button"
@@ -476,7 +476,7 @@ export function WorkbenchThreePreviewInspector({
                 ))}
               </div>
               <button type="button" onClick={() => downloadFinalReviewCollage(bridgeRef.current)}>
-                Capture Review Collage
+                Capture review collage
               </button>
               <button
                 type="button"
@@ -484,7 +484,7 @@ export function WorkbenchThreePreviewInspector({
                 disabled={isStudioRendering}
                 title="Path-traced beauty shot of the current model on a studio backdrop"
               >
-                {isStudioRendering ? 'Rendering Studio Still…' : 'Studio Render'}
+                {isStudioRendering ? 'Rendering studio still…' : 'Studio render'}
               </button>
               {studioRenderStatus ? <p className="hint">{studioRenderStatus}</p> : null}
             </div>
@@ -623,7 +623,7 @@ export function WorkbenchThreePreviewInspector({
           </label>
         )}
         <div className="button-row">
-          <button onClick={resetSettings}>Reset 3D Settings</button>
+          <button onClick={resetSettings}>Reset 3D settings</button>
         </div>
       </div>
 
@@ -637,7 +637,7 @@ export function WorkbenchThreePreviewInspector({
 
       {threePreviewSettings.mode === 'final' && (
         <div className="control-block">
-          <h3>Final Solve</h3>
+          <h3>Final solve</h3>
           {finalProductSolveResult ? (
             <>
               <p className="hint">
@@ -652,12 +652,12 @@ export function WorkbenchThreePreviewInspector({
               <p className="hint">{`Iterations ${finalProductSolveResult.iterations}`}</p>
               {finalProductSolveResult.diagnostics.slice(0, 5).map((diagnostic) => (
                 <p key={diagnostic.id} className="hint">
-                  {`${diagnostic.severity.toUpperCase()}: ${diagnostic.message}`}
+                  {`${diagnostic.severity[0].toUpperCase() + diagnostic.severity.slice(1)}: ${diagnostic.message}`}
                 </p>
               ))}
             </>
           ) : (
-            <p className="hint">Final Product mode will solve after geometry loads.</p>
+            <p className="hint">Final product mode will solve after geometry loads.</p>
           )}
         </div>
       )}
@@ -669,7 +669,7 @@ export function WorkbenchThreePreviewInspector({
 
       <details className="control-block inspector-disclosure">
         <summary>
-          <h3>Assembly Diagnostics</h3>
+          <h3>Assembly diagnostics</h3>
           <span>{assemblyDiagnostics.length === 0 ? 'OK' : `${assemblyDiagnostics.length}`}</span>
         </summary>
         {assemblyDiagnostics.length === 0 ? (
@@ -681,7 +681,7 @@ export function WorkbenchThreePreviewInspector({
             </p>
             {assemblyDiagnostics.slice(0, 8).map((diagnostic) => (
               <div key={diagnostic.id} className="assembly-diagnostic">
-                <span>{`${diagnostic.severity.toUpperCase()}: ${diagnostic.message}`}</span>
+                <span>{`${diagnostic.severity[0].toUpperCase() + diagnostic.severity.slice(1)}: ${diagnostic.message}`}</span>
                 <AssemblyFixButtons issue={diagnostic} />
               </div>
             ))}
@@ -691,7 +691,7 @@ export function WorkbenchThreePreviewInspector({
 
       <details className="control-block inspector-disclosure">
         <summary>
-          <h3>3D Layer Visibility</h3>
+          <h3>3D layer visibility</h3>
           <span>{`${visibleLayerCountIn3d}/${layers.length}`}</span>
         </summary>
         <p className="hint">{`Showing ${visibleLayerCountIn3d} of ${layers.length} layers in 3D.`}</p>
@@ -725,9 +725,9 @@ export function WorkbenchThreePreviewInspector({
             </div>
             <div className="button-row">
               <button onClick={() => setHidden3dLayerIds(layers.filter((layer) => layer.visible).map((layer) => layer.id))}>
-                Hide All
+                Hide all
               </button>
-              <button onClick={() => setHidden3dLayerIds([])}>Show All</button>
+              <button onClick={() => setHidden3dLayerIds([])}>Show all</button>
             </div>
           </>
         )}
@@ -738,16 +738,16 @@ export function WorkbenchThreePreviewInspector({
         open={(threePreviewSettings.mode === 'fold' || threePreviewSettings.mode === 'assembled') && foldLines.length > 0}
       >
         <summary>
-          <h3>Bend Controls</h3>
+          <h3>Bend controls</h3>
           <span>{foldLines.length === 0 ? 'None' : `${foldLines.length}`}</span>
         </summary>
         {threePreviewSettings.mode === 'final' ? (
           <>
-            <p className="hint">Use the Final Folds drawer at the bottom of the full 3D viewport for crease angles and directions.</p>
+            <p className="hint">Use the Final folds drawer at the bottom of the full 3D viewport for crease angles and directions.</p>
             <p className="hint">{`${foldLines.length} crease${foldLines.length === 1 ? '' : 's'} available.`}</p>
           </>
         ) : threePreviewSettings.mode !== 'fold' && threePreviewSettings.mode !== 'assembled' ? (
-          <p className="hint">Fold controls are active in Assembled, Fold and Final Product modes.</p>
+          <p className="hint">Fold controls are active in Assembled, Fold and Final product modes.</p>
         ) : foldLines.length === 0 ? (
           <p className="hint">Use the Fold tool in 2D canvas to assign bend lines.</p>
         ) : (
@@ -800,7 +800,7 @@ export function WorkbenchThreePreviewInspector({
                 </select>
               </label>
               <label className="field-row">
-                <span>Fold Radius (mm)</span>
+                <span>Fold radius (mm)</span>
                 <input
                   type="number"
                   min={0}
@@ -813,7 +813,7 @@ export function WorkbenchThreePreviewInspector({
               {!foldLine.turnsUnder && <>
                 {shows('foldMaterial') && (
                   <label className="field-row">
-                    <span>Material Thickness (mm)</span>
+                    <span>Material thickness (mm)</span>
                     <input
                       type="number"
                       min={0.2}
@@ -837,7 +837,7 @@ export function WorkbenchThreePreviewInspector({
                 </label>
                 {shows('foldMaterial') && (
                   <label className="field-row">
-                    <span>Neutral Axis Ratio</span>
+                    <span>Neutral axis ratio</span>
                     <input
                       type="range"
                       min={0}
@@ -870,7 +870,7 @@ export function WorkbenchThreePreviewInspector({
 
       <details className="control-block inspector-disclosure" open={visiblePatternPieces.length > 0 && threePreviewSettings.mode === 'assembled'}>
         <summary>
-          <h3>Piece Placement</h3>
+          <h3>Piece placement</h3>
           <span>{visiblePatternPieces.length === 0 ? 'Locked' : `${visiblePatternPieces.length}`}</span>
         </summary>
         {visiblePatternPieces.length === 0 ? (
@@ -883,7 +883,7 @@ export function WorkbenchThreePreviewInspector({
               type="button"
               onClick={() => onSetThreePreviewSettings((previous) => ({ ...previous, mode: 'assembled' }))}
             >
-              Open Assembled
+              Open assembled
             </button>
           </>
         ) : (
@@ -899,7 +899,7 @@ export function WorkbenchThreePreviewInspector({
                 fit and stays standing past 90.
               </p>
               <label className="field-row">
-                <span>Assembly angle</span>
+                <span>{`Assembly angle ${assemblyAngleDeg}°`}</span>
                 <input
                   type="range"
                   min={0}
@@ -910,10 +910,9 @@ export function WorkbenchThreePreviewInspector({
                   onChange={(event) => onSetAssemblyAngle(Number(event.target.value))}
                 />
               </label>
-              <p className="hint">{`${assemblyAngleDeg}°`}</p>
               <div className="button-row">
-                <button onClick={() => onSolvePlacementFromSeams()}>Solve From Seams</button>
-                <button onClick={onCloseSeams} disabled={isClosingSeams}>{isClosingSeams ? 'Closing…' : 'Close Seams'}</button>
+                <button onClick={() => onSolvePlacementFromSeams()}>Solve from seams</button>
+                <button onClick={onCloseSeams} disabled={isClosingSeams}>{isClosingSeams ? 'Closing…' : 'Close seams'}</button>
               </div>
               {seamClosureNote ?? seamPlacementStatus ? <p className="hint">{seamClosureNote ?? seamPlacementStatus}</p> : null}
               {undrawnFoldCount > 0 && (
@@ -981,7 +980,7 @@ export function WorkbenchThreePreviewInspector({
                         }))
                       }
                     >
-                      Half Sewn
+                      Half sewn
                     </button>
                     <button
                       type="button"
@@ -992,7 +991,7 @@ export function WorkbenchThreePreviewInspector({
                         }))
                       }
                     >
-                      Fully Sewn
+                      Fully sewn
                     </button>
                   </div>
                 </>
@@ -1071,17 +1070,17 @@ export function WorkbenchThreePreviewInspector({
                         }))
                       }
                     >
-                      Reset Piece
+                      Reset piece
                     </button>
                   </div>
                 </div>
               )
             })}
             <div className="button-row">
-                <button onClick={handleSpreadPieces}>Spread Pieces</button>
-                <button onClick={handleStackByLayer}>Stack by Layer</button>
-                <button onClick={handleMirrorPairLayout}>Mirror Pair Layout</button>
-                <button onClick={handleResetAssembly}>Reset Assembly</button>
+                <button onClick={handleSpreadPieces}>Spread pieces</button>
+                <button onClick={handleStackByLayer}>Stack by layer</button>
+                <button onClick={handleMirrorPairLayout}>Mirror pair layout</button>
+                <button onClick={handleResetAssembly}>Reset assembly</button>
               </div>
             </details>
           </>
@@ -1090,7 +1089,7 @@ export function WorkbenchThreePreviewInspector({
 
       <details className="control-block inspector-disclosure" open={threePreviewSettings.mode === 'avatar'}>
         <summary>
-          <h3>Avatar Assets</h3>
+          <h3>Avatar assets</h3>
           <span>{activeAvatarId ? 'Custom' : 'Built-in'}</span>
         </summary>
         {threePreviewSettings.mode !== 'avatar' && <p className="hint">Shown in Avatar mode.</p>}
@@ -1124,18 +1123,18 @@ export function WorkbenchThreePreviewInspector({
 
       <details className="control-block inspector-disclosure">
         <summary>
-          <h3>Stitch Simulator</h3>
+          <h3>Stitch simulator</h3>
           <span>{stitchThreadColor}</span>
         </summary>
         <label className="field-row">
-          <span>Thread Color</span>
+          <span>Thread color</span>
           <input type="color" value={stitchThreadColor} onChange={(event) => onSetStitchThreadColor(event.target.value)} />
         </label>
       </details>
 
       <details className="control-block inspector-disclosure" open>
         <summary>
-          <h3>Leather Material</h3>
+          <h3>Leather material</h3>
           <span>Preset</span>
         </summary>
         <div className="line-type-edit-grid">
@@ -1161,9 +1160,9 @@ export function WorkbenchThreePreviewInspector({
               ))}
             </select>
           </label>
-          <label className="field-row">
-            <span>Shadows</span>
+          <label className="layer-toggle-item">
             <input type="checkbox" onChange={(event) => enableShadows(event.target.checked)} />
+            <span>Shadows</span>
           </label>
           <label className="field-row">
             <span>Texture rotation</span>
@@ -1180,7 +1179,7 @@ export function WorkbenchThreePreviewInspector({
 
       <details className="control-block inspector-disclosure">
         <summary>
-          <h3>Texture Source</h3>
+          <h3>Texture source</h3>
           <span>{threeTextureShapeIds.length > 0 ? 'In use' : 'None'}</span>
         </summary>
         <label className="field-row">
@@ -1224,10 +1223,10 @@ export function WorkbenchThreePreviewInspector({
           />
         </label>
         <div className="button-row">
-          <button onClick={() => void applyTextureToSelection()}>Apply to Selection</button>
-          <button onClick={() => void applyTextureGlobally()}>Apply Globally</button>
-          <button onClick={clearSelectionTexture}>Clear Selection Texture</button>
-          <button onClick={resetMaterial}>Reset Material</button>
+          <button onClick={() => void applyTextureToSelection()}>Apply to selection</button>
+          <button onClick={() => void applyTextureGlobally()}>Apply globally</button>
+          <button onClick={clearSelectionTexture}>Clear selection texture</button>
+          <button onClick={resetMaterial}>Reset material</button>
         </div>
         <p className="hint">{`Texture assignments: ${threeTextureShapeIds.length} shapes`}</p>
         <p className="hint">{`Closed selected shapes: ${selectedClosedShapeIds.length}`}</p>

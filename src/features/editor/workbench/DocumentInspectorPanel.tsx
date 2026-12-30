@@ -99,12 +99,12 @@ export function DocumentInspectorPanel({
   return (
     <>
       <div className="control-block">
-        <h3>Line Types</h3>
+        <h3>Line types</h3>
         <LinePaletteSection />
       </div>
 
       <div className="control-block">
-        <h3>View + Grid</h3>
+        <h3>View + grid</h3>
         <div className="workbench-field-grid">
           <label className="field-row">
             <span>Units</span>
@@ -155,7 +155,7 @@ export function DocumentInspectorPanel({
       </div>
 
       <div className="control-block">
-        <h3>CAD Aids</h3>
+        <h3>CAD aids</h3>
         <div className="cad-command-grid" aria-label="CAD command shortcuts">
           {CAD_COMMANDS.map((item) => (
             <button
@@ -182,7 +182,7 @@ export function DocumentInspectorPanel({
       </div>
 
       <div className="control-block">
-        <h3>Project Memo</h3>
+        <h3>Project memo</h3>
         <textarea
           className="project-memo-input workbench-project-memo"
           value={projectMemo}
@@ -207,7 +207,7 @@ export function DocumentInspectorPanel({
       </div>
 
       <div className="control-block">
-        <h3>Layer Colors</h3>
+        <h3>Layer colors</h3>
         <LayerColorSettingsSection
           layers={layers}
           layerColorsById={layerColorsById}

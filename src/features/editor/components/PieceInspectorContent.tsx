@@ -85,7 +85,7 @@ export function PieceInspectorContent({
   if (!piece) {
     return (
       <div className="control-block">
-        <h3>Piece Inspector</h3>
+        <h3>Piece inspector</h3>
         <p className="hint">Select or create a pattern piece to edit its metadata, seam allowances, labels, and 3D placement details.</p>
       </div>
     )
@@ -130,7 +130,7 @@ export function PieceInspectorContent({
           <input value={piece.material ?? ''} onChange={(event) => onUpdatePiece({ material: event.target.value || undefined })} />
         </label>
         <label className="layer-field">
-          <span>Material Side</span>
+          <span>Material side</span>
           <select
             value={piece.materialSide ?? 'either'}
             onChange={(event) => onUpdatePiece({ materialSide: event.target.value as PatternPiece['materialSide'] })}
@@ -175,7 +175,7 @@ export function PieceInspectorContent({
       </div>
 
       <div className="control-block">
-        <h3>Edge Finish</h3>
+        <h3>Edge finish</h3>
         <EdgeFinishFields finish={piece.edgeFinish ?? RAW_EDGE} onChange={(update) => onUpdatePiece({ edgeFinish: update(piece.edgeFinish) })} />
       </div>
 
@@ -190,7 +190,7 @@ export function PieceInspectorContent({
       </div>
 
       <div className="control-block">
-        <h3>Internal Paths</h3>
+        <h3>Internal paths</h3>
         {internalPaths.length === 0 ? (
           <p className="hint">No additional shapes on this layer are available to link.</p>
         ) : (
@@ -245,7 +245,7 @@ export function PieceInspectorContent({
 
       {pieceLabel && (
         <div className="control-block">
-          <h3>Piece Label</h3>
+          <h3>Piece label</h3>
           <label className="layer-toggle-item">
             <input type="checkbox" checked={pieceLabel.visible} onChange={(event) => onUpdatePieceLabel({ visible: event.target.checked })} />
             <span>Show label</span>
@@ -281,7 +281,7 @@ export function PieceInspectorContent({
 
       {patternLabel && (
         <div className="control-block">
-          <h3>Pattern Label</h3>
+          <h3>Pattern label</h3>
           <label className="layer-toggle-item">
             <input type="checkbox" checked={patternLabel.visible} onChange={(event) => onUpdatePatternLabel({ visible: event.target.checked })} />
             <span>Show pattern label</span>
@@ -308,7 +308,7 @@ export function PieceInspectorContent({
 
       {seamAllowance && (
         <div className="control-block">
-          <h3>Seam Allowance</h3>
+          <h3>Seam allowance</h3>
           <label className="layer-toggle-item">
             <input type="checkbox" checked={seamAllowance.enabled} onChange={(event) => onUpdateSeamAllowance({ enabled: event.target.checked })} />
             <span>Enable seam allowance</span>
@@ -399,7 +399,7 @@ export function PieceInspectorContent({
       )}
 
       <div className="control-block">
-        <h3>Seam Connections</h3>
+        <h3>Seam connections</h3>
         {seamConnections.length === 0 ? (
           <p className="hint">Use the Seam tool to connect this piece edge to another piece edge.</p>
         ) : (
@@ -499,7 +499,7 @@ export function PieceInspectorContent({
       </div>
 
       <div className="control-block">
-        <h3>Placement Labels</h3>
+        <h3>Placement labels</h3>
         <div className="line-type-modal-actions">
           <button type="button" onClick={onAddPlacementLabel}>
             Add placement label

@@ -15,21 +15,9 @@
   select,
   .button-like-file-input,
   .tool-icon-button,
-  .desktop-ribbon-tabs button,
-  .workbench-ribbon-tabs button,
-  .workbench-mode-toggle button,
-  .view-mode-toggle button,
   .side-panel-tabs button {
     min-height: 44px;
     min-width: 44px;
-  }
-
-  /* The zoom in/out pair is narrowed to 34px by a nth-child rule in the base
-     stylesheet. Match its specificity rather than leaving a sub-thumb target. */
-  .canvas-view-controls button:nth-child(1),
-  .canvas-view-controls button:nth-child(2) {
-    min-width: 44px;
-    min-height: 44px;
   }
 
   /* Disable text selection on UI chrome so taps feel native */
@@ -51,11 +39,6 @@
 
 /* === Tablet and small desktops (≤ 1100px) === */
 @media (max-width: 1100px) {
-  /* Workbench (desktop) shell becomes single column on tablets */
-  .app-shell-workbench .workbench-shell {
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
-  }
-
   /* Inspector + tool rails fold away to leave room for canvas */
   .app-shell-workbench .workbench-tool-rail {
     display: none;
@@ -99,12 +82,6 @@
     gap: 5px;
     flex-wrap: wrap;
     max-width: calc(100vw - 16px);
-  }
-
-  .canvas-view-controls button {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 6px 8px;
   }
 
   .canvas-stage {
@@ -206,12 +183,6 @@
   .three-preview-controls {
     max-height: 38vh;
   }
-
-  /* Settings dropdown gets wider hit targets */
-  .settings-dropdown {
-    min-width: 200px;
-    padding: 12px 14px;
-  }
 }
 
 /* === Medium density: tablets keep the workbench (768px - 1100px) === */
@@ -269,21 +240,7 @@
 
 /* === Phones (≤ 800px) === */
 @media (max-width: 800px) {
-  /* Make all selects span their container & boost min size */
-  .layer-select,
-  .line-type-select,
-  .preset-select,
-  .tool-select-mobile,
-  .action-select {
-    min-width: 0;
-    width: 100%;
-  }
-
-  .preset-select {
-    min-width: 120px;
-  }
-
-  /* Topbar padding gets tighter; gap stays comfortable for thumbs */
+  /* The menu under the bar: every group a row of its own, as wide as the screen. */
   .topbar-mobile {
     gap: 8px;
     padding: 8px;
@@ -292,36 +249,52 @@
     padding-right: max(8px, env(safe-area-inset-right));
   }
 
+  .topbar-mobile .topbar-body {
+    gap: 8px;
+  }
+
+  .topbar-mobile .group {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+
+    > button {
+      flex: 1 1 auto;
+    }
+  }
+
+  .topbar-mobile select {
+    min-width: 0;
+    width: 100%;
+  }
+
   /* One row: tool, view tabs, settings, Options. Everything else moved into
      MobileQuickActions behind the Options toggle. */
   .topbar-mobile .tool-group {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
+    flex-wrap: nowrap;
   }
 
   .topbar-mobile .tool-group > .tool-select-mobile {
-    flex: 1 1 120px;
-    min-width: 0;
+    flex: 1 1 90px;
   }
 
   .topbar-mobile .tool-group > .mobile-view-inline-tabs {
-    flex: 1 1 150px;
-    display: flex;
-    justify-content: stretch;
-    min-width: 0;
+    flex: 0 0 auto;
   }
 
-  .topbar-mobile .tool-group > .mobile-view-inline-tabs button {
-    flex: 1 1 0;
-    min-width: 0;
+  .topbar-mobile .mobile-view-inline-tabs button {
+    padding: 0 8px;
   }
 
   .topbar-mobile .tool-group > button,
   .topbar-mobile .tool-group > .mobile-help-toggle {
     flex: 0 0 auto;
-    min-height: 44px;
+  }
+
+  .app-shell .topbar-mobile .mobile-help-toggle {
+    width: var(--ctl-h);
+    padding: 0;
   }
 
   /* Quick actions and options tabs only exist while the menu is open, so they
@@ -330,10 +303,6 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 6px;
-  }
-
-  .topbar-mobile .mobile-quick-actions button {
-    min-height: 44px;
   }
 
   /* Pieces + Seams tab. It scrolls within a capped height so opening it never
@@ -354,7 +323,7 @@
 
   .topbar-mobile .mobile-pieces-heading {
     margin: 4px 0 0;
-    font-size: 13px;
+    font-size: var(--ctl-font);
   }
 
   .topbar-mobile .mobile-pieces-list {
@@ -371,13 +340,9 @@
     gap: 4px;
   }
 
-  .topbar-mobile .mobile-pieces-list li > button:first-child {
-    display: flex;
+  .app-shell .topbar-mobile .mobile-pieces-list li > button:first-child {
     justify-content: space-between;
-    align-items: center;
-    gap: 8px;
     text-align: left;
-    min-height: 44px;
     width: 100%;
   }
 
@@ -389,37 +354,12 @@
 
   .topbar-mobile .mobile-pieces-meta {
     flex: 0 0 auto;
-    opacity: 0.65;
-    font-size: 12px;
+    color: var(--text-muted);
+    font-size: var(--ctl-font-small);
   }
 
   .topbar-mobile .mobile-pieces-delete {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .tool-select-mobile {
-    font-size: 14px;
-    padding: 9px 10px;
-  }
-
-  .action-select {
-    font-size: 14px;
-    padding: 9px 10px;
-  }
-
-  .topbar-mobile .tool-group button,
-  .topbar-mobile .mobile-view-inline-tabs button {
-    font-size: 13px;
-    padding: 9px 10px;
-  }
-
-  .topbar-mobile .tool-group .help-button {
-    padding: 0;
-    font-size: 18px;
-    width: 44px;
-    min-width: 44px;
-    height: 44px;
+    width: var(--ctl-h);
   }
 
   /* Hide the (already hidden) statusbar; keep .three-preview-controls compact */
@@ -511,16 +451,6 @@
     grid-template-columns: 1fr;
   }
 
-  /* Stitch pitch input becomes full-width */
-  .stitch-pitch-inline {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .stitch-pitch-inline input {
-    width: 96px;
-  }
-
   /* Modal-typography improvements */
   .modal-content h2,
   .layer-color-modal-header h2,
@@ -548,11 +478,6 @@
   .three-preview-header {
     padding: 10px;
     gap: 6px;
-  }
-
-  .preview-controls-toggle {
-    font-size: 13px;
-    padding: 8px 11px;
   }
 
   /* Side panel tabs span and grow vertically */
@@ -655,12 +580,6 @@
     width: min(240px, calc(100vw - 12px));
   }
 
-  /* Better hit target for floating canvas controls */
-  .canvas-view-controls button {
-    min-width: 44px;
-    min-height: 44px;
-  }
-
   /* Modal action buttons span full row */
   .modal-actions button {
     flex: 1 1 auto;
@@ -751,9 +670,4 @@
   padding: 0 14px 14px;
   overflow-y: auto;
   overscroll-behavior: contain;
-
-  button,
-  .button-like-file-input {
-    min-height: 40px;
-  }
 }

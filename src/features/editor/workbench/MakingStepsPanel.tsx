@@ -52,7 +52,7 @@ export function MakingStepsPanel({ making }: { making: MakingSteps }) {
         <span>{done > 0 ? `${done} done` : ''}</span>
       </summary>
       {CHOICES.map(({ id, name, options }) => (
-        <label key={id} className="field-row">
+        <label key={id} className="field-stack">
           <span>{name}</span>
           <select aria-label={name} value={plan?.[id] ?? Object.keys(options)[0]} onChange={(event) => setPlan({ [id]: event.target.value })}>
             {Object.entries(options).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
@@ -63,7 +63,7 @@ export function MakingStepsPanel({ making }: { making: MakingSteps }) {
         <button type="button" disabled={steps.length === 0} onClick={() => show(steps.find(({ isHidden }) => !isHidden)?.id ?? null)}>Show from the start</button>
         <button type="button" onClick={() => showCuttingList('steps')}>Instructions…</button>
       </div>
-      <label className="field-row">
+      <label className="field-stack">
         <span>Thread</span>
         <select aria-label="Thread" value={plan?.threadMm ?? ''} onChange={(event) => setPlan({ threadMm: event.target.value ? Number(event.target.value) : undefined })}>
           <option value="">{making.threadMm === null ? 'As goes with the stitches' : `As goes with the stitches (${making.threadMm} mm)`}</option>

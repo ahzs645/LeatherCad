@@ -45,7 +45,7 @@ test('one control selects the workspace mode', async ({ page }) => {
   await page.goto('/')
 
   const modes = page.locator('.workbench-mode-toggle button')
-  await expect(modes).toHaveText(['2D Draft', 'Both', '3D Assembly'])
+  await expect(modes).toHaveText(['2D draft', 'Both', '3D assembly'])
 
   // The separate Open 3D Workspace / Peek 2D button did the same job from the
   // other end, leaving no single place to read the current state from.

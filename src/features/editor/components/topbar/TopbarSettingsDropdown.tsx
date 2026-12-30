@@ -86,7 +86,7 @@ export function TopbarSettingsDropdown({
           </label>
           <GridStepSelect className="stitch-pitch-inline" />
           <button type="button" onClick={onToggleCanvasRuler}>
-            {showCanvasRuler ? 'Hide XY Ruler' : 'Show XY Ruler'}
+            {showCanvasRuler ? 'Hide XY ruler' : 'Show XY ruler'}
           </button>
           <button type="button" onClick={onOpenHelpModal}>
             Help

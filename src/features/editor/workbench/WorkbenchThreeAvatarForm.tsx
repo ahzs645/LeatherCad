@@ -114,9 +114,9 @@ export function AvatarFormFields({
         />
       </label>
       <div className="button-row">
-        <button onClick={handleSaveAvatar}>Save Avatar</button>
+        <button onClick={handleSaveAvatar}>Save avatar</button>
         <button onClick={handleDeleteAvatar} disabled={!activeAvatarId}>
-          Delete Avatar
+          Delete avatar
         </button>
       </div>
       <p className="hint">Avatar mode loads the selected glTF/GLB asset when a URL is configured. Otherwise the built-in mannequin is used.</p>

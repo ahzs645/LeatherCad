@@ -38,7 +38,7 @@ export function ThreePreviewPanel({
       disabled={isStudioRendering}
       title="Path-traced beauty shot of the current model, rendered on a studio backdrop"
     >
-      {isStudioRendering ? 'Rendering…' : 'Studio Render'}
+      {isStudioRendering ? 'Rendering…' : 'Studio render'}
     </button>
   )
 
@@ -66,7 +66,7 @@ export function ThreePreviewPanel({
       {isMobileLayout ? (
         <div className="three-preview-header three-preview-header-compact">
           <div className="three-preview-heading">
-            <h2>3D Preview</h2>
+            <h2>3D preview</h2>
             <p className="three-preview-summary" title={compactSummary}>{compactSummary}</p>
           </div>
           <div className="three-preview-header-actions">
@@ -84,7 +84,7 @@ export function ThreePreviewPanel({
       ) : (
         <div className="three-preview-header">
           <div>
-            <h2>3D Preview</h2>
+            <h2>3D preview</h2>
             {previewDetails}
             {studioRenderButton}
             {studioRenderStatus ? <p className="hint">{studioRenderStatus}</p> : null}

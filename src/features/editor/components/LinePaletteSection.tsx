@@ -121,7 +121,7 @@ export function LinePaletteSection() {
 
   return (
     <div className="line-palette">
-      <div className="line-palette-grid" role="group" aria-label={t('Line Types')} onKeyDown={onKeyDown}>
+      <div className="line-palette-grid" role="group" aria-label={t('Line types')} onKeyDown={onKeyDown}>
         {lineTypes.map((lineType, index) => (
           <button
             key={lineType.id} type="button" tabIndex={lineType.id === active?.id ? 0 : -1}

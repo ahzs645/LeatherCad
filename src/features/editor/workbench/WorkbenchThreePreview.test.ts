@@ -134,14 +134,14 @@ describe('WorkbenchThreePreview', () => {
     expect(lastRender.container.textContent).toContain('Mode assembled')
     changeValue(lastRender.container.querySelector('select'), 'final')
     expect(lastRender.container.textContent).toContain('Mode final')
-    expect(lastRender.container.textContent).toContain('Fold Progress 100%')
-    expect(lastRender.container.textContent).toContain('Pattern View')
-    expect(lastRender.container.textContent).toContain('Half-Folded')
+    expect(lastRender.container.textContent).toContain('Fold progress 100%')
+    expect(lastRender.container.textContent).toContain('Pattern view')
+    expect(lastRender.container.textContent).toContain('Half-folded')
     expect(lastRender.container.textContent).toContain('Top')
     expect(lastRender.container.textContent).toContain('Front')
     expect(lastRender.container.textContent).toContain('Side')
-    expect(lastRender.container.textContent).toContain('Fold Timeline')
-    expect(lastRender.container.textContent).toContain('Create From Folds')
+    expect(lastRender.container.textContent).toContain('Fold timeline')
+    expect(lastRender.container.textContent).toContain('Create from folds')
 
     const colorInputs = lastRender.container.querySelectorAll('input[type="color"]')
     changeValue(colorInputs[colorInputs.length - 1] as HTMLInputElement, '#112233')
@@ -152,13 +152,13 @@ describe('WorkbenchThreePreview', () => {
     lastRender = renderForTest(createPreviewHarness({ initialMode: 'final' }))
 
     expect(lastRender.container.textContent).toContain('Default sequence follows')
-    click(Array.from(lastRender.container.querySelectorAll('button')).find((button) => button.textContent === 'Create From Folds') ?? null)
+    click(Array.from(lastRender.container.querySelectorAll('button')).find((button) => button.textContent === 'Create from folds') ?? null)
 
     expect(lastRender.container.textContent).toContain('Authored sequence: 1 step.')
     expect(lastRender.container.textContent).toContain('Step 1')
 
     const targetInput = Array.from(lastRender.container.querySelectorAll('input[type="number"]')).find((input) =>
-      input.closest('.fold-control-card')?.textContent?.includes('Target Angle'),
+      input.closest('.fold-control-card')?.textContent?.includes('Target angle'),
     ) as HTMLInputElement | undefined
     expect(targetInput?.value).toBe('90')
     changeValue(targetInput ?? null, '45')
@@ -168,15 +168,15 @@ describe('WorkbenchThreePreview', () => {
   it('shows final fold controls as a bottom drawer in full 3D mode', () => {
     lastRender = renderForTest(createPreviewHarness({ interactive: true, initialMode: 'final' }))
 
-    expect(lastRender.container.textContent).toContain('Final Folds')
+    expect(lastRender.container.textContent).toContain('Final folds')
     expect(lastRender.container.textContent).toContain('Active step: Crease 1')
-    expect(lastRender.container.textContent).not.toContain('Fold All 90')
-    expect(lastRender.container.textContent).toContain('Use the Final Folds drawer')
+    expect(lastRender.container.textContent).not.toContain('Fold all 90')
+    expect(lastRender.container.textContent).toContain('Use the Final folds drawer')
 
     click(lastRender.container.querySelector('.workbench-final-fold-tab'))
 
-    expect(lastRender.container.textContent).toContain('Final Folds')
-    expect(lastRender.container.textContent).toContain('Fold All 90')
+    expect(lastRender.container.textContent).toContain('Final folds')
+    expect(lastRender.container.textContent).toContain('Fold all 90')
   })
 
   it('explains the empty viewport when Assembled or Avatar has no pattern pieces', () => {
@@ -186,7 +186,7 @@ describe('WorkbenchThreePreview', () => {
 
     changeValue(lastRender.container.querySelector('select'), 'assembled')
     expect(lastRender.container.textContent).toContain('Assembled mode needs pattern pieces')
-    expect(lastRender.container.textContent).toContain('Create Piece')
+    expect(lastRender.container.textContent).toContain('Create piece')
 
     changeValue(lastRender.container.querySelector('select'), 'avatar')
     expect(lastRender.container.textContent).toContain('Avatar mode is showing the mannequin only')
@@ -200,15 +200,15 @@ describe('WorkbenchThreePreview', () => {
     lastRender = renderForTest(createPreviewHarness({ interactive: true, initialMode: 'fold' }))
 
     const tab = lastRender.container.querySelector('.workbench-final-fold-tab')
-    expect(tab?.textContent).toBe('Final Folds')
-    expect(lastRender.container.textContent).toContain('Fold Radius')
-    expect(lastRender.container.textContent).not.toContain('Fold All 180')
+    expect(tab?.textContent).toBe('Final folds')
+    expect(lastRender.container.textContent).toContain('Fold radius')
+    expect(lastRender.container.textContent).not.toContain('Fold all 180')
 
     click(tab)
 
     expect(lastRender.container.textContent).toContain('Mode final')
-    expect(lastRender.container.textContent).not.toContain('Fold All 180')
-    expect(lastRender.container.textContent).toContain('Use the Final Folds drawer')
+    expect(lastRender.container.textContent).not.toContain('Fold all 180')
+    expect(lastRender.container.textContent).toContain('Use the Final folds drawer')
   })
 
   it('offers in each mode only the display settings that change it', () => {
@@ -218,12 +218,12 @@ describe('WorkbenchThreePreview', () => {
     lastRender = renderForTest(createPreviewHarness({ initialMode: 'final' }))
     expect(offers('Show seam guides')).toBe(true)
     expect(offers('Relax seam welds')).toBe(true)
-    for (const name of ['Exploded View', 'Show edge labels', 'Highlight piece outlines', 'Stiffness', 'Neutral Axis Ratio']) {
+    for (const name of ['Exploded view', 'Show edge labels', 'Highlight piece outlines', 'Stiffness', 'Neutral axis ratio']) {
       expect(offers(name)).toBe(false)
     }
 
     changeValue(lastRender.container.querySelector('select'), 'assembled')
-    for (const name of ['Exploded View', 'Show edge labels', 'Highlight piece outlines', 'Stiffness', 'Neutral Axis Ratio']) {
+    for (const name of ['Exploded view', 'Show edge labels', 'Highlight piece outlines', 'Stiffness', 'Neutral axis ratio']) {
       expect(offers(name)).toBe(true)
     }
     expect(offers('Relax seam welds')).toBe(false)

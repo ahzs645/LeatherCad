@@ -63,7 +63,7 @@ test('hidden metal is made as long as goes in, and gets a filler and a wrapper t
 test('it says how many bills and cards go in, and puts them in', async ({ page }) => {
   test.setTimeout(120_000)
   await open(page)
-  await page.getByRole('button', { name: '3D Assembly', exact: true }).click()
+  await page.getByRole('button', { name: '3D assembly', exact: true }).click()
   await page.getByTestId('inspector-tab-preview3d').click()
   await page.locator('.what-fits > summary').click()
   const bills = page.locator('.what-fits-pocket', { hasText: 'Bill lining' }).locator('li', { hasText: 'US bill' })
@@ -80,7 +80,7 @@ test('it says how many bills and cards go in, and puts them in', async ({ page }
 
 test('the leather bends or folds exactly, as firm as it is set', async ({ page }) => {
   await open(page)
-  await page.getByRole('button', { name: '3D Assembly', exact: true }).click()
+  await page.getByRole('button', { name: '3D assembly', exact: true }).click()
   await page.getByTestId('inspector-tab-preview3d').click()
   const [folds, firm] = [page.getByLabel('Folds', { exact: true }), page.getByLabel('Leather is', { exact: true })]
   await expect(folds).toHaveValue('bending')
@@ -96,7 +96,7 @@ test('the leather bends or folds exactly, as firm as it is set', async ({ page }
 
 test('a video is set up once and stays that way', async ({ page }) => {
   await open(page)
-  await page.getByRole('button', { name: '3D Assembly', exact: true }).click()
+  await page.getByRole('button', { name: '3D assembly', exact: true }).click()
   await page.getByTestId('inspector-tab-preview3d').click()
   const panel = page.locator('.film-panel')
   await panel.locator('> summary').click()
@@ -108,7 +108,7 @@ test('a video is set up once and stays that way', async ({ page }) => {
   const picked = await panel.getByLabel('Speed', { exact: true }).inputValue()
   await page.reload()
   await open(page)
-  await page.getByRole('button', { name: '3D Assembly', exact: true }).click()
+  await page.getByRole('button', { name: '3D assembly', exact: true }).click()
   await page.getByTestId('inspector-tab-preview3d').click()
   await panel.locator('> summary').click()
   await expect(panel.getByLabel('Speed', { exact: true })).toHaveValue(picked)

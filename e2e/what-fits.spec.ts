@@ -6,7 +6,7 @@ async function openWallet(page: Page) {
   await page.locator('svg.canvas').waitFor()
   await page.locator('input[type="file"][accept*="application/json"]').first().setInputFiles('docs/fixtures/trifold-wallet.doc.json')
   await page.getByRole('button', { name: 'Replace current drawing', exact: true }).click()
-  await page.getByRole('button', { name: '3D Assembly', exact: true }).click()
+  await page.getByRole('button', { name: '3D assembly', exact: true }).click()
   await expect(page.getByLabel('How far closed')).toBeVisible()
 }
 
@@ -95,7 +95,7 @@ test('a card that sticks out into a fold stops it closing, and it says why', asy
   await page.locator('input[type="file"][accept*="application/json"]').first()
     .setInputFiles({ name: 'narrow.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
   await page.getByRole('button', { name: 'Replace current drawing', exact: true }).click()
-  await page.getByRole('button', { name: '3D Assembly', exact: true }).click()
+  await page.getByRole('button', { name: '3D assembly', exact: true }).click()
   const bar = page.getByRole('group', { name: 'Open and close' })
   await expect(bar.locator('output')).toHaveText('Closed')
   await page.getByTestId('inspector-tab-preview3d').click()

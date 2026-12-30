@@ -11,7 +11,7 @@ test('a line type is drawn with, given to the selection, edited, hidden and rese
   // The number keys, as well as pressing one.
   await page.keyboard.press('Escape')
   await page.keyboard.press('4')
-  await expect(status).toHaveText('Line Type 4 · Yellow Dashed')
+  await expect(status).toHaveText('Line type 4 · Yellow Dashed')
   const second = palette.getByRole('button', { name: /^2 · / })
   await second.click()
   await expect(second).toHaveAttribute('aria-pressed', 'true')
@@ -29,11 +29,11 @@ test('a line type is drawn with, given to the selection, edited, hidden and rese
   const count = Number(/\((\d+)\)/.exec(await all.innerText())![1])
   expect(count).toBeGreaterThan(0)
   await all.click()
-  await expect(status).toHaveText(/^Line Type 2 · [\d.]+ mm$/)
+  await expect(status).toHaveText(/^Line type 2 · [\d.]+ mm$/)
   const ninth = palette.getByRole('button', { name: /^9 · / })
   const before = await ninth.getAttribute('aria-label')
   await page.keyboard.press('9')
-  await expect(status).toHaveText(/^Line Type 9 · /)
+  await expect(status).toHaveText(/^Line type 9 · /)
   await page.getByRole('button', { name: 'Undo' }).first().click()
   await expect(ninth).toHaveAttribute('aria-label', before!)
 

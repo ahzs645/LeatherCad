@@ -93,7 +93,7 @@ export function WorkbenchStatusbar({
           title={t('Click to toggle snapping')}
           onClick={() => documentApi.actions.setSnapSettings((previous) => ({ ...previous, enabled: !previous.enabled }))}
         >
-          {snapEnabled ? t('SNAP ON') : t('SNAP OFF')}
+          {snapEnabled ? t('Snap on') : t('Snap off')}
         </button>
       )}
       {ui && typeof showGrid === 'boolean' && (
@@ -105,7 +105,7 @@ export function WorkbenchStatusbar({
           title={t('Click to toggle the grid (G)')}
           onClick={() => ui.actions.setShowGrid((previous) => !previous)}
         >
-          {showGrid ? t('GRID ON') : t('GRID OFF')}
+          {showGrid ? t('Grid on') : t('Grid off')}
         </button>
       )}
       <GridStepSelect className="statusbar-grid-step" label="Step" />
@@ -130,8 +130,8 @@ export function WorkbenchStatusbar({
           onClick={() => panel.setShowLineTypePalette(true)}
         >
           {selected.numbers.length > 0
-            ? `${t('Line Type')} ${selected.numbers.join(', ')} · ${coordinate(selected.lengthMm)} ${displayUnit}`
-            : `${t('Line Type')} ${palette.lineTypes.findIndex((lineType) => lineType.id === palette.active?.id) + 1}${palette.active && lineTypeName(palette.active) ? ` · ${lineTypeName(palette.active)}` : ''}`}
+            ? `${t('Line type')} ${selected.numbers.join(', ')} · ${coordinate(selected.lengthMm)} ${displayUnit}`
+            : `${t('Line type')} ${palette.lineTypes.findIndex((lineType) => lineType.id === palette.active?.id) + 1}${palette.active && lineTypeName(palette.active) ? ` · ${lineTypeName(palette.active)}` : ''}`}
         </button>
       ) : <span>{`${t('Type')} ${activeLineTypeName}`}</span>}
       {statusText && (

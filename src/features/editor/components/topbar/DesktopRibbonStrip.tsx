@@ -45,7 +45,7 @@ export function DesktopRibbonStrip({
     <div className="desktop-ribbon-strip">
       <div className="desktop-ribbon-brand">
         <span className="desktop-ribbon-app">LeatherCAD</span>
-        <span className="desktop-ribbon-mode">Desktop Builder</span>
+        <span className="desktop-ribbon-mode">Desktop builder</span>
       </div>
       <nav className="desktop-ribbon-tabs" aria-label="Desktop ribbon tabs">
         {DESKTOP_RIBBON_TABS.map((tab) => (
@@ -61,9 +61,9 @@ export function DesktopRibbonStrip({
       <div className="desktop-ribbon-strip-meta">
         <span>{selectedShapeCount} selected</span>
         <span>{selectedStitchHoleCount} selected holes</span>
-        <button onClick={onToggleThreePreview}>{showThreePreview ? 'Hide Panel' : 'Show Panel'}</button>
+        <button onClick={onToggleThreePreview}>{showThreePreview ? 'Hide panel' : 'Show panel'}</button>
         <button onClick={onOpenPrecisionModal}>Precision</button>
-        <button onClick={onOpenProjectMemoModal}>Project Memo</button>
+        <button onClick={onOpenProjectMemoModal}>Project memo</button>
         <button onClick={onOpenTemplateRepositoryModal}>Catalog</button>
         <ThemeModeToggle
           themeMode={themeMode}

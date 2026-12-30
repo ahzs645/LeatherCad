@@ -82,7 +82,7 @@ describe('buildDocumentBrowserModel', () => {
       threeTextureSource: { sourceUrl: 'https://textures.example/leather' } as never,
     })
 
-    expect(nodes.map((node) => node.label)).toEqual(['Pieces', 'Seams', 'Layers', 'Sketches', 'Tracing', '3D Assets'])
+    expect(nodes.map((node) => node.label)).toEqual(['Pieces', 'Seams', 'Layers', 'Sketches', 'Tracing', '3D assets'])
     expect(section(nodes, 'section-pieces')?.children?.[0]?.selected).toBe(true)
     expect(section(nodes, 'section-pieces')?.children?.[0]?.children?.map((child) => child.kind)).toEqual([
       'piece-label',
@@ -226,9 +226,9 @@ describe('buildRibbonModel', () => {
 
     expect(groups[0]?.id).toBe('draft-cad-aids')
     expect(groups[0]?.items.map((item) => [item.id, item.label, item.icon])).toEqual([
-      ['toggle-grid-snap', 'Grid On', 'grid'],
-      ['toggle-object-snap', 'Snap Off', 'snap'],
-      ['toggle-guide-snap', 'Guides On', 'ruler'],
+      ['toggle-grid-snap', 'Grid on', 'grid'],
+      ['toggle-object-snap', 'Snap off', 'snap'],
+      ['toggle-guide-snap', 'Guides on', 'ruler'],
     ])
   })
 

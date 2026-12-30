@@ -83,8 +83,8 @@ export function LayerLegendPanel({
         }
       >
         <div className="layer-legend-header">
-          <span>{isSketchWorkspace ? 'Line Type Legend' : legendMode === 'layer' ? 'Layer Legend' : 'Stack Legend'}</span>
-          <span>{isSketchWorkspace ? 'Sketch View' : legendMode === 'layer' ? 'Front -> Back' : 'Height'}</span>
+          <span>{isSketchWorkspace ? 'Line type legend' : legendMode === 'layer' ? 'Layer legend' : 'Stack legend'}</span>
+          <span>{isSketchWorkspace ? 'Sketch view' : legendMode === 'layer' ? 'Front -> Back' : 'Height'}</span>
           <button type="button" className="legend-collapse" aria-label="Hide legend" aria-expanded title="Hide legend" onClick={() => setCollapsed(true)}>
             ×
           </button>

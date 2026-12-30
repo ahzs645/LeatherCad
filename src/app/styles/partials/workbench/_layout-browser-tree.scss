@@ -74,65 +74,70 @@
   grid-template-rows: auto minmax(0, 1fr);
   gap: 10px;
   border-right: 1px solid var(--border-soft);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent), var(--surface-panel);
+  background: var(--surface-panel);
   overflow: hidden;
-}
-
-.workbench-browser-header {
-  display: grid;
-  gap: 2px;
 }
 
 .workbench-browser-header h2 {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--ctl-font);
   color: var(--text-muted-strong);
 }
 
 .workbench-browser-header p {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--ctl-font-small);
   color: var(--text-muted);
 }
 
+/* Sections are as tall as their rows; the tree scrolls, not the sections. */
 .workbench-browser-tree {
   min-height: 0;
-  display: grid;
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ctl-gap);
   overflow: auto;
   padding-right: 2px;
 }
 
 .workbench-tree-section {
+  flex: none;
   border: 1px solid var(--border-soft);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.02);
-  overflow: hidden;
+  background: var(--panel-group-bg);
 }
 
 .workbench-tree-section > summary {
   list-style: none;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 10px;
+  gap: 6px;
+  min-height: var(--ctl-h);
+  padding: 2px 8px;
   cursor: pointer;
-  font-size: 12px;
   font-weight: 700;
   color: var(--text-muted-strong);
+
+  > span:first-child {
+    flex: 1;
+    min-width: 0;
+  }
 }
 
 .workbench-tree-section > summary::before {
   content: '▸';
-  flex: 0 0 auto;
+}
+
+.workbench-tree-section > summary::before,
+.workbench-tree-branch-chevron {
+  flex: none;
+  width: 10px;
   font-size: 10px;
   color: var(--text-muted);
-  transform: rotate(0deg);
   transition: transform 120ms ease;
 }
 
-.workbench-tree-section[open] > summary::before {
+.workbench-tree-section[open] > summary::before,
+.workbench-tree-branch.open > .workbench-tree-branch-header .workbench-tree-branch-chevron {
   transform: rotate(90deg);
 }
 
@@ -140,89 +145,35 @@
   display: none;
 }
 
-.workbench-tree-branch {
-  display: block;
-}
-
-.workbench-tree-branch-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
-}
-
-.workbench-tree-branch.depth-1 {
-  margin-left: 8px;
-}
-
-.workbench-tree-branch.depth-2 {
-  margin-left: 16px;
-}
-
-.workbench-tree-branch.depth-3 {
-  margin-left: 24px;
-}
-
-.workbench-tree-branch-summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
-  border-radius: 8px;
-  font-size: 12px;
-  color: var(--text-subtle);
-  width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-}
-
-.workbench-tree-branch-chevron {
-  flex: 0 0 auto;
-  font-size: 10px;
-  color: var(--text-muted);
-  transform: rotate(0deg);
-  transition: transform 120ms ease;
-}
-
-.workbench-tree-branch.open .workbench-tree-branch-chevron {
-  transform: rotate(90deg);
-}
-
-.workbench-tree-branch.selected .workbench-tree-branch-summary {
-  background: rgba(41, 100, 184, 0.2);
-  border-color: var(--accent-border);
-  color: var(--text-muted-strong);
-}
-
-.workbench-tree-branch.dimmed .workbench-tree-branch-summary {
-  opacity: 0.58;
-}
-
 .workbench-tree-children {
   display: grid;
-  gap: 3px;
-  padding: 0 6px 6px;
+  gap: 4px;
 }
 
-.workbench-tree-branch-label {
-  flex: 1 1 auto;
+.workbench-tree-section > .workbench-tree-children:not(:empty) {
+  padding: 0 8px 8px;
+}
+
+.workbench-tree-branch,
+.workbench-tree-node {
   min-width: 0;
 }
 
-.workbench-tree-branch-actions {
-  margin-left: 0;
+.workbench-tree-node .workbench-tree-children,
+.workbench-tree-branch .workbench-tree-children {
+  margin-top: 4px;
 }
 
-.workbench-tree-branch.collapsed > .workbench-tree-children {
-  visibility: hidden;
-  pointer-events: none;
-}
-
-.workbench-tree-node {
+.workbench-tree-node,
+.workbench-tree-branch-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
-  gap: 6px;
+  column-gap: 4px;
+
+  &:has(> .workbench-tree-actions) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
 }
 
 /* Below the row, not squeezed in beside its name. */
@@ -230,47 +181,39 @@
   grid-column: 1 / -1;
 }
 
-.workbench-tree-node.depth-1 {
-  margin-left: 8px;
+/* Each level stands one step in from the one it belongs to. */
+.workbench-tree-children .workbench-tree-children {
+  padding-left: 12px;
 }
 
-.workbench-tree-node.depth-2 {
-  margin-left: 16px;
-}
-
-.workbench-tree-node.depth-3 {
-  margin-left: 24px;
-}
-
-.workbench-tree-node-button {
+/* ---- One row: name at the left, what it is at the right ---- */
+.app-shell :is(.workbench-tree-node-button, .workbench-tree-branch-summary) {
   width: 100%;
   min-width: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 7px 8px;
-  border-radius: 8px;
-  font-size: 12px;
+  justify-content: flex-start;
+  padding: 2px 8px;
   color: var(--text-subtle);
+  text-align: left;
+
+  > span:not([class], [role]),
+  > .workbench-tree-branch-label {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
-.workbench-tree-node.selected .workbench-tree-node-button {
-  background: rgba(41, 100, 184, 0.2);
-  border-color: var(--accent-border);
-  color: var(--text-muted-strong);
-}
-
+.workbench-tree-branch.dimmed .workbench-tree-branch-summary,
 .workbench-tree-node.dimmed .workbench-tree-node-button {
   opacity: 0.58;
 }
 
 .workbench-tree-meta {
   flex: 0 0 auto;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: var(--ctl-font-small);
+  font-weight: 400;
   color: var(--text-muted);
 }
 
@@ -278,12 +221,60 @@
   display: flex;
   align-items: center;
   gap: 4px;
+
+  button svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  button[aria-pressed='false'] {
+    opacity: 0.55;
+  }
 }
 
-.workbench-tree-actions button {
-  min-width: 26px;
-  min-height: 26px;
-  padding: 4px 0;
-  font-size: 10px;
-  font-weight: 700;
+.workbench-sketch-branch-header {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.app-shell .workbench-tree-disclosure {
+  width: 20px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+
+  &[aria-expanded='true'] {
+    transform: rotate(90deg);
+  }
+}
+
+.workbench-tree-children[hidden] {
+  display: none;
+}
+
+/* ---- Layers: their commands, the name being changed, the colour ---- */
+.app-shell .workbench-layer-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 8px 8px;
+
+  button {
+    flex: 1 1 auto;
+    min-width: var(--ctl-h);
+    padding: 2px 5px;
+  }
+
+  svg {
+    width: 14px;
+    height: 14px;
+  }
+}
+
+.workbench-layer-name {
+  min-width: 0;
+}
+
+.app-shell .workbench-layer-swatch {
+  padding: 2px;
+  cursor: pointer;
 }

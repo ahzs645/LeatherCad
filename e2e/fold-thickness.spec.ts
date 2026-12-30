@@ -16,7 +16,7 @@ test('a new fold is as thick as the leather, passes the check, and goes along wi
   await page.getByTestId('workspace-mode-3d').click()
   await page.locator('label.field-row', { hasText: /^Mode/ }).locator('select').first().selectOption('assembled')
   const field = (label: string | RegExp) => page.locator('label.field-row', { hasText: label }).locator('input')
-  const [leather, thickness, radius] = [field(/^Thickness \(mm\)/), field('Material Thickness (mm)'), field('Fold Radius (mm)')]
+  const [leather, thickness, radius] = [field(/^Thickness \(mm\)/), field('Material thickness (mm)'), field('Fold radius (mm)')]
   await expect(thickness).toHaveValue('1.8')
   await expect(radius).toHaveValue('2.7')
   await expect(page.getByText(/Fold radius is too tight/)).toHaveCount(0)

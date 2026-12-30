@@ -11,7 +11,7 @@ const colour = (page: Page, name: string) => page.getByRole('button', { name, ex
 test('edges are finished, coloured and sealed, all at once or one piece at a time', async ({ page }) => {
   test.setTimeout(90_000)
   await openWallet(page)
-  await page.getByRole('button', { name: '3D Assembly', exact: true }).click()
+  await page.getByRole('button', { name: '3D assembly', exact: true }).click()
   await page.getByTestId('inspector-tab-preview3d').click()
   await page.locator('.edge-panel > summary').click()
   await expect(finish(page)).toHaveValue('raw')

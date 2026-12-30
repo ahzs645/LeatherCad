@@ -349,22 +349,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
-  border: 1px solid var(--border-color);
-  border-radius: 8px;
-  background: var(--surface-input);
   color: var(--text-muted-strong);
-  font-size: 12px;
+  font-size: var(--ctl-font);
 }
 
 .stitch-pitch-inline input {
   width: 64px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  background: var(--surface-button);
-  color: var(--app-text);
-  padding: 4px 6px;
-  font-size: 12px;
 }
 
 .preset-controls,
@@ -393,7 +383,7 @@
 }
 
 .view-mode-toggle button.active {
-  background: var(--surface-button);
+  background: var(--accent-bg);
 }
 
 .edit-controls {
@@ -527,24 +517,13 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: var(--surface-input);
 }
 
-.theme-mode-toggle .theme-mode-button {
-  width: 28px;
-  min-width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  border: 1px solid transparent;
+.app-shell .theme-mode-toggle .theme-mode-button {
+  width: var(--ctl-h);
+  min-width: var(--ctl-h);
   padding: 0;
-  background: transparent;
   color: var(--text-subtle);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .theme-mode-toggle .theme-mode-button:hover {
@@ -583,12 +562,6 @@
 
 .tool-select-mobile {
   width: 100%;
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  background: var(--surface-input);
-  color: var(--app-text);
-  font-size: 13px;
-  padding: 7px 9px;
   min-width: 0;
 }
 
@@ -633,6 +606,13 @@
   color: var(--app-text);
   font-size: 12px;
   padding: 6px 8px;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
 }
 
 button {

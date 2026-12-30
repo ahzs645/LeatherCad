@@ -16,7 +16,7 @@ export function WorkbenchFinalFoldModeTab({ controller }: WorkbenchFinalFoldDraw
       <button
         type="button"
         className="workbench-final-fold-tab"
-        aria-label="Switch to Final Product fold controls"
+        aria-label="Switch to final product fold controls"
         onClick={() =>
           onSetThreePreviewSettings((previous) => ({
             ...previous,
@@ -24,7 +24,7 @@ export function WorkbenchFinalFoldModeTab({ controller }: WorkbenchFinalFoldDraw
           }))
         }
       >
-        Final Folds
+        Final folds
       </button>
     </div>
   )
@@ -61,12 +61,12 @@ export function WorkbenchFinalFoldDrawer({ controller }: WorkbenchFinalFoldDrawe
         aria-expanded={open}
         onClick={() => setOpen((previous) => !previous)}
       >
-        {open ? 'Hide Final Folds' : 'Final Folds'}
+        {open ? 'Hide final folds' : 'Final folds'}
       </button>
       {open && (
-        <div className="workbench-final-fold-panel" aria-label="Final Product fold controls">
+        <div className="workbench-final-fold-panel" aria-label="Final product fold controls">
           <div className="workbench-final-fold-summary">
-            <strong>Final Folds</strong>
+            <strong>Final folds</strong>
             <span>
               {finalProductSolveResult
                 ? `${finalProductSolveResult.converged ? 'Converged' : 'Partial'} | pairs ${finalProductSolveResult.stitchPairs.length} | RMS ${finalProductSolveResult.rmsStitchErrorMm.toFixed(2)}mm`
@@ -75,13 +75,13 @@ export function WorkbenchFinalFoldDrawer({ controller }: WorkbenchFinalFoldDrawe
           </div>
           <div className="button-row workbench-final-fold-actions">
             <button type="button" onClick={() => setAllAngles(90)}>
-              Fold All 90
+              Fold all 90
             </button>
             <button type="button" onClick={() => setAllAngles(180)}>
-              Fold All 180
+              Fold all 180
             </button>
             <button type="button" onClick={flipDirections}>
-              Flip Directions
+              Flip directions
             </button>
           </div>
           {progress < 100 && foldLines.length > 0 && (

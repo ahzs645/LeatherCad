@@ -91,7 +91,7 @@ export function TopbarToolSection({
           ))}
         </div>
       )}
-      {/* Precision, Project Memo and Catalog used to sit here, which forced the
+      {/* Precision, Project memo and Catalog used to sit here, which forced the
           mobile bar to five stacked rows — 245px of a 664px phone before any
           drawing surface. They now live one tap away in MobileQuickActions,
           leaving the bar a single row: tool, view tabs, settings, Options. */}
