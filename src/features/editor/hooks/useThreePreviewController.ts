@@ -34,6 +34,7 @@ import { uid } from '../cad/cad-geometry'
 import type { FinalProductDiagnostic } from '../three/final-product-types'
 import { buildFoldTimelinePreview, retargetFoldTimeline } from '../three/fold-timeline'
 import type { SeamGap } from '../assembly/seam-gaps'
+import { useOpening } from './useOpening'
 import { useSeamAssembly } from './useSeamAssembly'
 import { useUndoGesture } from './useUndoGesture'
 import { LEATHER_PRESETS } from '../three/material-presets'
@@ -244,6 +245,18 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     layersFor3d,
     threePreviewSettings,
   })
+  const openClose = useOpening({
+    enabled: threePreviewSettings.mode === 'assembled',
+    patternPieces,
+    pieceMeshes,
+    foldLines,
+    piecePlacements3d,
+    seamConnections: effectiveSeamConnections,
+    faceJoins: resolvedFaceJoins,
+    timeline: threePreviewSettings.foldTimeline,
+  })
+  const { opened } = openClose
+  const drawnRef = useRef<{ bridge: ThreeBridgeClass; documentState: ThreeBridgeDocument } | null>(null)
   const outlineWarnings = useMemo(
     () => assemblyDiagnostics.filter((entry) => entry.code === 'piece.outline_open'),
     [assemblyDiagnostics],
@@ -520,11 +533,18 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   }, [isBridgeReady])
 
   useEffect(() => {
-    if (!isBridgeReady) {
+    const bridge = bridgeRef.current
+    if (!isBridgeReady || !bridge) {
       return
     }
-    bridgeRef.current?.updateDocument(documentState)
-  }, [documentState, isBridgeReady])
+    // Opening a finished piece only moves it, so the view is not framed again.
+    if (drawnRef.current?.bridge === bridge && drawnRef.current.documentState === documentState) {
+      bridge.setOpened(opened)
+    } else {
+      drawnRef.current = { bridge, documentState }
+      bridge.updateDocument(documentState, opened)
+    }
+  }, [documentState, isBridgeReady, opened])
 
   // What is selected in one view is selected in the other: there is one selection.
   const selectedSeamId = useEditorSelectionSelector((state) => state.selectedSeamId)
@@ -956,6 +976,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     onViewportSelect: handleViewportSelect,
     handleSelectSeam,
     ...seamAssembly,
+    openClose,
     seamSewPlan,
     sewProgress,
     handleSpreadPieces,

@@ -1799,6 +1799,7 @@ export function rebuildAssembledModel({
   rebuildAvatarModel,
   foldDrape,
   faceJoins = [],
+  releasedJoinIds = [],
   laidLeather = new Map(),
 }: RebuildAssembledModelParams): AssembledModel {
   const models = new Map<string, AssembledPieceModel>()
@@ -1823,7 +1824,8 @@ export function rebuildAssembledModel({
     const pieceDrapeById = new Map<string, AssembledPieceDrape | null>()
 
     const drawnMeshes = pieces.flatMap((piece) => pieceMeshById.get(piece.id) ?? [])
-    const drawnJoins = faceJoins.filter((join) => [join.pieceId, join.ontoPieceId].every((id) => drawnMeshes.some(({ pieceId }) => pieceId === id)))
+    const shownJoins = faceJoins.filter((join) => [join.pieceId, join.ontoPieceId].every((id) => drawnMeshes.some(({ pieceId }) => pieceId === id)))
+    const drawnJoins = shownJoins.filter(({ id }) => !releasedJoinIds.includes(id))
     const neighbours = drawnJoins.length > 0 ? joinedNeighbours(drawnMeshes, seamConnections, drawnJoins) : null
     const build = (pieceId: string, placed: PiecePlacement3D[]): AssembledPieceModel => {
       const index = pieces.findIndex((piece) => piece.id === pieceId)
@@ -1876,7 +1878,7 @@ export function rebuildAssembledModel({
       pieceDrapeById.set(pieceId, drape)
       assembledGroup.add(group)
     }
-    addFixingCaps(assembledGroup, { faceJoins: drawnJoins, models, drawnAt, scale: transform.scale, metal: materials.shared.metal() })
+    addFixingCaps(assembledGroup, { faceJoins: shownJoins, models, drawnAt, scale: transform.scale, metal: materials.shared.metal() })
 
     if (previewSettings.showSeams) {
       // Seams are laid end to end on one stitch axis, so a partly-sewn project

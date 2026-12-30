@@ -433,6 +433,45 @@
   }
 }
 
+.three-preview-canvas-wrap {
+  position: relative;
+}
+
+.open-close-bar {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  width: min(460px, calc(100% - 24px));
+  padding: 6px 12px 6px 6px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--surface-panel);
+  font-size: 12px;
+  transform: translateX(-50%);
+
+  button {
+    flex: none;
+    min-width: 64px;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  output {
+    flex: none;
+    min-width: 108px;
+    color: var(--text-muted-strong);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+}
+
 .workbench-three-seam-note {
   flex-basis: 100%;
   margin: 0;

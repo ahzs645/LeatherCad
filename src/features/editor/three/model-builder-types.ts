@@ -91,6 +91,8 @@ export type RebuildAssembledModelParams = CommonRebuildParams & {
   foldDrape?: FoldDrapeStore
   /** Pieces joined to the faces of others, and the leather bent for that last time. */
   faceJoins?: ResolvedFaceJoin[]
+  /** Snaps and buckles that are undone: shown, but holding nothing. */
+  releasedJoinIds?: readonly string[]
   laidLeather?: LaidLeather
   assembledGroup: Group
   finalProductGroup: Group

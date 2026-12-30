@@ -25,7 +25,7 @@ function openingOf(doc: DocFile) {
     const { foldLines, placements } = opening!.at(closed)
     const mesh = pieceMeshes.find((entry) => entry.pieceId === pieceId)!
     const placement = placements.find((entry) => entry.pieceId === pieceId) ?? unplaced(pieceId)
-    return posedPiece(poseFromPlacement(mesh, placement, foldsAt(foldLines).get(pieceId)!)).point(point)
+    return posedPiece(poseFromPlacement(mesh, placement, foldsAt(foldLines).get(pieceId))).point(point)
   }
   return { opening, place }
 }
