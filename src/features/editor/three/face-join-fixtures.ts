@@ -291,3 +291,26 @@ export function billfold(foldDeg = 90, spineMm = 14): DocFile {
     ],
   })
 }
+
+/**
+ * A wallet with a coin pocket whose flap is a piece of its own, sewn in under the
+ * pocket. It folds over the pocket's edge, snaps to it, and the body closes over
+ * that. Lying flat on the page it would reach under the card panel.
+ */
+export function flapWallet(): DocFile {
+  const held = (id: string, x: number, onX: number, from: number, to: number, onFrom: number) => [
+    line(`${id}-near`, [x + 3, from], [x + 3, to]), line(`${id}-far`, [x + 97, from], [x + 97, to]),
+    line(`${id}-near-on`, [onX + 3, onFrom], [onX + 3, onFrom + to - from]), line(`${id}-far-on`, [onX + 97, onFrom], [onX + 97, onFrom + to - from]),
+  ]
+  const sewing = (id: string) => sewn(`${id} seam`, id, [`${id}-near`, `${id}-far`], 'body', [`${id}-near-on`, `${id}-far-on`])
+  return document('Wallet with a flap inside', 1.2, {
+    outlines: [
+      rectangle('body', 'Body', 0, 0, 100, 160), rectangle('flap', 'Flap', 140, 0, 100, 110),
+      rectangle('pocket', 'Pocket', 280, 0, 100, 60), rectangle('panel', 'Card panel', 420, 0, 100, 70),
+    ],
+    lines: [...held('flap', 140, 0, 3, 55, 3), ...held('pocket', 280, 0, 3, 55, 3), ...held('panel', 420, 0, 3, 67, 93)],
+    folds: [fold('middle', [0, 80], [100, 80], 180, 'mountain'), { ...fold('over', [140, 60], [240, 60], 180), radiusMm: 1.2 }],
+    sewings: [sewing('flap'), sewing('pocket'), sewing('panel')],
+    fixings: [fixing({ id: 'snap', kind: 'snap', piece: 'flap', at: [190, 100], onto: 'pocket', on: [330, 20], faceDown: true })],
+  })
+}

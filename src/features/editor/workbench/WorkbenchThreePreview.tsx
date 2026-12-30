@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PiecePlacement3D, ThreePreviewSettings } from '../cad/cad-types'
 import { useIsOpened } from '../hooks/useOpening'
+import { FoldPlaceFields } from './FoldPlaceFields'
 import { EdgePanel } from './EdgePanel'
 import { FilmPanel } from './FilmPanel'
 import { LeatherBendingFields } from './LeatherBendingFields'
@@ -861,6 +862,7 @@ export function WorkbenchThreePreviewInspector({
                   </label>
                 )}
               </>}
+              <FoldPlaceFields fold={foldLine} piece={controller.foldOutline(foldLine)} />
             </div>
           ))
         )}

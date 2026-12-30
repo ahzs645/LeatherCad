@@ -124,6 +124,9 @@ const SELECTED_SEAM_LINE = { color: LINKED_POINT_COLOR, width: 5 }
 /** Marker radius as a share of its distance to the camera, so it keeps its size on screen. */
 const LINKED_MARKER_SIZE = 0.009
 
+/** How far it closes, counted over the flaps on the strip and the strip itself. */
+const reachOf = ({ plan: { flapSteps, stepCount }, model }: { plan: RollPlan; model: RolledModel }) => (flapSteps + model.reach() * stepCount) / (flapSteps + stepCount)
+
 export class ThreeBridge {
   private runtimeManager: EngineRuntime
   private avatarManager = new ThreeAvatarManager()
@@ -163,7 +166,7 @@ export class ThreeBridge {
   private isTurnedOver = false
   private readonly laidLeather: LaidLeather = new Map()
   private readonly openLeather: LaidLeather = new Map()
-  private rolled: { plan: RollPlan; temper: number; isShut: boolean; model: RolledModel } | null = null
+  private rolled: { plan: RollPlan; temper: number; isShut: boolean; flapsAt: number; model: RolledModel } | null = null
   /** How far open every seam is with exact folds, and what that was read from. */
   private exactGaps: SeamGap[] | null = null
   private measuredFrom: readonly unknown[] = []
@@ -343,7 +346,7 @@ export class ThreeBridge {
     // What is not sewn yet is not wrong.
     if (!this.step) this.onSeamGapsChange?.(this.rolled ? this.exactGaps : this.measureSeamGaps())
     // Last, because the model may be moved to where it stops right away.
-    this.onReachChange?.(this.rolled?.model.reach() ?? null)
+    this.onReachChange?.(this.rolled ? reachOf(this.rolled) : null)
   }
 
   /** Outline what is selected in the document on the leather it belongs to. */
@@ -631,7 +634,7 @@ export class ThreeBridge {
   }
 
   /** Bends what has just been built lying open. */
-  private roll({ plan, closed, temper }: NonNullable<OpenedLeather['roll']>) {
+  private roll({ plan, closed, temper, flapsAt }: NonNullable<OpenedLeather['roll']>) {
     const mesh = this.pieceMeshes.find(({ pieceId }) => pieceId === plan.pieceId)
     if (!mesh) return
     this.modelRoot.updateMatrixWorld(true)
@@ -644,7 +647,7 @@ export class ThreeBridge {
       thicknessMm: this.threePreviewSettings.thicknessMm, isOverfull: this.isOverfull(),
     })
     rolled.pose(closed)
-    this.rolled = { plan, temper, isShut: closed >= 1, model: rolled }
+    this.rolled = { plan, temper, flapsAt, isShut: closed >= 1, model: rolled }
   }
 
   /** Tells the leather laid on the pattern which pieces this mode draws. */
@@ -761,7 +764,7 @@ export class ThreeBridge {
     this.assemblyPresentationRevision += 1
     this.opened = opened
     const { rolled } = this
-    if (rolled && opened?.roll && opened.roll.plan === rolled.plan && opened.roll.temper === rolled.temper && opened.roll.closed >= 1 === rolled.isShut) {
+    if (rolled && opened?.roll && opened.roll.plan === rolled.plan && opened.roll.temper === rolled.temper && opened.roll.flapsAt === rolled.flapsAt && opened.roll.closed >= 1 === rolled.isShut) {
       rolled.model.pose(opened.roll.closed)
       this.linkedMarker.visible = false
       this.markSelection()

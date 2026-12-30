@@ -13,12 +13,13 @@ import type { FoldInstructionNode, FoldLine, PiecePlacement3D, Point, SeamConnec
 import { fitFlat, liesMirrored, type ResolvedFaceJoin } from '../assembly/face-join-spots'
 import { resolveConnectionSide, stretchPoint } from '../assembly/seam-geometry'
 import { seamPieceIds } from '../assembly/seam-spans'
-import { regionContains, type AssembledFoldRegion } from './assembled-fold-regions'
+import { regionContains, splitPieceByFolds, type AssembledFoldRegion } from './assembled-fold-regions'
 import { compileFoldTimeline, foldOrderRankFromTimeline } from './fold-timeline'
 import type { PieceMeshData } from './piece-mesh-data'
 import type { RollFold } from './leather-roll'
 import { currentFit, hingeMatrix, poseFromPlacement, turningFolds } from './piece-pose'
 import { movePlacement, unplaced } from './shaped-placement'
+import { turnOf } from './fold-turn'
 
 /** Two creases of one spine lie no further apart than this. */
 const SPINE_MM = 45
@@ -27,18 +28,20 @@ const PARALLEL = Math.sin(MathUtils.degToRad(8))
 const [ROLL_FLAT, ROLL_HIGH_MM] = [Math.cos(MathUtils.degToRad(2)), 15]
 const SPINE_SHARE = 0.4
 const ROLL_PARALLEL = Math.sin(MathUtils.degToRad(1.5))
+/** A flap inside a wallet has been folded for long, and does not lie down on what is beside it. */
+const FLAP_RESTS_AT = 0.08
 
 export type OpeningStep = { name: string; pieceId: string; foldLineIds: string[] }
 
 export type Opening = {
   /** What moves together, in the order it closes. */
   steps: OpeningStep[]
-  /** Snaps and buckles that come undone. */
+  /** Snaps and buckles that come undone at some time. */
   releasedJoinIds: string[]
   /** How it bends as leather does, where one strip carries all the rest. */
   roll: RollPlan | null
-  /** The folds and placements with the leather shut this far, from 0 for open to 1. */
-  at(closed: number): { foldLines: FoldLine[]; placements: PiecePlacement3D[]; steps: number[] }
+  /** The folds and placements with the leather shut this far, from 0 for open to 1, and what is undone then. */
+  at(closed: number): { foldLines: FoldLine[]; placements: PiecePlacement3D[]; steps: number[]; releasedJoinIds: string[] }
 }
 
 /** One strip of leather that folds along lines side by side, with everything else lying on it. */
@@ -50,7 +53,9 @@ export type RollPlan = {
   end: number
   still: number
   folds: RollFold[]
+  /** How many steps this strip closes in, once the flaps lying on it have closed in `flapSteps` of their own. */
   stepCount: number
+  flapSteps: number
   joinIds: readonly string[]
 }
 
@@ -122,7 +127,21 @@ export function findOpening(params: {
   }))
   const laid = new Set([...holds].map(({ pieceId }) => pieceId))
   const foldsOf = (pieceId: string) => turningFolds(drawnFolds.get(pieceId) ?? [])
-  if (![...meshById.keys()].some((pieceId) => !laid.has(pieceId) && foldsOf(pieceId).length > 0)) return null
+  /** The parts of a piece that is sewn on by one of them only: the rest is a flap, and swings. */
+  const flapRegions = (mesh: PieceMeshData) => {
+    const folds = foldsOf(mesh.pieceId)
+    if (folds.length === 0) return null
+    const regions = splitPieceByFolds(mesh.outer, folds)
+    const held = joins.filter((join) => holds.has(join)).flatMap((join) =>
+      [...(join.pieceId === mesh.pieceId ? join.spots.map(({ at }) => at) : []), ...(join.ontoPieceId === mesh.pieceId ? join.spots.map(({ on }) => on) : [])])
+      .map((point) => nearestRegion(regions, point))
+    return regions.length > 1 && held.length > 0 && held.every((region) => region === held[0]) ? { regions, held: held[0] } : null
+  }
+  const flaps = new Map(pieceMeshes.flatMap((mesh) => {
+    const found = laid.has(mesh.pieceId) ? flapRegions(mesh) : null
+    return found ? [[mesh.pieceId, found] as const] : []
+  }))
+  if (![...meshById.keys()].some((pieceId) => (flaps.has(pieceId) || !laid.has(pieceId)) && foldsOf(pieceId).length > 0)) return null
 
   const nodes: Node[] = []
   const firstNode = new Map<string, number>()
@@ -131,7 +150,7 @@ export function findOpening(params: {
   for (const mesh of pieceMeshes) {
     const { pieceId } = mesh
     const posed = laid.has(pieceId) ? null : poseFromPlacement(mesh, placementOf(pieceId), foldsOf(pieceId))
-    const regions = posed && !posed.shape && posed.regions ? posed.regions : [{ polygon: mesh.outer, hinges: [] }]
+    const regions = flaps.get(pieceId)?.regions ?? (posed && !posed.shape && posed.regions ? posed.regions : [{ polygon: mesh.outer, hinges: [] }])
     regionsOf.set(pieceId, regions)
     firstNode.set(pieceId, nodes.length)
     const byChain = new Map(regions.map((region, index) => [hingeKey(region, region.hinges.length), index]))
@@ -158,6 +177,9 @@ export function findOpening(params: {
    * sewn to it belongs to the one it lies on there.
    */
   const partUnder = (pieceId: string, points: readonly Point[], depth = 0): number => {
+    const flap = flaps.get(pieceId)
+    const part = flap ? mostHeld(flap.regions, points) : 0
+    if (flap && part !== flap.held) return nodeAt(pieceId, part)
     const carrying = laid.has(pieceId) && depth < 8 ? joins.find((join) => holds.has(join) && join.pieceId === pieceId && join.spots.length > 1) : undefined
     if (!carrying) return nodeAt(pieceId, mostHeld(regionsOf.get(pieceId)!, points))
     return partUnder(carrying.ontoPieceId, points.map(fitFlat(carrying.spots, liesMirrored(carrying)).onto), depth + 1)
@@ -189,18 +211,28 @@ export function findOpening(params: {
   }
   if (opens.size === 0) return null
 
-  const whole = unionFind(nodes.length)
-  const parts = unionFind(nodes.length)
-  for (const [a, b] of links) { whole.join(a, b); parts.join(a, b) }
-  for (const { pieceId, foldId, parent, child } of hinges) {
-    whole.join(nodeAt(pieceId, parent), nodeAt(pieceId, child))
-    if (!opens.has(foldId)) parts.join(nodeAt(pieceId, parent), nodeAt(pieceId, child))
+  /** What still hangs together with these folds open. */
+  const partsWith = (open: ReadonlySet<string>) => {
+    const sets = unionFind(nodes.length)
+    for (const [a, b] of links) sets.join(a, b)
+    for (const { pieceId, foldId, parent, child } of hinges) if (!open.has(foldId)) sets.join(nodeAt(pieceId, parent), nodeAt(pieceId, child))
+    return sets
   }
-  const releasedJoinIds = undone
-    .filter(({ ends: [a, b] }) => whole.find(a) === whole.find(b) && parts.find(a) !== parts.find(b))
+  const [whole, parts] = [partsWith(new Set()), partsWith(opens)]
+  const releasedWith = (sets: typeof parts) => undone
+    .filter(({ ends: [a, b] }) => whole.find(a) === whole.find(b) && sets.find(a) !== sets.find(b))
     .map(({ id }) => id)
+  const releasedJoinIds = releasedWith(parts)
 
-  const steps = closingOrder({ foldLines, hinges, opens, regionsOf, timeline: params.timeline })
+  // A flap on the side the leather closes to has to be shut before that is; one outside goes over the rest.
+  const turnsTo = new Set(hinges.filter(({ pieceId, foldId }) => !laid.has(pieceId) && opens.has(foldId)).map(({ pieceId, foldId, child }) => {
+    const chain = regionsOf.get(pieceId)![child].hinges
+    return turnOf(chain.find(({ foldLineId }) => foldLineId === foldId)!, regionsOf.get(pieceId)![child].polygon) > 0 ? 'front' : 'back'
+  }))
+  const inside = new Set(joins.flatMap((join) => (flaps.has(join.pieceId) && holds.has(join) && (turnsTo.size === 0 || turnsTo.has(join.side)) ? [join.pieceId] : [])))
+  const placeOf = (pieceId: string) => (!flaps.has(pieceId) ? 1 : inside.has(pieceId) ? 0 : 2)
+  const steps = closingOrder({ foldLines, hinges, opens, regionsOf, placeOf, timeline: params.timeline })
+  const flapFolds = new Set(steps.flatMap(({ pieceId, foldLineIds }) => (flaps.has(pieceId) ? foldLineIds : [])))
   const foldById = new Map(foldLines.map((fold) => [fold.id, fold]))
 
   /** Where a part of a piece goes once its own folds have opened, its body staying put. */
@@ -215,7 +247,8 @@ export function findOpening(params: {
   const at = (closed: number) => {
     const through = MathUtils.clamp(closed, 0, 1) * steps.length
     const stepShares = steps.map((_, index) => MathUtils.clamp(through - index, 0, 1))
-    const share = new Map(steps.flatMap(({ foldLineIds }, index) => foldLineIds.map((id) => [id, stepShares[index]] as const)))
+    const share = new Map(steps.flatMap(({ foldLineIds }, index) => foldLineIds.map((id) =>
+      [id, flapFolds.has(id) ? Math.max(FLAP_RESTS_AT, stepShares[index]) : stepShares[index]] as const)))
     const opened = (fold: FoldLine) => (share.has(fold.id) ? { ...fold, angleDeg: fold.angleDeg * share.get(fold.id)! } : fold)
 
     // The largest piece stays where it is. From there every part follows what it hangs from.
@@ -259,26 +292,36 @@ export function findOpening(params: {
         : carried
       if (next !== before) placements.set(pieceId, next)
     }
-    return { foldLines: foldLines.map(opened), placements: [...placements.values()], steps: stepShares }
+    return { foldLines: foldLines.map(opened), placements: [...placements.values()], steps: stepShares, releasedJoinIds: releasedWith(partsWith(new Set(steps.flatMap(({ foldLineIds }, index) => (stepShares[index] < 1 ? foldLineIds : []))))) }
   }
 
-  const roll = rollPlan({ meshes: [...meshById.values()], laid, regionsOf, steps, foldsOf, lying: at(0).placements, joinIds: releasedJoinIds })
+  const flapSteps = steps.filter(({ pieceId }) => flaps.has(pieceId)).length
+  const flapsFirst = steps.every(({ pieceId }, index) => flaps.has(pieceId) === index < flapSteps)
+  // A lining with folds of its own that is held on both sides of them follows nothing the strip does.
+  const isStiff = pieceMeshes.some(({ pieceId }) => laid.has(pieceId) && !flaps.has(pieceId) && foldsOf(pieceId).length > 0)
+  const roll = flapsFirst && !isStiff && flapSteps < steps.length
+    ? rollPlan({
+        meshes: [...meshById.values()], laid, regionsOf, steps: steps.slice(flapSteps), flapSteps, foldsOf, lying: at(0).placements,
+        joinIds: releasedWith(partsWith(new Set(steps.slice(flapSteps).flatMap(({ foldLineIds }) => foldLineIds)))),
+      })
+    : null
   return { roll, steps: steps.map((step) => ({ ...step, name: step.name || foldById.get(step.foldLineIds[0])?.name || 'Fold' })), releasedJoinIds, at }
 }
 
 /** Null where the leather is held in some other way, and folds have to do. */
-function rollPlan({ meshes, laid, regionsOf, steps, foldsOf, lying, joinIds }: {
+function rollPlan({ meshes, laid, regionsOf, steps, flapSteps, foldsOf, lying, joinIds }: {
   meshes: readonly PieceMeshData[]
   laid: ReadonlySet<string>
   regionsOf: ReadonlyMap<string, readonly AssembledFoldRegion[]>
   steps: readonly OpeningStep[]
+  flapSteps: number
   foldsOf: (pieceId: string) => FoldLine[]
   /** Where everything is when it is all open. */
   lying: readonly PiecePlacement3D[]
   joinIds: readonly string[]
 }): RollPlan | null {
-  const folding = meshes.filter(({ pieceId }) => foldsOf(pieceId).length > 0)
-  if (folding.length !== 1 || laid.has(folding[0].pieceId)) return null
+  const folding = meshes.filter(({ pieceId }) => !laid.has(pieceId) && foldsOf(pieceId).length > 0)
+  if (folding.length !== 1) return null
   const [{ pieceId, outer }] = folding
   const poseOf = (mesh: PieceMeshData) => {
     const placement = lying.find((entry) => entry.pieceId === mesh.pieceId) ?? unplaced(mesh.pieceId)
@@ -310,12 +353,9 @@ function rollPlan({ meshes, laid, regionsOf, steps, foldsOf, lying, joinIds }: {
     const hinge = hinges[hinges.length - 1]
     if (!hinge) continue
     const at = (reach(hinge.start) + reach(hinge.end)) / 2
-    const away = Math.sign(middle(polygon) - at)
-    const lifted = new Vector3(along.x * away, 0, along.y * away)
-      .transformDirection(hingeMatrix({ start: { x: 0, y: 0 }, end: { x: hinge.end.x - hinge.start.x, y: hinge.end.y - hinge.start.y }, angleDeg: Math.sign(hinge.angleDeg) * 10 }))
     // A line drawn over two flaps side by side is no fold of one strip.
     if (found.has(hinge.foldLineId)) return null
-    found.set(hinge.foldLineId, { at, turn: Math.sign(lifted.y) * Math.abs(MathUtils.degToRad(hinge.angleDeg)), step: stepOf.get(hinge.foldLineId)! })
+    found.set(hinge.foldLineId, { at, turn: turnOf(hinge, polygon) * Math.abs(MathUtils.degToRad(hinge.angleDeg)), step: stepOf.get(hinge.foldLineId)! })
   }
   if (found.size !== folds.length) return null
   const reaches = outer.map(reach)
@@ -329,7 +369,7 @@ function rollPlan({ meshes, laid, regionsOf, steps, foldsOf, lying, joinIds }: {
   const still = middles.reduce((best, at) => (hanging(at) < hanging(best) - 1 ? at : best))
   return {
     pieceId, along, start, end, still,
-    folds: [...found.values()].sort((a, b) => a.at - b.at), stepCount: steps.length, joinIds,
+    folds: [...found.values()].sort((a, b) => a.at - b.at), stepCount: steps.length, flapSteps, joinIds,
   }
 }
 
@@ -340,11 +380,13 @@ function rollPlan({ meshes, laid, regionsOf, steps, foldsOf, lying, joinIds }: {
  * more leather needs the wider spine, so the narrowest closes first; between
  * equals the larger part goes under. An order the user wrote down comes first.
  */
-function closingOrder({ foldLines, hinges, opens, regionsOf, timeline }: {
+function closingOrder({ foldLines, hinges, opens, regionsOf, placeOf, timeline }: {
   foldLines: readonly FoldLine[]
   hinges: readonly Hinge[]
   opens: ReadonlySet<string>
   regionsOf: ReadonlyMap<string, readonly AssembledFoldRegion[]>
+  /** What goes before the rest, and what after it. */
+  placeOf: (pieceId: string) => number
   timeline?: FoldInstructionNode[]
 }): OpeningStep[] {
   const foldById = new Map(foldLines.map((fold) => [fold.id, fold]))
@@ -377,7 +419,7 @@ function closingOrder({ foldLines, hinges, opens, regionsOf, timeline }: {
   return groups
     .sort((a, b) => {
       const [first, second] = [ranked(a), ranked(b)]
-      return first !== second ? first - second : a.widthMm - b.widthMm || area(b) - area(a)
+      return first !== second ? first - second : placeOf(a.pieceId) - placeOf(b.pieceId) || a.widthMm - b.widthMm || area(b) - area(a)
     })
     .map(({ pieceId, foldLineIds }) => ({ name: '', pieceId, foldLineIds }))
 }

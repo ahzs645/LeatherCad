@@ -171,7 +171,7 @@ const fixingTool: ToolDefinition = {
     setFaceJoinDraft(null)
     const [top, bottom] = [join.pieceId, join.ontoPieceId].map((id) => outlines.find((entry) => entry.id === id)!.name)
     const count = joins.filter((entry) => alikeJoin([entry], piece.id, draft.pieceId)).length + 1
-    const sizes = isPart(laid.kind) || laid.holeDiameterMm === under.holeDiameterMm
+    const sizes = isPart(laid.kind) || Math.abs(laid.holeDiameterMm - under.holeDiameterMm) < 0.1
       ? ''
       : ` The holes differ: ${laid.holeDiameterMm.toFixed(1)} and ${under.holeDiameterMm.toFixed(1)} mm.`
     const isHeld = joins.some((entry) => entry.kind === 'sewn' && entry.pieceId === draft.pieceId)

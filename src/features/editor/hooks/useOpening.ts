@@ -112,17 +112,7 @@ export function useOpening(params: {
   useEffect(() => player.setFoldedReach(opening && closing ? foldedReach(opening, closing) : 1), [closing, opening, player])
 
   return useMemo(() => {
-    const plan = temper === null ? null : opening?.roll
-    let flat: OpenedLeather | null = null
-    /** The leather shut this far, or null when it is shut as drawn. */
-    const openedAt = (closed: number): OpenedLeather | null => {
-      if (!opening) return null
-      if (plan && temper !== null) {
-        flat ??= lying(opening, 0)
-        return { ...flat, roll: { plan, closed, temper } }
-      }
-      return closed >= 1 ? null : lying(opening, closed)
-    }
+    const openedAt = opening ? opener(opening, temper) : () => null
     return { opening, player, openedAt, opened: () => openedAt(player.position().closed) }
   }, [opening, player, temper])
 }
@@ -142,9 +132,22 @@ export function foldedReach({ steps }: Pick<Opening, 'steps'>, { verdict, rooms,
   return Math.min(...stops) / steps.length
 }
 
+/** The leather shut this far, or null when it is shut as drawn. What lies open is worked out again only while a flap on it moves. */
+function opener(opening: Opening, temper: number | null) {
+  let flat: { flapsAt: number; leather: OpenedLeather } | null = null
+  return (closed: number): OpenedLeather | null => {
+    const { roll: plan, steps } = opening
+    if (!plan || temper === null) return closed >= 1 ? null : lying(opening, closed)
+    const through = closed * steps.length
+    const flapsAt = Math.min(through, plan.flapSteps)
+    if (flat?.flapsAt !== flapsAt) flat = { flapsAt, leather: lying(opening, flapsAt / steps.length) }
+    return { ...flat.leather, roll: { plan, closed: Math.max(0, through - flapsAt) / plan.stepCount, temper, flapsAt } }
+  }
+}
+
 function lying(opening: Opening, closed: number): OpenedLeather {
-  const { foldLines, placements } = opening.at(closed)
-  return { foldLines, placements, releasedJoinIds: opening.releasedJoinIds }
+  const { foldLines, placements, releasedJoinIds } = opening.at(closed)
+  return { foldLines, placements, releasedJoinIds }
 }
 
 export type OpenClose = ReturnType<typeof useOpening>

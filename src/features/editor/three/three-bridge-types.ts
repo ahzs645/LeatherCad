@@ -60,8 +60,11 @@ export type OpenedLeather = {
   placements: PiecePlacement3D[]
   /** Snaps and buckles that are undone. */
   releasedJoinIds: readonly string[]
-  /** Leather that bends: the rest of this then has it lying open, and `closed` says how far to roll it shut. */
-  roll?: { plan: RollPlan; closed: number; temper: number }
+  /**
+   * Leather that bends: the rest of this then has it lying open, with the flaps on it `flapsAt` of
+   * their way, and `closed` says how far to roll it shut.
+   */
+  roll?: { plan: RollPlan; closed: number; temper: number; flapsAt: number }
 }
 
 export type ThreeMaterialState = {

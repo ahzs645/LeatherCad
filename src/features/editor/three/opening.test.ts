@@ -7,7 +7,7 @@ import { buildPieceMeshes } from './piece-mesh'
 import { posedPiece, poseFromPlacement } from './piece-pose'
 import { unplaced } from './shaped-placement'
 import { findOpening } from './opening'
-import { billfold, fixing, pouchWithFlap, pouchWithTab, toteWithHandles, trifoldWallet } from './face-join-fixtures'
+import { billfold, fixing, flapWallet, pouchWithFlap, pouchWithTab, toteWithHandles, trifoldWallet } from './face-join-fixtures'
 
 function openingOf(doc: DocFile) {
   const pieceMeshes = buildPieceMeshes(doc.patternPieces!, resolvePatternPieceChains(doc.objects, doc.lineTypes).byShapeId)
@@ -75,6 +75,46 @@ describe('a wallet that folds round what is in it', () => {
   it('has the panel shut and the flap still out half way', () => {
     const angles = Object.fromEntries(opening!.at(0.5).foldLines.map(({ id, angleDeg }) => [id, angleDeg]))
     expect(angles).toEqual({ 'spine-1': 0, 'spine-2': 0, 'spine-3': 90, 'spine-4': 90 })
+  })
+})
+
+describe('a flap sewn on inside a wallet', () => {
+  const { opening } = openingOf(flapWallet())
+  const at = (closed: number) => {
+    const { foldLines, releasedJoinIds } = opening!.at(closed)
+    return { angles: foldLines.map(({ angleDeg }) => angleDeg), releasedJoinIds }
+  }
+
+  it('shuts before the wallet does, and its snap stays shut while the wallet moves', () => {
+    expect(opening!.steps.map(({ foldLineIds }) => foldLineIds)).toEqual([['over'], ['middle']])
+    expect(opening!.releasedJoinIds).toEqual(['snap'])
+    expect(at(0.25)).toEqual({ angles: [0, 90], releasedJoinIds: ['snap'] })
+    expect(at(0.75)).toEqual({ angles: [90, 180], releasedJoinIds: [] })
+  })
+
+  it('stands a little off the card panel when open', () => {
+    const [, over] = at(0).angles
+    expect(over).toBeGreaterThan(5)
+    expect(over).toBeLessThan(30)
+  })
+
+  it('is no strip of its own: the body bends once the flap is shut', () => {
+    expect(opening!.roll).toMatchObject({ pieceId: 'body', stepCount: 1, flapSteps: 1, joinIds: [] })
+  })
+
+  it('goes last where it folds round the outside', () => {
+    const doc = flapWallet()
+    doc.foldLines[0] = { ...doc.foldLines[0], direction: 'valley' }
+    const outside = openingOf(doc).opening!
+    expect(outside.steps.map(({ foldLineIds }) => foldLineIds)).toEqual([['middle'], ['over']])
+    expect(outside.roll).toBeNull()
+  })
+
+  it('stays as drawn where both sides of its fold are sewn down', () => {
+    const doc = flapWallet()
+    const { join, markers } = fixing({ id: 'rivet', piece: 'flap', at: [190, 105], onto: 'body', on: [50, 15] })
+    const { steps } = openingOf({ ...doc, faceJoins: [...doc.faceJoins!, join], hardwareMarkers: [...doc.hardwareMarkers!, ...markers] }).opening!
+    expect(steps.map(({ foldLineIds }) => foldLineIds)).toEqual([['middle']])
   })
 })
 

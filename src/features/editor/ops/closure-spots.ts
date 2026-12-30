@@ -33,6 +33,8 @@ export function spotsOf({ shapes, lineTypes, patternPieces }: Drawing, selected:
   if (chosen.length === 1 && first.type !== 'text' && (!around || around.shapeIds.length > 1)) {
     spots.push({ kind: 'line', shapeIds: [first.id], layerId: first.layerId, points: sampleShapePoints(first, 48), inside: around?.polygon ?? null })
   }
+  // A window is picked by one of its arcs, and nothing goes along those.
+  if (around && patternPieces.some(({ internalShapeIds }) => internalShapeIds?.includes(first.id))) return spots.slice(0, 1)
   // With one line of an outline picked, that line is what is meant.
   return around && chosen.length < around.shapeIds.length ? spots.reverse() : spots
 }
@@ -40,10 +42,9 @@ export function spotsOf({ shapes, lineTypes, patternPieces }: Drawing, selected:
 /** The way the area is longest, about its middle: from the tightest box round it. */
 function boxAlong(polygon: readonly Point[]) {
   let best: { angle: number; long: number; wide: number; middle: Point } | null = null
-  polygon.forEach((a, index) => {
-    const b = polygon[(index + 1) % polygon.length]
-    if (Math.hypot(b.x - a.x, b.y - a.y) < 0.5) return
-    const turn = Math.atan2(b.y - a.y, b.x - a.x)
+  // The short chords of a curve say nothing. A round shape has nothing else, and lies level.
+  const sides = polygon.map((a, index) => ({ a, b: polygon[(index + 1) % polygon.length] })).filter(({ a, b }) => Math.hypot(b.x - a.x, b.y - a.y) >= 0.5)
+  ;[0, ...sides.map(({ a, b }) => Math.atan2(b.y - a.y, b.x - a.x))].forEach((turn) => {
     const [c, s] = [Math.cos(turn), Math.sin(turn)]
     const [xs, ys] = [polygon.map(({ x, y }) => x * c + y * s), polygon.map(({ x, y }) => y * c - x * s)]
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]

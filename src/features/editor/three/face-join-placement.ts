@@ -10,10 +10,11 @@
 
 import { bendRibbon, meshSheet, rigidFit, type RibbonObstacle, type RibbonPin, type Vec3 } from '@atelier/geometry'
 import { Matrix4, Vector3 } from 'three'
-import type { HardwareMarker, PieceFace, PiecePlacement3D, Point, SeamConnection } from '../cad/cad-types'
+import type { FoldLine, HardwareMarker, PieceFace, PiecePlacement3D, Point, SeamConnection } from '../cad/cad-types'
 import { fitFlat, liesAmong, liesMirrored, type FaceSpot, type ResolvedFaceJoin } from '../assembly/face-join-spots'
 import { SEAM_CLOSED_TOLERANCE_MM, type MeetingFaces } from '../assembly/seam-gaps'
 import { resolveConnectionSide, sampleSide, stretchPoint } from '../assembly/seam-geometry'
+import { splitPieceByFolds } from './assembled-fold-regions'
 import type { DrawnFolds } from './close-seams'
 import { signedArea } from './crease-inference'
 import { clothMm } from '../ops/piece-cloth'
@@ -162,7 +163,7 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
         const coverId = seen.otherId === join.pieceId ? join.ontoPieceId : join.pieceId
         if (seen.otherId !== pieceId || seen.face !== face || coverId === except || join.pieceId === join.ontoPieceId) continue
         const pairs = join.spots.map((spot): FaceSpot => ({ at: seen.theirs(spot), on: seen.mine(spot) }))
-        if (nearestTo(pairs.map(({ at }) => at), point) < COVER_MM || coveredBy(pairs, join, meshById.get(coverId)!, point)) {
+        if (nearestTo(pairs.map(({ at }) => at), point) < COVER_MM || coveredBy(pairs, join, meshById.get(coverId)!, point, drawnFolds?.get(coverId))) {
           count += 1 + clothMm(meshById.get(coverId)) / thicknessMm
           break
         }
@@ -489,13 +490,16 @@ function withoutLoops<T extends { join: ResolvedFaceJoin; pieceId: string }>(tie
   })
 }
 
-/** Whether a laid piece covers a spot of the piece it lies on. Only one that lies flat there says so. */
-function coveredBy(pairs: FaceSpot[], join: ResolvedFaceJoin, mesh: PieceMeshData, point: Point) {
+/** Whether a laid piece covers a spot of the piece it lies on. Only one that lies flat there says so, and of a folded one only the part that is held. */
+function coveredBy(pairs: FaceSpot[], join: ResolvedFaceJoin, mesh: PieceMeshData, point: Point, folds: readonly FoldLine[] = []) {
   if (pairs.length < 2) return false
   const { onto, off } = fitFlat(pairs, liesMirrored(join))
   if (off > 1) return false
   const at = onto(point)
-  return contains(mesh.outer, at) || distanceToLoop(mesh.outer, at) < COVER_MM
+  const isOn = (loop: readonly Point[]) => contains(loop, at) || distanceToLoop(loop, at) < COVER_MM
+  if (!isOn(mesh.outer)) return false
+  const parts = join.kind === 'sewn' ? splitPieceByFolds(mesh.outer, turningFolds(folds)) : []
+  return parts.length < 2 || parts.some(({ polygon }) => isOn(polygon) && pairs.some((pair) => contains(polygon, pair.on)))
 }
 
 export function contains(loop: readonly Point[], { x, y }: Point) {

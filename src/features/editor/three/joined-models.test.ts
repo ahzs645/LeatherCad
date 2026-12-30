@@ -8,7 +8,7 @@ import { resolvePatternPieceChains } from '../ops/pattern-piece-ops'
 import { foldLinesForPiece, pieceIsFolded } from './assembled-fold-regions'
 import { rebuildAssembledModel } from './assembled-model-builder'
 import { closeSeams } from './close-seams'
-import { joinedPencilCase, patchPocket, pouchWithSewnTab, pouchWithTab, toteWithHandles, toteWithShoulderStrap, trifoldWallet } from './face-join-fixtures'
+import { flapWallet, joinedPencilCase, patchPocket, pouchWithSewnTab, pouchWithTab, toteWithHandles, toteWithShoulderStrap, trifoldWallet } from './face-join-fixtures'
 import { buildPieceMeshes } from './piece-mesh'
 import { createSharedMaterials } from './shared-materials'
 
@@ -56,6 +56,8 @@ describe('joined pieces as the 3D view draws them', () => {
   it.each([
     ['tote', toteWithHandles], ['shoulder strap', toteWithShoulderStrap], ['patch pocket', patchPocket], ['riveted tab', pouchWithTab],
     ['sewn tab', pouchWithSewnTab], ['pencil case', joinedPencilCase], ['wallet', trifoldWallet],
+    // The flap reaches under the card panel on the page only: folded, nothing lifts the panel.
+    ['flap in a wallet', flapWallet],
   ] as const)('meets every spot of the %s', (_name, build) => {
     expect(drawnClosed(build()).widest).toBeLessThan(1)
   }, 30_000)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createDefaultLineTypes } from '../cad/line-types'
-import type { HardwareMarker, Point, Shape } from '../cad/cad-types'
+import type { HardwareMarker, PatternPiece, Point, Shape } from '../cad/cad-types'
 import { editorDocumentReducer } from '../state/providers/EditorDocumentStateProvider'
 import type { EditorDocumentState } from '../state/editor-domain-types'
 import { layerOver, spotsOf } from './closure-spots'
@@ -44,6 +44,18 @@ describe('where a magnet can go', () => {
     const lay = layerOver(spotsOf(drawing, flap.map(({ id }) => id))[0], 5)
     const [{ point }] = lay(disc(12), 1)!
     expect(point.x > 70 + 5 || point.x < 40 - 5 || point.y > 32 + 5 || point.y < 20 - 5).toBe(true)
+  })
+
+  it('goes in a round window picked by one of its arcs', () => {
+    const round = [0, 90, 180, 270].map((from, index): Shape => {
+      const at = (deg: number) => ({ x: 55 + 8 * Math.cos((deg * Math.PI) / 180), y: 26 + 8 * Math.sin((deg * Math.PI) / 180) })
+      return { id: `window${index}`, type: 'arc', layerId: 'l', lineTypeId: drawing.lineTypes[0].id, start: at(from), mid: at(from + 45), end: at(from + 90) }
+    })
+    const piece = { id: 'p', boundaryShapeId: 'flap0', internalShapeIds: round.map(({ id }) => id) } as PatternPiece
+    const [spot, ...rest] = spotsOf({ ...drawing, shapes: [...flap, ...round], patternPieces: [piece] }, ['window1'])
+    expect(rest).toEqual([])
+    expect(layerOver(spot, 0.5)(disc(12), 1)).toMatchObject([{ point: { x: 55, y: 26 } }])
+    expect(layerOver(spot, 0.5)(disc(16), 1)).toBeNull()
   })
 
   it('stands in from an edge at even distances, on the leather', () => {

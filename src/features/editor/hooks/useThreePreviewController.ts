@@ -35,6 +35,7 @@ import { uid } from '../cad/cad-geometry'
 import type { FinalProductDiagnostic } from '../three/final-product-types'
 import { buildFoldTimelinePreview, retargetFoldTimeline } from '../three/fold-timeline'
 import type { SeamGap } from '../assembly/seam-gaps'
+import { foldLinesForPiece } from '../three/assembled-fold-regions'
 import { useOpening } from './useOpening'
 import { useOpeningFilm } from './useOpeningFilm'
 import { useMakingSteps } from './useMakingSteps'
@@ -849,6 +850,16 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     ? (seamPickStatus ?? seamToolHint(seamToolKind, toolSession.getSeamToolState()))
     : null
 
+  /** The piece a fold is on, and what else is folded there. */
+  const foldOutline = (fold: FoldLine) => {
+    for (const piece of patternPieces) {
+      const mesh = pieceMeshes.find(({ pieceId }) => pieceId === piece.id)
+      const folds = mesh ? foldLinesForPiece(piece, foldLines, mesh) : []
+      if (mesh && folds.some(({ id }) => id === fold.id)) return { outer: mesh.outer, folds }
+    }
+    return null
+  }
+
   const { clearSeamPlacementStatus, ...seamAssembly } = useSeamAssembly({
     patternPieces,
     pieceMeshes,
@@ -1045,6 +1056,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     avatarFormResetKey,
     selectedClosedShapeIds,
     piecePlacementById,
+    foldOutline,
     materialState,
     setMaterialState,
     updatePlacement,

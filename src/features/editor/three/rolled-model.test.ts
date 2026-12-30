@@ -23,7 +23,7 @@ function strip(turn = Math.PI) {
   const rolled = rollModel({
     group, models: new Map(), pointOn: () => new Vector3(), faceJoins: [], matrix: new Matrix4(), thicknessMm: 1.2,
     transform: { scale, centerX: 100, centerY: 30 },
-    plan: { pieceId: 'body', along: { x: 1, y: 0 }, start: 0, end: 200, still: 150, folds: [{ at: 100, turn, step: 0 }], stepCount: 1, joinIds: [] },
+    plan: { pieceId: 'body', along: { x: 1, y: 0 }, start: 0, end: 200, still: 150, folds: [{ at: 100, turn, step: 0 }], stepCount: 1, flapSteps: 0, joinIds: [] },
   })
   return { group, leather, thread, stud, holes, rolled }
 }
