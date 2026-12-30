@@ -165,6 +165,8 @@ export type InspectorContext =
 export type RibbonCommandItem = {
   id: string
   label: string
+  /** Menu entries with the same group stay together, divided from the rest. */
+  group?: string
   icon?: WorkbenchIconName
   disabled?: boolean
 }
@@ -173,6 +175,8 @@ export type RibbonCommandGroup = {
   id: string
   title: string
   items: RibbonCommandItem[]
+  /** Less used commands, listed behind one button. */
+  menu?: RibbonCommandItem[]
 }
 
 export type QuickAction = {

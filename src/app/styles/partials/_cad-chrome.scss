@@ -1056,11 +1056,16 @@
   background: var(--cad-chrome-bg);
   box-shadow: 0 4px 14px rgb(0 0 0 / 16%);
   font-size: 12px;
+  white-space: nowrap;
+
+  span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 
   button {
     height: var(--ctl-h);
     min-height: 0;
     padding: 0 8px;
-    white-space: nowrap;
   }
 }

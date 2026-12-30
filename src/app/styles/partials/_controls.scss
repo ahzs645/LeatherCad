@@ -141,6 +141,14 @@
 
 .app-shell .workbench-inspector-tabs {
   gap: 4px;
+
+  /* Tabs take the width of their own name, so a long one is not cut by the next. */
+  button {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: max-content;
+    padding: 0 6px;
+  }
 }
 
 .app-shell .workbench-inspector-tabs button,

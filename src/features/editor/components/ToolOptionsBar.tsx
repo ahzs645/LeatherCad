@@ -4,7 +4,7 @@ import { toolLabel } from '../editor-utils'
 import { useTranslate } from '../hooks/useTranslate'
 import { requestSelectionGeometryFocus } from '../ops/selection-geometry-focus'
 import { saveEditorPreferences } from '../ops/editor-prefs'
-import { TOOL_IDLE_HINTS, toolShortcutLabel } from '../ops/tool-shortcuts'
+import { COMMAND_HINTS, COMMAND_LABELS, TOOL_IDLE_HINTS, toolShortcutLabel } from '../ops/tool-shortcuts'
 import { fromDisplayValue, toDisplayValue, type DisplayUnit } from '../ops/unit-ops'
 import { useEditorToolActions, useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
 import { useEditorUIActions, useEditorUISelector } from '../state/providers/EditorUIStateProvider'
@@ -288,8 +288,10 @@ export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, 
   const shortcut = toolShortcutLabel(tool)
   return (
     <div className="tool-options-bar" role="toolbar" aria-label={t('Tool options')} data-testid="tool-options-bar">
-      <span className="tool-options-name" title={shortcut ? `${t(toolLabel(tool))} (${shortcut})` : undefined}>{t(toolLabel(tool))}</span>
-      {body ?? <span className="tool-option-note">{t(TOOL_IDLE_HINTS[tool])}</span>}
+      <span className="tool-options-name" title={shortcut && !cadCommandMode ? `${t(toolLabel(tool))} (${shortcut})` : undefined}>{t(cadCommandMode ? COMMAND_LABELS[cadCommandMode] : toolLabel(tool))}</span>
+      {cadCommandMode
+        ? <span className="tool-option-note">{t(COMMAND_HINTS[cadCommandMode])} · {t('Escape to finish')}</span>
+        : body ?? <span className="tool-option-note">{t(TOOL_IDLE_HINTS[tool])}</span>}
       {lastResult && <span className="tool-option-result" role="status">{t(lastResult)}</span>}
     </div>
   )

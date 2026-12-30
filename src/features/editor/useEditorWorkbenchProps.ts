@@ -1,3 +1,4 @@
+import { withMoreCommands } from './workbench/more-commands'
 import type { ComponentProps, Dispatch, SetStateAction } from 'react'
 import { EditorMobileShell } from './components/EditorMobileShell'
 import { EditorPreviewPane } from './components/EditorPreviewPane'
@@ -75,7 +76,7 @@ export function useEditorWorkbenchProps({
     },
     desktopShell: {
       shouldLoadThreeWorkbench,
-      workbenchProps,
+      workbenchProps: { ...workbenchProps, onInvokeRibbonCommand: withMoreCommands(topbarProps, workbenchProps.onInvokeRibbonCommand) },
       selectionInspectorProps,
       pieceInspectorContentProps,
       documentInspectorProps,
