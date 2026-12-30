@@ -99,7 +99,7 @@ for (const file of files) {
 
 const temporary = await fs.mkdtemp(path.join(os.tmpdir(), 'leathercad-locales-'))
 try {
-  for (const name of ['locale-ja-options', 'locale-ja-interface', 'locale-ja-specialist', 'locale-photo-trace', 'locale-cutting-list', 'locale-interface-shell', 'locale-recovery', 'locale-specialist-controls', 'locale-native-editor', 'locale-shell-dictionaries', 'locale-dictionaries']) {
+  for (const name of files.filter(file => /^locale-[\w-]+\.ts$/.test(path.basename(file))).map(file => path.basename(file, '.ts'))) {
     const source = await fs.readFile(path.join(root, `src/features/editor/ops/${name}.ts`), 'utf8')
     const javascript = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
       .replace(/from (['"])(\.\/[^'"]+)\1/g, (_match, quote, specifier) => `from ${quote}${specifier}.mjs${quote}`)
