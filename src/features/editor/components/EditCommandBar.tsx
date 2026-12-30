@@ -5,6 +5,7 @@ import { fromDisplayValue, toDisplayValue, type DisplayUnit } from '../ops/unit-
 import { useEditorToolActions, useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
 import { useEditorUIActions } from '../state/providers/EditorUIStateProvider'
 import { ExpressionField } from './ExpressionField'
+import { MirrorFields, TangentFields } from './PointingCommandFields'
 import { StitchRunFields } from './StitchRunFields'
 
 type EditCommandBarProps = {
@@ -34,6 +35,8 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
     <div className="tool-options-bar edit-command-bar" role="toolbar" aria-label={t('Tool options')} data-testid="edit-command-bar">
       <span className="tool-options-name">{t(COMMAND_LABELS[mode])}</span>
       {mode === 'stitch' && <div className="tool-option-group"><StitchRunFields displayUnit={displayUnit} /></div>}
+      {mode === 'mirror' && <div className="tool-option-group"><MirrorFields /></div>}
+      {mode === 'tangent' && <div className="tool-option-group"><TangentFields displayUnit={displayUnit} /></div>}
       {(mode === 'offset' || mode === 'corner') && (
         <div className="tool-option-group">
           {mode === 'corner' && (

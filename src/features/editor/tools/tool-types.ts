@@ -1,3 +1,4 @@
+import type { CadCommandMode } from '../ops/tool-shortcuts'
 import type {
   DimensionLine,
   FoldLine,
@@ -54,7 +55,7 @@ export type ToolRuntime = {
   shapesById: Record<string, Shape>
   layers: Layer[]
   selectedShapeIds: string[]
-  cadCommandMode: 'trim' | 'extend' | 'offset' | 'corner' | 'stitch' | 'leather' | null
+  cadCommandMode: CadCommandMode | null
   stitchHoles: StitchHole[]
   pieceNotches: PieceNotch[]
   seamConnections: SeamConnection[]
@@ -63,7 +64,7 @@ export type ToolRuntime = {
   setDraftPoints: (updater: Point[] | ((previous: Point[]) => Point[])) => void
   clearDraft: () => void
   setActiveTool: (tool: Tool) => void
-  setCadCommandMode: (mode: 'trim' | 'extend' | 'offset' | 'corner' | 'stitch' | 'leather' | null) => void
+  setCadCommandMode: (mode: CadCommandMode | null) => void
   setStatus: (status: string) => void
   setShapes: (updater: Shape[] | ((previous: Shape[]) => Shape[])) => void
   setSelectedShapeIds: (updater: string[] | ((previous: string[]) => string[])) => void

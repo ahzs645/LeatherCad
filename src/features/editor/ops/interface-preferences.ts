@@ -50,6 +50,13 @@ export type InterfacePreferences = {
   stitchSpacing: 'fit' | 'exact' | 'count'
   stitchCount: number
   stitchCorners: boolean
+  /** Mirror adds a copy; off, it turns the lines themselves over. */
+  mirrorKeep: boolean
+  /** A straight line, a circle of a set radius, or a circle touching three things. */
+  tangentMode: 'line' | 'radius' | 'three'
+  tangentRadiusMm: number
+  /** Keep only the part of the circle between the touch points. */
+  tangentArcOnly: boolean
 }
 const defaultOrder = DESKTOP_TOOL_ICON_ITEMS.map(item => item.value)
 export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
@@ -59,6 +66,7 @@ export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
   canvasSurface: 'theme', strokeColors: 'line-type',
   offsetDistanceMm: 3, cornerAmountMm: 5, cornerStyle: 'round', areaMode: 'outline', rectangleCornerMm: 0,
   stitchSpacing: 'fit', stitchCount: 20, stitchCorners: true,
+  mirrorKeep: true, tangentMode: 'line', tangentRadiusMm: 5, tangentArcOnly: false,
 }
 const listeners = new Set<() => void>()
 let snapshot: InterfacePreferences | undefined
@@ -94,6 +102,10 @@ export function normalizeInterfacePreferences(value: unknown): InterfacePreferen
     stitchSpacing: input.stitchSpacing === 'exact' || input.stitchSpacing === 'count' ? input.stitchSpacing : 'fit',
     stitchCount: Math.round(bounded(input.stitchCount, 20, 2, 999)),
     stitchCorners: input.stitchCorners !== false,
+    mirrorKeep: input.mirrorKeep !== false,
+    tangentMode: input.tangentMode === 'radius' || input.tangentMode === 'three' ? input.tangentMode : 'line',
+    tangentRadiusMm: bounded(input.tangentRadiusMm, 5, 0.01, 10000),
+    tangentArcOnly: input.tangentArcOnly === true,
   }
 }
 export function getInterfacePreferences() {

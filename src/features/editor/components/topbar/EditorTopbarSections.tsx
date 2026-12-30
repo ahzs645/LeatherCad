@@ -240,7 +240,6 @@ export function TransformSection({
   onSetAsSnapPoint,
   onMakeSelectedLineHorizontal,
   onMakeSelectedLineVertical,
-  onLineSymmetry,
   onCenterLineBetweenSelection,
   onEditSelectedLineAngle,
   onDeleteDuplicates,
@@ -284,7 +283,6 @@ export function TransformSection({
       </button>
       <button onClick={onMakeSelectedLineHorizontal} disabled={selectedShapeCount === 0}>{t('Make Horiz')}</button>
       <button onClick={onMakeSelectedLineVertical} disabled={selectedShapeCount === 0}>{t('Make Vert')}</button>
-      <button onClick={onLineSymmetry} disabled={selectedShapeCount === 0}>{t('Line Symmetry')}</button>
       <button onClick={onCenterLineBetweenSelection} disabled={selectedShapeCount !== 2}>{t('Center Line')}</button>
       <button onClick={onEditSelectedLineAngle} disabled={selectedShapeCount === 0}>{t('Edit Angle…')}</button>
       <button onClick={onDeleteDuplicates}>{t('Dedupe')}</button>

@@ -76,16 +76,23 @@ export const COMMAND_HINTS = {
   corner: 'Click where two lines meet',
   stitch: 'Click a line to put holes along it',
   leather: 'Click an area to cover or bare it, drag to move the leather',
+  mirror: 'Click a line to mirror across, or two points',
+  tangent: 'Click the things to touch, then the answer to keep',
 }
 
-export const COMMAND_LABELS = { trim: 'Trim', extend: 'Extend', offset: 'Offset', corner: 'Corner', stitch: 'Stitch', leather: 'Leather' }
+export type CadCommandMode = keyof typeof COMMAND_HINTS
+
+export const COMMAND_LABELS: Record<CadCommandMode, string> = {
+  trim: 'Trim', extend: 'Extend', offset: 'Offset', corner: 'Corner', stitch: 'Stitch', leather: 'Leather', mirror: 'Mirror', tangent: 'Tangent',
+}
 
 /** Keys that start a modify command. */
-export const COMMAND_KEYS: ReadonlyArray<{ key: string; label: string; command: keyof typeof COMMAND_HINTS }> = [
+export const COMMAND_KEYS: ReadonlyArray<{ key: string; label: string; command: CadCommandMode }> = [
   { key: 'o', label: 'O', command: 'offset' },
   { key: 'x', label: 'X', command: 'corner' },
   { key: '!', label: '!', command: 'trim' },
   { key: 'P', label: 'Shift+P', command: 'stitch' },
+  { key: 'm', label: 'M', command: 'mirror' },
 ]
 
 export const commandForKey = (key: string) => COMMAND_KEYS.find((entry) => entry.key === key)?.command ?? null

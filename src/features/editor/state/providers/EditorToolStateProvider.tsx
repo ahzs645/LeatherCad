@@ -26,6 +26,8 @@ const initialEditorToolState: EditorToolState = {
   commandPreviewHoles: [],
   commandPreviewNote: null,
   commandPreviewCut: null,
+  commandPreviewMarks: [],
+  commandPicks: [],
   textDraftValue: 'Leathercraft CAD',
   textFontFamily: 'Georgia, serif',
   textFontSizeMm: 14,
@@ -64,6 +66,8 @@ function createEditorToolStateActions(
     dispatch({ type: 'commandPreviewHoles', value: [] })
     dispatch({ type: 'commandPreviewNote', value: null })
     dispatch({ type: 'commandPreviewCut', value: null })
+    dispatch({ type: 'commandPreviewMarks', value: [] })
+    dispatch({ type: 'commandPicks', value: [] })
   }
 
   return {
@@ -85,6 +89,10 @@ function createEditorToolStateActions(
       dispatch({ type: 'commandPreviewHoles', value }),
     setCommandPreviewCut: (value: React.SetStateAction<EditorToolState['commandPreviewCut']>) =>
       dispatch({ type: 'commandPreviewCut', value }),
+    setCommandPreviewMarks: (value: React.SetStateAction<EditorToolState['commandPreviewMarks']>) =>
+      dispatch({ type: 'commandPreviewMarks', value }),
+    setCommandPicks: (value: React.SetStateAction<EditorToolState['commandPicks']>) =>
+      dispatch({ type: 'commandPicks', value }),
     setCommandPreviewNote: (value: React.SetStateAction<EditorToolState['commandPreviewNote']>) =>
       dispatch({ type: 'commandPreviewNote', value }),
     setCommandPreviewShapes: (value: React.SetStateAction<EditorToolState['commandPreviewShapes']>) =>

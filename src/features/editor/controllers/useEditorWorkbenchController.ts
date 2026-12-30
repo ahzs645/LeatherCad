@@ -114,8 +114,6 @@ type UseEditorWorkbenchControllerParams = {
   setShowAiBuilderModal: React.Dispatch<React.SetStateAction<boolean>>
   handleConvertArcToBezier: () => void
   handleExtendOrTrimLines: () => void
-  handleMirrorShapes: () => void
-  handleLineSymmetry: () => void
   handleMakeBezierCpSymmetric: () => void
   handleToggleBezierOffsetLines: () => void
   setShowChangeShapeSizeModal: React.Dispatch<React.SetStateAction<boolean>>
@@ -221,8 +219,6 @@ export function useEditorWorkbenchController({
   setShowAiBuilderModal,
   handleConvertArcToBezier,
   handleExtendOrTrimLines,
-  handleMirrorShapes,
-  handleLineSymmetry,
   handleMakeBezierCpSymmetric,
   handleToggleBezierOffsetLines,
   setShowChangeShapeSizeModal,
@@ -577,11 +573,11 @@ export function useEditorWorkbenchController({
       case 'extend-trim':
         handleExtendOrTrimLines()
         break
-      case 'mirror-shapes':
-        handleMirrorShapes()
+      case 'mirror-line':
+        runPrecisionCommand('mirror line')
         break
-      case 'line-symmetry':
-        handleLineSymmetry()
+      case 'tangent':
+        runPrecisionCommand('tangent')
         break
       case 'bezier-cp-symmetric':
         handleMakeBezierCpSymmetric()

@@ -279,8 +279,6 @@ export function useEditorScreenWorkbenchModels({
   const {
     handleConvertArcToBezier,
     handleExtendOrTrimLines,
-    handleMirrorShapes,
-    handleLineSymmetry,
     handleMakeBezierCpSymmetric,
     handleToggleBezierOffsetLines,
     handleConvertSelectionToPaintedPart,
@@ -382,8 +380,6 @@ export function useEditorScreenWorkbenchModels({
     setShowAiBuilderModal,
     handleConvertArcToBezier,
     handleExtendOrTrimLines,
-    handleMirrorShapes,
-    handleLineSymmetry,
     handleMakeBezierCpSymmetric,
     handleToggleBezierOffsetLines,
     setShowChangeShapeSizeModal,

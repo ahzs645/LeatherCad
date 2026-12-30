@@ -19,6 +19,7 @@ import type {
 import { resolveExtendPreview } from '../ops/geometry/line-editing'
 import { constrainToArmed, constrainToShift, drawsByDragging } from '../ops/armed-sizes'
 import { applyEditResult, applyStitchEdit, connectedRunIds, cornerEdit, editableShapes, offsetEdit, stitchEdit, type EditResult, type StitchEditResult } from '../ops/edit-commands'
+import { isPointingCommand, POINTING_COMMANDS, type PointingAim } from '../ops/pointing-commands'
 import { aimAt, aimScale, isMagnified, keepLevel, stopAiming, useMagnified } from '../ops/aiming'
 import { magnifiedGridStep, resolveGridStep } from '../ops/reference-grid'
 import { COMMAND_HINTS } from '../ops/tool-shortcuts'
@@ -168,6 +169,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     cursorPoint,
     draftPoints,
     markedSnapPoints,
+    commandPicks,
     stitchHoleDefaults,
     stitchPitchMm,
     textDraftValue,
@@ -182,6 +184,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     cursorPoint: state.cursorPoint,
     draftPoints: state.draftPoints,
     markedSnapPoints: state.markedSnapPoints,
+    commandPicks: state.commandPicks,
     stitchHoleDefaults: state.stitchHoleDefaults,
     stitchPitchMm: state.stitchPitchMm,
     textDraftValue: state.textDraftValue,
@@ -208,6 +211,8 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     setCommandPreviewHoles,
     setCommandPreviewCut,
     setCommandPreviewNote,
+    setCommandPreviewMarks,
+    setCommandPicks,
     setCommandPreviewShapes,
     setDraftPoints,
     setCursorPoint,
@@ -536,7 +541,33 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   const buildTrim = (point: Point, pointerType: string) =>
     trimEdit(displayShapes, editableShapes(displayShapes, layers), point, pickRadiusPx(pointerType) / viewport.scale)
 
+  const aimPointing = (point: Point | null, pointerType = 'mouse'): PointingAim | null =>
+    isPointingCommand(cadCommandMode)
+      ? POINTING_COMMANDS[cadCommandMode]({
+          shapes: displayShapes,
+          editable: editableShapes(displayShapes, layers),
+          foldLines,
+          stitchHoles,
+          selectedShapeIds,
+          picks: commandPicks,
+          point,
+          snapped: point && getSnappedPoint(point).point,
+          reachMm: pickRadiusPx(pointerType) / viewport.scale,
+          layerId: activeLayerId,
+          lineTypeId: activeLineTypeId,
+          preferences,
+        })
+      : null
+
   const previewEdit = (point: Point | null, pointerType = 'mouse') => {
+    const aimed = aimPointing(point, pointerType)
+    if (aimed) {
+      setCommandPreviewShapes(aimed.preview ?? [])
+      setCommandPreviewHoles(aimed.previewHoles ?? [])
+      setCommandPreviewMarks(aimed.marked ?? [])
+      setCommandPreviewNote(aimed.message)
+      return
+    }
     if (cadCommandMode === 'trim') {
       const trim = point && buildTrim(point, pointerType)
       setCommandPreviewShapes(trim ? [...trim.updated, ...trim.created] : [])
@@ -559,11 +590,11 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   // A change of size, style or selection redraws the preview without waiting for
   // the pointer to move. Offset needs a side, so it waits for one.
   useEffect(() => {
-    if (cadCommandMode !== 'offset' && cadCommandMode !== 'corner' && cadCommandMode !== 'stitch') return
+    if (cadCommandMode !== 'offset' && cadCommandMode !== 'corner' && cadCommandMode !== 'stitch' && !isPointingCommand(cadCommandMode)) return
     if (cadCommandMode === 'offset' && !lastRawPointRef.current) return
     previewEdit(lastRawPointRef.current)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the pointer handlers cover the rest
-  }, [cadCommandMode, preferences, stitchPitchMm, stitchHoleDefaults, selectedShapeIds, displayShapes])
+  }, [cadCommandMode, preferences, stitchPitchMm, stitchHoleDefaults, selectedShapeIds, displayShapes, commandPicks])
 
   /**
    * A click in trim, offset, corner or stitch mode. The mode stays on, so several can be
@@ -575,6 +606,22 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       if (picked) {
         setSelectedShapeIds(selectedShapeIds.includes(picked.id) ? selectedShapeIds.filter((id) => id !== picked.id) : [...selectedShapeIds, picked.id])
       }
+      return
+    }
+    const aimed = aimPointing(point, pointerType)
+    if (aimed) {
+      if (aimed.select) setSelectedShapeIds(aimed.select)
+      if (aimed.pick) setCommandPicks([...commandPicks, aimed.pick])
+      if (aimed.change) {
+        if (!ensureActiveLayerWritable()) return
+        if (aimed.change.shapes) setShapes(aimed.change.shapes)
+        if (aimed.change.stitchHoles) setStitchHoles(aimed.change.stitchHoles)
+        if (!aimed.keepPicks) {
+          setCommandPicks([])
+          setSelectedShapeIds([])
+        }
+      }
+      setStatus(aimed.done ?? aimed.message)
       return
     }
     if (cadCommandMode === 'trim') {
