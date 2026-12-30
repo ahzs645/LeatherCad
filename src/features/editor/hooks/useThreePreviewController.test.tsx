@@ -16,6 +16,7 @@ let lastRender: ReturnType<typeof renderForTest> | null = null
 
 const bridgeSpies = {
   updateDocument: vi.fn(),
+  setFilled: vi.fn(),
   updatePresentation: vi.fn(async () => undefined),
   resize: vi.fn(),
   setSelection: vi.fn(),
@@ -25,6 +26,7 @@ const bridgeSpies = {
 vi.mock('../three/three-bridge', () => ({
   ThreeBridge: class {
     updateDocument = bridgeSpies.updateDocument
+    setFilled = bridgeSpies.setFilled
     updatePresentation = bridgeSpies.updatePresentation
     resize = bridgeSpies.resize
     setSelection = bridgeSpies.setSelection
