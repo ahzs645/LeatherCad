@@ -41,4 +41,14 @@ describe('SeamConnectionEditor', () => {
     const patch = update.mock.calls.at(-1)![1] as SeamConnection
     expect(patch.fromSpans!.map((entry) => entry.t1)).toEqual([1, 0.75])
   })
+
+  it('counts from the corner that was clicked, on an edge picked against the outline', () => {
+    const picked = { ...span('p', 'left'), reversed: true }
+    const connection: SeamConnection = { id: 's', kind: 'sewn', reversed: false, from: picked, to: span('q', 'side'), fromSpan: picked, toSpan: span('q', 'side') }
+    const { update, inputs } = show(connection, { from: [70], to: [41] })
+    changeValue(inputs[0], '28')
+    const patch = update.mock.calls.at(-1)![1] as SeamConnection
+    expect(patch.fromSpan).toMatchObject({ t0: 0 })
+    expect(patch.fromSpan!.t1).toBeCloseTo(0.6)
+  })
 })
