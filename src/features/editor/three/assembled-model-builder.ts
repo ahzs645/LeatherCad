@@ -12,6 +12,8 @@ import {
   MathUtils,
   Material,
   Matrix4,
+  Quaternion,
+  type MeshStandardMaterial,
   Mesh,
   Float32BufferAttribute,
   ShapeGeometry,
@@ -34,7 +36,7 @@ import type {
 } from '../cad/cad-types'
 import { resolveConnectionSide, seamSideMidpoint } from '../assembly/seam-geometry'
 import { scoreSeamStress } from '../assembly/stress-score'
-import { DEFAULT_EDGE_PAINT_COLOR } from '../editor-constants'
+import { RAW_EDGE, edgeColor, edgeRoughness } from '../ops/edge-finish'
 import { createPolygonShape, projectPiecePoint, type PieceMeshData } from './piece-mesh'
 import {
   foldLinesForPiece,
@@ -67,6 +69,7 @@ import type { ModelBuilderMaterials, ModelTransform, RebuildAssembledModelParams
 import { buildSeamSewPlan, connectionIdForPair, sewnFractionForSeam } from '../assembly/seam-sew-order'
 import type { StitchPair } from './final-product-types'
 import { buildThreadSegments, saddleStitchSegments } from './stitch-thread'
+import { stitchesByPiece } from './stitches-of-piece'
 
 const DEFAULT_THICKNESS_WORLD = 0.005
 
@@ -1088,6 +1091,9 @@ function addFoldDrapeShell(params: {
   }
 }
 
+/** Waxed thread is some 0.8 mm across. Not drawn thinner than can be seen on a bag, nor thicker than looks like thread on a wallet. */
+const threadRadius = ({ scale }: ModelTransform) => MathUtils.clamp(0.4 * scale, 0.0018, 0.0035)
+
 /**
  * Stitch holes and thread runs carried onto the draped surface.
  *
@@ -1121,14 +1127,16 @@ function addDrapedStitchHoles(
     )
   }
 
-  const geometry = new CylinderGeometry(0.006, 0.006, 0.003, 10)
+  const thread = threadRadius(transform)
+  const geometry = new CylinderGeometry(thread * 1.25, thread * 1.25, thread, 10)
   const material = shared.stitchThread(threadColor)
   const instances = new InstancedMesh(geometry, material, holes.length)
   const matrix = new Matrix4()
+  const lies = new Quaternion()
   holes.forEach((hole, index) => {
-    matrix.makeRotationX(Math.PI / 2)
-    const world = surfacePoint(hole.point, 0.0025)
-    matrix.setPosition(world.x, world.y, world.z)
+    const { x, y, z } = drape.mapNormal(hole.point)
+    lies.setFromUnitVectors(new Vector3(0, 1, 0), new Vector3(x, y, z).normalize())
+    matrix.compose(surfacePoint(hole.point, 0.0005), lies, new Vector3(1, 1, 1))
     instances.setMatrixAt(index, matrix)
   })
   instances.instanceMatrix.needsUpdate = true
@@ -1136,8 +1144,8 @@ function addDrapedStitchHoles(
 
   const { chains } = buildStitchChains(holes)
   for (const chain of chains) {
-    const points = chain.holes.map((hole) => surfacePoint(hole.point, 0.0025))
-    const runs = buildThreadSegments(saddleStitchSegments(points), material, 0.0035, `assembled-stitch-run-${piece.id}-${chain.id}`)
+    const points = chain.holes.map((hole) => surfacePoint(hole.point, thread * 0.7))
+    const runs = buildThreadSegments(saddleStitchSegments(points), material, thread, `assembled-stitch-run-${piece.id}-${chain.id}`)
     if (runs) {
       group.add(runs)
     }
@@ -1148,19 +1156,16 @@ function addDrapedStitchHoles(
  * The material for a piece's cut edges.
  *
  * Burnishing compresses and darkens the leather's own colour; edge paint lays a
- * different colour over it. A piece with no finish keeps the shared side
- * material, so nothing is allocated until someone asks for a finish.
+ * different colour over it. Asked for only where a finish was chosen, so that
+ * nothing is allocated until then.
  */
-function edgeMaterialForPiece(piece: PatternPiece, materials: ModelBuilderMaterials) {
-  const finish = piece.edgeFinish
-  if (!finish?.enabled) {
-    return materials.assembledSideMaterial
-  }
-  if (finish.style === 'paint') {
-    return materials.shared.edgePaint(new Color(finish.color ?? DEFAULT_EDGE_PAINT_COLOR))
-  }
-  const base = piece.color ? new Color(piece.color) : materials.assembledSideMaterial.color.clone()
-  return materials.shared.burnishedEdge(base.multiplyScalar(BURNISH_DARKEN))
+function edgeMaterialForPiece(piece: PatternPiece, materials: ModelBuilderMaterials, raw: MeshStandardMaterial) {
+  const finish = piece.edgeFinish ?? RAW_EDGE
+  const roughness = edgeRoughness(finish)
+  const color = edgeColor(finish)
+  if (color) return materials.shared.finishedEdge(color, roughness)
+  const base = piece.color ? new Color(piece.color) : raw.color.clone()
+  return materials.shared.finishedEdge(base.multiplyScalar(BURNISH_DARKEN), roughness)
 }
 
 function addAssembledStitchHoles(
@@ -1176,16 +1181,16 @@ function addAssembledStitchHoles(
     return
   }
 
-  const geometry = new CylinderGeometry(0.006, 0.006, 0.003, 10)
+  const thread = threadRadius(transform)
+  const geometry = new CylinderGeometry(thread * 1.25, thread * 1.25, thread, 10)
   const material = shared.stitchThread(threadColor)
   const instances = new InstancedMesh(geometry, material, holes.length)
   const matrix = new Matrix4()
 
   holes.forEach((hole, index) => {
     const projected = projectPiecePoint(hole.point, transform.scale, transform.centerX, transform.centerY)
-    matrix.makeRotationX(Math.PI / 2)
-    const world = flatToWorld(projected, topY + 0.0025)
-    matrix.setPosition(world.x, world.y, world.z)
+    const world = flatToWorld(projected, topY + 0.0005)
+    matrix.makeTranslation(world.x, world.y, world.z)
     instances.setMatrixAt(index, matrix)
   })
   instances.instanceMatrix.needsUpdate = true
@@ -1196,9 +1201,9 @@ function addAssembledStitchHoles(
   for (const chain of chains) {
     const points = chain.holes.map((hole) => {
       const projected = projectPiecePoint(hole.point, transform.scale, transform.centerX, transform.centerY)
-      return flatToWorld(projected, topY + 0.0025)
+      return flatToWorld(projected, topY + thread * 0.7)
     })
-    const runs = buildThreadSegments(saddleStitchSegments(points), material, 0.0035, `assembled-stitch-run-${piece.id}-${chain.id}`)
+    const runs = buildThreadSegments(saddleStitchSegments(points), material, thread, `assembled-stitch-run-${piece.id}-${chain.id}`)
     if (runs) {
       group.add(runs)
     }
@@ -1363,12 +1368,13 @@ function createAssembledPieceGroup({
   const skin = materials.leather?.skinFor(piece.id, materials.assembledFrontMaterial) ?? null
   const frontMaterial = skin?.front ?? (usesTexture ? materials.leftTextureMaterial : materials.assembledFrontMaterial)
   const backMaterial = skin?.back ?? materials.assembledBackMaterial
-  const sideMaterial = skin && !piece.edgeFinish?.enabled
-    ? skin.edge
-    : usesTexture && !skin ? materials.leftTextureMaterial : edgeMaterialForPiece(piece, materials)
+  const rawEdge = skin?.edge ?? (usesTexture ? materials.leftTextureMaterial : materials.assembledSideMaterial)
+  const isFinished = piece.edgeFinish?.enabled === true
+  const sideMaterial = isFinished ? edgeMaterialForPiece(piece, materials, skin?.edge ?? materials.assembledSideMaterial) : rawEdge
   const outlineColor = previewSettings.showPieceOutlines
     ? PIECE_OUTLINE_PALETTE[index % PIECE_OUTLINE_PALETTE.length]
-    : PIECE_OUTLINE_NEUTRAL_COLOR
+    // A pale hairline would hide the colour of a finished edge.
+    : isFinished ? `#${sideMaterial.color.getHexString()}` : PIECE_OUTLINE_NEUTRAL_COLOR
 
   // A piece with a crease is two pieces of leather that happen to be one: the
   // part the seams hold, and the part that swings. Splitting here means the rest
@@ -1377,8 +1383,7 @@ function createAssembledPieceGroup({
     piece, pieceMesh, foldLines, piecePlacements3d, previewSettings.thicknessMm, Boolean(carried?.size), openings,
   )
   const regions = splitPieceByFolds(pieceMesh.outer, pieceFolds)
-  const pieceShapeIdSet = new Set([piece.boundaryShapeId, ...piece.internalShapeIds])
-  const pieceHoles = stitchHoles.filter((entry) => pieceShapeIdSet.has(entry.shapeId))
+  const pieceHoles = stitchHoles
   const holeBuckets = regions.map<StitchHole[]>(() => [])
   for (const hole of pieceHoles) {
     holeBuckets[regionIndexForPoint(regions, hole.point)].push(hole)
@@ -1842,6 +1847,7 @@ export function rebuildAssembledModel({
 
     const drawnMeshes = pieces.flatMap((piece) => pieceMeshById.get(piece.id) ?? [])
     const shownJoins = faceJoins.filter((join) => [join.pieceId, join.ontoPieceId].every((id) => drawnMeshes.some(({ pieceId }) => pieceId === id)))
+    const stitches = stitchesByPiece(pieces, drawnMeshes, stitchHoles)
     const closesOnItself = new Set(shownJoins.flatMap((join) => (join.pieceId === join.ontoPieceId ? [join.pieceId] : [])))
     const drawnJoins = shownJoins.filter(({ id }) => !releasedJoinIds.includes(id))
     const neighbours = drawnJoins.length > 0 ? joinedNeighbours(drawnMeshes, seamConnections, drawnJoins) : null
@@ -1863,7 +1869,7 @@ export function rebuildAssembledModel({
         foldLines,
         seamConnections,
         pieceMeshById,
-        stitchHoles,
+        stitchHoles: stitches.get(pieceId) ?? [],
         threadColor,
         foldDrape,
         // A flap that closes on its own piece is held by that, open or shut, and folds as joined leather does.

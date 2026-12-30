@@ -88,6 +88,8 @@ export type OutlinePart = {
   to?: number
   /** For a part that opened or closed: where the cut was, and how long the part is now. */
   cut?: { at: number; lengthMm: number }
+  /** For a part that did not change evenly: how far along it, 0 to 1, a place of the old outline is now. */
+  shareOf?: (s: number) => number
 }
 
 const TINY = 1e-6
@@ -96,7 +98,8 @@ const TINY = 1e-6
  * How far along a part a place of the old outline is now, 0 to 1. What a cut opened or
  * closed lies at the cut itself, so the leather on either side keeps its measure.
  */
-function shareAlong({ from = 0, to = 0, cut }: OutlinePart, s: number): number {
+function shareAlong({ from = 0, to = 0, cut, shareOf }: OutlinePart, s: number): number {
+  if (shareOf) return shareOf(s)
   if (!cut) return to - from < TINY ? 0 : (s - from) / (to - from)
   const { at, lengthMm } = cut
   const lost = Math.max(0, to - from - lengthMm) / 2

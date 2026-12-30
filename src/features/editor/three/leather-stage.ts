@@ -74,6 +74,7 @@ export class LeatherStage {
   private readonly shadowFloor: Mesh
   private readonly shadowMaterial: ShadowMaterial
   private themeMode: StageThemeMode = 'dark'
+  private beforePlain: StageThemeMode | null = null
   private disposed = false
 
   constructor(viewport: Viewport) {
@@ -128,10 +129,28 @@ export class LeatherStage {
     this.viewport.invalidate()
   }
 
+  /** A plain ground in one colour with nothing ruled on it, for pictures. Null brings the workshop back. */
+  setPlain(look: { mode: StageThemeMode; color: string } | null) {
+    if (this.disposed) return
+    if (look) {
+      this.beforePlain ??= this.themeMode
+      this.applyTheme(look.mode)
+      this.viewport.lighting.setBackground(look.color)
+    } else if (this.beforePlain) {
+      this.applyTheme(this.beforePlain)
+      this.beforePlain = null
+    }
+    this.grid.mesh.visible = !look
+  }
+
   /** Stand the model on the floor: the grid and the shadow both move under it. */
   placeGround(placement: GroundGridPlacement) {
     this.grid.place(placement)
     this.shadowFloor.position.y = placement.y - SHADOW_FLOOR_DROP
+  }
+
+  setFloor(y: number) {
+    this.shadowFloor.position.y = y
   }
 
   dispose() {

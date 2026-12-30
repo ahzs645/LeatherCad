@@ -571,6 +571,8 @@ export type ThreePreviewSettings = {
   avatarId?: string
   /** What has been put into the pockets to see whether it fits. */
   contents?: PocketContent[]
+  /** Whose money the pockets have the size for. US when nothing is said. */
+  drawnFor?: 'us' | 'canada' | 'euro' | 'uk' | 'japan'
 }
 
 /**
@@ -583,11 +585,15 @@ export type ThreePreviewSettings = {
  */
 export type PieceEdgeFinishStyle = 'burnish' | 'paint'
 
+/** What goes over the finished edge to keep it closed. */
+export type EdgeSealer = 'none' | 'wax' | 'gum' | 'acrylic'
+
 export type PieceEdgeFinish = {
   enabled: boolean
   style: PieceEdgeFinishStyle
-  /** Paint colour. Ignored when burnishing, which darkens the piece's own colour. */
+  /** Paint, or dye under the burnishing. A burnished edge without one darkens the piece's own colour. */
   color?: string
+  sealer?: EdgeSealer
 }
 
 export type PatternPiece = {

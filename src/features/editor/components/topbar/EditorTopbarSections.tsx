@@ -736,6 +736,7 @@ export function FileSection({
               <option value="export-dxf">{t('Export DXF')}</option>
               <option value="export-options">{t('Export Options')}</option>
               <option value="print-preview">{t('Print Preview')}</option>
+              <option value="cutting-list">{t('Cutting list')}</option>
             </optgroup>
             <optgroup label={t('Tools')}>
               <option value="file-tools">{t('File tools')}</option>

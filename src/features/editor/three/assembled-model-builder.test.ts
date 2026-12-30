@@ -848,6 +848,26 @@ describe('rebuildAssembledModel', () => {
       expect(materialColors(result.assembledGroup)).toContain('ff0000')
     })
 
+    it('dyes a burnished edge, shines as it is sealed, and outlines it in its own colour', () => {
+      const { piece, pieceMesh } = squarePiece()
+      const roughnessOf = (sealer: 'none' | 'acrylic') => {
+        const { assembledGroup } = runBuilder({
+          patternPieces: [{ ...piece, edgeFinish: { enabled: true, style: 'burnish', color: '#1f2f56', sealer } }],
+          pieceMeshes: [pieceMesh],
+          mode: 'assembled',
+        })
+        const lines: string[] = []
+        assembledGroup.traverse((object) => {
+          if (object instanceof Line && object.material instanceof LineBasicMaterial) lines.push(object.material.color.getHexString())
+        })
+        expect(lines).toContain('1f2f56')
+        return meshes(assembledGroup)
+          .flatMap((mesh) => (Array.isArray(mesh.material) ? mesh.material : [mesh.material]))
+          .find((material): material is MeshStandardMaterial => material instanceof MeshStandardMaterial && material.color.getHexString() === '1f2f56')!.roughness
+      }
+      expect(roughnessOf('acrylic')).toBeLessThan(roughnessOf('none'))
+    })
+
     it('darkens the cut faces with the piece colour when burnishing', () => {
       const { piece, pieceMesh } = squarePiece()
       const result = runBuilder({

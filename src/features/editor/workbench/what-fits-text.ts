@@ -1,4 +1,6 @@
+import { MONEY_GROUPS, type MoneyGroup } from '../fit/pocket-items'
 import type { ItemFit, Pocket } from '../fit/pockets'
+import type { MoneySize, WidenedStrip } from '../fit/resize'
 import type { ClosingReport } from '../fit/room'
 import { formatDisplayDistance, type DisplayUnit } from '../ops/unit-ops'
 
@@ -41,4 +43,25 @@ export function describeClosing({ verdict, overMm, rooms }: ClosingReport, isEmp
     lines.push(`It would lie flat with ${sized(wider, unit)} more between ${foldNames[0]} and ${foldNames[1]} (now ${sized(widthMm, unit)}).`)
   }
   return lines
+}
+
+const unmatchedLine = (names: string[]) => (names.length === 0 ? [] : [`${names.join(' and ')} ${names.length === 1 ? 'is' : 'are'} sewn on there and still ${names.length === 1 ? 'has its' : 'have their'} old length.`])
+
+export function describeWidened({ strips, unmatched }: { strips: WidenedStrip[]; unmatched: string[] }, unit: DisplayUnit): string[] {
+  return [
+    ...strips.map(({ foldNames, fromMm, toMm }) => `Widened between ${foldNames[0]} and ${foldNames[1]}: ${sized(fromMm, unit)} to ${sized(toMm, unit)}.`),
+    ...unmatchedLine(unmatched),
+  ]
+}
+
+export function describeMoneySize({ tallerMm, widerMm, pocketName, pieceNames, warnings }: MoneySize, from: MoneyGroup, to: MoneyGroup, unit: DisplayUnit): string[] {
+  const label = (group: MoneyGroup) => MONEY_GROUPS.find(({ id }) => id === group)!.label
+  const change = (mm: number, more: string, less: string) => (mm === 0 ? '' : `${sized(Math.abs(mm), unit)} ${mm > 0 ? more : less}`)
+  const changes = [change(tallerMm, 'taller', 'shorter'), change(widerMm, 'wider', 'narrower')].filter(Boolean)
+  if (changes.length === 0) return [`${label(to)} money needs the same size as ${label(from)}. Nothing had to change.`]
+  return [
+    `Sized for ${label(to)} money: ${pocketName} and what goes with it ${changes.join(' and ')}${widerMm === 0 ? ', the width stays' : ''}.`,
+    `Changed: ${pieceNames.join(', ')}.`,
+    ...warnings.map((warning) => `${warning}.`),
+  ]
 }

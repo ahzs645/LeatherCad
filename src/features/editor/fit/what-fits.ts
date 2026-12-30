@@ -6,18 +6,22 @@ import { foldLinesForPiece } from '../three/assembled-fold-regions'
 import { layOnFaces } from '../three/face-join-placement'
 import type { PieceMeshData } from '../three/piece-mesh-data'
 import { stacksIn, type Stack } from './contents'
-import { findPockets, type Pocket } from './pockets'
-import { backOnto, closingRoom, pocketHeight, type ClosingReport } from './room'
+import { findPockets, piecesLyingOn, type Lying, type Pocket } from './pockets'
+import { backOnto, closingRoom, pocketHeight, type ClosedLeather, type ClosingReport } from './room'
 
 export type WhatFits = {
   pockets: Pocket[]
+  /** Every piece sewn down flat on another, pocket or not. */
+  lying: Lying[]
   stacks: Stack[]
   closing: ClosingReport
   /** How high the leather of each pocket lies above its carrier when empty. */
   heightsMm: Map<string, number>
+  /** Where the leather of a piece is once all is folded and shut. */
+  leatherOf: (pieceId: string) => ClosedLeather | null
 }
 
-export function whatFits(params: {
+export type WhatFitsParams = {
   patternPieces: readonly PatternPiece[]
   pieceMeshes: PieceMeshData[]
   shapes: readonly Shape[]
@@ -29,7 +33,9 @@ export function whatFits(params: {
   resolvedJoins: ResolvedFaceJoin[]
   thicknessMm: number
   contents: readonly PocketContent[]
-}): WhatFits {
+}
+
+export function whatFits(params: WhatFitsParams): WhatFits {
   const { patternPieces, pieceMeshes, foldLines, seamConnections, resolvedJoins, thicknessMm } = params
   const folds = new Map(pieceMeshes.flatMap((mesh) => {
     const piece = patternPieces.find(({ id }) => id === mesh.pieceId)
@@ -41,7 +47,7 @@ export function whatFits(params: {
     rigidOnly: true,
   })
   const meshById = new Map(pieceMeshes.map((mesh) => [mesh.pieceId, mesh]))
-  const pockets = findPockets({
+  const lying = piecesLyingOn({
     pieceMeshes, shapes: params.shapes, stitchHoles: params.stitchHoles, foldLinesOf, seamConnections, faceJoins: params.faceJoins, resolvedJoins,
     sideOf: (pieceId, ontoPieceId, onto) => {
       const [own, carrier, mesh] = [leatherOf(pieceId), leatherOf(ontoPieceId), meshById.get(pieceId)!]
@@ -52,9 +58,10 @@ export function whatFits(params: {
       return Math.abs(above) < thicknessMm * 0.3 || Math.abs(above) > thicknessMm * 12 ? 'front' : above > 0 ? 'front' : 'back'
     },
   })
+  const pockets = findPockets(lying, { pieceMeshes, foldLinesOf })
   const stacks = stacksIn(pockets, params.contents)
   return {
-    pockets, stacks,
+    pockets, lying, stacks, leatherOf,
     closing: closingRoom({
       pieceMeshes, leatherOf, foldLinesOf, seamConnections, pockets, stacks, thicknessMm,
       laid: new Set(pockets.map(({ pieceId }) => pieceId).concat(resolvedJoins.filter(({ opens }) => !opens).map(({ pieceId }) => pieceId))),

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { PiecePlacement3D, ThreePreviewSettings } from '../cad/cad-types'
 import { useIsOpened } from '../hooks/useOpening'
+import { EdgePanel } from './EdgePanel'
+import { FilmPanel } from './FilmPanel'
 import { OpenCloseBar } from './OpenCloseBar'
 import { SeamGapReport } from './SeamGapReport'
 import { describeSeamGaps } from './seam-gap-text'
@@ -177,7 +179,7 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
           <GroundGridScale controller={controller} />
           <SeamClosure controller={controller} interactive={interactive} />
         </div>
-        {interactive && <OpenCloseBar openClose={controller.openClose} />}
+        {interactive && <OpenCloseBar openClose={controller.openClose} film={controller.film} />}
       </div>
       {interactive && seamToolActive && seamToolStatus ? (
         <p className="hint workbench-three-seam-hint">{seamToolStatus}</p>
@@ -654,7 +656,9 @@ export function WorkbenchThreePreviewInspector({
         </div>
       )}
 
-      <WhatFitsPanel whatFits={controller.whatFits} unit={displayUnit} />
+      <EdgePanel />
+      <FilmPanel film={controller.film} />
+      <WhatFitsPanel whatFits={controller.whatFits} resize={controller.resize} unit={displayUnit} />
 
       <details className="control-block inspector-disclosure">
         <summary>

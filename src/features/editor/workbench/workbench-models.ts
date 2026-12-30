@@ -555,6 +555,7 @@ export function buildRibbonModel(params: {
           { id: 'save-lcad', label: 'Save LCAD', icon: 'save' },
           { id: 'export-stl', label: 'STL / Jig', icon: 'export' },
           { id: 'print-preview', label: 'Print', icon: 'print' },
+          { id: 'cutting-list', label: 'Cutting list', icon: 'notes' },
         ],
       },
       {

@@ -6,18 +6,19 @@ import { foldLinesForPiece } from '../three/assembled-fold-regions'
 import { patchPocket, pouchWithFlap, trifoldWallet } from '../three/face-join-fixtures'
 import { buildPieceMeshes } from '../three/piece-mesh'
 import { pocketItem } from './pocket-items'
-import { findPockets, fitItem } from './pockets'
+import { findPockets, fitItem, piecesLyingOn, type LyingParams } from './pockets'
 
 export function pocketsOf(doc: DocFile) {
   const pieceMeshes = buildPieceMeshes(doc.patternPieces!, resolvePatternPieceChains(doc.objects, doc.lineTypes).byShapeId)
   const foldsOf = new Map(pieceMeshes.map((mesh) => [mesh.pieceId, foldLinesForPiece(doc.patternPieces!.find(({ id }) => id === mesh.pieceId)!, doc.foldLines, mesh)]))
-  return findPockets({
+  const params: LyingParams = {
     pieceMeshes, shapes: doc.objects, stitchHoles: doc.stitchHoles ?? [], foldLinesOf: (id) => foldsOf.get(id) ?? [],
     seamConnections: doc.seamConnections!, faceJoins: doc.faceJoins ?? [], sideOf: () => 'front',
     resolvedJoins: resolveFaceJoins(doc.faceJoins ?? [], {
       patternPieces: doc.patternPieces!, shapes: doc.objects, hardwareMarkers: doc.hardwareMarkers!, outlines: new Map(pieceMeshes.map((mesh) => [mesh.pieceId, mesh.outer])),
     }),
-  })
+  }
+  return findPockets(piecesLyingOn(params), params)
 }
 
 describe('the pockets of a wallet', () => {

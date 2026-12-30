@@ -45,6 +45,8 @@ export class SharedMaterials {
   /** Insertion-ordered, so the front of the map is the least recently used. */
   private readonly cache = new Map<string, Material>()
 
+  private outlinesShown = true
+
   constructor(preserved: Set<Material>) {
     this.preserved = preserved
   }
@@ -74,7 +76,7 @@ export class SharedMaterials {
 
   /** Piece and region outlines. */
   outline(color: ColorRepresentation) {
-    return this.reuse(`outline:${hexOf(color)}`, () => new LineBasicMaterial({ color }))
+    return this.reuse(`outline:${hexOf(color)}`, () => new LineBasicMaterial({ color, visible: this.outlinesShown }))
   }
 
   /** The guide drawn between the two sides of a seam. */
@@ -97,6 +99,12 @@ export class SharedMaterials {
   }
 
   /** Stitch holes and the thread running through them. */
+  /** The hairlines round the pieces help while drawing and get in the way of a picture. */
+  showOutlines(shown: boolean) {
+    this.outlinesShown = shown
+    for (const [key, material] of this.cache) if (key.startsWith('outline:')) material.visible = shown
+  }
+
   stitchThread(color: ColorRepresentation) {
     return this.reuse(
       `stitch-thread:${hexOf(color)}`,
@@ -114,12 +122,9 @@ export class SharedMaterials {
     return this.reuse('steel', () => new MeshStandardMaterial({ color: '#c3c8ce', roughness: 0.28, metalness: 0.8 }))
   }
 
-  /** A cut edge painted a colour of its own. */
-  edgePaint(color: ColorRepresentation) {
-    return this.reuse(
-      `edge-paint:${hexOf(color)}`,
-      () => new MeshStandardMaterial({ color, roughness: 0.34, metalness: 0.02 }),
-    )
+  /** A cut edge that was painted or burnished. What seals it says how much it shines. */
+  finishedEdge(color: ColorRepresentation, roughness: number) {
+    return this.reuse(`edge:${hexOf(color)}:${roughness}`, () => new MeshStandardMaterial({ color, roughness, metalness: 0.02 }))
   }
 
   /**
@@ -138,14 +143,6 @@ export class SharedMaterials {
     material.copy(source)
     material.vertexColors = true
     return material
-  }
-
-  /** A cut edge burnished: the leather's own colour, compressed and darkened. */
-  burnishedEdge(color: ColorRepresentation) {
-    return this.reuse(
-      `edge-burnished:${hexOf(color)}`,
-      () => new MeshStandardMaterial({ color, roughness: 0.24, metalness: 0.04 }),
-    )
   }
 
   dispose() {

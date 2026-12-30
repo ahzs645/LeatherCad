@@ -1,5 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { MobileFileAction, MobileLayerAction } from '../editor-types'
+import { showCuttingList } from '../ops/cutting-list-store'
 import { openPhotoTrace } from '../ops/photo-trace/photo-trace-store'
 
 type UseMobileActionsParams = {
@@ -224,6 +225,11 @@ export function useMobileActions(params: UseMobileActionsParams) {
 
     if (mobileFileAction === 'import-pattern-pdf') {
       patternPdfInputRef.current?.click()
+      return
+    }
+
+    if (mobileFileAction === 'cutting-list') {
+      showCuttingList(true)
       return
     }
 

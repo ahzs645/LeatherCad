@@ -1,7 +1,6 @@
 import { useMemo } from 'react'
 import type {
   PatternPiece,
-  PieceEdgeFinish,
   PieceGrainline,
   PieceLabel,
   PiecePlacementLabel,
@@ -10,7 +9,8 @@ import type {
   SeamConnection,
   Shape,
 } from '../cad/cad-types'
-import { DEFAULT_EDGE_PAINT_COLOR } from '../editor-constants'
+import { RAW_EDGE } from '../ops/edge-finish'
+import { EdgeFinishFields } from './EdgeFinishFields'
 import { AVAILABLE_PIECE_LABEL_TOKENS } from '../ops/pattern-piece-ops'
 import type { SeamSide, SeamSideMeasure } from '../assembly/seam-spans'
 import { SeamConnectionEditor } from './SeamConnectionEditor'
@@ -94,10 +94,6 @@ export function PieceInspectorContent({
       </div>
     )
   }
-
-  // A piece with no finish authored yet still needs a shape to edit, and the
-  // absent-means-unfinished default is the one the renderer reads.
-  const edgeFinish: PieceEdgeFinish = piece.edgeFinish ?? { enabled: false, style: 'burnish' }
 
   return (
     <>
@@ -184,47 +180,7 @@ export function PieceInspectorContent({
 
       <div className="control-block">
         <h3>Edge Finish</h3>
-        <label className="layer-toggle-item">
-          <input
-            type="checkbox"
-            checked={edgeFinish.enabled}
-            onChange={(event) => onUpdatePiece({ edgeFinish: { ...edgeFinish, enabled: event.target.checked } })}
-          />
-          <span>Finish cut edges</span>
-        </label>
-        {edgeFinish.enabled && (
-          <>
-            <label className="layer-field">
-              <span>Style</span>
-              <select
-                value={edgeFinish.style}
-                onChange={(event) =>
-                  onUpdatePiece({
-                    edgeFinish: { ...edgeFinish, style: event.target.value === 'paint' ? 'paint' : 'burnish' },
-                  })
-                }
-              >
-                <option value="burnish">Burnish</option>
-                <option value="paint">Edge paint</option>
-              </select>
-            </label>
-            {edgeFinish.style === 'paint' && (
-              <label className="layer-field">
-                <span>Paint Color</span>
-                <input
-                  type="color"
-                  value={edgeFinish.color ?? DEFAULT_EDGE_PAINT_COLOR}
-                  onChange={(event) => onUpdatePiece({ edgeFinish: { ...edgeFinish, color: event.target.value } })}
-                />
-              </label>
-            )}
-            <p className="hint">
-              {edgeFinish.style === 'paint'
-                ? 'Edge paint colors this piece\u2019s cut faces in the 3D preview.'
-                : 'Burnishing darkens this piece\u2019s cut faces with its own color in the 3D preview.'}
-            </p>
-          </>
-        )}
+        <EdgeFinishFields finish={piece.edgeFinish ?? RAW_EDGE} onChange={(update) => onUpdatePiece({ edgeFinish: update(piece.edgeFinish) })} />
       </div>
 
       <div className="control-block">

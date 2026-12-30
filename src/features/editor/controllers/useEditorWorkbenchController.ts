@@ -1,3 +1,4 @@
+import { showCuttingList } from '../ops/cutting-list-store'
 import { openPhotoTrace } from '../ops/photo-trace/photo-trace-store'
 import { updateDrawingCheck } from '../ops/drawing-check-store'
 import { useEffect, useMemo } from 'react'
@@ -542,6 +543,9 @@ export function useEditorWorkbenchController({
         break
       case 'export-dxf':
         handleExportDxf()
+        break
+      case 'cutting-list':
+        showCuttingList(true)
         break
       case 'print-preview':
         setShowPrintPreviewModal(true)

@@ -1,11 +1,21 @@
 import { useOpeningPosition, type OpenClose } from '../hooks/useOpening'
+import type { OpeningFilm } from '../hooks/useOpeningFilm'
 
 /** Opens and closes the finished piece at the folds nothing sewn holds shut. */
-export function OpenCloseBar({ openClose }: { openClose: OpenClose }) {
+export function OpenCloseBar({ openClose, film }: { openClose: OpenClose; film: OpeningFilm }) {
   const { opening, player } = openClose
   const { closed, isPlaying } = useOpeningPosition(openClose)
   if (!opening) {
     return null
+  }
+  if (film.share !== null) {
+    return (
+      <div className="open-close-bar" role="group" aria-label="Making a video">
+        <button type="button" onClick={film.stop}>Stop</button>
+        <progress max={1} value={film.share} aria-label="Video made so far" />
+        <output>{Math.round(film.share * 100)}% filmed</output>
+      </div>
+    )
   }
   const state = closed <= 0 ? 'Open' : closed >= 1 ? 'Closed' : `${Math.round(closed * 100)}% closed`
   return (

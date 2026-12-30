@@ -451,6 +451,10 @@
     color: var(--text-muted-strong);
   }
 
+  button {
+    margin-top: 8px;
+  }
+
   &.is-bulges {
     border-left-color: #c98a1b;
   }
@@ -458,6 +462,40 @@
   &.is-open {
     border-left-color: #c2452d;
   }
+}
+
+.edge-colors {
+  margin: 6px 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+
+  button,
+  input {
+    width: 32px;
+    min-width: 0;
+    height: 32px;
+    min-height: 0;
+    padding: 0;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+  }
+
+  button[aria-pressed='true'] {
+    outline: 2px solid var(--accent-border);
+    outline-offset: 1px;
+  }
+
+  .edge-color-own {
+    width: auto;
+    padding: 0 10px;
+  }
+}
+
+.what-fits-size {
+  display: grid;
+  gap: 8px;
 }
 
 .what-fits-pocket {

@@ -17,6 +17,27 @@ model and never the pattern: nothing is saved and there is nothing to undo.
 Not covered: folds that must move at the same time to pass one another, and
 leather that gets in the way of itself while it moves.
 
+## A video of it opening
+
+**Video of it opening** in the 3D inspector makes an MP4 of the piece opening,
+standing open and shutting again, for a shop listing or a customer. It is filmed
+from where the model is looked at, on a plain ground, without grid, labels or
+outlines. What it lies on when shut stays on the table (`three/panel-on-table.ts`),
+so the inside comes into view.
+
+- `three/opening-film.ts` plans every frame before the first is drawn. The camera
+  draws back far enough ahead of a flap that swings towards it.
+- `three/film-encoder.ts` gives each picture its own moment. A slow computer takes
+  longer over it; the film runs just as smoothly.
+- Frames are drawn at twice their size and made smaller, which smooths the edges.
+  Where that takes more than a quarter of a second a frame, they are drawn once.
+- H.264 is used where the browser can make it, otherwise H.265, VP9 or AV1. A
+  browser without WebCodecs is told so.
+
+The MP4 is written by [mediabunny](https://github.com/Vanilagy/mediabunny)
+(MPL-2.0, [license](../public/licenses/mediabunny-LICENSE.txt)), unmodified and
+loaded only when a video is made. Nothing leaves the browser.
+
 ## What fits
 
 Under **What fits** in the 3D inspector, on the desktop and on the phone, the
@@ -51,7 +72,57 @@ their folds is wide, less all the leather in between.
 When the room is too small it names the two folds and how much wider the strip
 between them has to be.
 
+**Widen until it closes flat** then does that, in one step to undo. `fit/resize.ts`
+widens each strip by as much as it takes, in half millimetres, and
+`ops/piece-stretch.ts` lengthens the piece there: what is sewn along the strip
+grows with it, stitches are spaced again, and holes, folds and fittings beyond it
+move along. The two halves of a snap still meet: only one of the panels between
+them grows.
+
+**Size it for … money** does the same across the pocket for bills. The pattern
+is taken to be drawn for US bills unless **Drawn for** says otherwise. The pocket
+gets the same room round the largest bill of the other country as it had, both
+ways. It stays as wide as a bank card needs, and says so when something could not
+follow.
+
 The thicknesses are for new bills. Used ones, wrinkled, take up more. The
 2.5 mm is a rule of thumb for leather of 1 to 1.5 mm and has not been checked
 against finished pieces. The panel is in English, like the rest of the 3D
 inspector.
+
+## Cutting list
+
+**Output › Cutting list**, on the phone under Options › File, makes one page to
+print: the pieces to scale with their sizes and number, leather, thread, fittings,
+holes, rows to sew, and the order in which it goes together.
+
+- `ops/cutting-list.ts` counts it off the drawing. Stitches that lie on each other
+  once the pieces are sewn are one row, through as many layers as there are pieces.
+  The two halves of a snap are one fitting.
+- Thread is twice the row, plus twice through the leather for every hole, plus
+  30 cm to hold. This is for saddle stitch with two needles.
+- Leather is the pieces' own area plus a share for offcuts, 25% until changed. That
+  is a guess and not a layout; **Nesting** shows how the pieces fit a hide.
+- The cost has only prices typed in by the user. They are kept in the browser, not
+  in the drawing. A material without a price is left out, and the total says so.
+- Rows that are to be sewn and have no holes yet are counted at 3.5 mm and marked
+  “about”.
+
+- Edges are listed by finish, colour and sealer with their length. Edges that lie on
+  each other once sewn are finished as one and counted once.
+
+Labour is not in the cost, and the slits for the prongs of a metal trim are not in
+the list of holes.
+
+## Edges
+
+**Edges** in the 3D inspector sets how cut edges are finished, for all pieces or for
+one: left raw, burnished or painted, in a colour, and sealed with nothing, wax,
+burnishing gum or clear acrylic. **Piece › Edge Finish** has the same choices for the
+selected piece (`components/EdgeFinishFields.tsx`).
+
+- A burnished edge keeps the leather's own colour, darker, unless it is dyed. Paint
+  always has a colour.
+- The model shows the colour, and the sealer as more or less shine. A finished edge is
+  outlined in its own colour. How much each one shines is a judgement by eye.
+- Files from before the sealer was added open as they were, with nothing over the edge.

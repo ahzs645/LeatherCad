@@ -43,6 +43,8 @@ type Bounds3 = {
 
 export type CameraFitMode = 'orbit' | 'pattern' | 'top' | 'front' | 'side'
 
+const SLOW_FRAME_MS = 250
+
 export class EngineRuntime {
   readonly viewport: Viewport
   readonly stage: LeatherStage
@@ -294,6 +296,74 @@ export class EngineRuntime {
     this.viewIsFramed = true
     this.framedAspect = camera.aspect
     this.invalidate()
+  }
+
+  /** The corners of the box round all that is drawn of the model, in the scene. */
+  modelCorners(modelRoot: Group): Vector3[] {
+    modelRoot.updateMatrixWorld(true)
+    const bounds = this.buildModelBounds3(modelRoot)
+    if (!bounds) return []
+    const { minX, minY, minZ, maxX, maxY, maxZ } = bounds
+    return [minX, maxX].flatMap((x) => [minY, maxY].flatMap((y) => [minZ, maxZ].map((z) => new Vector3(x, y, z))))
+  }
+
+  /**
+   * Takes over the canvas to draw frames of one size on a plain ground. The view it
+   * had comes back at the end. Null when the view is not in perspective.
+   */
+  startFilm({ width, height, mode, color, floorY }: { width: number; height: number; mode: StageThemeMode; color: string; floorY: number }) {
+    const camera = this.perspectiveCamera
+    if (!camera) return null
+    const { controls, canvas } = this
+    const [position, up, fit] = [camera.position.clone(), camera.up.clone(), canvas.style.objectFit]
+    const shadows = this.renderer.shadowMap.enabled
+    // Drawn at twice the size it is kept in, which smooths the edges, unless that takes this computer too long.
+    const isRoomy = this.renderer.capabilities.maxTextureSize >= 2 * Math.max(width, height)
+    let frames = this.viewport.fixFrames(width * (isRoomy ? 2 : 1), height * (isRoomy ? 2 : 1))
+    let isTimed = !isRoomy
+    const picture = Object.assign(canvas.ownerDocument.createElement('canvas'), { width, height })
+    const paper = picture.getContext('2d', { alpha: false })!
+    paper.imageSmoothingQuality = 'high'
+    canvas.style.objectFit = 'contain'
+    this.stage.setPlain({ mode, color })
+    this.viewport.lighting.setShadows(true)
+    const toCamera = position.clone().sub(controls.target).normalize()
+    return {
+      canvas: picture, toCamera, fovDeg: camera.fov, aspect: width / height,
+      shoot: (from: Vector3, at: Vector3) => {
+        this.stage.setFloor(floorY - FLOOR_CLEARANCE)
+        camera.up.set(0, 1, 0)
+        camera.position.copy(from)
+        camera.lookAt(at)
+        const draw = () => {
+          frames.render()
+          paper.drawImage(canvas, 0, 0, width, height)
+        }
+        draw()
+        if (isTimed) return
+        isTimed = true
+        // The first one also readies the shaders. Reading a dot back waits until the picture is there.
+        paper.getImageData(0, 0, 1, 1)
+        const began = performance.now()
+        draw()
+        paper.getImageData(0, 0, 1, 1)
+        if (performance.now() - began < SLOW_FRAME_MS) return
+        frames.end()
+        frames = this.viewport.fixFrames(width, height)
+        draw()
+      },
+      end: () => {
+        camera.position.copy(position)
+        camera.up.copy(up)
+        camera.lookAt(controls.target)
+        canvas.style.objectFit = fit
+        this.stage.setPlain(null)
+        this.viewport.lighting.setShadows(shadows)
+        frames.end()
+        controls.update()
+        this.invalidate()
+      },
+    }
   }
 
   captureModelReviewCollage(modelRoot: Group) {

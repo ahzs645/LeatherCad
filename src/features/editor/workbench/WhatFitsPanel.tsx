@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { MOST_OF_ONE } from '../fit/contents'
 import { MONEY_GROUPS, POCKET_ITEMS, type MoneyGroup } from '../fit/pocket-items'
 import { fitItem } from '../fit/pockets'
+import type { ResizeActions } from '../hooks/useResize'
 import type { WhatFitsState } from '../hooks/useWhatFits'
 import type { DisplayUnit } from '../ops/unit-ops'
 import { describeClosing, describeFit, describePocket } from './what-fits-text'
@@ -10,11 +11,13 @@ const BUSINESS_CARD: Record<MoneyGroup, string> = {
   us: 'business-card-us', canada: 'business-card-us', euro: 'business-card-eu', uk: 'business-card-eu', japan: 'business-card-jp',
 }
 
+const labelOf = (group: MoneyGroup) => MONEY_GROUPS.find(({ id }) => id === group)!.label
+
 /** Bills, cards and coins at their real size, pocket by pocket, and whether it still closes with them in. */
-export function WhatFitsPanel({ whatFits, unit }: { whatFits: WhatFitsState; unit: DisplayUnit }) {
+export function WhatFitsPanel({ whatFits, resize, unit }: { whatFits: WhatFitsState; resize: ResizeActions; unit: DisplayUnit }) {
   const { enabled, fits, contents, setCount, empty, isOpen, setIsOpen } = whatFits
   const [money, setMoney] = useState<MoneyGroup>(() =>
-    MONEY_GROUPS.find(({ id }) => contents.some(({ itemId }) => POCKET_ITEMS.some((item) => item.id === itemId && item.group === id)))?.id ?? 'us')
+    MONEY_GROUPS.find(({ id }) => contents.some(({ itemId }) => POCKET_ITEMS.some((item) => item.id === itemId && item.group === id)))?.id ?? resize?.drawnFor ?? 'us')
   const items = useMemo(() => POCKET_ITEMS.filter((item) =>
     item.group === money || item.group === 'other' || item.id === 'card' || item.id === BUSINESS_CARD[money]), [money])
   if (!enabled) {
@@ -34,13 +37,28 @@ export function WhatFitsPanel({ whatFits, unit }: { whatFits: WhatFitsState; uni
         <>
           <div className={`what-fits-verdict is-${fits.stacks.length > 0 ? fits.closing.verdict : 'flat'}`} role="status">
             {describeClosing(fits.closing, fits.stacks.length === 0, unit).map((line) => <p key={line}>{line}</p>)}
+            {resize && resize.said.map((line) => <p key={line}>{line}</p>)}
+            {resize && fits.stacks.length > 0 && fits.closing.verdict !== 'flat' && fits.closing.rooms[0]?.spine && (
+              <button type="button" onClick={resize.widen}>Widen until it closes flat</button>
+            )}
           </div>
           <label className="field-row">
             <span>Money</span>
-            <select value={money} onChange={(event) => setMoney(event.target.value as MoneyGroup)}>
+            <select aria-label="Money" value={money} onChange={(event) => setMoney(event.target.value as MoneyGroup)}>
               {MONEY_GROUPS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
           </label>
+          {resize && money !== resize.drawnFor && (
+            <div className="what-fits-size">
+              <label className="field-row">
+                <span>Drawn for</span>
+                <select aria-label="Drawn for" value={resize.drawnFor} onChange={(event) => resize.setDrawnFor(event.target.value as MoneyGroup)}>
+                  {MONEY_GROUPS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </label>
+              <button type="button" onClick={() => resize.sizeFor(resize.drawnFor, money)}>Size it for {labelOf(money)} money</button>
+            </div>
+          )}
           {fits.pockets.map((pocket) => (
             <section key={pocket.id} className="what-fits-pocket" aria-label={pocket.name}>
               <h4>{pocket.name}</h4>

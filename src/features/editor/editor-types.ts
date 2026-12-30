@@ -86,6 +86,7 @@ export type MobileFileAction =
   | 'photo-trace'
   | 'import-pattern-pdf'
   | 'print-preview'
+  | 'cutting-list'
   | 'undo'
   | 'redo'
   | 'copy'

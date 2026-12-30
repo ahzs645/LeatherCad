@@ -53,7 +53,8 @@ export type Pocket = {
 
 /** An edge it is sewn along, and how far inside that edge the stitches run. */
 export type Wall = { points: Point[]; insetMm: number }
-type Lying = { id: string; name: string; pieceId: string; ontoPieceId: string; side: PieceFace; onto: (point: Point) => Point; walls: Wall[] }
+/** A piece sewn down flat on another, and where on it. */
+export type Lying = { id: string; name: string; pieceId: string; ontoPieceId: string; side: PieceFace; onto: (point: Point) => Point; walls: Wall[] }
 
 const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -94,7 +95,7 @@ function insetOf(edge: readonly Point[], holes: readonly StitchHole[]) {
   return near.length >= 3 ? near[Math.floor(near.length / 2)] : USUAL_INSET_MM
 }
 
-export function findPockets(params: {
+export type LyingParams = {
   pieceMeshes: readonly PieceMeshData[]
   shapes: readonly Shape[]
   stitchHoles: readonly StitchHole[]
@@ -104,7 +105,10 @@ export function findPockets(params: {
   resolvedJoins: readonly ResolvedFaceJoin[]
   /** Which face of the second piece the first lies on, where they are sewn edge to edge. */
   sideOf: (pieceId: string, ontoPieceId: string, onto: (point: Point) => Point) => PieceFace | null
-}): Pocket[] {
+}
+
+/** Every piece that lies flat on another where the two are sewn. */
+export function piecesLyingOn(params: LyingParams): Lying[] {
   const { pieceMeshes, stitchHoles, seamConnections, faceJoins, resolvedJoins } = params
   const meshById = new Map(pieceMeshes.map((mesh) => [mesh.pieceId, mesh]))
   const shapeById = new Map(params.shapes.map((shape) => [shape.id, shape]))
@@ -157,9 +161,14 @@ export function findPockets(params: {
     })
   }
 
+  return lying
+}
+
+export function findPockets(lying: readonly Lying[], { pieceMeshes, foldLinesOf }: Pick<LyingParams, 'pieceMeshes' | 'foldLinesOf'>): Pocket[] {
+  const meshById = new Map(pieceMeshes.map((mesh) => [mesh.pieceId, mesh]))
   return lying.flatMap((entry) => {
     const others = lying.filter((other) => other !== entry && other.ontoPieceId === entry.ontoPieceId && other.side === entry.side)
-    return pocketOf(entry, others.flatMap(({ walls }) => walls), meshById, params.foldLinesOf(entry.ontoPieceId)) ?? []
+    return pocketOf(entry, others.flatMap(({ walls }) => walls), meshById, foldLinesOf(entry.ontoPieceId)) ?? []
   })
 }
 

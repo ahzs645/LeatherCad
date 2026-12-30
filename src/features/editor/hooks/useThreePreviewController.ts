@@ -35,6 +35,8 @@ import type { FinalProductDiagnostic } from '../three/final-product-types'
 import { buildFoldTimelinePreview, retargetFoldTimeline } from '../three/fold-timeline'
 import type { SeamGap } from '../assembly/seam-gaps'
 import { useOpening } from './useOpening'
+import { useOpeningFilm } from './useOpeningFilm'
+import { useResize } from './useResize'
 import { useWhatFits } from './useWhatFits'
 import { useSeamAssembly } from './useSeamAssembly'
 import { useUndoGesture } from './useUndoGesture'
@@ -280,6 +282,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     contents: threePreviewSettings.contents,
     onSetThreePreviewSettings,
   })
+  const resize = useResize({ layers, placements: piecePlacements3d, settings: threePreviewSettings, onSetThreePreviewSettings, unit: displayUnit })
   const drawnRef = useRef<{ bridge: ThreeBridgeClass; documentState: ThreeBridgeDocument } | null>(null)
   const outlineWarnings = useMemo(
     () => assemblyDiagnostics.filter((entry) => entry.code === 'piece.outline_open'),
@@ -445,6 +448,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       hardware,
     ],
   )
+  const film = useOpeningFilm(bridgeRef, openClose, documentState)
 
   const leatherCoversIn3d = useMemo(
     () => (leatherImageFills.length > 0 ? leatherCovers(leatherImageFills, shapesIn3dView, lineTypes) : NO_COVERS),
@@ -1015,7 +1019,9 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     handleSelectSeam,
     ...seamAssembly,
     openClose,
+    film,
     whatFits,
+    resize,
     seamSewPlan,
     sewProgress,
     handleSpreadPieces,

@@ -299,6 +299,7 @@ function parsePieceEdgeFinish(value: unknown): PieceEdgeFinish | undefined {
     enabled: candidate.enabled === true,
     style: candidate.style === 'paint' ? 'paint' : 'burnish',
     color: typeof candidate.color === 'string' && candidate.color.trim().length > 0 ? candidate.color.trim() : undefined,
+    ...(candidate.sealer === 'wax' || candidate.sealer === 'gum' || candidate.sealer === 'acrylic' ? { sealer: candidate.sealer } : {}),
   }
 }
 

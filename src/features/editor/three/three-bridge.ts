@@ -1,5 +1,5 @@
 import type { PlacedHardware } from '../assembly/hardware-checks'
-import { Group, InstancedMesh, Material, Mesh, MeshBasicMaterial, Raycaster, SphereGeometry, Vector2, type Vector3 } from 'three'
+import { Group, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial, Raycaster, SphereGeometry, Vector2, type Vector3 } from 'three'
 import { pointInPolygon, polygonArea } from '@atelier/geometry'
 import { createSolveHost, createWorkerSteadySolverPlugin, type SolveHost } from '@atelier/sim'
 import { createNedoReferenceJob, type NedoReferenceJob } from '@atelier/sim/nedo-reference'
@@ -32,6 +32,8 @@ import {
 import { ThreeMaterialManager } from './material-manager'
 import type { PieceMeshData } from './piece-mesh'
 import { EngineRuntime, type CameraFitMode } from './engine-runtime'
+import { panelFrame, panelOnTable, type Panel } from './panel-on-table'
+import { FILM_LOOKS, filmViews, type FilmFrame, type FilmLook } from './opening-film'
 import {
   ASSEMBLED_DRAPE_MESH_NAME,
   captureCoupledLeatherSurface,
@@ -185,6 +187,7 @@ export class ThreeBridge {
     onSettled: () => this.redrawSettledDrape(),
   })
   private disposed = false
+  private filming = false
   private readonly pieceRaycaster = new Raycaster()
   /** The pieces of the assembled model as last built, by piece id. */
   private assembledPieces = new Map<string, AssembledPieceModel>()
@@ -676,6 +679,80 @@ export class ThreeBridge {
     this.rebuildInPlace()
   }
 
+  /**
+   * Readies the model for a film of it opening: no labels, marks or grid, and the camera
+   * placed for every frame beforehand. `end` puts everything back but how far it is open.
+   */
+  startFilm({ frames, openedAt, width, height, look }: {
+    frames: readonly FilmFrame[]
+    openedAt: (closed: number) => OpenedLeather | null
+    width: number
+    height: number
+    look: FilmLook
+  }) {
+    if (this.disposed || this.filming) return null
+    const [settings, selection] = [this.threePreviewSettings, this.selection]
+    this.filming = true
+    this.threePreviewSettings = { ...settings, showSeams: false, showEdgeLabels: false, showPieceOutlines: false, showFoldStressOverlay: false, showFoldClashOverlay: false }
+    this.linkedMarker.visible = false
+    this.materialManager.shared.showOutlines(false)
+    this.setSelection([], null)
+    // What it lies on when shut stays on the table, so it opens towards whoever is looking.
+    const stood = this.modelRoot.matrix.compose(this.modelRoot.position, this.modelRoot.quaternion, this.modelRoot.scale).clone()
+    const stand = (matrix: Matrix4) => matrix.decompose(this.modelRoot.position, this.modelRoot.quaternion, this.modelRoot.scale)
+    const place = (pieceId: string, point: Point) => this.placeOnLeather(point, { pieceId })?.at ?? null
+    let table: { panel: Panel; frame: Matrix4 } | null = null
+    let shown: number | null = null
+    const show = (closed: number) => {
+      if (shown === closed) return
+      stand(stood)
+      this.setOpened(openedAt(closed))
+      shown = closed
+      this.modelRoot.updateMatrixWorld(true)
+      const now = table && panelFrame(table.panel, place)
+      if (table && now) stand(table.frame.clone().multiply(now.invert()).multiply(stood))
+    }
+    show(1)
+    const panel = panelOnTable([...this.assembledPieces].flatMap(([pieceId, { frames: parts }]) => parts.map(({ region: { polygon } }) => ({ pieceId, polygon }))), place)
+    const frame = panel && panelFrame(panel, place)
+    if (panel && frame) table = { panel, frame }
+    const known = new Map<number, Vector3[]>()
+    const cornersAt = (closed: number) => {
+      const near = Math.round(closed * 16) / 16
+      if (!known.has(near)) {
+        show(near)
+        known.set(near, this.runtimeManager.modelCorners(this.modelRoot))
+      }
+      return known.get(near)!
+    }
+    for (const { closed } of frames) cornersAt(closed)
+    const film = this.runtimeManager.startFilm({
+      width, height, mode: look, color: FILM_LOOKS[look].color, floorY: Math.min(...[...known.values()].flat().map(({ y }) => y)),
+    })
+    const views = film && filmViews(frames, cornersAt, film.toCamera, film.fovDeg, film.aspect)
+    const end = () => {
+      if (!this.filming) return
+      stand(stood)
+      film?.end()
+      this.materialManager.shared.showOutlines(true)
+      this.filming = false
+      this.threePreviewSettings = settings
+      if (!this.disposed) this.setSelection(selection.shapeIds, selection.seamId)
+    }
+    if (!film || !views) {
+      end()
+      return null
+    }
+    return {
+      canvas: film.canvas,
+      draw: (index: number) => {
+        show(frames[index].closed)
+        film.shoot(views[index].position, views[index].center)
+      },
+      end,
+    }
+  }
+
   updateDocument(document: ThreeBridgeDocument, opened: OpenedLeather | null = null) {
     this.opened = opened
     this.hardware = document.hardware ?? []
@@ -945,6 +1022,7 @@ export class ThreeBridge {
   resize(width?: number, height?: number) {
     void width
     void height
+    if (this.filming) return
     // The engine viewport measures its own container.
     this.runtimeManager.resize()
     if (this.runtimeManager.needsReframe) {

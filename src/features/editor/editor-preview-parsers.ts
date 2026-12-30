@@ -1,3 +1,4 @@
+import { MONEY_GROUPS } from './fit/pocket-items'
 import { clamp } from './cad/cad-geometry'
 import type { AvatarSpec, FoldInstructionNode, FoldStepCommand, PieceBend, PieceFit, PiecePlacement3D, PocketContent, ThreePreviewSettings } from './cad/cad-types'
 import { DEFAULT_THREE_PREVIEW_SETTINGS } from './editor-constants'
@@ -236,6 +237,7 @@ export function sanitizeThreePreviewSettings(value: ThreePreviewSettings): Three
         ? Math.max(0, Math.round(value.sewnStitchCount))
         : undefined,
     contents: parsePocketContents(value.contents),
+    drawnFor: MONEY_GROUPS.find(({ id }) => id === value.drawnFor)?.id,
     avatarId: typeof value.avatarId === 'string' && value.avatarId.trim().length > 0 ? value.avatarId.trim() : undefined,
   }
 }
@@ -266,6 +268,7 @@ export function parseThreePreviewSettings(value: unknown): ThreePreviewSettings 
     sewnStitchCount: typeof candidate.sewnStitchCount === 'number' ? candidate.sewnStitchCount : undefined,
     avatarId: typeof candidate.avatarId === 'string' ? candidate.avatarId : undefined,
     contents: candidate.contents,
+    drawnFor: candidate.drawnFor,
   })
 }
 
