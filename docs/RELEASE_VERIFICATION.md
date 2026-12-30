@@ -1,12 +1,12 @@
 # Reproducing and verifying a release
 
-`engine-pair.json` pins the compatible Atelier engine at `9d25bb39524602ca15319adc7b13baca9faf4fda`. App dependencies intentionally link its TypeScript source from a sibling `atelier/` checkout. CI, Pages and the release verification workflow all use this exact revision.
+`engine-pair.json` pins the compatible Atelier engine at `7d807fc4917facadba5495eb91bec8d324358fa0`. App dependencies intentionally link its TypeScript source from a sibling `atelier/` checkout. CI, Pages and the release verification workflow all use this exact revision.
 
 Use sibling directories, Node 22 and pnpm 10.18.1:
 
 ```sh
 git clone https://github.com/ahzs645/atelier.git atelier
-git -C atelier checkout 9d25bb39524602ca15319adc7b13baca9faf4fda
+git -C atelier checkout 7d807fc4917facadba5495eb91bec8d324358fa0
 git clone https://github.com/ahzs645/LeatherCad.git LeatherCad
 cd atelier
 pnpm install --frozen-lockfile
