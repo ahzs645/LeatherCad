@@ -44,6 +44,7 @@ function Harness() {
   const actions = useGeometryEditingActions({
     shapes,
     setShapes,
+    setDimensionLines: () => undefined,
     selectedShapeIdSet: new Set(['axis-line', 'source-bezier']),
     setSelectedShapeIds: () => undefined,
     activeLayerId: 'layer-1',

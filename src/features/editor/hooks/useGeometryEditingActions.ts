@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
-import type { Shape, BezierShape, ArcShape, LineShape, Point } from '../cad/cad-types'
+import type { DimensionLine, Shape, BezierShape, ArcShape, LineShape, Point } from '../cad/cad-types'
+import { copyDimensions } from '../ops/dimension-links'
 import { applyEditResult, cornerEdit } from '../ops/edit-commands'
 import { distance, uid } from '../cad/cad-geometry'
 import { isNativeCurve, nativeCurveBounds, nativeCurveEndpoints } from '../cad/native-curve-ops'
@@ -15,6 +16,7 @@ import {
   makeBezierCpFlat,
   makeBezierCpSameLength,
   makeBezierCpSymmetric,
+  mirrorPoint,
   mirrorShape,
   removeDuplicateShapes,
   resizeShapeToDimensions,
@@ -26,6 +28,7 @@ import {
 type UseGeometryEditingActionsParams = {
   shapes: Shape[]
   setShapes: Dispatch<SetStateAction<Shape[]>>
+  setDimensionLines: Dispatch<SetStateAction<DimensionLine[]>>
   selectedShapeIdSet: Set<string>
   setSelectedShapeIds: Dispatch<SetStateAction<string[]>>
   activeLayerId: string
@@ -39,6 +42,7 @@ export function useGeometryEditingActions(params: UseGeometryEditingActionsParam
   const {
     shapes,
     setShapes,
+    setDimensionLines,
     selectedShapeIdSet,
     setSelectedShapeIds,
     activeLayerId,
@@ -54,6 +58,14 @@ export function useGeometryEditingActions(params: UseGeometryEditingActionsParam
 
   const getSelectedShapes = (): Shape[] =>
     shapes.filter((shape) => selectedShapeIdSet.has(shape.id))
+
+  /** Mirrored copies, with the dimensions that measure them. */
+  const addMirroredCopies = (sources: Shape[], axisStart: Point, axisEnd: Point) => {
+    const copies = sources.map((shape) => mirrorShape(shape, axisStart, axisEnd))
+    const copyOf = new Map(sources.map((shape, index) => [shape.id, copies[index].id]))
+    setShapes((prev) => [...prev, ...copies])
+    setDimensionLines((prev) => [...prev, ...copyDimensions(prev, copyOf, { place: (point) => mirrorPoint(point, axisStart, axisEnd) })])
+  }
 
   function getSelectionBoundingBox(selected: Shape[]): {
     minX: number
@@ -410,9 +422,7 @@ export function useGeometryEditingActions(params: UseGeometryEditingActionsParam
       axisEnd = { x: bbox.centerX, y: bbox.maxY + 10 }
     }
 
-    const mirroredCopies = selected.map((shape) => mirrorShape(shape, axisStart, axisEnd))
-
-    setShapes((prev) => [...prev, ...mirroredCopies])
+    addMirroredCopies(selected, axisStart, axisEnd)
     setStatus(`Mirrored ${selected.length} shape(s)`)
   }
 
@@ -512,10 +522,8 @@ export function useGeometryEditingActions(params: UseGeometryEditingActionsParam
       return
     }
 
-    const mirroredCopies = sourceShapes.map((shape) => mirrorShape(shape, axisStart, axisEnd))
-
-    setShapes((prev) => [...prev, ...mirroredCopies])
-    setStatus(`Created ${mirroredCopies.length} symmetric ${mirroredCopies.length === 1 ? 'copy' : 'copies'}`)
+    addMirroredCopies(sourceShapes, axisStart, axisEnd)
+    setStatus(`Created ${sourceShapes.length} symmetric ${sourceShapes.length === 1 ? 'copy' : 'copies'}`)
   }
 
   // ---------------------------------------------------------------------------

@@ -5,6 +5,7 @@ import {
 } from '../../cad/line-types'
 import { DEFAULT_SNAP_SETTINGS, DEFAULT_THREE_PREVIEW_SETTINGS } from '../../editor-constants'
 import type { EditorDocumentState } from '../editor-domain-types'
+import { dimensionTargets, followDimensions } from '../../ops/dimension-links'
 import { protectLockedShapeUpdates, protectLockedStitchUpdates } from '../../ops/shape-access'
 import { useOptionalEditorLayers } from './EditorLayerStateProvider'
 import {
@@ -155,13 +156,25 @@ type EditorDocumentStateApi = EditorDocumentState & EditorDocumentStateActions
 const EditorDocumentStateContext = createContext<EditorDocumentState | null>(null)
 const EditorDocumentActionsContext = createContext<EditorDocumentStateActions | null>(null)
 
+/** Changes that can move what a dimension measures. */
+const MOVES_DIMENSIONS: ReadonlySet<keyof EditorDocumentState> = new Set(['shapes', 'foldLines', 'hardwareMarkers', 'dimensionLines'])
+
 export function editorDocumentReducer(state: EditorDocumentState, action: PropertyAction<EditorDocumentState>, lockedLayers: ReadonlySet<string> = new Set()): EditorDocumentState {
-  const next = propertyStateReducer(state, action)
+  let next = propertyStateReducer(state, action)
   if (action.type === 'shapes' && typeof action.value === 'function') {
-    return { ...next, shapes: protectLockedShapeUpdates(state.shapes, next.shapes, state.sketchGroups, lockedLayers) }
+    next = { ...next, shapes: protectLockedShapeUpdates(state.shapes, next.shapes, state.sketchGroups, lockedLayers) }
   }
   if (action.type === 'stitchHoles' && typeof action.value === 'function') {
     return { ...next, stitchHoles: protectLockedStitchUpdates(state.stitchHoles, next.stitchHoles, state.shapes, state.sketchGroups, lockedLayers) }
+  }
+  // Every edit, undo and load ends up here, so no way of changing a shape can leave its dimensions behind.
+  if (next !== state && next.dimensionLines.length > 0 && MOVES_DIMENSIONS.has(action.type)) {
+    const dimensionLines = followDimensions(
+      next.dimensionLines,
+      dimensionTargets(state.shapes, state.foldLines, state.hardwareMarkers),
+      dimensionTargets(next.shapes, next.foldLines, next.hardwareMarkers),
+    )
+    if (dimensionLines !== next.dimensionLines) return { ...next, dimensionLines }
   }
   return next
 }

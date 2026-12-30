@@ -1,4 +1,5 @@
 import type {
+  DimensionLine,
   DocFile,
   FoldLine,
   HardwareMarker,
@@ -15,6 +16,7 @@ import { uid } from '../cad/cad-geometry'
 import { remapSeamConnection } from '../assembly/seam-spans'
 import { normalizeLineTypes, resolveActiveLineTypeId, resolveShapeLineTypeId } from '../cad/line-types'
 import { withEditorLocalDataClient } from '../localdb/editor-local-data-client'
+import { relinkDimension } from '../ops/dimension-links'
 import { safeLocalStorageGet, safeLocalStorageSet } from '../ops/safe-storage'
 
 const TEMPLATE_REPOSITORY_STORAGE_KEY = 'leathercraft-template-repository-v1'
@@ -358,6 +360,7 @@ export type InsertTemplateResult = {
   insertedSeamAllowances: PieceSeamAllowance[]
   insertedSeamConnections: SeamConnection[]
   insertedHardwareMarkers: HardwareMarker[]
+  insertedDimensionLines: DimensionLine[]
   insertedShapeIds: string[]
   insertedLayerIds: string[]
 }
@@ -470,12 +473,18 @@ export function insertTemplateDocIntoCurrent(
     return cloned
   })
 
-  const insertedFoldLines = templateDoc.foldLines.map((foldLine) => ({
-    ...foldLine,
-    id: uid(),
-    start: { ...foldLine.start },
-    end: { ...foldLine.end },
-  }))
+  // Everything a dimension can be on, by its new id.
+  const targetMap = new Map(shapeMap)
+  const insertedFoldLines = templateDoc.foldLines.map((foldLine) => {
+    const id = uid()
+    targetMap.set(foldLine.id, id)
+    return {
+      ...foldLine,
+      id,
+      start: { ...foldLine.start },
+      end: { ...foldLine.end },
+    }
+  })
 
   const insertedStitchHoles = (templateDoc.stitchHoles ?? [])
     .map((stitchHole) => {
@@ -543,14 +552,23 @@ export function insertTemplateDocIntoCurrent(
       if (!mappedLayerId) {
         return []
       }
+      const id = uid()
+      targetMap.set(marker.id, id)
       return [{
         ...marker,
-        id: uid(),
+        id,
         layerId: mappedLayerId,
         groupId: undefined,
         point: { ...marker.point },
       }]
     })
+
+  const insertedDimensionLines = (templateDoc.dimensionLines ?? []).filter((dim) => dim.startAnchor || dim.endAnchor).map((dim): DimensionLine => ({
+    ...relinkDimension(dim, targetMap),
+    id: uid(),
+    layerId: layerMap.get(dim.layerId) ?? insertedLayers[0]?.id ?? dim.layerId,
+    lineTypeId: lineTypeMap.get(dim.lineTypeId) ?? dim.lineTypeId,
+  }))
 
   const lineTypes = normalizeLineTypes([...currentLineTypes, ...insertedLineTypes])
   const activeLineTypeId = resolveActiveLineTypeId(lineTypes, templateDoc.activeLineTypeId)
@@ -566,6 +584,7 @@ export function insertTemplateDocIntoCurrent(
     insertedSeamAllowances,
     insertedSeamConnections,
     insertedHardwareMarkers,
+    insertedDimensionLines,
     insertedShapeIds: insertedShapes.map((shape) => shape.id),
     insertedLayerIds: insertedLayers.map((layer) => layer.id),
   }

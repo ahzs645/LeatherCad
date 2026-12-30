@@ -1,6 +1,7 @@
 import type {
   Backdrop,
   CommunityPatternProvenance,
+  DimensionLine,
   FoldLine,
   HardwareMarker,
   Layer,
@@ -141,6 +142,7 @@ export type EditorSnapshot = {
   seamAllowances: PieceSeamAllowance[]
   pieceNotches: PieceNotch[]
   hardwareMarkers: HardwareMarker[]
+  dimensionLines: DimensionLine[]
   snapSettings: SnapSettings
   showAnnotations: boolean
   tracingOverlays: TracingOverlay[]

@@ -351,6 +351,7 @@ export function useEditorScreenController() {
     setSeamAllowances,
     setPieceNotches,
     setHardwareMarkers,
+    setDimensionLines,
     setSnapSettings,
     setShowAnnotations,
     setTracingOverlays,
@@ -463,6 +464,8 @@ export function useEditorScreenController() {
   const { handleUndo, handleRedo } = historyActions
 
   const selectionActions = useSelectionActions({
+    dimensionLines,
+    setDimensionLines,
     selectedShapeIdSet,
     selectedHardwareMarkerId,
     shapes,
@@ -587,6 +590,7 @@ export function useEditorScreenController() {
     buildCurrentDocFile,
   } = documentCommands
   const templateActions = useTemplateActions({
+    setDimensionLines,
     templateRepository,
     templateRepositoryFolders,
     selectedTemplateFolderId,
@@ -622,6 +626,7 @@ export function useEditorScreenController() {
     setStatus,
   })
   const aiBuilderActions = useAiBuilderActions({
+    setDimensionLines,
     applyLoadedDocument,
     layers,
     lineTypes,
@@ -926,6 +931,7 @@ export function useEditorScreenController() {
   }, [setStatus])
 
   const layerActions = useLayerActions({
+    setDimensionLines,
     activeLayer,
     layers,
     shapes,
@@ -976,6 +982,7 @@ export function useEditorScreenController() {
   })
 
   const sketchGroupActions = useSketchGroupActions({
+    setDimensionLines,
     activeLayer,
     activeSketchGroup,
     selectedShapeIdSet,
@@ -1098,6 +1105,7 @@ export function useEditorScreenController() {
     stitchHoleCountsByShape,
   })
   const geometryActions = useGeometryEditingActions({
+    setDimensionLines,
     shapes,
     setShapes,
     selectedShapeIdSet,

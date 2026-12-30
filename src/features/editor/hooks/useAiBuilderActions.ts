@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type {
+  DimensionLine,
   DocFile,
   FoldLine,
   HardwareMarker,
@@ -28,6 +29,7 @@ type UseAiBuilderActionsParams = {
   setShapes: Dispatch<SetStateAction<Shape[]>>
   setFoldLines: Dispatch<SetStateAction<FoldLine[]>>
   setStitchHoles: Dispatch<SetStateAction<StitchHole[]>>
+  setDimensionLines: Dispatch<SetStateAction<DimensionLine[]>>
   setPatternPieces: Dispatch<SetStateAction<PatternPiece[]>>
   setSeamAllowances: Dispatch<SetStateAction<PieceSeamAllowance[]>>
   setSeamConnections: Dispatch<SetStateAction<SeamConnection[]>>
@@ -56,6 +58,7 @@ export function useAiBuilderActions(params: UseAiBuilderActionsParams) {
     setShapes,
     setFoldLines,
     setStitchHoles,
+    setDimensionLines,
     setPatternPieces,
     setSeamAllowances,
     setSeamConnections,
@@ -92,6 +95,7 @@ export function useAiBuilderActions(params: UseAiBuilderActionsParams) {
     setShapes(inserted.shapes)
     setFoldLines(inserted.foldLines)
     setStitchHoles(normalizeStitchHoleSequences(inserted.stitchHoles))
+    setDimensionLines((previous) => [...previous, ...inserted.insertedDimensionLines])
     setPatternPieces((previous) => [...previous, ...inserted.insertedPatternPieces])
     setSeamAllowances((previous) => [...previous, ...inserted.insertedSeamAllowances])
     setSeamConnections((previous) => [...previous, ...inserted.insertedSeamConnections])

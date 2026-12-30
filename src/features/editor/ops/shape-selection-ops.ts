@@ -1,5 +1,6 @@
 import { isShapeLike, uid } from '../cad/cad-geometry'
 import type {
+  DimensionLine,
   PatternPiece,
   PieceGrainline,
   PieceLabel,
@@ -9,6 +10,8 @@ import type {
   Shape,
   StitchHole,
 } from '../cad/cad-types'
+import { parseDimensionLine } from '../editor-parsers'
+import { copyDimensions, measuresOnly } from './dimension-links'
 import { clonePatternPieceSelection } from './pattern-piece-ops'
 import { isNativeCurve, nativeCurveBounds, nativeCurveEndpoints, transformNativeCurve } from '../cad/native-curve-ops'
 
@@ -21,6 +24,8 @@ export type ClipboardPayload = {
   piecePlacementLabels: PiecePlacementLabel[]
   seamAllowances: PieceSeamAllowance[]
   pieceNotches: PieceNotch[]
+  /** Absent in what an older version put on the clipboard. */
+  dimensionLines?: DimensionLine[]
 }
 
 type ClipboardEnvelope = {
@@ -78,6 +83,7 @@ export function copySelectionToClipboard(
   seamAllowances: PieceSeamAllowance[],
   pieceNotches: PieceNotch[],
   selectedShapeIds: Set<string>,
+  dimensionLines: DimensionLine[] = [],
 ): ClipboardPayload {
   const selectedPieces = patternPieces.filter((piece) => selectedShapeIds.has(piece.boundaryShapeId))
   return {
@@ -97,6 +103,7 @@ export function copySelectionToClipboard(
     piecePlacementLabels: piecePlacementLabels.filter((entry) => selectedPieces.some((piece) => piece.id === entry.pieceId)),
     seamAllowances: seamAllowances.filter((entry) => selectedPieces.some((piece) => piece.id === entry.pieceId)),
     pieceNotches: pieceNotches.filter((entry) => selectedPieces.some((piece) => piece.id === entry.pieceId)),
+    dimensionLines: dimensionLines.filter((dim) => measuresOnly(dim, selectedShapeIds)),
   }
 }
 
@@ -131,6 +138,7 @@ export function parseClipboardPayload(raw: string): ClipboardPayload | null {
       piecePlacementLabels: Array.isArray(parsed.payload.piecePlacementLabels) ? parsed.payload.piecePlacementLabels : [],
       seamAllowances: Array.isArray(parsed.payload.seamAllowances) ? parsed.payload.seamAllowances : [],
       pieceNotches: Array.isArray(parsed.payload.pieceNotches) ? parsed.payload.pieceNotches : [],
+      dimensionLines: Array.isArray(parsed.payload.dimensionLines) ? parsed.payload.dimensionLines.map(parseDimensionLine).filter((dim) => dim !== null) : [],
     }
   } catch {
     return null
@@ -187,6 +195,7 @@ export function pasteClipboardPayload(
   piecePlacementLabels: PiecePlacementLabel[]
   seamAllowances: PieceSeamAllowance[]
   pieceNotches: PieceNotch[]
+  dimensionLines: DimensionLine[]
   shapeIds: string[]
 } {
   const idMap = new Map<string, string>()
@@ -237,6 +246,7 @@ export function pasteClipboardPayload(
     piecePlacementLabels: piecePayload.piecePlacementLabels,
     seamAllowances: piecePayload.seamAllowances,
     pieceNotches: piecePayload.pieceNotches,
+    dimensionLines: copyDimensions(payload.dimensionLines ?? [], idMap, { place: (point) => ({ x: point.x + offset.x, y: point.y + offset.y }), layerId: fallbackLayerId }),
     shapeIds: nextShapes.map((shape) => shape.id),
   }
 }

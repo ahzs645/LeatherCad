@@ -46,6 +46,7 @@ function makeSnapshot(shapes: { id: string }[] = []): EditorSnapshot {
     seamAllowances: [],
     pieceNotches: [],
     hardwareMarkers: [],
+    dimensionLines: [],
     snapSettings: { enabled: false, grid: false, gridStep: 5, endpoints: true, midpoints: false, quarterPoints: false, guides: false, hardware: false },
     showAnnotations: true,
     tracingOverlays: [],

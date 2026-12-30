@@ -36,7 +36,7 @@ import {
   DEFAULT_SNAP_SETTINGS,
   HARDWARE_PRESETS,
 } from './editor-constants'
-import type { DimensionLine, PrintArea } from './cad/cad-types'
+import type { DimensionAnchor, DimensionKind, DimensionLine, PrintArea } from './cad/cad-types'
 
 export { parseAvatarSpec, parsePiecePlacement3d, parseThreePreviewSettings, sanitizePiecePlacement3d, sanitizeThreePreviewSettings } from './editor-preview-parsers'
 export { parseBackdrop, parseTracingOverlay } from './editor-overlay-parsers'
@@ -658,6 +658,18 @@ export function parseSnapSettings(value: unknown): SnapSettings | null {
   }
 }
 
+const DIMENSION_KINDS: readonly unknown[] = ['aligned', 'horizontal', 'vertical', 'diameter', 'radius'] satisfies DimensionKind[]
+
+function parseDimensionAnchor(value: unknown): DimensionAnchor | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  const { shapeId, at, t, otherShapeId } = value as Record<string, unknown>
+  if (typeof shapeId !== 'string' || shapeId.length === 0) return undefined
+  if (at === 'center') return { shapeId, at }
+  if (typeof t !== 'number' || !(t >= 0 && t <= 1)) return undefined
+  if (at === 'along') return { shapeId, at, t }
+  return at === 'crossing' && typeof otherShapeId === 'string' && otherShapeId.length > 0 ? { shapeId, at, otherShapeId, t } : undefined
+}
+
 export function parseDimensionLine(value: unknown): DimensionLine | null {
   if (typeof value !== 'object' || value === null) {
     return null
@@ -668,7 +680,12 @@ export function parseDimensionLine(value: unknown): DimensionLine | null {
     start?: unknown
     end?: unknown
     offsetMm?: unknown
+    kind?: unknown
+    startAnchor?: unknown
+    endAnchor?: unknown
     text?: unknown
+    textByHand?: unknown
+    loose?: unknown
     fontSizeMm?: unknown
     labelPoint?: unknown
     labelRotationDeg?: unknown
@@ -692,8 +709,15 @@ export function parseDimensionLine(value: unknown): DimensionLine | null {
     return null
   }
 
+  const startAnchor = parseDimensionAnchor(candidate.startAnchor)
+  const endAnchor = parseDimensionAnchor(candidate.endAnchor)
   return {
     id: typeof candidate.id === 'string' && candidate.id.length > 0 ? candidate.id : uid(),
+    ...(DIMENSION_KINDS.includes(candidate.kind) ? { kind: candidate.kind as DimensionKind } : {}),
+    ...(startAnchor ? { startAnchor } : {}),
+    ...(endAnchor ? { endAnchor } : {}),
+    ...(candidate.textByHand === true && typeof candidate.text === 'string' ? { textByHand: true } : {}),
+    ...(candidate.loose === true ? { loose: true } : {}),
     start: candidate.start,
     end: candidate.end,
     offsetMm:
