@@ -172,6 +172,20 @@ A fold marked **Edge folds under** turns the smaller side of the piece behind it
 and the pattern stays as it is cut. Stitches in the part folded under are hidden, and
 a cut-out over the fold becomes a notch. Skiving is not taken off the thickness.
 
+## Fabric inside the leather
+
+Pick a piece and set **Fabric inside** in its panel: cotton twill, canvas, satin, nylon or
+suede, a colour, a thickness and the face it is glued to. The cloth is drawn at its real
+thickness with its weave, and the rows of stitches show on it. It counts wherever layers do:
+how far apart pieces lie, the room a strip leaves, and what fits. The cutting list has it as a
+material of its own, with its area, colours and price, and as the first step of the work.
+
+The usual thicknesses are starting points, not measurements. An edge that folds under counts
+as leather only; the cloth on it is left out.
+
+Loose coins no longer stand in one pile. Each settles where the least lies under it, so four
+quarters in a pocket 49 mm wide are two deep.
+
 ## Cutting list
 
 **Output › Cutting list**, on the phone under Options › File, makes one page to

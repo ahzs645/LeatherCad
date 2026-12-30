@@ -304,3 +304,20 @@ Otherwise that leather hides them, as when a snap is set in a lining before the 
 - The rivets or prongs of a trim are not drawn; add rivets for them.
 - Magnets in a closed flap are not seen from outside, only named in the bar.
 - Fold and Final Product mode do not show this metal.
+
+## Line types
+
+The forty line types are a grid of small samples, each showing the line itself and its number.
+
+- Press one to draw with it. With shapes selected they get it too, as one step to undo; locked
+  ones keep theirs. The keys `1`–`9` and `0` do the same for the first ten.
+- Ctrl or Cmd and a click hides or shows one. What is hidden also leaves the selection.
+- Double-click, or **Edit**, opens its name, use, style, colour, thickness and printing. The
+  colour is set for the background you are drawing on, light or dark.
+- Right-click: show only this one, select all its shapes, take them out of the selection, keep
+  only them, or put the line type back as it was.
+- The status bar names the line type, or for a selection its numbers and the total length.
+- Two styles are new, dash dot and centre line. They go through DXF, PDF and project files.
+  In a new drawing, 31 to 40 are dashed, dotted, dash dot and centre lines that are not cut.
+
+Not brought over: a fill colour per line type. The Leather panel already colours areas.

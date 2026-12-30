@@ -61,7 +61,7 @@ function weaveTexture(weave: 'twill' | 'plain', scale: number) {
       const isWarpUp = weave === 'twill' ? (warp + weft) % 4 < 2 : (warp + weft) % 2 === 0
       const across = ((isWarpUp ? x : y) % PX_PER_THREAD) / (PX_PER_THREAD - 1)
       const round = Math.sin(Math.PI * across)
-      const shade = Math.round((isWarpUp ? 175 : 125) + 80 * round)
+      const shade = Math.round((isWarpUp ? 200 : 120) + 55 * round)
       pixels.set([shade, shade, shade, 255], (y * size + x) * 4)
     }
   }

@@ -2,6 +2,7 @@ import { useMemo, type ComponentProps, type Dispatch, type RefObject, type SetSt
 import type { Layer } from '../cad/cad-types'
 import { EditorTopbar } from '../components/EditorTopbar'
 import type { ThemeMode } from '../editor-types'
+import { useLinePalette } from './useLinePalette'
 import { useEditorDocumentActions, useEditorDocumentSelector } from '../state/providers/EditorDocumentStateProvider'
 import { useEditorLayerActions, useEditorLayerSelector } from '../state/providers/EditorLayerStateProvider'
 import { useEditorPanelActions, useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
@@ -86,7 +87,6 @@ export type UseEditorTopbarPropsParams = {
   handleSendSelectionToBack: () => void
   handleBringSelectionToFront: () => void
   showLineTypeSection: boolean
-  handleToggleActiveLineTypeVisibility: () => void
   showStitchSection: boolean
   handleAutoPlacePreferredPitchStitchHoles: () => void
   handleAutoPlaceFixedPitchStitchHoles: () => void
@@ -229,7 +229,6 @@ export function useEditorTopbarProps(params: UseEditorTopbarPropsParams): Editor
     handleSendSelectionToBack,
     handleBringSelectionToFront,
     showLineTypeSection,
-    handleToggleActiveLineTypeVisibility,
     showStitchSection,
     handleAutoPlacePreferredPitchStitchHoles,
     handleAutoPlaceFixedPitchStitchHoles,
@@ -273,6 +272,7 @@ export function useEditorTopbarProps(params: UseEditorTopbarPropsParams): Editor
     handleOpenInNewTab,
     resetDocument,
   } = params
+  const linePalette = useLinePalette()
   const {
     lineTypes,
     activeLineTypeId,
@@ -511,7 +511,7 @@ export function useEditorTopbarProps(params: UseEditorTopbarPropsParams): Editor
     activeLineType,
     lineTypes,
     onSetActiveLineTypeId: setActiveLineTypeId,
-    onToggleActiveLineTypeVisibility: handleToggleActiveLineTypeVisibility,
+    onToggleActiveLineTypeVisibility: () => { if (linePalette?.active) linePalette.toggle(linePalette.active.id) },
     onOpenLineTypePalette: () => setShowLineTypePalette(true),
     showStitchSection,
     stitchHoleDefaults,

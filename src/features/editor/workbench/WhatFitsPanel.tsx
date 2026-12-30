@@ -56,7 +56,8 @@ export function WhatFitsPanel({ whatFits, resize, unit, selectedPieceIds, onSele
   const uses = useMemo(() => new Map(enabled && isOpen && fits ? fits.pockets.map((pocket) => [pocket.id, usesOf(fits, pocket, money)]) : []), [enabled, fits, isOpen, money])
   // Picked on the model, its pocket comes into view here.
   const picked = useRef<HTMLElement | null>(null)
-  useEffect(() => picked.current?.scrollIntoView({ block: 'nearest' }), [selectedPieceIds])
+  // In braces: newer browsers return a promise here, which React would take for a clean-up.
+  useEffect(() => { void picked.current?.scrollIntoView({ block: 'nearest' }) }, [selectedPieceIds])
   if (!enabled) {
     return null
   }
