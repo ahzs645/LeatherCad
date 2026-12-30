@@ -17,5 +17,10 @@ describe('fitViewportToBounds', () => {
       { id: 'a', type: 'line', layerId: 'l', lineTypeId: 't', start: { x: 0, y: 0 }, end: { x: 100, y: 100 } },
     ], rect)
     expect(viewport.y + 100 * viewport.scale).toBeCloseTo(400 - 32 - 40)
+    const covered = fitViewportToShapes([
+      { id: 'a', type: 'line', layerId: 'l', lineTypeId: 't', start: { x: 0, y: 0 }, end: { x: 100, y: 100 } },
+    ], rect, 40, 60)
+    expect(covered.y).toBeCloseTo(100)
+    expect(covered.y + 100 * covered.scale).toBeCloseTo(400 - 32 - 40)
   })
 })

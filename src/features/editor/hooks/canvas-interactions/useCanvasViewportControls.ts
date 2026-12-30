@@ -58,7 +58,9 @@ export function useCanvasViewportControls({
     }
 
     const rect = svg.getBoundingClientRect()
-    setViewport(fitViewportToShapes(displayShapes, rect))
+    // A tool with many settings wraps its bar over the top of the canvas.
+    const bar = document.querySelector('.tool-options-bar')?.getBoundingClientRect()
+    setViewport(fitViewportToShapes(displayShapes, rect, 40, bar ? Math.max(0, bar.bottom - rect.top) : 0))
     setStatus('View fit to current sketch view')
   }
 

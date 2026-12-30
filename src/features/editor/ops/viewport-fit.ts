@@ -33,7 +33,9 @@ export function fitViewportToBounds(bounds: ViewportFitBounds, size: ViewportFit
 /** Height of the zoom buttons over the drawing's lower left corner, beyond the margin. */
 const VIEW_CONTROLS_PX = 32
 
-/** Fits the drawing's own extent inside the margin (screen px), clear of the zoom buttons. */
-export function fitViewportToShapes(shapes: Shape[], size: ViewportFitSize, margin = 40): Viewport {
-  return fitViewportToBounds(getBounds(shapes, 0), { width: size.width, height: size.height - VIEW_CONTROLS_PX }, margin)
+/** Fits the drawing's own extent inside the margin (screen px), clear of the zoom buttons and of anything over its top edge. */
+export function fitViewportToShapes(shapes: Shape[], size: ViewportFitSize, margin = 40, coveredTopPx = 0): Viewport {
+  const height = size.height - VIEW_CONTROLS_PX - coveredTopPx
+  const viewport = fitViewportToBounds(getBounds(shapes, 0), { width: size.width, height }, margin)
+  return { ...viewport, y: viewport.y + coveredTopPx }
 }
