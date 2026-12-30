@@ -18,6 +18,7 @@ const bridgeSpies = {
   updateDocument: vi.fn(),
   updatePresentation: vi.fn(async () => undefined),
   resize: vi.fn(),
+  setSelection: vi.fn(),
   dispose: vi.fn(),
 }
 
@@ -26,6 +27,7 @@ vi.mock('../three/three-bridge', () => ({
     updateDocument = bridgeSpies.updateDocument
     updatePresentation = bridgeSpies.updatePresentation
     resize = bridgeSpies.resize
+    setSelection = bridgeSpies.setSelection
     dispose = bridgeSpies.dispose
   },
 }))
@@ -34,6 +36,7 @@ beforeEach(() => {
   bridgeSpies.updateDocument.mockClear()
   bridgeSpies.updatePresentation.mockClear()
   bridgeSpies.resize.mockClear()
+  bridgeSpies.setSelection.mockClear()
   bridgeSpies.dispose.mockClear()
   globalThis.ResizeObserver = class {
     observe() {}
@@ -204,6 +207,7 @@ describe('useThreePreviewController', () => {
       await Promise.resolve()
     })
 
+    expect(bridgeSpies.setSelection).toHaveBeenLastCalledWith(['shape-1'], null)
     expect(lastRender.container.querySelector('[data-document-theme]')?.textContent).toBe('2:1')
     expect(lastRender.container.querySelector('[data-presentation-thread]')?.textContent).toBe('#663300')
     expect(lastRender.container.querySelector('[data-presentation-material]')?.textContent).toContain('"shadowsEnabled":false')

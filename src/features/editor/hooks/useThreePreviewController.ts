@@ -28,7 +28,7 @@ import { useEditorToolSession } from '../state/providers/EditorToolSessionProvid
 import { useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
 import { applySeamPick, seamToolHint, type SeamPick } from '../tools/seam-tool-state'
 import { buildSeamSewPlan, resolveSewProgress } from '../assembly/seam-sew-order'
-import { withMirroredSingleRefs } from '../assembly/seam-spans'
+import { seamPieceIds, withMirroredSingleRefs } from '../assembly/seam-spans'
 import { uid } from '../cad/cad-geometry'
 import type { FinalProductDiagnostic } from '../three/final-product-types'
 import { buildFoldTimelinePreview, retargetFoldTimeline } from '../three/fold-timeline'
@@ -40,6 +40,7 @@ import { LEATHER_PRESETS } from '../three/material-presets'
 import { useThreeAssemblyModel } from './useThreeAssemblyModel'
 import { getLinkedPointer, setLinkedPointer, subscribeLinkedPointer } from '../ops/linked-pointer'
 import type { TickLadder } from '../ops/reference-grid'
+import { useEditorSelectionActions, useEditorSelectionSelector } from '../state/providers/EditorSelectionStateProvider'
 import { useOptionalDisplayUnit } from '../state/providers/EditorUIStateProvider'
 import type { OutlinePolygon, ThreeBridge as ThreeBridgeClass } from '../three/three-bridge'
 import type { ThreeBridgeDocument, ThreeBridgePresentationState, ThreeMaterialState } from '../three/three-bridge-types'
@@ -518,6 +519,43 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     bridgeRef.current?.updateDocument(documentState)
   }, [documentState, isBridgeReady])
 
+  // What is selected in one view is selected in the other: there is one selection.
+  const selectedSeamId = useEditorSelectionSelector((state) => state.selectedSeamId)
+  const { setSelectedShapeIds, setSelectedSeamId } = useEditorSelectionActions()
+  useEffect(() => {
+    if (isBridgeReady) {
+      bridgeRef.current?.setSelection(selectedShapeIds, selectedSeamId)
+    }
+  }, [isBridgeReady, selectedSeamId, selectedShapeIds])
+
+  const handleViewportSelect = (clientX: number, clientY: number, extend: boolean) => {
+    const picked = bridgeRef.current?.selectionAt(clientX, clientY) ?? null
+    if (extend && !picked) {
+      return
+    }
+    setSelectedSeamId(picked?.seamId ?? null)
+    setSelectedShapeIds((previous) => {
+      const shapeIds = picked?.shapeIds ?? []
+      if (!extend) {
+        return shapeIds
+      }
+      return shapeIds.every((shapeId) => previous.includes(shapeId))
+        ? previous.filter((shapeId) => !shapeIds.includes(shapeId))
+        : [...new Set([...previous, ...shapeIds])]
+    })
+  }
+
+  /** Select a seam the way the document list does: with the pieces it joins. */
+  const handleSelectSeam = (seamId: string) => {
+    const seam = effectiveSeamConnections.find((entry) => entry.id === seamId)
+    if (!seam) {
+      return
+    }
+    const joined = seamPieceIds(seam)
+    setSelectedSeamId(seamId)
+    setSelectedShapeIds(patternPieces.filter((piece) => joined.includes(piece.id)).map((piece) => piece.boundaryShapeId))
+  }
+
   const lastTextureSyncRef = useRef('')
 
   useEffect(() => {
@@ -957,6 +995,8 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     seamToolActive,
     seamToolStatus,
     onViewportSeamPick: handleViewportSeamPick,
+    onViewportSelect: handleViewportSelect,
+    handleSelectSeam,
     assemblyAngleDeg,
     seamSewPlan,
     sewProgress,

@@ -1,4 +1,4 @@
-import { Group, InstancedMesh, Material, Mesh, MeshBasicMaterial, Raycaster, SphereGeometry, Vector2 } from 'three'
+import { Group, InstancedMesh, Material, Mesh, MeshBasicMaterial, Raycaster, SphereGeometry, Vector2, type Vector3 } from 'three'
 import { pointInPolygon, polygonArea } from '@atelier/geometry'
 import { createSolveHost, createWorkerSteadySolverPlugin, type SolveHost } from '@atelier/sim'
 import { createNedoReferenceJob, type NedoReferenceJob } from '@atelier/sim/nedo-reference'
@@ -20,7 +20,7 @@ import type {
 import { ThreeAvatarManager } from './avatar-manager'
 import { clearGroup } from './bridge/scene-lifecycle'
 import { ThreeFoldManager } from './fold-manager'
-import { rebuildFinalProductModel } from './final-product-model-builder'
+import { FINAL_PRODUCT_LEATHER_NAME, rebuildFinalProductModel } from './final-product-model-builder'
 import type { FinalProductSolveResult, StitchPair } from './final-product-types'
 import {
   buildModelLayout,
@@ -38,6 +38,7 @@ import {
   type AssembledPieceModel,
 } from './assembled-model-builder'
 import { measureSeamGaps, type SeamGap } from '../assembly/seam-gaps'
+import { finalPanelAt, finalPanelPoint, outlineAt, pathSegments, selectionAt, selectionPaths } from './leather-selection'
 import { LINKED_POINT_COLOR } from '../ops/linked-pointer'
 import type { TickLadder } from '../ops/reference-grid'
 import { createFoldDrapeStore } from './fold-drape-store'
@@ -98,6 +99,11 @@ export function isOnlyScrubChange(previous: ThreePreviewSettings, next: ThreePre
     SCRUB_SETTING_KEYS.some((key) => previous[key] !== next[key])
   )
 }
+
+/** How near an edge, on screen, a click has to be to mean the edge rather than the piece. */
+const SELECT_EDGE_PX = 8
+const SELECTION_LINE = { color: '#0ea5e9', width: 3 }
+const SELECTED_SEAM_LINE = { color: LINKED_POINT_COLOR, width: 5 }
 
 /** Marker radius as a share of its distance to the camera, so it keeps its size on screen. */
 const LINKED_MARKER_SIZE = 0.009
@@ -166,6 +172,7 @@ export class ThreeBridge {
   /** The pieces of the assembled model as last built, by piece id. */
   private assembledPieces = new Map<string, AssembledPieceModel>()
   private readonly linkedMarker = createLinkedMarker()
+  private selection: { shapeIds: readonly string[]; seamId: string | null } = { shapeIds: [], seamId: null }
   private fitAfterRebuild = true
   private transform: ModelTransform = {
     scale: 1,
@@ -293,7 +300,57 @@ export class ThreeBridge {
   private rebuildModel() {
     this.buildModeModel()
     this.placeGround()
+    this.markSelection()
     this.onSeamGapsChange?.(this.measureSeamGaps())
+  }
+
+  /** Outline what is selected in the document on the leather it belongs to. */
+  setSelection(shapeIds: readonly string[], seamId: string | null) {
+    this.selection = { shapeIds, seamId }
+    this.markSelection()
+  }
+
+  private markSelection() {
+    const { shapes, seam } = selectionPaths({
+      shapes: this.shapes,
+      outlines: this.outlinePolygons,
+      patternPieces: this.patternPieces,
+      pieceMeshes: this.pieceMeshes,
+      seamConnections: this.seamConnections,
+      selectedShapeIds: this.selection.shapeIds,
+      selectedSeamId: this.selection.seamId,
+    })
+    this.modelRoot.updateMatrixWorld(true)
+    this.runtimeManager.setMarkedLines('selected-shapes', pathSegments(shapes, this.placeOnLeather), SELECTION_LINE)
+    this.runtimeManager.setMarkedLines('selected-seam', pathSegments(seam, this.placeOnLeather), SELECTED_SEAM_LINE)
+  }
+
+  /**
+   * Where a flat document point is on the leather as drawn, in world space, or
+   * null in a mode that draws none there. `side` 1 is the front face, -1 the back.
+   */
+  private readonly placeOnLeather = (
+    point: Point,
+    on: { pieceId?: string; layerId?: string } = {},
+    side: -1 | 0 | 1 = 0,
+  ): { at: Vector3; part: string } | null => {
+    if (this.finalProductSolveResult) {
+      const panel = finalPanelAt(this.finalProductSolveResult.panels, point, on.layerId)
+      const height = (side * this.threePreviewSettings.thicknessMm * this.transform.scale) / 2
+      return panel && {
+        at: this.finalProductGroup.localToWorld(finalPanelPoint(panel, point, this.transform, height)),
+        part: panel.id,
+      }
+    }
+    const model = this.assembledGroup.visible
+      ? (on.pieceId ? this.assembledPieces.get(on.pieceId) : null) ?? pieceModelAt(this.assembledPieces.values(), point)
+      : null
+    return model && {
+      at: pieceFramePointWorld(
+        point, model.frames, model.pieceMesh, model.group, this.transform, model.drape, side * model.halfThickness,
+      ),
+      part: model.pieceMesh.pieceId,
+    }
   }
 
   /** Read off the leather as drawn, folds and bends included, exploded view left out. */
@@ -842,50 +899,61 @@ export class ThreeBridge {
    * model: both views feed the same seam-tool state machine.
    */
   pickSeamEdgeAt(clientX: number, clientY: number): PickedSeamEdge | null {
-    const hit = this.pickPiecePointAt(clientX, clientY)
-    return hit ? nearestBoundaryEdge(hit.pieceMesh, hit.point) : null
+    const hit = this.pickLeatherAt(clientX, clientY)
+    const outline = hit && outlineAt(this.outlinePolygons, hit.point, hit.layerId)
+    const piece = this.patternPieces.find((entry) => outline?.shapeIds.includes(entry.boundaryShapeId))
+    const pieceMesh = hit?.pieceMesh ?? this.pieceMeshes.find((mesh) => mesh.pieceId === piece?.id)
+    return hit && pieceMesh ? nearestBoundaryEdge(pieceMesh, hit.point) : null
   }
 
-  /** The flat document point under the pointer, or null when it is over no piece. */
+  /** The flat document point under the pointer, or null when it is over no leather. */
   documentPointAt(clientX: number, clientY: number): Point | null {
-    return this.pickPiecePointAt(clientX, clientY)?.point ?? null
+    return this.pickLeatherAt(clientX, clientY)?.point ?? null
+  }
+
+  /** What a click on the model selects in the document, or null when it is on no leather. */
+  selectionAt(clientX: number, clientY: number) {
+    const hit = this.pickLeatherAt(clientX, clientY)
+    return hit && selectionAt(
+      { outlines: this.outlinePolygons, patternPieces: this.patternPieces, seamConnections: this.seamConnections },
+      hit.point,
+      hit.mmPerPixel * SELECT_EDGE_PX,
+      hit.layerId,
+    )
   }
 
   /**
-   * Mark where a flat document point sits on the assembled model, or clear the
-   * mark. It shows through the leather, since the point may be on the far side.
+   * Mark where a flat document point sits on the model, or clear the mark. It
+   * shows through the leather, since the point may be on the far side.
    */
   setLinkedPoint(point: Point | null) {
-    const model = point && this.assembledGroup.visible ? pieceModelAt(this.assembledPieces.values(), point) : null
-    if (!point || !model) {
+    this.modelRoot.updateMatrixWorld(true)
+    const [front, back] = ([1, -1] as const).map((side) => point && this.placeOnLeather(point, {}, side)?.at)
+    if (!front || !back) {
       if (this.linkedMarker.visible) {
         this.linkedMarker.visible = false
         this.runtimeManager.invalidate()
       }
       return
     }
-    this.modelRoot.updateMatrixWorld(true)
     const eye = this.runtimeManager.camera.position
-    const [front, back] = [model.halfThickness, -model.halfThickness].map((height) =>
-      pieceFramePointWorld(point, model.frames, model.pieceMesh, model.group, this.transform, model.drape, height),
-    )
     // The face turned to the camera is the one being looked at.
     const world = eye.distanceToSquared(front) <= eye.distanceToSquared(back) ? front : back
     this.linkedMarker.scale.setScalar(eye.distanceTo(world) * LINKED_MARKER_SIZE)
-    this.linkedMarker.position.copy(this.modelRoot.worldToLocal(world))
+    this.linkedMarker.position.copy(this.modelRoot.worldToLocal(world.clone()))
     this.linkedMarker.visible = true
     this.runtimeManager.invalidate()
   }
 
-  private pickPiecePointAt(clientX: number, clientY: number): { pieceMesh: PieceMeshData; point: Point } | null {
+  private pickLeatherAt(
+    clientX: number,
+    clientY: number,
+  ): { point: Point; pieceMesh?: PieceMeshData; layerId?: string; mmPerPixel: number } | null {
     const camera = this.runtimeManager.camera
     const canvas = this.runtimeManager.renderer.domElement
-    if (!camera || !this.assembledGroup.visible || this.assembledPieces.size === 0) {
-      return null
-    }
-
     const rect = canvas.getBoundingClientRect()
-    if (rect.width <= 0 || rect.height <= 0) {
+    const group = this.finalProductSolveResult ? this.finalProductGroup : this.assembledGroup
+    if (!camera || !group.visible || rect.width <= 0 || rect.height <= 0) {
       return null
     }
     const pointer = new Vector2(
@@ -895,22 +963,35 @@ export class ThreeBridge {
 
     this.modelRoot.updateMatrixWorld(true)
     this.pieceRaycaster.setFromCamera(pointer, camera)
-    for (const hit of this.pieceRaycaster.intersectObject(this.assembledGroup, true)) {
-      const pieceId = pieceIdForObject(hit.object)
-      const model = pieceId ? this.assembledPieces.get(pieceId) : undefined
+    for (const hit of this.pieceRaycaster.intersectObject(group, true)) {
       // Only the leather itself. A line counts as hit from a whole world unit
       // away, which is most of a piece, and thread stands clear of the surface.
-      if (!model || !(hit.object instanceof Mesh) || hit.object instanceof InstancedMesh) {
+      if (!(hit.object instanceof Mesh) || hit.object instanceof InstancedMesh) {
         continue
       }
-      // A drape shell is deformed geometry — no frame matrix can undo a
-      // bend — so it carries the document coordinates in its second uv
-      // channel and the raycaster interpolates them at the hit.
-      const drapeUv = hit.object.name === ASSEMBLED_DRAPE_MESH_NAME ? hit.uv1 : undefined
+      const mmPerPixel =
+        (hit.distance * 2) / camera.projectionMatrix.elements[5] / rect.height / this.transform.scale
+      // Leather that a fold has carried off says itself where on the pattern it
+      // is: no frame matrix can undo a bend. It is in the second uv channel.
+      const documentUv = hit.uv1 && { x: hit.uv1.x, y: hit.uv1.y }
+      if (this.finalProductSolveResult) {
+        if (documentUv && FINAL_PRODUCT_LEATHER_NAME.test(hit.object.name)) {
+          const { layerId } = hit.object.userData as { layerId?: string }
+          return { point: documentUv, layerId, mmPerPixel }
+        }
+        continue
+      }
+      const pieceId = pieceIdForObject(hit.object)
+      const model = pieceId ? this.assembledPieces.get(pieceId) : undefined
+      if (!model) {
+        continue
+      }
       return {
         pieceMesh: model.pieceMesh,
-        point: drapeUv
-          ? { x: drapeUv.x, y: drapeUv.y }
+        layerId: this.patternPieces.find((piece) => piece.id === pieceId)?.layerId,
+        mmPerPixel,
+        point: hit.object.name === ASSEMBLED_DRAPE_MESH_NAME && documentUv
+          ? documentUv
           : worldPointToDocument(
               hit.point,
               // The region group the hit landed in, so a click on a folded flap

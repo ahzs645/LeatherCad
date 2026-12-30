@@ -367,6 +367,16 @@ export class EngineRuntime {
     return collage.toDataURL('image/png')
   }
 
+  /** Lines of constant screen width over the model, seen through it. An empty set takes them away. */
+  setMarkedLines(id: string, segments: Float32Array, style: { color: string; width: number }) {
+    if (segments.length === 0) {
+      this.viewport.overlays.remove(id)
+    } else {
+      this.viewport.overlays.addLines(id, segments, style, { depthTest: false, renderOrder: 900 })
+    }
+    this.invalidate()
+  }
+
   setTheme(themeMode: StageThemeMode) {
     this.stage.setTheme(themeMode)
   }

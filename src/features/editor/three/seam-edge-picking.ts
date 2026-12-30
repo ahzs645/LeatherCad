@@ -85,7 +85,7 @@ export function worldPointToDocument(
   }
 }
 
-function distanceToSegment(
+export function distanceToSegment(
   point: { x: number; y: number },
   start: { x: number; y: number },
   end: { x: number; y: number },

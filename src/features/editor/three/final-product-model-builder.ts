@@ -60,6 +60,19 @@ function panelNormal(points: Vector3[]) {
   return new Vector3(0, 1, 0)
 }
 
+/** Panels and fold bands both carry leather, so both answer a pick with a document point. */
+export const FINAL_PRODUCT_LEATHER_NAME = /^final-product-(panel|fold-band)-/
+
+/**
+ * Two sets of coordinates, as the assembled leather has them: `uv` in world
+ * units, so that a texture is the same size on the leather in either mode, and
+ * `uv1` in document millimetres, so that a pick knows where on the pattern it is.
+ */
+function setLeatherUvs(geometry: BufferGeometry, documentUvs: number[], scale: number) {
+  geometry.setAttribute('uv', new Float32BufferAttribute(documentUvs.map((value) => value * scale), 2))
+  geometry.setAttribute('uv1', new Float32BufferAttribute(documentUvs, 2))
+}
+
 function pushVertex(
   vertices: number[],
   uvs: number[],
@@ -215,7 +228,7 @@ function createPanelGeometry(
 
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3))
-  geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2))
+  setLeatherUvs(geometry, uvs, transform.scale)
   geometry.computeVertexNormals()
   geometry.computeBoundingSphere()
   return geometry
@@ -239,6 +252,7 @@ function addPanelMeshes(
     panelMaterial.needsUpdate = true
     const mesh = new Mesh(geometry, panelMaterial)
     mesh.name = `final-product-panel-${panel.id}`
+    mesh.userData.layerId = panel.layerId
     group.add(mesh)
     if ((panel.stackLevel ?? 0) === 0) {
       addPanelEdgeFinishing(group, panel, panelMaterial, transform, thicknessMm, result.hinges.map((hinge) => hinge.foldLine), maxStackLevel)
@@ -474,10 +488,13 @@ function addHingeBendSurfaces(
     }
 
     const widthMm = leatherFoldWidthMm(hinge.foldLine, thicknessMm)
-    const fromStart = projectSolvedPointForPreview(fromPanel, hingeBandEndpoint(hinge.foldLine, fromPanel, hinge.foldLine.start, widthMm), transform)
-    const fromEnd = projectSolvedPointForPreview(fromPanel, hingeBandEndpoint(hinge.foldLine, fromPanel, hinge.foldLine.end, widthMm), transform)
-    const toStart = projectSolvedPointForPreview(toPanel, hingeBandEndpoint(hinge.foldLine, toPanel, hinge.foldLine.start, widthMm), transform)
-    const toEnd = projectSolvedPointForPreview(toPanel, hingeBandEndpoint(hinge.foldLine, toPanel, hinge.foldLine.end, widthMm), transform)
+    const { start, end } = hinge.foldLine
+    const [flatA, flatB] = [start, end].map((point) => hingeBandEndpoint(hinge.foldLine, fromPanel, point, widthMm))
+    const [flatD, flatC] = [start, end].map((point) => hingeBandEndpoint(hinge.foldLine, toPanel, point, widthMm))
+    const fromStart = projectSolvedPointForPreview(fromPanel, flatA, transform)
+    const fromEnd = projectSolvedPointForPreview(fromPanel, flatB, transform)
+    const toStart = projectSolvedPointForPreview(toPanel, flatD, transform)
+    const toEnd = projectSolvedPointForPreview(toPanel, flatC, transform)
     const normal = panelNormal([fromStart, fromEnd, toEnd, toStart])
     const halfThickness = Math.max(MIN_PANEL_THICKNESS_SCENE, thicknessMm * transform.scale * 0.5)
     const frontOffset = halfThickness
@@ -535,9 +552,20 @@ function addHingeBendSurfaces(
       backC.x, backC.y, backC.z,
       frontC.x, frontC.y, frontC.z,
     ], 3))
+    // The corners in the order the triangles above visit them.
+    const corners = { A: flatA, B: flatB, C: flatC, D: flatD }
+    setLeatherUvs(
+      geometry,
+      [...'ABCACDCBADCAAABABBDCCDCDADDADABBCBCC'].flatMap((corner) => {
+        const { x, y } = corners[corner as keyof typeof corners]
+        return [x, y]
+      }),
+      transform.scale,
+    )
     geometry.computeVertexNormals()
     const band = new Mesh(geometry, material.clone())
     band.name = `final-product-fold-band-${hinge.id}`
+    band.userData.layerId = fromPanel.layerId
     group.add(band)
   }
 }

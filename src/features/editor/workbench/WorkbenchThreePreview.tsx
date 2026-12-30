@@ -73,6 +73,9 @@ function SeamClosure({ controller, interactive }: { controller: WorkbenchThreePr
   )
 }
 
+/** Further than this between press and release and the view was being turned. */
+const CLICK_SLOP_PX = 4
+
 /** Which modes a display setting changes anything in. Elsewhere its control is left out. */
 const SETTING_MODES = {
   explodedFactor: ['assembled', 'avatar'],
@@ -84,7 +87,10 @@ const SETTING_MODES = {
   usePhysicsRelaxation: ['final'],
   showPieceOutlines: ['assembled', 'avatar'],
   showEdgeLabels: ['assembled', 'avatar'],
-} as const satisfies Partial<Record<keyof ThreePreviewSettings, ReadonlyArray<ThreePreviewSettings['mode']>>>
+
+  foldMaterial: ['fold', 'assembled', 'avatar'],
+  placement: ['assembled', 'avatar'],
+} as const satisfies Record<string, ReadonlyArray<ThreePreviewSettings['mode']>>
 
 type WorkbenchThreePreviewViewportProps = { controller: WorkbenchThreePreviewController; compact?: boolean; interactive?: boolean }
 
@@ -101,7 +107,9 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
     seamToolActive,
     seamToolStatus,
     onViewportSeamPick,
+    onViewportSelect,
   } = controller
+  const pressRef = useRef<{ x: number; y: number } | null>(null)
   const showFinalFoldDrawer = !compact && interactive && threePreviewSettings.mode === 'final'
   const showFinalFoldModeTab = !compact && interactive && threePreviewSettings.mode === 'fold' && foldLines.length > 0
   return (
@@ -126,13 +134,23 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
           ref={canvasRef}
           className="three-preview-canvas"
           onPointerDown={(event) => {
-            // Only claim the gesture while a seam tool is active; otherwise the
-            // pointer belongs to the orbit controls.
-            if (!interactive || !seamToolActive || event.button !== 0) {
+            pressRef.current = null
+            if (!interactive || event.button !== 0) {
               return
             }
-            if (onViewportSeamPick(event.clientX, event.clientY)) {
+            // Only claim the gesture while a seam tool is active; otherwise the
+            // pointer belongs to the orbit controls, and selects if it stays put.
+            if (!seamToolActive) {
+              pressRef.current = { x: event.clientX, y: event.clientY }
+            } else if (onViewportSeamPick(event.clientX, event.clientY)) {
               event.stopPropagation()
+            }
+          }}
+          onPointerUp={(event) => {
+            const press = pressRef.current
+            pressRef.current = null
+            if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) <= CLICK_SLOP_PX) {
+              onViewportSelect(event.clientX, event.clientY, event.shiftKey)
             }
           }}
         />
@@ -194,6 +212,7 @@ export function WorkbenchThreePreviewInspector({
     handleSolvePlacementFromSeams: onSolvePlacementFromSeams,
     handleSetAssemblyAngle: onSetAssemblyAngle,
     handleCloseSeams: onCloseSeams,
+    handleSelectSeam,
     beginSliderGesture,
     seamGaps,
     displayUnit,
@@ -731,17 +750,19 @@ export function WorkbenchThreePreviewInspector({
                   onChange={(event) => onUpdateFoldLine(foldLine.id, { radiusMm: Number(event.target.value) })}
                 />
               </label>
-              <label className="field-row">
-                <span>Material Thickness (mm)</span>
-                <input
-                  type="number"
-                  min={0.2}
-                  max={20}
-                  step={0.1}
-                  value={foldLine.thicknessMm ?? DEFAULT_FOLD_THICKNESS_MM}
-                  onChange={(event) => onUpdateFoldLine(foldLine.id, { thicknessMm: Number(event.target.value) })}
-                />
-              </label>
+              {shows('foldMaterial') && (
+                <label className="field-row">
+                  <span>Material Thickness (mm)</span>
+                  <input
+                    type="number"
+                    min={0.2}
+                    max={20}
+                    step={0.1}
+                    value={foldLine.thicknessMm ?? DEFAULT_FOLD_THICKNESS_MM}
+                    onChange={(event) => onUpdateFoldLine(foldLine.id, { thicknessMm: Number(event.target.value) })}
+                  />
+                </label>
+              )}
               <label className="field-row">
                 <span>Clearance (mm)</span>
                 <input
@@ -753,28 +774,32 @@ export function WorkbenchThreePreviewInspector({
                   onChange={(event) => onUpdateFoldLine(foldLine.id, { clearanceMm: Number(event.target.value) })}
                 />
               </label>
-              <label className="field-row">
-                <span>Neutral Axis Ratio</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={foldLine.neutralAxisRatio ?? DEFAULT_FOLD_NEUTRAL_AXIS_RATIO}
-                  onChange={(event) => onUpdateFoldLine(foldLine.id, { neutralAxisRatio: Number(event.target.value) })}
-                />
-              </label>
-              <label className="field-row">
-                <span>Stiffness</span>
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={foldLine.stiffness ?? DEFAULT_FOLD_STIFFNESS}
-                  onChange={(event) => onUpdateFoldLine(foldLine.id, { stiffness: Number(event.target.value) })}
-                />
-              </label>
+              {shows('foldMaterial') && (
+                <label className="field-row">
+                  <span>Neutral Axis Ratio</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={foldLine.neutralAxisRatio ?? DEFAULT_FOLD_NEUTRAL_AXIS_RATIO}
+                    onChange={(event) => onUpdateFoldLine(foldLine.id, { neutralAxisRatio: Number(event.target.value) })}
+                  />
+                </label>
+              )}
+              {shows('foldMaterial') && (
+                <label className="field-row">
+                  <span>Stiffness</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={1}
+                    step={0.01}
+                    value={foldLine.stiffness ?? DEFAULT_FOLD_STIFFNESS}
+                    onChange={(event) => onUpdateFoldLine(foldLine.id, { stiffness: Number(event.target.value) })}
+                  />
+                </label>
+              )}
             </div>
           ))
         )}
@@ -787,6 +812,16 @@ export function WorkbenchThreePreviewInspector({
         </summary>
         {visiblePatternPieces.length === 0 ? (
           <p className="hint">Create pattern pieces in 2D to unlock assembled 3D placement.</p>
+        ) : !shows('placement') ? (
+          <>
+            <p className="hint">Pieces are placed and sewn together in Assembled mode.</p>
+            <button
+              type="button"
+              onClick={() => onSetThreePreviewSettings((previous) => ({ ...previous, mode: 'assembled' }))}
+            >
+              Open Assembled
+            </button>
+          </>
         ) : (
           <>
             <p className="hint">{`${visiblePatternPieces.length} piece${visiblePatternPieces.length === 1 ? '' : 's'} in the current 3D view.`}</p>
@@ -817,7 +852,7 @@ export function WorkbenchThreePreviewInspector({
                 <button onClick={onCloseSeams}>Close Seams</button>
               </div>
               {seamPlacementStatus ? <p className="hint">{seamPlacementStatus}</p> : null}
-              {seamGaps && <SeamGapReport gaps={seamGaps} unit={displayUnit} />}
+              {seamGaps && <SeamGapReport gaps={seamGaps} unit={displayUnit} onSelectSeam={handleSelectSeam} />}
             </div>
 
             <div className="fold-control-card">
