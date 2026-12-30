@@ -193,8 +193,8 @@ export function pouchWithFlap(foldDeg = 90): DocFile {
     outlines: [back, rectangle('front', 'Front', 140, 60, 120, 90), rectangle('tongue', 'Tongue', 140, 0, 120, 20)],
     folds: [fold('flap', [0, 60], [120, 60], foldDeg)],
     seams: [
-      edgeSeam('right', ['front', 'front-3'], ['back', 'back-2'], false), edgeSeam('low', ['front', 'front-2'], ['back', 'back-3'], false),
-      edgeSeam('left', ['front', 'front-1'], ['back', 'back-4'], false), edgeSeam('tongue end', ['tongue', 'tongue-2'], ['back', 'back-0'], true),
+      edgeSeam('right', ['front', 'front-3'], ['back', 'back-2'], true), edgeSeam('low', ['front', 'front-2'], ['back', 'back-3'], true),
+      edgeSeam('left', ['front', 'front-1'], ['back', 'back-4'], true), edgeSeam('tongue end', ['tongue', 'tongue-2'], ['back', 'back-0'], true),
     ],
   })
 }

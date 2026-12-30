@@ -521,6 +521,9 @@ export type FoldInstructionNode = {
   default?: boolean
 }
 
+/** A number of one thing, a bill or a card, in one pocket. */
+export type PocketContent = { pocketId: string; itemId: string; count: number }
+
 export type ThreePreviewSettings = {
   mode: ThreePreviewMode
   explodedFactor: number
@@ -566,6 +569,8 @@ export type ThreePreviewSettings = {
   sewnStitchCount?: number
   usePhysicsRelaxation: boolean
   avatarId?: string
+  /** What has been put into the pockets to see whether it fits. */
+  contents?: PocketContent[]
 }
 
 /**

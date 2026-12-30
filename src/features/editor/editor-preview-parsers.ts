@@ -1,5 +1,5 @@
 import { clamp } from './cad/cad-geometry'
-import type { AvatarSpec, FoldInstructionNode, FoldStepCommand, PieceBend, PieceFit, PiecePlacement3D, ThreePreviewSettings } from './cad/cad-types'
+import type { AvatarSpec, FoldInstructionNode, FoldStepCommand, PieceBend, PieceFit, PiecePlacement3D, PocketContent, ThreePreviewSettings } from './cad/cad-types'
 import { DEFAULT_THREE_PREVIEW_SETTINGS } from './editor-constants'
 
 function parseThreePreviewMode(value: unknown) {
@@ -194,6 +194,17 @@ export function parsePiecePlacement3d(value: unknown): PiecePlacement3D | null {
   })
 }
 
+function parsePocketContents(value: unknown): PocketContent[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  const contents = value.flatMap((entry: unknown) => {
+    const { pocketId, itemId, count } = (typeof entry === 'object' && entry !== null ? entry : {}) as Partial<PocketContent>
+    return typeof pocketId === 'string' && typeof itemId === 'string' && typeof count === 'number' && Number.isFinite(count) && count >= 1
+      ? [{ pocketId, itemId, count: Math.min(Math.round(count), 200) }]
+      : []
+  })
+  return contents.length > 0 ? contents : undefined
+}
+
 export function sanitizeThreePreviewSettings(value: ThreePreviewSettings): ThreePreviewSettings {
   return {
     mode: parseThreePreviewMode(value.mode),
@@ -224,6 +235,7 @@ export function sanitizeThreePreviewSettings(value: ThreePreviewSettings): Three
       typeof value.sewnStitchCount === 'number' && Number.isFinite(value.sewnStitchCount)
         ? Math.max(0, Math.round(value.sewnStitchCount))
         : undefined,
+    contents: parsePocketContents(value.contents),
     avatarId: typeof value.avatarId === 'string' && value.avatarId.trim().length > 0 ? value.avatarId.trim() : undefined,
   }
 }
@@ -253,6 +265,7 @@ export function parseThreePreviewSettings(value: unknown): ThreePreviewSettings 
     usePhysicsRelaxation: candidate.usePhysicsRelaxation !== false,
     sewnStitchCount: typeof candidate.sewnStitchCount === 'number' ? candidate.sewnStitchCount : undefined,
     avatarId: typeof candidate.avatarId === 'string' ? candidate.avatarId : undefined,
+    contents: candidate.contents,
   })
 }
 
