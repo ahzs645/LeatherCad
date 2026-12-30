@@ -8,25 +8,26 @@
  * there is nothing to rotate, so the assembly lies open however far the fold is
  * dialled.
  *
- * A fold cuts the piece in two. One part stays where the seams put it and the
- * other swings about the fold line, and a second fold cuts whichever part it
- * crosses, so an accordion comes out as a chain of hinges rather than a tree of
- * special cases. Which part stays is decided by area: the larger side is the
- * body of the piece and the smaller is the flap that moves. That is a rule, not
- * a certainty — a piece folded exactly down its middle could go either way —
- * so it is stated here rather than buried in the renderer.
+ * A fold cuts the piece in two along the crease, and only there: a crease across
+ * one flap leaves the flap opposite whole, though it lies on the same line. Every
+ * part then swings with what it hangs from, so a panel beyond a folded base goes
+ * where the base takes it, in whatever order the creases were drawn.
+ *
+ * Which part stays where the seams put it is decided by area: the larger side of
+ * each cut is the body of the piece and the smaller is the flap that moves. That
+ * is a rule, not a certainty — a piece folded exactly down its middle could go
+ * either way — so it is stated here rather than buried in the renderer.
  */
-
-import { Vector2 } from 'three'
 
 import type { FoldLine, PatternPiece, Point } from '../cad/cad-types'
 import type { PieceMeshData } from './piece-mesh-data'
-import { clipPolygonByLine, sideOfLine } from './bridge/geometry-utils'
 
 /** Smallest area worth treating as a region rather than a clipping artefact. */
 const MIN_REGION_AREA_MM2 = 0.5
-/** How far off the line a vertex must be to count as being on one side of it. */
-const ON_LINE_EPSILON = 1e-6
+/** An outline corner this close to a crease is on it. */
+const ON_LINE_MM = 0.05
+/** A crease drawn past its end by less than this does not cut what lies beyond. */
+const OVERSHOOT_MM = 1
 
 export type FoldHingeStep = {
   foldLineId: string
@@ -48,14 +49,6 @@ export type AssembledFoldRegion = {
   hinges: FoldHingeStep[]
 }
 
-function toVectors(polygon: Point[]) {
-  return polygon.map((point) => new Vector2(point.x, point.y))
-}
-
-function toPoints(vectors: Vector2[]): Point[] {
-  return vectors.map((vector) => ({ x: vector.x, y: vector.y }))
-}
-
 function area(polygon: Point[]) {
   if (polygon.length < 3) return 0
   let sum = 0
@@ -67,17 +60,68 @@ function area(polygon: Point[]) {
   return Math.abs(sum) / 2
 }
 
-/** True when the line actually cuts the polygon rather than passing outside it. */
-function lineCrosses(polygon: Point[], start: Vector2, end: Vector2) {
-  let positive = false
-  let negative = false
-  for (const point of polygon) {
-    const side = sideOfLine(new Vector2(point.x, point.y), start, end)
-    if (side > ON_LINE_EPSILON) positive = true
-    if (side < -ON_LINE_EPSILON) negative = true
-    if (positive && negative) return true
+const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
+
+/**
+ * The two parts a crease cuts a polygon into, or null when it does not cut across
+ * it. The part to the left of the crease comes first, so that halves of one size
+ * are told apart the same way however the outline was drawn.
+ */
+function cutAlong(polygon: Point[], start: Point, end: Point): [Point[], Point[]] | null {
+  const length = apart(start, end)
+  const along = { x: (end.x - start.x) / length, y: (end.y - start.y) / length }
+  const off = (p: Point) => along.x * (p.y - start.y) - along.y * (p.x - start.x)
+  const at = (p: Point) => along.x * (p.x - start.x) + along.y * (p.y - start.y)
+
+  // The outline, with a corner wherever it meets the line of the crease.
+  const ring: Point[] = []
+  const met: Array<{ index: number; at: number }> = []
+  polygon.forEach((point, index) => {
+    const next = polygon[(index + 1) % polygon.length]
+    const [here, there] = [off(point), off(next)]
+    if (Math.abs(here) <= ON_LINE_MM) met.push({ index: ring.length, at: at(point) })
+    ring.push(point)
+    if (Math.abs(here) > ON_LINE_MM && Math.abs(there) > ON_LINE_MM && here > 0 !== there > 0) {
+      const share = here / (here - there)
+      const crossing = { x: point.x + (next.x - point.x) * share, y: point.y + (next.y - point.y) * share }
+      met.push({ index: ring.length, at: at(crossing) })
+      ring.push(crossing)
+    }
+  })
+  met.sort((a, b) => a.at - b.at)
+  for (let i = 1; i < met.length; i += 1) {
+    const [from, to] = [met[i - 1], met[i]]
+    const chord = to.at - from.at
+    const covered = Math.min(to.at, length) - Math.max(from.at, 0)
+    if (chord <= ON_LINE_MM || covered <= Math.min(OVERSHOOT_MM, chord / 2)) continue
+    const middle = (from.at + to.at) / 2
+    const [low, high] = from.index < to.index ? [from.index, to.index] : [to.index, from.index]
+    const parts: [Point[], Point[]] = [ring.slice(low, high + 1), [...ring.slice(high), ...ring.slice(0, low + 1)]]
+    if (!contains(polygon, { x: start.x + along.x * middle, y: start.y + along.y * middle })) continue
+    if (parts.some((part) => area(part) < MIN_REGION_AREA_MM2)) continue
+    const furthest = parts[0].map(off).reduce((most, here) => (Math.abs(here) > Math.abs(most) ? here : most))
+    return furthest > 0 ? parts : [parts[1], parts[0]]
   }
-  return false
+  return null
+}
+
+/** How much of an edge two parts share, in mm. */
+function sharedEdge(first: Point[], second: Point[]) {
+  let shared = 0
+  first.forEach((a, i) => {
+    const b = first[(i + 1) % first.length]
+    const length = apart(a, b)
+    if (length < 1e-6) return
+    const along = { x: (b.x - a.x) / length, y: (b.y - a.y) / length }
+    const off = (p: Point) => Math.abs(along.x * (p.y - a.y) - along.y * (p.x - a.x))
+    const at = (p: Point) => along.x * (p.x - a.x) + along.y * (p.y - a.y)
+    second.forEach((c, j) => {
+      const d = second[(j + 1) % second.length]
+      if (off(c) > ON_LINE_MM || off(d) > ON_LINE_MM) return
+      shared += Math.max(0, Math.min(length, Math.max(at(c), at(d))) - Math.max(0, Math.min(at(c), at(d))))
+    })
+  })
+  return shared
 }
 
 /**
@@ -100,50 +144,59 @@ function signedAngleDeg(fold: FoldLine) {
  * draw.
  */
 export function splitPieceByFolds(outer: Point[], foldLines: FoldLine[]): AssembledFoldRegion[] {
-  let regions: AssembledFoldRegion[] = [{ polygon: outer, hinges: [] }]
-  if (outer.length < 3) return regions
+  if (outer.length < 3) return [{ polygon: outer, hinges: [] }]
 
+  // Each part remembers every cut it came from and whether it was the side that swings.
+  type Part = { polygon: Point[]; cuts: Array<{ cut: number; swings: boolean }> }
+  let parts: Part[] = [{ polygon: outer, cuts: [] }]
+  const cuts: FoldLine[] = []
   for (const fold of foldLines) {
-    const start = new Vector2(fold.start.x, fold.start.y)
-    const end = new Vector2(fold.end.x, fold.end.y)
-    if (start.distanceTo(end) <= ON_LINE_EPSILON) continue
+    if (apart(fold.start, fold.end) <= ON_LINE_MM) continue
+    const divide = (part: Part): Part[] => {
+      const halves = cutAlong(part.polygon, fold.start, fold.end)
+      if (!halves) return [part]
+      const cut = cuts.push(fold) - 1
+      const [stays, swings] = area(halves[0]) >= area(halves[1]) - 1e-6 ? halves : [halves[1], halves[0]]
+      return [
+        ...divide({ polygon: stays, cuts: [...part.cuts, { cut, swings: false }] }),
+        ...divide({ polygon: swings, cuts: [...part.cuts, { cut, swings: true }] }),
+      ]
+    }
+    parts = parts.flatMap(divide)
+  }
 
-    const next: AssembledFoldRegion[] = []
-    for (const region of regions) {
-      if (!lineCrosses(region.polygon, start, end)) {
-        next.push(region)
-        continue
-      }
-      const vectors = toVectors(region.polygon)
-      const positive = toPoints(clipPolygonByLine(vectors, start, end, true))
-      const negative = toPoints(clipPolygonByLine(vectors, start, end, false))
-      if (area(positive) < MIN_REGION_AREA_MM2 || area(negative) < MIN_REGION_AREA_MM2) {
-        // The line grazes an edge rather than dividing the region.
-        next.push(region)
-        continue
-      }
-
-      // The larger side is the body of the piece; the smaller is what moves.
-      const [stays, swings] = area(positive) >= area(negative) ? [positive, negative] : [negative, positive]
-      const hinge: FoldHingeStep = {
+  // The body is the part that no cut let go of. From there, each part hangs from the one before it.
+  const body = parts.findIndex((part) => part.cuts.every(({ swings }) => !swings))
+  const hinges = new Map<number, FoldHingeStep[]>([[body, []]])
+  const queue = [body]
+  for (const from of queue) {
+    const neighbours = parts.flatMap((part, index) => {
+      if (hinges.has(index) || sharedEdge(parts[from].polygon, part.polygon) <= ON_LINE_MM) return []
+      const parted = part.cuts.find(({ cut, swings }) => parts[from].cuts.some((other) => other.cut === cut && other.swings !== swings))
+      return parted ? [{ index, ...parted }] : []
+    }).sort((a, b) => a.cut - b.cut)
+    for (const { index, cut, swings } of neighbours) {
+      const fold = cuts[cut]
+      hinges.set(index, [...hinges.get(from)!, {
         foldLineId: fold.id,
         start: fold.start,
         end: fold.end,
-        angleDeg: signedAngleDeg(fold),
+        // A fold says how its smaller side turns. Met from that side, the other turns back.
+        angleDeg: swings ? signedAngleDeg(fold) : -signedAngleDeg(fold),
         bendRadiusMm: Math.max(0, fold.radiusMm ?? 0),
-      }
-      next.push({ polygon: stays, hinges: region.hinges })
-      next.push({ polygon: swings, hinges: [...region.hinges, hinge] })
+      }])
+      queue.push(index)
     }
-    regions = next
   }
-
-  return regions
+  return parts.map(({ polygon }, index) => ({ polygon, hinges: hinges.get(index) ?? [] }))
 }
 
 /** Whether a point falls in a region, for handing stitch holes to the part they sit on. */
 export function regionContains(region: AssembledFoldRegion, point: Point) {
-  const polygon = region.polygon
+  return contains(region.polygon, point)
+}
+
+function contains(polygon: Point[], point: Point) {
   let inside = false
   for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
     const a = polygon[i]

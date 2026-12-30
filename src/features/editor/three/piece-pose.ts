@@ -146,12 +146,17 @@ export function poseFromPlacement(
   }
 }
 
-/** The turn a crease gives the part beyond it, about its line in the flat frame. */
+/**
+ * The turn a crease gives the part beyond it, about its line in the flat frame.
+ *
+ * The same way round as the drape that draws the leather: a positive angle lifts
+ * the part whose crease runs with it on the document's left, and lowers the other.
+ */
 export function hingeMatrix({ start, end, angleDeg }: Pick<FoldHingeStep, 'start' | 'end' | 'angleDeg'>) {
   const axis = new Vector3(end.x - start.x, 0, end.y - start.y).normalize()
   return new Matrix4()
     .makeTranslation(start.x, 0, start.y)
-    .multiply(new Matrix4().makeRotationAxis(axis, MathUtils.degToRad(angleDeg)))
+    .multiply(new Matrix4().makeRotationAxis(axis, -MathUtils.degToRad(angleDeg)))
     .multiply(new Matrix4().makeTranslation(-start.x, 0, -start.y))
 }
 

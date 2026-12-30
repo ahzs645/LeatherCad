@@ -403,6 +403,9 @@ function hingeBendRadiusMm(hinge: FoldHingeStep, wrappedMm: number, halfThicknes
   return Math.max(hinge.bendRadiusMm, minimumBendRadiusMm(halfThicknessMm, wrappedMm))
 }
 
+/** A hinge's turn about its axis in the scene, the way the drape that replaces it will turn. */
+const hingeTurnRad = (hinge: FoldHingeStep) => -MathUtils.degToRad(hinge.angleDeg)
+
 /**
  * A hinge's axis in the piece's flat frame, projected into the scene.
  *
@@ -418,7 +421,7 @@ function hingeAxis(hinge: FoldHingeStep, transform: ModelTransform, bendRadiusWo
     return null
   }
   return {
-    origin: bendCentre(start, MathUtils.degToRad(hinge.angleDeg), bendRadiusWorld),
+    origin: bendCentre(start, hingeTurnRad(hinge), bendRadiusWorld),
     crease: start,
     direction: direction.normalize(),
   }
@@ -465,7 +468,7 @@ function regionFrame(
     const pivot = new Group()
     pivot.name = `assembled-fold-${hinge.foldLineId}`
     pivot.position.copy(axis.origin).sub(parentOrigin)
-    pivot.quaternion.setFromAxisAngle(axis.direction, MathUtils.degToRad(hinge.angleDeg))
+    pivot.quaternion.setFromAxisAngle(axis.direction, hingeTurnRad(hinge))
     parent.add(pivot)
     pivotCache.set(key, pivot)
     parent = pivot
@@ -603,7 +606,7 @@ function addFoldBend(params: {
     const bend = buildBendGeometry({
       start: toWorld(a),
       end: toWorld(b),
-      angleRad: MathUtils.degToRad(hinge.angleDeg),
+      angleRad: hingeTurnRad(hinge),
       halfThickness,
       bendRadius: bendRadiusWorld,
     })

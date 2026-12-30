@@ -27,6 +27,7 @@ import { useEditorToolSession } from '../state/providers/EditorToolSessionProvid
 import { useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
 import { applySeamPick, seamToolHint, type SeamPick } from '../tools/seam-tool-state'
 import { buildSeamSewPlan, resolveSewProgress } from '../assembly/seam-sew-order'
+import { keepSharedCorners } from '../assembly/seam-direction'
 import { seamPieceIds, withMirroredSingleRefs } from '../assembly/seam-spans'
 import { uid } from '../cad/cad-geometry'
 import type { FinalProductDiagnostic } from '../three/final-product-types'
@@ -694,20 +695,18 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     })
     const fromSpans = from.map(spanFor)
     const toSpans = to.map(spanFor)
-    setSeamConnections((previous) => [
-      ...previous,
-      withMirroredSingleRefs(
-        {
-          id: uid(),
-          from: { pieceId: fromSpans[0].pieceId, edgeIndex: fromSpans[0].edgeIndex },
-          to: { pieceId: toSpans[0].pieceId, edgeIndex: toSpans[0].edgeIndex },
-          kind: 'sewn',
-          reversed: fromSpans[0].reversed !== toSpans[0].reversed,
-        },
-        fromSpans,
-        toSpans,
-      ),
-    ])
+    const seam = keepSharedCorners(withMirroredSingleRefs(
+      {
+        id: uid(),
+        from: { pieceId: fromSpans[0].pieceId, edgeIndex: fromSpans[0].edgeIndex },
+        to: { pieceId: toSpans[0].pieceId, edgeIndex: toSpans[0].edgeIndex },
+        kind: 'sewn',
+        reversed: fromSpans[0].reversed !== toSpans[0].reversed,
+      },
+      fromSpans,
+      toSpans,
+    ), pieceMeshes)
+    setSeamConnections((previous) => [...previous, seam])
     setSeamPickStatus(`Created seam: ${from[0].pieceName} to ${to[to.length - 1].pieceName}`)
   }
 

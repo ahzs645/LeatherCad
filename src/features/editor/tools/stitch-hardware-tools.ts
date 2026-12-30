@@ -7,7 +7,9 @@ import {
   resolvePatternPieceChains,
 } from '../ops/pattern-piece-ops'
 import { findNearestStitchAnchor, createPrickingIronStitchHoles } from '../ops/stitch-hole-ops'
+import { keepSharedCorners } from '../assembly/seam-direction'
 import { withMirroredSingleRefs } from '../assembly/seam-spans'
+import { buildPieceMeshes } from '../three/piece-mesh'
 import {
   advanceSeamToolPhase,
   applySeamPick,
@@ -99,7 +101,9 @@ function buildSeamTool(kind: SeamToolKind): ToolDefinition {
       // directions unless exactly one of them was picked back to front.
       reversed: fromSpans[0].reversed !== toSpans[0].reversed,
     }
-    runtime.setSeamConnections((previous) => [...previous, withMirroredSingleRefs(base, fromSpans, toSpans)])
+    const chains = resolvePatternPieceChains(runtime.stitchTargetShapes, Object.values(runtime.lineTypesById))
+    const seam = keepSharedCorners(withMirroredSingleRefs(base, fromSpans, toSpans), buildPieceMeshes(runtime.patternPieces, chains.byShapeId))
+    runtime.setSeamConnections((previous) => [...previous, seam])
     const describe = (spans: SeamPick[]) =>
       spans.length === 1
         ? `${spans[0].pieceName} edge ${spans[0].edgeIndex + 1}`

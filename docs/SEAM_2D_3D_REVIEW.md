@@ -558,6 +558,9 @@ close to under a millimetre.
 
 When no angle shuts every seam, Close seams goes on, in this order:
 
+0. **Creases that are drawn but still at 0°**: they turn with everything else, and
+   the angle they close at is written into the drawing in the same undo step. A
+   crease that already has an angle is the maker's and is left as it is.
 1. **Creases nobody drew** (`three/crease-inference.ts`): lines that lay a piece's
    seams on each other, or that turn a wall round the corner of the panel it is
    sewn to. They are drawn dotted on the pattern and are not part of the document.
@@ -572,9 +575,12 @@ It runs in a worker, and the result is kept on the placement (`PiecePlacement3D.
 until the outline or the folds of that piece change.
 
 Known limits: a narrow, pointed piece folded flat on itself stays about 3 mm open at
-its tip, because the fold drape rounds the crease there. A piece with fold lines
-drawn by hand keeps them as they are and is only placed. The curved form ignores
+its tip, because the fold drape rounds the crease there. So does a half-folded wallet
+(2.7 mm), and two flat folds that meet at a point (6.7 mm). The curved form ignores
 gravity, grain and contact between pieces.
+
+A fold turns the same way in the seam solver (`hingeMatrix`) as in the drape that
+draws it; `three/drawn-creases.test.ts` holds the two together.
 
 ### Defects found while building
 

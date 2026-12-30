@@ -4,13 +4,19 @@ import { describeSeamClosure } from './seam-closure-text'
 
 const point = { x: 0, y: 0 }
 const closure = (changes: Partial<SeamClosure>): SeamClosure =>
-  ({ angleDeg: 90, placements: [], gaps: [], by: 'placing', strain: null, tangled: false, ...changes })
+  ({ angleDeg: 90, placements: [], gaps: [], by: 'placing', strain: null, tangled: false, turnedFolds: [], ...changes })
 const strain = (stretch: number, gather: number) => ({
   stretched: { pieceId: 'front', point, ratio: 1 + stretch }, gathered: { pieceId: 'back', point, ratio: 1 - gather },
 })
 const said = (changes: Partial<SeamClosure>) => describeSeamClosure(closure(changes), (id) => (id === 'front' ? 'Front' : 'Back'))
 
 describe('describeSeamClosure', () => {
+  it('says when it turned creases that were drawn', () => {
+    const fold = { id: 'f', name: 'Fold', start: point, end: { x: 10, y: 0 }, angleDeg: 90, maxAngleDeg: 180 }
+    expect(said({ by: 'creasing', turnedFolds: [fold] })).toBe('Folded the pieces to 90°. Turned your crease to 90°.')
+    expect(said({ by: 'creasing', turnedFolds: [fold, fold] })).toContain('Turned your 2 creases to 90°.')
+  })
+
   it('says how far the pieces were folded', () => {
     expect(said({})).toBe('Folded the pieces to 90°.')
   })

@@ -8,7 +8,7 @@ const percent = (share: number) => `${Math.max(1, Math.round(share * 100))}%`
  * sentences. Whether they are closed is for the model to say, as drawn and measured.
  */
 export function describeSeamClosure(closure: SeamClosure, pieceName: (pieceId: string) => string): string {
-  const { angleDeg, by, gaps, placements, strain, tangled } = closure
+  const { angleDeg, by, gaps, placements, strain, tangled, turnedFolds } = closure
   const open = gaps.filter((gap) => !gap.closed)
   const creases = placements.reduce((count, { fit }) => count + (fit?.suggestedFolds.length ?? 0), 0)
   const said: string[] = []
@@ -17,6 +17,11 @@ export function describeSeamClosure(closure: SeamClosure, pieceName: (pieceId: s
   } else {
     const names = open.map((gap) => `${gap.name} (${gap.gapMm.toFixed(1)} mm)`).join(', ')
     said.push(`Could not close ${names}. Check that both edges are the same length and run the right way.`)
+  }
+  if (turnedFolds.length > 0 && angleDeg > 0) {
+    said.push(turnedFolds.length === 1
+      ? `Turned your crease to ${angleDeg}°.`
+      : `Turned your ${turnedFolds.length} creases to ${angleDeg}°.`)
   }
   if (creases > 0) {
     said.push(creases === 1

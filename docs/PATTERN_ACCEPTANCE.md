@@ -27,20 +27,27 @@ Sizes in mm. "Closed" is what the 3D view reports after Close seams. Every patte
 | Pencil case | 0 | 208; 35 on each end and on the body | 2 of 2 | 390 × 370, 208 | Pass; the straps and supports lie loose, and the supports cut through the case |
 | Watch strap | 0 | 284; 87 to 87 and 55 to 55 | 3 of 3 | 206 × 140, 284 | Pass |
 | Knife sheath | 0.01 | 258; 86 on each layer | 2 of 2 | 212.5 × 269.5, 258 | Pass |
-| Tote | 0 | 240; mated sides match | 4 of 4 | 500 × 400, 240 | **Fail in 3D** |
-| Triangle pouch | 0 | 160 | 1 of 3, widest 9.0 mm | 300 × 200, 160 | **Fail in 3D** |
+| Tote | 0 | 240; mated sides match | 4 of 4 | 500 × 400, 240 | Pass after the fix below |
+| Triangle pouch | 0 | 160 | 1 of 3, widest 6.7 mm | 300 × 200, 160 | **Fail in 3D**: near, not shut |
 
 SVG keeps 100 mm of empty margin on every side and PDF 10 mm. Both have the right scale and hole count.
 
-## What failed
+## What failed, and what was done
 
-**Tote.** The seams meet, but as a crumpled cushion rather than a bag with a flat base. The view says the leather would have to gather by 27 %. The six creases drawn on the bag are left at 0°, and the result is the same when only the two base creases are drawn. Expected: every crease at 90°.
+**Tote.** It closed as a crumpled cushion, gathering by 27 %, with its six drawn creases left at 0°. Three causes, all fixed:
 
-**Triangle pouch.** Close seams leaves all three seams open, widest 281 mm, because it does not turn drawn creases. Turning both to 180° by hand closes one; the others stop at 9.0 mm, where the creases meet at a point on the long side.
+- Close seams ignored creases that were drawn but not yet turned. It now tries those first, and turns them in the drawing in the same undo step.
+- A crease cut the piece along its whole line, not only where it was drawn, so opposite flaps folded together.
+- A seam's direction came from which half of an edge was clicked. Where the two sides share a corner, that corner is now sewn to itself. **Seams picked before this change keep their old direction**: pick such a seam again if it will not close.
 
-**Passport wallet, folded.** It closes laid open. With the centre fold turned to 100° first, Close seams leaves two of three seams open, and names 196.8 mm as the widest while the readout above it says 266.6 mm. Each pocket should stay on its own half of the outer. This is what a folded wallet looks like, so it matters more than its place in this list.
+All four seams now close with every crease at 90° and no gathering.
+
+**Passport wallet, folded.** With the centre fold at 100°, seams stood 197 to 267 mm open. The seam solver turned folds the opposite way from the leather on screen, which does not show on a flat or fully folded piece, and it hung both pockets on one side. Now two of three seams close and the third stops at 2.7 mm, because the drawn fold is rounded and the solver's is sharp.
+
+**Triangle pouch.** Close seams now turns both creases to 180°. One seam closes and the widest gap is 6.7 mm (9.0 when the creases are turned by hand first), where two flat folds meet at a point and their rounded bends overlap. Still open.
 
 ## Keeping it working
 
 - `src/features/editor/data/published-sample-patterns.test.ts` checks sizes, hole counts, matching side lengths and 3D closing.
+- `src/features/editor/three/drawn-creases.test.ts` closes the tote and the folded wallet.
 - `e2e/published-patterns.spec.ts` opens each sample from the template list and closes it.

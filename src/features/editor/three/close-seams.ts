@@ -12,7 +12,7 @@
 import type { FoldLine, PieceFit, PiecePlacement3D, SeamConnection } from '../cad/cad-types'
 import { measureSeamGaps, widestSeamGap, type SeamGap } from '../assembly/seam-gaps'
 import { splitPieceByFolds, type AssembledFoldRegion } from './assembled-fold-regions'
-import { creaseFolds, inferCreases, signedArea, type CreasePlan } from './crease-inference'
+import { creaseFolds, inferCreases, signedArea, turnRestingFolds, type CreasePlan } from './crease-inference'
 import { EASY_STRAIN } from './leather-limits'
 import type { PieceMeshData } from './piece-mesh-data'
 import { outlineKey, placementPivot, posedPiece, poseFromPlacement, turningFolds, type PiecePose } from './piece-pose'
@@ -52,6 +52,19 @@ export type Assembly = {
   seamConnections: SeamConnection[]
   thicknessMm: number
   drawnFolds?: DrawnFolds
+  /** Creases drawn on pieces that nobody has turned yet. Closing the seams may turn them. */
+  restingFolds?: DrawnFolds
+}
+
+/** The assembly with its resting creases turned to one angle. */
+function withRestingFoldsTurned(assembly: Assembly, angleDeg: number): Assembly {
+  const { pieceMeshes, seamConnections, drawnFolds, restingFolds } = assembly
+  const faces = outsideFaces(pieceMeshes, seamConnections)
+  const turned = pieceMeshes.flatMap((mesh) => {
+    const folds = restingFolds?.get(mesh.pieceId)
+    return folds ? [[mesh.pieceId, turnRestingFolds({ mesh, folds, angleDeg, outside: faces.get(mesh.pieceId) ?? 1 })] as const] : []
+  })
+  return { ...assembly, drawnFolds: new Map([...(drawnFolds ?? []), ...turned]) }
 }
 
 /** Creases of a plan as fold lines at one angle, every piece turned away from its outer face. */
@@ -104,12 +117,12 @@ function fitWith(mesh: PieceMeshData, folds: FoldLine[], drawnFolds?: DrawnFolds
   }
 }
 
-type Attempt = { angleDeg: number; placements: PiecePlacement3D[]; gaps: SeamGap[]; stillOpen: SeamGap[]; widestMm: number }
+type Attempt = { assembly: Assembly; angleDeg: number; placements: PiecePlacement3D[]; gaps: SeamGap[]; stillOpen: SeamGap[]; widestMm: number }
 
 function attempt(assembly: Assembly, placements: PiecePlacement3D[], angleDeg: number): Attempt {
   const gaps = gapsForPlacements({ ...assembly, placements })
   return {
-    angleDeg, placements, gaps,
+    assembly, angleDeg, placements, gaps,
     stillOpen: gaps.filter((gap) => !gap.closed),
     widestMm: widestSeamGap(gaps)?.gapMm ?? 0,
   }
@@ -157,11 +170,12 @@ export function isFlatPile(assembly: Assembly, placements: PiecePlacement3D[]) {
 const better = (a: Attempt, b: Attempt) =>
   a.stillOpen.length < b.stillOpen.length || (a.stillOpen.length === b.stillOpen.length && a.widestMm < b.widestMm - 0.01)
 
-/** The angle that leaves the least open. */
-export function findClosingAngle(assembly: Assembly, plan?: CreasePlan): Attempt {
+/** The angle that leaves the least open. Resting creases turn with everything else when asked to. */
+export function findClosingAngle(assembly: Assembly, plan?: CreasePlan, turnResting = false): Attempt {
   let best: Attempt | null = null
   for (let angleDeg = 0; angleDeg <= 180; angleDeg += ASSEMBLY_ANGLE_STEP_DEG) {
-    const next = attempt(assembly, placeAtAngle(assembly, angleDeg, plan).placements, angleDeg)
+    const standing = turnResting ? withRestingFoldsTurned(assembly, angleDeg) : assembly
+    const next = attempt(standing, placeAtAngle(standing, angleDeg, plan).placements, angleDeg)
     if (!best || better(next, best)) best = next
   }
   return best!
@@ -176,13 +190,20 @@ export type SeamClosure = {
   strain: { stretched: LeatherStrain; gathered: LeatherStrain } | null
   /** The leather had to pass through itself. */
   tangled: boolean
+  /** Creases of the drawing that were lying open, as they are turned now. */
+  turnedFolds: FoldLine[]
 }
 
 /** Close the seams by the first of the ways above that does it. */
 export function closeSeams(assembly: Assembly): SeamClosure {
   const placed = findClosingAngle(assembly)
   const closure = (found: Attempt, by: SeamClosure['by']): SeamClosure =>
-    ({ angleDeg: found.angleDeg, placements: found.placements, gaps: found.gaps, by, strain: null, tangled: false })
+    ({
+      angleDeg: found.angleDeg, placements: found.placements, gaps: found.gaps, by, strain: null, tangled: false,
+      turnedFolds: found.assembly === assembly
+        ? []
+        : [...(assembly.restingFolds?.keys() ?? [])].flatMap((pieceId) => found.assembly.drawnFolds?.get(pieceId) ?? []),
+    })
   const shapedClosure = ({ found, join }: NonNullable<ReturnType<typeof shapeLeather>>): SeamClosure => ({
     ...closure(found, 'shaping'),
     strain: { stretched: join.stretched, gathered: join.gathered },
@@ -200,20 +221,30 @@ export function closeSeams(assembly: Assembly): SeamClosure {
       : closure(placed, 'placing')
   }
 
-  const plans = inferCreases({ ...assembly, foldedPieceIds: new Set(assembly.drawnFolds?.keys()) })
-  const creased = plans.map((plan) => ({ plan, found: findClosingAngle(assembly, plan) }))
+  // Creases that are drawn say where the maker means to fold, so they come first.
+  const none: CreasePlan = new Map()
+  const drawnOn = [...(assembly.drawnFolds?.keys() ?? [])]
+  const resting = [...(assembly.restingFolds?.keys() ?? [])]
+  const candidates = [
+    ...(resting.length > 0
+      ? [none, ...inferCreases({ ...assembly, foldedPieceIds: new Set([...drawnOn, ...resting]) })].map((plan) => ({ plan, turn: true }))
+      : []),
+    ...inferCreases({ ...assembly, foldedPieceIds: new Set(drawnOn) }).map((plan) => ({ plan, turn: false })),
+  ]
+  const creased = candidates.map(({ plan, turn }) => ({ plan, found: findClosingAngle(assembly, plan, turn) }))
   const shut = creased.find(({ found }) => found.stillOpen.length === 0)
   if (shut) return closure(shut.found, 'creasing')
 
-  const best = creased.reduce((a, b) => (better(b.found, a.found) ? b : a), { plan: new Map() as CreasePlan, found: placed })
-  const none: CreasePlan = new Map()
-  const shaped = shapeLeather(assembly, [
+  const best = creased.reduce((a, b) => (better(b.found, a.found) ? b : a), { plan: none, found: placed })
+  const shaped = shapeLeather(best.found.assembly, [
     ...(best.plan.size > 0 ? [{ plan: best.plan, angleDeg: best.found.angleDeg }] : []),
     { plan: none, angleDeg: 0 },
     { plan: none, angleDeg: 60 },
     { plan: none, angleDeg: 90 },
   ])
-  if (!shaped || !better(shaped.found, best.found)) return closure(best.found, best.plan.size > 0 ? 'creasing' : 'placing')
+  if (!shaped || !better(shaped.found, best.found)) {
+    return closure(best.found, best.plan.size > 0 || best.found.assembly !== assembly ? 'creasing' : 'placing')
+  }
   return shapedClosure(shaped)
 }
 

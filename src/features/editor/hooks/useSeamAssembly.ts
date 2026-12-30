@@ -32,15 +32,16 @@ export function useSeamAssembly(params: {
   const [isClosingSeams, setIsClosingSeams] = useState(false)
   const latestRun = useRef(0)
 
-  const assembly = useMemo(() => ({
-    pieceMeshes,
-    seamConnections,
-    thicknessMm,
-    drawnFolds: new Map(patternPieces.flatMap((piece) => {
+  const assembly = useMemo(() => {
+    const drawnFolds = new Map<string, FoldLine[]>()
+    const restingFolds = new Map<string, FoldLine[]>()
+    for (const piece of patternPieces) {
       const mesh = pieceMeshes.find((entry) => entry.pieceId === piece.id)
-      return mesh && pieceIsFolded(piece, foldLines, mesh) ? [[piece.id, foldLinesForPiece(piece, foldLines, mesh)] as const] : []
-    })),
-  }), [foldLines, patternPieces, pieceMeshes, seamConnections, thicknessMm])
+      const folds = mesh ? foldLinesForPiece(piece, foldLines, mesh) : []
+      if (mesh && folds.length > 0) (pieceIsFolded(piece, foldLines, mesh) ? drawnFolds : restingFolds).set(piece.id, folds)
+    }
+    return { pieceMeshes, seamConnections, thicknessMm, drawnFolds, restingFolds }
+  }, [foldLines, patternPieces, pieceMeshes, seamConnections, thicknessMm])
 
   const assembled = useMemo(
     () => ({ patternPieces, pieceMeshes, piecePlacements3d, foldLines }),
@@ -100,6 +101,10 @@ export function useSeamAssembly(params: {
       }
       setAssemblyAngleDeg(closure.angleDeg)
       place(closure.placements)
+      if (closure.turnedFolds.length > 0) {
+        const turned = new Map(closure.turnedFolds.map((fold) => [fold.id, fold]))
+        setFoldLines((previous) => previous.map((fold) => turned.get(fold.id) ?? fold))
+      }
       setSeamPlacementStatus(null)
       setClosed({
         placements: closure.placements,

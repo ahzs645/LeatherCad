@@ -267,7 +267,7 @@ function foldedTowards(regions: readonly AssembledFoldRegion[]) {
     if (!last) continue
     const [dx, dy] = [last.end.x - last.start.x, last.end.y - last.start.y]
     const side = polygon.reduce((sum, { x, y }) => sum + dx * (y - last.start.y) - dy * (x - last.start.x), 0)
-    total -= Math.sign(side) * last.angleDeg
+    total += Math.sign(side) * last.angleDeg
   }
   return Math.sign(Math.round(total))
 }
@@ -481,7 +481,12 @@ export function solveSeamDrivenPlacements(params: {
     // fronts are outside, unless the seam holds the piece face up on it.
     const parentWinding = windingOf(pieceMeshesById.get(target[0].pieceId)!)
     const faceToFace = join.opposed === (parentWinding === winding)
-    const towards = up.clone().multiplyScalar(parentPlaced.concave || (faceToFace ? -1 : 1))
+    // A pocket sewn round onto one flat half of a creased piece lies on that half.
+    const liesOnParent = faceToFace && parentPlaced.regions !== undefined &&
+      totalTurn(childPoints) > TURNING_RAD &&
+      target.every(({ position }) => Math.abs(position.clone().sub(origin).dot(up)) < TOUCHING_MM)
+    const hollow = liesOnParent ? 0 : parentPlaced.concave
+    const towards = up.clone().multiplyScalar(hollow || (faceToFace ? -1 : 1))
 
     /** The child's front, when its leather leaves the seam in this direction. */
     const frontFor = (leaving: Vector3) => new Vector3().crossVectors(along, leaving).multiplyScalar(-winding)
@@ -503,7 +508,7 @@ export function solveSeamDrivenPlacements(params: {
       other !== join && other.seam.id !== join.seam.id && other.parent.pieceIds.every((id) => placed.has(id)))
     const canBend = !isFolded(pieceId)
 
-    let angle = wraps || parentPlaced.concave !== 0 ? standingAngle : assemblyAngle
+    let angle = wraps || hollow !== 0 ? standingAngle : assemblyAngle
     let front = frontFor(leavingAt(angle))
     let bend: SheetBend | null = null
     let liftMm = materialThicknessMm * Math.sin(angle / 2) ** 2
@@ -668,7 +673,7 @@ export function solveSeamDrivenPlacements(params: {
           continue
         }
         const onePiece = other.parent.pieceIds[0] === first.parent.pieceIds[0]
-        if (onePiece && (parentPlaced.concave !== 0 || chordMm > widthMm - TOUCHING_MM)) {
+        if (onePiece && (hollow !== 0 || chordMm > widthMm - TOUCHING_MM)) {
           // Folding it over closes it as it is.
           continue
         }

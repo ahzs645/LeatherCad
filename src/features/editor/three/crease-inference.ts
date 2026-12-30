@@ -307,13 +307,32 @@ export function creaseFolds(params: {
       maxAngleDeg: 180,
       direction: outside === 1 ? 'mountain' : 'valley',
     }
-    const swings = splitPieceByFolds(mesh.outer, [...drawn, ...folds, fold])
+    // Seen at a right angle, since a crease at rest turns neither way.
+    const swings = splitPieceByFolds(mesh.outer, [...drawn, ...folds, { ...fold, angleDeg: 90 }])
       .find((region) => region.hinges.at(-1)?.foldLineId === fold.id)
-    if (swings && cross(minus(fold.end, fold.start), minus(centroid(swings), fold.start)) > 0) {
+    const turnsBack = swings ? swings.hinges.at(-1)!.angleDeg > 0 === (fold.direction === 'mountain') : false
+    if (swings && cross(minus(fold.end, fold.start), minus(centroid(swings), fold.start)) > 0 === turnsBack) {
       [fold.start, fold.end] = [fold.end, fold.start]
     }
     return [...folds, fold]
   }, [])
+}
+
+/** Creases that are drawn but lie open, turned to one angle, all to the side away from the outer face. */
+export function turnRestingFolds(params: {
+  mesh: Pick<PieceMeshData, 'pieceId' | 'outer'>
+  folds: FoldLine[]
+  angleDeg: number
+  outside: 1 | -1
+}): FoldLine[] {
+  const { mesh, folds, angleDeg, outside } = params
+  const laid = creaseFolds({ mesh, creases: folds.map(({ start, end }) => ({ start, end, angleDeg })), outside })
+  return folds.map((fold, index) => {
+    // The line stays as drawn, so where it was laid the other way it turns the other way.
+    const { start, direction } = laid[index]
+    const opposite = direction === 'mountain' ? 'valley' : 'mountain'
+    return { ...fold, angleDeg, direction: start === fold.start ? direction : opposite }
+  })
 }
 
 function centroid({ polygon }: AssembledFoldRegion): Point {
