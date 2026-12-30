@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest'
+import type { ItemFit, Pocket } from '../fit/pockets'
+import type { ClosingReport } from '../fit/room'
+import { describeClosing, describeFit, describePocket } from './what-fits-text'
+
+const fit = (over: Partial<ItemFit>): ItemFit => ({
+  itemId: 'usd', fits: true, layers: 1, acrossMm: 78, alongMm: 66, fromFloorMm: 0, sideRoomMm: 10, showsMm: 0, pastLeatherMm: 0, overCreases: 0, ...over,
+})
+const closing = (verdict: ClosingReport['verdict'], overMm: number, airMm = 6): ClosingReport => ({
+  verdict, overMm, rooms: [{ airMm, filledMm: airMm + overMm, between: ['Body'], spine: { pieceId: 'body', foldNames: ['Fold 1', 'Fold 2'], foldLineIds: ['a', 'b'], widthMm: 14 } }],
+})
+
+describe('what fits, in words', () => {
+  it('says how a thing goes in, or why it does not', () => {
+    expect(describeFit(fit({}), 'mm')).toBe('Fits')
+    expect(describeFit(fit({ layers: 2, overCreases: 1, sideRoomMm: 1 }), 'mm')).toBe('Fits, folded once · bends over the fold · snug')
+    expect(describeFit(fit({ pastLeatherMm: 6 }), 'mm')).toBe('Fits · 6.0 mm past the edge')
+    expect(describeFit(fit({ fits: false, blockedBy: 'width', overMm: 34.2 }), 'mm')).toBe('Too wide by 34 mm')
+    expect(describeFit(fit({ fits: false, blockedBy: 'width', overMm: 25.4 }), 'in')).toBe('Too wide by 1.00 in')
+    expect(describeFit(fit({ fits: false, blockedBy: 'fold', overMm: 3 }), 'mm')).toContain('cross the fold')
+    expect(describeFit(fit({ fits: false, blockedBy: 'depth', overMm: 20 }), 'mm')).toBe('Sticks out too far to stay in')
+    expect(describePocket({ widthMm: 94.8, mouthMm: [35, 47], slidesThrough: true } as Pocket, 'mm')).toBe('95 mm wide between the stitches, 35 mm deep, open at both ends')
+  })
+
+  it('says whether it closes and how much wider the strip must be', () => {
+    expect(describeClosing(closing('flat', -6), true, 'mm')).toEqual(['Room for 6.0 mm of contents.'])
+    expect(describeClosing(closing('flat', -1.5), false, 'mm')).toEqual(['Closes flat, with 1.5 mm to spare.'])
+    expect(describeClosing(closing('bulges', 0.2), false, 'mm')[1]).toBe('It would lie flat with 0.5 mm more between Fold 1 and Fold 2 (now 14.0 mm).')
+    expect(describeClosing(closing('open', 4), false, 'mm')[0]).toBe('Does not close: 4.0 mm too thick.')
+    expect(describeClosing({ verdict: 'flat', overMm: 0, rooms: [] }, true, 'mm')).toHaveLength(1)
+  })
+})

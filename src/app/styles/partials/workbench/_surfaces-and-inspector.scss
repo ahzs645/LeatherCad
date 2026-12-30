@@ -437,6 +437,85 @@
   position: relative;
 }
 
+.what-fits-verdict {
+  padding: 8px 10px;
+  border-left: 3px solid var(--border-color);
+  background: var(--surface-input);
+
+  p {
+    margin: 0;
+  }
+
+  p + p {
+    margin-top: 4px;
+    color: var(--text-muted-strong);
+  }
+
+  &.is-bulges {
+    border-left-color: #c98a1b;
+  }
+
+  &.is-open {
+    border-left-color: #c2452d;
+  }
+}
+
+.what-fits-pocket {
+  h4 {
+    margin: 0;
+    font-size: 13px;
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 0;
+    border-top: 1px solid var(--border-color);
+  }
+
+  li > span:first-child {
+    min-width: 0;
+  }
+
+  small {
+    display: block;
+    color: var(--text-muted-strong);
+  }
+
+  .does-not-fit small {
+    color: #c2452d;
+  }
+}
+
+.what-fits-count {
+  display: flex;
+  flex: none;
+  gap: 4px;
+
+  button {
+    min-width: 28px;
+    padding-inline: 0;
+  }
+
+  input {
+    width: 40px;
+    text-align: center;
+    appearance: textfield;
+  }
+
+  input::-webkit-inner-spin-button {
+    display: none;
+  }
+}
+
 .open-close-bar {
   position: absolute;
   bottom: 12px;

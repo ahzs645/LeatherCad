@@ -246,3 +246,15 @@ test('the phone lays leather by tapping, and a pinch neither moves it nor takes 
   await page.getByTestId('edit-command-done').tap()
   await expect(sheet).toHaveCount(0)
 })
+
+test('a finished wallet opens, closes and is filled on the phone', async ({ page }) => {
+  await page.goto('./')
+  await page.locator('select.tool-select-mobile').waitFor()
+  await page.locator('input[type="file"][accept*="application/json"]').first().setInputFiles('docs/fixtures/trifold-wallet.doc.json')
+  await page.getByRole('button', { name: 'Replace current drawing', exact: true }).click()
+  await page.getByRole('button', { name: '3D', exact: true }).click()
+  const slider = page.getByLabel('How far closed')
+  await expect(slider).toBeVisible()
+  await slider.fill('0')
+  await expect(page.getByRole('group', { name: 'Open and close' }).locator('output')).toHaveText('Open')
+})

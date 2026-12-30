@@ -48,8 +48,12 @@ describe('the pockets of a wallet', () => {
   })
 
   it('takes a card the long way across, and no phone', () => {
-    expect(fitItem(cards, pocketItem('card')!)).toMatchObject({ fits: true, acrossMm: 85.6 })
-    expect(fitItem(bills, pocketItem('phone')!)).toMatchObject({ fits: false })
+    const card = fitItem(cards, pocketItem('card')!)
+    expect(card).toMatchObject({ fits: true, acrossMm: 85.6, pastLeatherMm: 0 })
+    // It slides back out of the open end until it no longer sticks out.
+    expect(card.fromFloorMm).toBeCloseTo(cards.leatherMm - 53.98, 6)
+    expect(fitItem(bills, pocketItem('phone')!)).toMatchObject({ fits: false, blockedBy: 'width' })
+    expect(fitItem(cards, pocketItem('phone')!)).toMatchObject({ fits: false, blockedBy: 'depth' })
   })
 })
 

@@ -1,21 +1,8 @@
+import savedWallet from '../../../../docs/fixtures/trifold-wallet.doc.json?raw'
 import { describe, expect, it } from 'vitest'
-import type { DocFile, PocketContent } from '../cad/cad-types'
-import { resolveFaceJoins } from '../assembly/face-join-spots'
-import { resolvePatternPieceChains } from '../ops/pattern-piece-ops'
+import type { PocketContent } from '../cad/cad-types'
 import { trifoldWallet } from '../three/face-join-fixtures'
-import { buildPieceMeshes } from '../three/piece-mesh'
-import { whatFits } from './what-fits'
-
-function filled(doc: DocFile, contents: PocketContent[]) {
-  const pieceMeshes = buildPieceMeshes(doc.patternPieces!, resolvePatternPieceChains(doc.objects, doc.lineTypes).byShapeId)
-  return whatFits({
-    patternPieces: doc.patternPieces!, pieceMeshes, shapes: doc.objects, stitchHoles: doc.stitchHoles ?? [], foldLines: doc.foldLines, piecePlacements3d: [],
-    seamConnections: doc.seamConnections!, faceJoins: doc.faceJoins!, thicknessMm: 1.2, contents,
-    resolvedJoins: resolveFaceJoins(doc.faceJoins!, {
-      patternPieces: doc.patternPieces!, shapes: doc.objects, hardwareMarkers: doc.hardwareMarkers!, outlines: new Map(pieceMeshes.map((mesh) => [mesh.pieceId, mesh.outer])),
-    }),
-  })
-}
+import { filled } from './what-fits-fixture'
 
 describe('what a wallet holds and still closes', () => {
   const bills = (count: number): PocketContent => ({ pocketId: 'divider seam', itemId: 'usd', count })
@@ -46,5 +33,10 @@ describe('what a wallet holds and still closes', () => {
     expect(some.verdict).toBe('bulges')
     expect(some.rooms[0].spine?.foldNames).toEqual(expect.arrayContaining(['spine-1', 'spine-2']))
     expect(filled(trifoldWallet(90), [bills(40)]).closing.verdict).toBe('open')
+  })
+
+  it('is the wallet the browser tests open', () => {
+    // Regenerate it from the fixture when the wallet changes.
+    expect(JSON.parse(savedWallet)).toEqual(JSON.parse(JSON.stringify(trifoldWallet(90))))
   })
 })

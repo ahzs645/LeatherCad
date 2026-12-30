@@ -35,6 +35,7 @@ import type { FinalProductDiagnostic } from '../three/final-product-types'
 import { buildFoldTimelinePreview, retargetFoldTimeline } from '../three/fold-timeline'
 import type { SeamGap } from '../assembly/seam-gaps'
 import { useOpening } from './useOpening'
+import { useWhatFits } from './useWhatFits'
 import { useSeamAssembly } from './useSeamAssembly'
 import { useUndoGesture } from './useUndoGesture'
 import { LEATHER_PRESETS } from '../three/material-presets'
@@ -262,6 +263,21 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     seamConnections: effectiveSeamConnections,
     faceJoins: resolvedFaceJoins,
     timeline: threePreviewSettings.foldTimeline,
+  })
+  const whatFits = useWhatFits({
+    enabled: threePreviewSettings.mode === 'assembled',
+    patternPieces,
+    pieceMeshes,
+    shapes: shapesIn3dView,
+    stitchHoles,
+    foldLines,
+    piecePlacements3d,
+    seamConnections: effectiveSeamConnections,
+    faceJoins,
+    resolvedJoins: resolvedFaceJoins,
+    thicknessMm: threePreviewSettings.thicknessMm,
+    contents: threePreviewSettings.contents,
+    onSetThreePreviewSettings,
   })
   const drawnRef = useRef<{ bridge: ThreeBridgeClass; documentState: ThreeBridgeDocument } | null>(null)
   const outlineWarnings = useMemo(
@@ -554,6 +570,12 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     }
     return openClose.player.subscribe(() => bridge.setOpened(openClose.opened()))
   }, [documentState, isBridgeReady, openClose])
+
+  useEffect(() => {
+    if (isBridgeReady) {
+      bridgeRef.current?.setFilled(whatFits.filled)
+    }
+  }, [isBridgeReady, whatFits.filled])
 
   // What is selected in one view is selected in the other: there is one selection.
   const selectedSeamId = useEditorSelectionSelector((state) => state.selectedSeamId)
@@ -990,6 +1012,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     handleSelectSeam,
     ...seamAssembly,
     openClose,
+    whatFits,
     seamSewPlan,
     sewProgress,
     handleSpreadPieces,

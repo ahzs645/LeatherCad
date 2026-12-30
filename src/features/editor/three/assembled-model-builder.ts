@@ -53,6 +53,7 @@ import {
 } from './assembled-fold-drape'
 import { bendPiece, creasedPlates, rimsOf, shapedPiece } from './assembled-piece-bend'
 import { currentFit, fitSurface, sheetBendFor, suggestedFoldLines } from './piece-pose'
+import { addContents, beyondEdge, liftedPlacements, type OnLeather } from './contents-model'
 import type { FoldDrapeRequest, FoldDrapeStore } from './fold-drape-store'
 import { prepareCoupledLeatherSurface } from './coupled-leather-surface'
 import type { SharedMaterials } from './shared-materials'
@@ -1800,6 +1801,7 @@ export function rebuildAssembledModel({
   foldDrape,
   faceJoins = [],
   releasedJoinIds = [],
+  filled = null,
   laidLeather = new Map(),
 }: RebuildAssembledModelParams): AssembledModel {
   const models = new Map<string, AssembledPieceModel>()
@@ -1871,6 +1873,28 @@ export function rebuildAssembledModel({
       faceJoinGaps = joined.gaps
     } else {
       for (const { pieceId } of drawnMeshes) models.set(pieceId, build(pieceId, piecePlacements3d))
+    }
+    if (filled && filled.stacks.length > 0) {
+      const leatherAt = (exploded: boolean): OnLeather => (pieceId, point, heightMm) => {
+        const model = models.get(pieceId)
+        if (!model) return null
+        const { x, y, z } = beyondEdge(model.pieceMesh, (at, height) => {
+          const world = drawnAt(model, at, height * transform.scale)
+          return exploded ? world : world.sub(model.exploded)
+        })(point, heightMm)
+        return new Vector3(x / transform.scale + transform.centerX, y / transform.scale, z / transform.scale + transform.centerY)
+      }
+      for (const placement of liftedPlacements(filled, pieceMeshById, leatherAt(false))) {
+        const flat = models.get(placement.pieceId)
+        if (!flat) continue
+        disposeObjectGraph(flat.group, preservedMaterials)
+        placements = [...placements.filter(({ pieceId }) => pieceId !== placement.pieceId), placement]
+        models.set(placement.pieceId, build(placement.pieceId, placements))
+      }
+      addContents(assembledGroup, filled, {
+        onLeather: leatherAt(true), thicknessMm: previewSettings.thicknessMm, scale: transform.scale,
+        world: ({ x, y, z }) => new Vector3((x - transform.centerX) * transform.scale, y * transform.scale, (z - transform.centerY) * transform.scale),
+      })
     }
     for (const [pieceId, { group, frames, drape }] of models) {
       pieceGroupById.set(pieceId, group)

@@ -40,6 +40,7 @@ import {
 import { measureSeamGaps, type SeamGap } from '../assembly/seam-gaps'
 import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import type { FaceJoinGap } from './face-join-placement'
+import type { FilledPockets } from './contents-model'
 import type { LaidLeather } from './joined-models'
 import { finalPanelAt, finalPanelPoint, outlineAt, pathSegments, selectionAt, selectionPaths } from './leather-selection'
 import { LINKED_POINT_COLOR } from '../ops/linked-pointer'
@@ -71,7 +72,7 @@ const NO_DRAPE = { resolve: () => null, dispose: () => {} }
  * refitting the camera for each one makes the model jump about while the maker
  * is trying to watch one thing move.
  */
-const SCRUB_SETTING_KEYS = ['finalFoldProgress', 'sewnStitchCount'] as const
+const SCRUB_SETTING_KEYS = ['finalFoldProgress', 'sewnStitchCount', 'contents'] as const
 
 function withoutScrubSettings(settings: ThreePreviewSettings) {
   const rest: Record<string, unknown> = {}
@@ -148,6 +149,7 @@ export class ThreeBridge {
   private faceJoins: ResolvedFaceJoin[] = []
   private faceJoinGaps: FaceJoinGap[] = []
   private opened: OpenedLeather | null = null
+  private filled: FilledPockets | null = null
   private readonly laidLeather: LaidLeather = new Map()
   /** Placements as drawn, with what is joined to a face where that has gone. */
   private drawnPlacements: PiecePlacement3D[] = []
@@ -504,6 +506,7 @@ export class ThreeBridge {
         foldDrape: this.opened ? NO_DRAPE : this.foldDrape,
         faceJoins: this.faceJoins,
         releasedJoinIds: this.opened?.releasedJoinIds,
+        filled: this.filled,
         laidLeather: this.laidLeather,
       })
       this.assembledPieces = assembled.pieces
@@ -651,6 +654,14 @@ export class ThreeBridge {
     this.coupledGroup = null
     this.assembledGroup.visible = true
     this.runtimeManager.invalidate()
+  }
+
+  /** Put things into the pockets, or take them out, without framing the model again. */
+  setFilled(filled: FilledPockets | null) {
+    if (this.disposed || this.filled === filled) return
+    this.closeCoupledTrial()
+    this.filled = filled
+    this.rebuildInPlace()
   }
 
   /** Swing the leather open or shut without framing it again. Null leaves it as the document has it. */

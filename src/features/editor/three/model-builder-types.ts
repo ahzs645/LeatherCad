@@ -18,6 +18,7 @@ import type { StitchPair } from './final-product-types'
 import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import type { LaidLeather } from './joined-models'
 import type { FoldDrapeStore } from './fold-drape-store'
+import type { FilledPockets } from './contents-model'
 import type { OutlinePolygon } from './three-bridge-types'
 import type { Bounds2 } from './bridge/geometry-utils'
 
@@ -93,6 +94,8 @@ export type RebuildAssembledModelParams = CommonRebuildParams & {
   faceJoins?: ResolvedFaceJoin[]
   /** Snaps and buckles that are undone: shown, but holding nothing. */
   releasedJoinIds?: readonly string[]
+  /** Bills, cards and coins in the pockets. */
+  filled?: FilledPockets | null
   laidLeather?: LaidLeather
   assembledGroup: Group
   finalProductGroup: Group

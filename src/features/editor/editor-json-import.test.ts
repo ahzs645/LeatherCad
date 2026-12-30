@@ -189,4 +189,11 @@ describe('parseImportedJsonDocument', () => {
       expect(shapeIds).toContain(edge.boundaryShapeId)
     }
   })
+
+  it('keeps what was put into the pockets, and drops what makes no sense', () => {
+    const read = (contents: unknown) => parseImportedJsonDocument(JSON.stringify({ objects: [], threePreviewSettings: { contents } })).doc.threePreviewSettings?.contents
+    const bills = { pocketId: 'join-1', itemId: 'usd', count: 10 }
+    expect(read([bills, { pocketId: 'join-1', itemId: 'usd', count: -2 }, { itemId: 'card' }, 'x'])).toEqual([bills])
+    expect(read(undefined)).toBeUndefined()
+  })
 })

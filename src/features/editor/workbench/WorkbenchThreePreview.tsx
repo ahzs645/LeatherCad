@@ -15,6 +15,7 @@ import {
 import { formatRulerLabel } from '../ops/reference-grid'
 import { DEFAULT_THREE_PREVIEW_SETTINGS } from '../editor-constants'
 import { LEATHER_COLORS, LEATHER_PRESETS, PRESET_IDS } from '../three/material-presets'
+import { WhatFitsPanel } from './WhatFitsPanel'
 import type { WorkbenchThreePreviewController } from './useWorkbenchThreePreviewController'
 import { ASSEMBLY_ANGLE_STEP_DEG } from '../three/close-seams'
 import { AvatarFormFields } from './WorkbenchThreeAvatarForm'
@@ -652,6 +653,8 @@ export function WorkbenchThreePreviewInspector({
           )}
         </div>
       )}
+
+      <WhatFitsPanel whatFits={controller.whatFits} unit={displayUnit} />
 
       <details className="control-block inspector-disclosure">
         <summary>

@@ -43,13 +43,16 @@ export type Pocket = {
   creasesMm: number[]
   /** Nothing is sewn across the floor: what is in there can slide on through. */
   slidesThrough: boolean
+  /** How far back past the floor it can then slide, to the next crease or stitches. */
+  backMm: number
   /** How far a rounded floor pushes up something this wide. */
   riseMm: (acrossMm: number) => number
   /** The stitches, for what has to stay down when the pocket is filled. */
-  walls: Point[][]
+  walls: Wall[]
 }
 
-type Wall = { points: Point[]; insetMm: number }
+/** An edge it is sewn along, and how far inside that edge the stitches run. */
+export type Wall = { points: Point[]; insetMm: number }
 type Lying = { id: string; name: string; pieceId: string; ontoPieceId: string; side: PieceFace; onto: (point: Point) => Point; walls: Wall[] }
 
 const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y
@@ -68,7 +71,7 @@ export function distanceToPolyline(point: Point, line: readonly Point[]) {
 }
 
 /** How far along a ray it first meets a line, or infinity. */
-function meets(from: Point, way: Point, line: readonly Point[]) {
+export function meets(from: Point, way: Point, line: readonly Point[]) {
   let nearest = Infinity
   for (let index = 1; index < line.length; index += 1) {
     const [a, b] = [line[index - 1], line[index]]
@@ -245,6 +248,9 @@ function pocketOf(entry: Lying, otherWalls: Wall[], meshById: ReadonlyMap<string
   const inside = [-0.3, 0, 0.3].map((part) => at(middleU, (left + right) / 2 + widthMm * part))
   const firstOf = (line: readonly Point[]) => Math.min(...inside.map((from) => meets(from, out, line)))
   const start = middleU - floorU
+  const back = { x: -out.x, y: -out.y }
+  const stops = [...folds.map(({ start: a, end: b }) => [a, b]), ...otherWalls.map(({ points }) => points), looped(behind)]
+  const backMm = slidesThrough ? Math.max(0, Math.min(...stops.flatMap((line) => inside.map((from) => meets(from, back, line)))) - start) : 0
   return {
     id: entry.id, name: entry.name, pieceId: entry.pieceId, ontoPieceId: entry.ontoPieceId, side: entry.side, onto: entry.onto,
     floor, out, across, widthMm,
@@ -252,9 +258,9 @@ function pocketOf(entry: Lying, otherWalls: Wall[], meshById: ReadonlyMap<string
     leatherMm: start + Math.max(...inside.map((from) => { const reach = meets(from, out, looped(behind)); return reach < Infinity ? reach : 0 })),
     blockedMm: start + Math.min(Infinity, ...otherWalls.map(({ points, insetMm }) => firstOf(points) - insetMm - WALL_MM)),
     creasesMm: folds.map(({ start: a, end: b }) => start + firstOf([a, b])).filter((reach) => reach < Infinity).sort((a, b) => a - b),
-    slidesThrough,
+    slidesThrough, backMm,
     riseMm: (acrossMm) => (low.length > 0 ? Math.max(0, highest(acrossMm) - floorU) : 0),
-    walls: walls.map(({ points }) => points),
+    walls,
   }
 }
 
@@ -266,6 +272,8 @@ export type ItemFit = {
   /** How it lies in the pocket. */
   acrossMm: number
   alongMm: number
+  /** Where its lower edge lies, from the floor. */
+  fromFloorMm: number
   sideRoomMm: number
   /** How much shows above the pocket, and past the end of the leather behind it. */
   showsMm: number
@@ -273,7 +281,7 @@ export type ItemFit = {
   /** It bends over this many creases. */
   overCreases: number
   /** What is in the way when it does not fit, and by how much. */
-  blockedBy?: 'width' | 'stitches' | 'fold'
+  blockedBy?: 'width' | 'stitches' | 'fold' | 'depth'
   overMm?: number
 }
 
@@ -289,20 +297,25 @@ export function fitItem(pocket: Pocket, item: PocketItem, stackMm = item.thickne
     // Leather that goes round something thick has less to spare sideways.
     const sideRoomMm = pocket.widthMm - acrossMm - stackMm * (item.soft ? 0 : 1)
     const crease = item.soft ? Infinity : pocket.creasesMm.find((reach) => reach > 1) ?? Infinity
-    const top = alongMm + pocket.riseMm(acrossMm)
+    const fromFloorMm = pocket.riseMm(acrossMm) - Math.min(pocket.backMm, Math.max(0, alongMm - pocket.leatherMm))
+    const top = alongMm + fromFloorMm
+    const showsMm = Math.max(0, top - pocket.mouthMm[1])
     const over = [
       { by: 'width' as const, mm: PLAY_MM - sideRoomMm },
       { by: 'stitches' as const, mm: top - pocket.blockedMm },
       { by: 'fold' as const, mm: top - crease },
+      // Held by less than half its length it falls out.
+      { by: 'depth' as const, mm: showsMm - alongMm / 2 },
     ].filter(({ mm }) => mm > 1e-6).sort((a, b) => b.mm - a.mm)
     return {
-      itemId: item.id, fits: over.length === 0, layers, acrossMm, alongMm, sideRoomMm,
-      showsMm: Math.max(0, top - pocket.mouthMm[1]),
+      itemId: item.id, fits: over.length === 0, layers, acrossMm, alongMm, fromFloorMm, sideRoomMm, showsMm,
       pastLeatherMm: Math.max(0, top - pocket.leatherMm),
       overCreases: pocket.creasesMm.filter((reach) => reach > 0 && reach < top - 0.5).length,
       ...(over[0] ? { blockedBy: over[0].by, overMm: over[0].mm } : {}),
     }
   }
-  const worse = (fit: ItemFit) => (fit.fits ? 0 : 1e6 + (fit.overMm ?? 0) * 100) + fit.pastLeatherMm * 1000 + (fit.layers - 1) * 200 + fit.showsMm
+  const worse = (fit: ItemFit) => fit.fits
+    ? fit.pastLeatherMm * 1000 + (fit.layers - 1) * 200 + fit.showsMm
+    : 1e9 + (fit.overMm ?? 0)
   return ways.sort((a, b) => worse(a) - worse(b))[0]
 }
