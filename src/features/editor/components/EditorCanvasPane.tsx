@@ -517,7 +517,7 @@ export function EditorCanvasPane({
 
           {!interfacePreferences.leatherHidesLines && <CanvasLeatherImageFillLayer
             leatherImageFills={leatherImageFills}
-            editableShapeEntities={renderModel.shapeLayers.editable}
+            shapes={visibleShapes}
             lineTypesById={lineTypesById}
           />}
 
@@ -543,11 +543,11 @@ export function EditorCanvasPane({
           {interfacePreferences.leatherHidesLines && <CanvasLeatherImageFillLayer
             hidesLines
             leatherImageFills={leatherImageFills}
-            editableShapeEntities={renderModel.shapeLayers.editable}
+            shapes={visibleShapes}
             lineTypesById={lineTypesById}
           />}
           {cadCommandMode === 'leather' && (
-            <LeatherAreas editableShapeEntities={renderModel.shapeLayers.editable} lineTypesById={lineTypesById} scale={viewport.scale} />
+            <LeatherAreas shapes={visibleShapes} lineTypesById={lineTypesById} scale={viewport.scale} />
           )}
 
           <CanvasInteractionOverlay

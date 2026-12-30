@@ -31,7 +31,7 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
   const run = (command: string) => setStatus(onRunCommand(command))
 
   return (
-    <div className="tool-options-bar" role="toolbar" aria-label={t('Tool options')} data-testid="edit-command-bar">
+    <div className="tool-options-bar edit-command-bar" role="toolbar" aria-label={t('Tool options')} data-testid="edit-command-bar">
       <span className="tool-options-name">{t(COMMAND_LABELS[mode])}</span>
       {mode === 'stitch' && <div className="tool-option-group"><StitchRunFields displayUnit={displayUnit} /></div>}
       {(mode === 'offset' || mode === 'corner') && (
@@ -95,7 +95,7 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
         </div>
       )}
       <span className="tool-option-note">{t(COMMAND_HINTS[mode])}</span>
-      <div className="tool-option-group">
+      <div className="tool-option-group edit-command-end">
         <button type="button" data-testid="edit-command-done" onClick={() => { clearDraft(); setStatus(t('Command ended')) }}>
           {t('Done')}
         </button>

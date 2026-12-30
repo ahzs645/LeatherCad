@@ -1,12 +1,12 @@
 import { useMemo } from 'react'
-import type { LeatherImageFill, LineType } from '../../cad/cad-types'
+import type { LeatherImageFill, LineType, Shape } from '../../cad/cad-types'
 import { useLeatherDrag } from '../../ops/leather-drag'
 import { leatherCovers, type LeatherCover } from '../../ops/leather-cover'
-import type { CanvasRenderShapeEntity } from '../../render/canvas-render-model'
 
 type CanvasLeatherImageFillLayerProps = {
   leatherImageFills: LeatherImageFill[]
-  editableShapeEntities: CanvasRenderShapeEntity[]
+  /** Every shown shape, also those outside the view: an area is still covered when its outline is off screen. */
+  shapes: Shape[]
   lineTypesById: Record<string, LineType | undefined>
   /** Drawn over the lines, and opaque, so that they do not show through. */
   hidesLines?: boolean
@@ -36,13 +36,13 @@ function LeatherPattern({ id, fill, dx, dy }: { id: string; fill: LeatherImageFi
   )
 }
 
-export function CanvasLeatherImageFillLayer({ leatherImageFills, editableShapeEntities, lineTypesById, hidesLines = false }: CanvasLeatherImageFillLayerProps) {
+export function CanvasLeatherImageFillLayer({ leatherImageFills, shapes, lineTypesById, hidesLines = false }: CanvasLeatherImageFillLayerProps) {
   const drag = useLeatherDrag()
   const covers = useMemo(() => {
     if (!leatherImageFills.some((fill) => fill.visible && (fill.assignedShapeIds.length > 0 || fill.areas))) return NO_COVERS
     const lineTypes = Object.values(lineTypesById).filter((lineType): lineType is LineType => lineType !== undefined)
-    return leatherCovers(leatherImageFills, editableShapeEntities.map((entity) => entity.shape), lineTypes)
-  }, [editableShapeEntities, leatherImageFills, lineTypesById])
+    return leatherCovers(leatherImageFills, shapes, lineTypes)
+  }, [leatherImageFills, lineTypesById, shapes])
   const used = [...new Set(covers.map((cover) => cover.fill))]
   const patternId = (fill: LeatherImageFill) => `leather-fill-${svgId(fill.id)}`
 

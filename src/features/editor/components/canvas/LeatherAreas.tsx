@@ -1,32 +1,41 @@
-import { useMemo, useRef, type PointerEvent } from 'react'
-import type { LineType } from '../../cad/cad-types'
+import { useEffect, useMemo, useRef, type PointerEvent } from 'react'
+import type { LineType, Shape } from '../../cad/cad-types'
 import { setLeatherDrag, useLeatherDrag } from '../../ops/leather-drag'
 import { pointableAreas, type EnclosedArea } from '../../ops/enclosed-areas'
 import { useInterfacePreferences } from '../../ops/interface-preferences'
 import { leatherCovers, toggleLeather, topCoverAt } from '../../ops/leather-cover'
-import type { CanvasRenderShapeEntity } from '../../render/canvas-render-model'
 import { useOptionalEditorDocumentApi } from '../../state/providers/EditorDocumentStateProvider'
 import { useOptionalEditorUIApi } from '../../state/providers/EditorUIStateProvider'
 
 const DRAG_START_PX = 4
 
 type LeatherAreasProps = {
-  editableShapeEntities: CanvasRenderShapeEntity[]
+  /** Every shown shape, also those outside the view. */
+  shapes: Shape[]
   lineTypesById: Record<string, LineType | undefined>
   scale: number
 }
 
 /** In leather mode, every enclosed area can be clicked to cover or bare it, and dragged to move its leather. */
-export function LeatherAreas({ editableShapeEntities, lineTypesById, scale }: LeatherAreasProps) {
+export function LeatherAreas({ shapes, lineTypesById, scale }: LeatherAreasProps) {
   const documentApi = useOptionalEditorDocumentApi()
   const uiApi = useOptionalEditorUIApi()
   const drag = useLeatherDrag()
   const pressRef = useRef<{ pointerId: number; x: number; y: number; fillId: string | null } | null>(null)
   const { areaMode } = useInterfacePreferences()
-  const shapes = useMemo(() => editableShapeEntities.map((entity) => entity.shape), [editableShapeEntities])
   const lineTypes = useMemo(() => Object.values(lineTypesById).filter((lineType): lineType is LineType => lineType !== undefined), [lineTypesById])
   // Smaller areas come last, on top, so a pocket can be aimed at inside its panel.
   const areas = useMemo(() => [...pointableAreas(shapes, lineTypes, areaMode)].sort((a, b) => b.area - a.area), [shapes, lineTypes, areaMode])
+  // A second finger means the first was the start of a pinch, not a press.
+  useEffect(() => {
+    const onTouch = (event: TouchEvent) => {
+      if (event.touches.length < 2) return
+      pressRef.current = null
+      setLeatherDrag(null)
+    }
+    window.addEventListener('touchstart', onTouch, { capture: true, passive: true })
+    return () => window.removeEventListener('touchstart', onTouch, { capture: true })
+  }, [])
   if (!documentApi || !uiApi) return null
   const { leatherImageFills, activeLeatherImageFillId } = documentApi.state
   const active = leatherImageFills.find((fill) => fill.id === activeLeatherImageFillId) ?? null

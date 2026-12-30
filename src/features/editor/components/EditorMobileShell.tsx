@@ -6,6 +6,7 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { EditorPreviewPane } from './EditorPreviewPane'
 import { EditorStatusBar } from './EditorStatusBar'
 import { EditorTopbar } from './EditorTopbar'
+import { MobileLeatherSheet } from './MobileLeatherSheet'
 import { PrecisionCommandPanel } from './PrecisionCommandPanel'
 
 type EditorMobileShellProps = {
@@ -50,6 +51,7 @@ export function EditorMobileShell({
               />
             )}
             <EditorCanvasPane {...canvasPaneProps} hideCanvasPane={hideCanvasPane} />
+            {commandMode === 'leather' && <MobileLeatherSheet selectedShapeIdSet={canvasPaneProps.selectedShapeIdSet} onFitView={canvasPaneProps.onFitView} />}
           </ErrorBoundary>
         </div>
 
