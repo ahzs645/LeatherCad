@@ -210,6 +210,14 @@ describe('a wallet folded from one strip', () => {
     for (const { angleDeg } of wallet.closure.turnedFolds) expect(Math.abs(angleDeg - 90)).toBeLessThan(6)
   })
 
+  it('leaves every crease square when that already closes it', () => {
+    // Leather thick enough to fill the difference between the two spines.
+    const doc = trifoldWallet()
+    const { closure, gapOf } = closed({ ...doc, threePreviewSettings: { ...doc.threePreviewSettings!, thicknessMm: 1.6 } })
+    expect(gapOf('snap')).toBeLessThan(1)
+    expect(closure.turnedFolds.map(({ angleDeg }) => angleDeg)).toEqual([90, 90, 90, 90])
+  })
+
   it('only measures the snap when the folds were set by hand', () => {
     const { closure, gapOf } = closed(trifoldWallet(90))
     expect(closure.turnedFolds).toEqual([])

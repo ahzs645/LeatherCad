@@ -20,6 +20,13 @@ describe('what a wallet holds and still closes', () => {
     expect([...heightsMm.values()].map((height) => Number(height.toFixed(1))).sort()).toEqual([1.2, 1.2, 2.4])
   })
 
+  it('has the same room when the empty flap is pressed down to its snap', () => {
+    const pressed = trifoldWallet(90)
+    const [square, tilted] = [pressed, { ...pressed, foldLines: pressed.foldLines.map((fold, index) => (index === 0 ? { ...fold, angleDeg: 92.5 } : fold)) }]
+      .map((doc) => filled(doc, [bills(10), cards(4)]).closing.rooms.map(({ airMm }) => airMm))
+    tilted.forEach((airMm, index) => expect(airMm).toBeCloseTo(square[index], 6))
+  })
+
   it('counts bills in both and cards only under the flap', () => {
     const { closing } = filled(trifoldWallet(90), [bills(10), cards(4)])
     const fillOf = (first: string) => closing.rooms.find(({ spine }) => spine?.foldNames.includes(first))!.filledMm

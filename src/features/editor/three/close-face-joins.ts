@@ -70,7 +70,8 @@ export function closeFaceJoins(assembly: Assembly, seams: Pick<SeamClosure, 'pla
         if (total(gaps) < total(best.gaps) - 0.01) [best, shared] = [{ folds, gaps }, angleDeg]
       }
     }
-    if (shared === 0) return best
+    // Turning one crease aside tilts the leather, which takes room from what goes in. Only do it to close something.
+    if (shared === 0 || best.gaps.every(({ closed }) => closed)) return best
 
     const aside = (folds: DrawnFolds) => free.reduce((sum, { pieceId }) =>
       sum + folds.get(pieceId)!.reduce((most, fold) => most + Math.abs(fold.angleDeg - shared), 0), 0)
