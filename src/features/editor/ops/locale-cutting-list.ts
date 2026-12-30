@@ -15,6 +15,7 @@ export const JAPANESE_CUTTING_LIST: TranslationMap = {
   'Thread is for saddle stitch with two needles, with {tail} left at the ends of each row.': '糸は 2 本針のサドルステッチの長さで、縫い目 1 列ごとに両端の余り {tail} を含みます。',
   'Rows marked “about” have no holes in the drawing yet.': '「約」の付いた列は、まだ図面に穴がありません。', 'Not in the list, as the outline is open:': '輪郭が開いているため、リストに含まれないもの：',
   'Round stitch hole': '丸い縫い穴', 'Round stitch hole, {size} mm': '丸い縫い穴 {size} mm', 'Slanted stitch slit': '菱目の縫い穴', 'Slanted stitch slit, {size} mm': '菱目の縫い穴 {size} mm', 'Hole for {fitting}, {size} mm': '{fitting}用の穴 {size} mm',
+  'Glue to the leather for {pieces}: {cloth}': '{pieces}の革に貼る：{cloth}', 'Cotton twill': '綿ツイル', Canvas: '帆布', Satin: 'サテン', Nylon: 'ナイロン', Suede: 'スエード',
   'Cut the pieces and punch the holes': 'パーツを裁断し、穴をあける', 'Crease the fold': '折り目を付ける', 'Crease the {count} folds': '{count} か所に折り目を付ける', 'Finish the edges': 'コバを仕上げる',
   'Fold the edge of {pieces} under, before it is sewn': '縫う前に{pieces}の端を裏へ折り返す',
   'Set: {fitting}': '取り付け：{fitting}', 'Set on {pieces}: {fitting}': '{pieces}に取り付け：{fitting}', 'Set through {pieces}: {fitting}': '{pieces}を貫いて取り付け：{fitting}',

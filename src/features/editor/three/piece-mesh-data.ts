@@ -1,4 +1,4 @@
-import type { PatternPiece, PieceFace, Point } from '../cad/cad-types'
+import type { PatternPiece, PieceCloth, PieceFace, Point } from '../cad/cad-types'
 import type { OutlineChain } from '../ops/outline-detection'
 
 export type PieceOutlineEdge = {
@@ -52,6 +52,8 @@ export type PieceMeshData = {
   edges: PieceOutlineEdge[]
   /** Set when edges are folded under: the piece as it is cut, which goes on past those folds. */
   turned?: { outer: Point[]; holes: Point[][]; edges: TurnedEdge[] }
+  /** What is glued to one of its faces. It takes up room as the leather does. */
+  cloth?: PieceCloth
 }
 
 function pointsEqual(a: Point, b: Point, epsilon = 1e-6) {
@@ -163,6 +165,7 @@ export function buildPieceMeshData(
       y: bounds.minY + bounds.height / 2,
     },
     edges: buildEdges(outer),
+    ...(piece.cloth ? { cloth: piece.cloth } : {}),
   }
 }
 

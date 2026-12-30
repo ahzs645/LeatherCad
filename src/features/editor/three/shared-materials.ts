@@ -20,12 +20,19 @@
  * leak. Anything still in the cache is disposed with the bridge.
  */
 
+import type { PieceCloth } from '../cad/cad-types'
+import { CLOTHS } from '../ops/piece-cloth'
 import {
   Color,
+  DataTexture,
+  DoubleSide,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   LineBasicMaterial,
   LineDashedMaterial,
   Material,
   MeshStandardMaterial,
+  RepeatWrapping,
   type ColorRepresentation,
 } from 'three'
 
@@ -38,6 +45,35 @@ const MAX_SHARED_MATERIALS = 64
 
 function hexOf(color: ColorRepresentation) {
   return (color instanceof Color ? color : new Color(color)).getHexString()
+}
+
+/** Threads across one repeat of the weave, and how wide that is. */
+const [WEAVE_THREADS, WEAVE_MM] = [4, 2]
+const PX_PER_THREAD = 8
+
+/** Threads over and under each other: two over and two under for twill, which makes its diagonal ribs. */
+function weaveTexture(weave: 'twill' | 'plain', scale: number) {
+  const size = WEAVE_THREADS * PX_PER_THREAD
+  const pixels = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const [warp, weft] = [Math.floor(x / PX_PER_THREAD), Math.floor(y / PX_PER_THREAD)]
+      const isWarpUp = weave === 'twill' ? (warp + weft) % 4 < 2 : (warp + weft) % 2 === 0
+      const across = ((isWarpUp ? x : y) % PX_PER_THREAD) / (PX_PER_THREAD - 1)
+      const round = Math.sin(Math.PI * across)
+      const shade = Math.round((isWarpUp ? 175 : 125) + 80 * round)
+      pixels.set([shade, shade, shade, 255], (y * size + x) * 4)
+    }
+  }
+  const texture = new DataTexture(pixels, size, size)
+  texture.wrapS = texture.wrapT = RepeatWrapping
+  texture.repeat.setScalar(1 / (WEAVE_MM * scale))
+  texture.generateMipmaps = true
+  texture.magFilter = LinearFilter
+  texture.minFilter = LinearMipmapLinearFilter
+  texture.anisotropy = 8
+  texture.needsUpdate = true
+  return texture
 }
 
 export class SharedMaterials {
@@ -103,6 +139,17 @@ export class SharedMaterials {
   showOutlines(shown: boolean) {
     this.outlinesShown = shown
     for (const [key, material] of this.cache) if (key.startsWith('outline:')) material.visible = shown
+  }
+
+  /** Fabric glued to a piece, its weave at its real size. */
+  cloth({ kind, color }: PieceCloth, scale: number) {
+    return this.reuse(`cloth:${kind}:${color}:${scale}`, () => {
+      const { weave, roughness } = CLOTHS[kind]
+      const map = weave === 'none' ? null : weaveTexture(weave, scale)
+      const material = new MeshStandardMaterial({ color, roughness, metalness: 0, side: DoubleSide, map, bumpMap: map, bumpScale: 0.6 })
+      if (map) material.addEventListener('dispose', () => map.dispose())
+      return material
+    })
   }
 
   stitchThread(color: ColorRepresentation) {

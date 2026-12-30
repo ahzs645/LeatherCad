@@ -34,13 +34,14 @@ export function loadPrices(): MaterialPrices {
 
 export const savePrices = (prices: MaterialPrices) => safeLocalStorageSet(KEY, JSON.stringify(prices))
 
-export type CostLine = { kind: 'leather' | 'thread' | 'fitting'; label: string; /** dm² of leather, m of thread, or how many. */ amount: number; each: number | null; cost: number | null }
+export type CostLine = { kind: 'leather' | 'thread' | 'fitting'; label: string; /** dm² of leather, m of thread, or how many. */ amount: number; each: number | null; cost: number | null; /** Fabric, priced by its area as leather is. */ cloth?: CuttingList['cloths'][number] }
 
 /** What the materials cost. A line without a price has none, and is not in the total. */
 export function costsOf(list: CuttingList, prices: MaterialPrices): { lines: CostLine[]; total: number; isComplete: boolean } {
   const line = (kind: CostLine['kind'], label: string, amount: number, each: number | null | undefined): CostLine => ({ kind, label, amount, each: each ?? null, cost: each == null ? null : amount * each })
   const lines = [
     ...list.leather.map(({ material, areaMm2 }) => line('leather', material, (areaMm2 / 1e4) * (1 + prices.wastePercent / 100), prices.leather[material])),
+    ...list.cloths.map((cloth) => ({ ...line('leather', cloth.label, (cloth.areaMm2 / 1e4) * (1 + prices.wastePercent / 100), prices.leather[cloth.label]), cloth })),
     ...(list.threadMm > 0 ? [line('thread', 'Thread', list.threadMm / 1000, prices.threadPerM)] : []),
     ...list.fittings.map(({ key, label, count }) => line('fitting', label, count, prices.fittings[key])),
   ]

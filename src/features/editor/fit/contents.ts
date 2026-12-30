@@ -58,6 +58,32 @@ function flatStack(pocket: Pocket, item: PocketItem, count: number): Omit<Stack,
   }
 }
 
+/**
+ * Loose coins do not stand in one pile. Each slides to where the least lies under it,
+ * so they come to lie half on each other rather than on top.
+ */
+function settled(acrossMm: number, count: number, wideMm: number, deepMm: number): Array<{ at: Point; layer: number }> {
+  const free = (sizeMm: number) => {
+    const slack = Math.max(0, sizeMm - acrossMm)
+    const steps = Math.ceil(slack)
+    return Array.from({ length: steps + 1 }, (_, index) => acrossMm / 2 + (steps > 0 ? (slack * index) / steps : 0))
+  }
+  const ups = free(deepMm)
+  const spots = ups.flatMap((x) => free(wideMm).map((y): Point => ({ x, y: y - Math.max(wideMm, acrossMm) / 2 })))
+  const coins: Array<{ at: Point; layer: number }> = []
+  for (let coin = 0; coin < count; coin += 1) {
+    const layerAt = (spot: Point) => coins.reduce((top, { at, layer }) => (Math.hypot(at.x - spot.x, at.y - spot.y) < acrossMm - 0.01 ? Math.max(top, layer + 1) : top), 0)
+    let best = { at: spots[0], layer: layerAt(spots[0]) }
+    for (const at of spots) {
+      if (best.layer === 0) break
+      const layer = layerAt(at)
+      if (layer < best.layer) best = { at, layer }
+    }
+    coins.push(best)
+  }
+  return coins
+}
+
 function coins(pocket: Pocket, item: PocketItem, count: number): Omit<Stack, 'baseMm' | 'liftMm'> {
   const pitch = item.longMm + GAP_MM
   const fit = fitItem(pocket, item)
@@ -65,16 +91,18 @@ function coins(pocket: Pocket, item: PocketItem, count: number): Omit<Stack, 'ba
   const columns = Math.max(1, Math.floor((wideMm + GAP_MM) / pitch))
   const rows = Math.max(1, Math.floor((pocket.mouthMm[0] + GAP_MM) / pitch))
   const inRow = Math.min(columns, count)
-  const rise = pocket.riseMm(Math.min(wideMm, inRow * pitch - GAP_MM))
-  const places = Array.from({ length: count }, (_, index) => {
-    const layer = Math.floor(index / (columns * rows))
-    const [row, column] = [Math.floor((index % (columns * rows)) / columns), index % columns]
-    return { layer, at: { x: rise + pitch * row + item.longMm / 2, y: fit.asideMm + (column - (inRow - 1) / 2) * pitch } }
-  })
+  const isTight = count > columns * rows
+  const rise = pocket.riseMm(isTight ? wideMm : inRow * pitch - GAP_MM)
+  const places = isTight
+    ? settled(item.longMm, count, wideMm, pocket.mouthMm[0] - rise).map(({ at, layer }) => ({ layer, at: { x: rise + at.x, y: fit.asideMm + at.y } }))
+    : Array.from({ length: count }, (_, index) => {
+      const [row, column] = [Math.floor(index / columns), index % columns]
+      return { layer: 0, at: { x: rise + pitch * row + item.longMm / 2, y: fit.asideMm + (column - (inRow - 1) / 2) * pitch } }
+    })
   const half = item.longMm / 2
   return {
     pocket, item, count, places, fit,
-    thickMm: Math.ceil(count / (columns * rows)) * item.thicknessMm,
+    thickMm: (1 + Math.max(...places.map(({ layer }) => layer))) * item.thicknessMm,
     from: { x: rise, y: Math.min(...places.map(({ at }) => at.y)) - half },
     to: { x: Math.max(...places.map(({ at }) => at.x)) + half, y: Math.max(...places.map(({ at }) => at.y)) + half },
   }

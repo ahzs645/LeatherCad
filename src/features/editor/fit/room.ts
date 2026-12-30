@@ -13,6 +13,7 @@ import { Vector3 } from 'three'
 import type { SeamGap } from '../assembly/seam-gaps'
 import type { FoldLine, PieceFace, Point, SeamConnection } from '../cad/cad-types'
 import { splitPieceByFolds } from '../three/assembled-fold-regions'
+import { clothMm } from '../ops/piece-cloth'
 import type { PieceMeshData } from '../three/piece-mesh-data'
 import { turningFolds } from '../three/piece-pose'
 import { onCarrier, outsideStack, type Stack } from './contents'
@@ -88,7 +89,7 @@ const LEAST_OUT_MM = 1.5
 /** Stands for a turned edge among the parts of a piece. It fills room and holds nothing apart. */
 const TURNED = -1
 
-type Panel = { pieceId: string; region: number; corners: Vector3[] }
+type Panel = { pieceId: string; region: number; corners: Vector3[]; /** Which way its front faces. */ front: Vector3 }
 
 /** Sees the leather once, and then says for any contents whether it closes round them. */
 export function closingRoom(params: {
@@ -118,7 +119,7 @@ export function closingRoom(params: {
       const size = Math.max(...polygon.map(({ x, y }) => Math.hypot(x - middle.x, y - middle.y)))
       const { rest, triangles } = meshSheet({ outer: inside, spacing: Math.max(8, size / 4), tolerance: 0.5 })
       const at = Array.from({ length: rest.length / 2 }, (_, index) => leather.point({ x: rest[index * 2], y: rest[index * 2 + 1] }))
-      panels.push({ pieceId: mesh.pieceId, region, corners: Array.from(triangles, (corner) => at[corner]) })
+      panels.push({ pieceId: mesh.pieceId, region, corners: Array.from(triangles, (corner) => at[corner]), front: leather.normal(middle) })
     })
     // A turned edge is one more layer, just under the leather it belongs to.
     for (const { start, end, way, depthMm, under } of mesh.turned?.edges ?? []) {
@@ -126,7 +127,7 @@ export function closingRoom(params: {
         const { x, y } = point as Point
         return leather.point({ x: x + way.x * (mm as number), y: y + way.y * (mm as number) }, (under === 'back' ? -1 : 1) * thicknessMm * 0.4)
       })
-      panels.push({ pieceId: mesh.pieceId, region: TURNED, corners: [a, b, c, a, c, d] })
+      panels.push({ pieceId: mesh.pieceId, region: TURNED, corners: [a, b, c, a, c, d], front: leather.normal(start) })
     }
   }
   const heightOf = new Map(pockets.map((pocket) => [pocket.id, pocketHeight(pocket, leatherOf, thicknessMm)]))
@@ -158,6 +159,10 @@ export function closingRoom(params: {
     return { pieceId: a.pieceId, foldNames: [one.name, two.name], foldLineIds: [one.id, two.id], widthMm }
   }
   const bodies = bodiesOf(pieceMeshes, params.seamConnections)
+  const meshById = new Map(pieceMeshes.map((mesh) => [mesh.pieceId, mesh]))
+  /** A turned edge was counted as leather already, and its cloth is on the leather it belongs to. */
+  const clothed = ({ pieceId, region }: Panel) => (region === TURNED ? undefined : meshById.get(pieceId))
+  const clothFacing = (panel: Panel, way: Vector3) => clothMm(clothed(panel), panel.front.dot(way) > 0 ? 'front' : 'back')
   const bodyOf = (pieceId: string) => bodies.get(pieceId)
 
   /** Every panel a line out of the leather goes through. The leather stays put whatever is in it. */
@@ -218,7 +223,8 @@ export function closingRoom(params: {
               const between = hits.slice(first + 1, first + 1 + past)
               const strip = heldApart(low.panel, high.panel, between.map(({ panel }) => panel), hits.map(({ panel }) => panel))
               if (!strip) return
-              const airMm = high.height - low.height - thicknessMm * (between.length + 1)
+              const clothInside = clothFacing(low.panel, way) + clothFacing(high.panel, way.clone().negate()) + between.reduce((sum, { panel }) => sum + clothMm(clothed(panel)), 0)
+              const airMm = high.height - low.height - thicknessMm * (between.length + 1) - clothInside
               const filledMm = fill.reduce((sum, { height, thickMm }) => sum + (height > low.height && height < high.height ? thickMm : 0), 0)
               const names = [...new Set([low, high].map(({ panel }) => nameOf.get(panel.pieceId) ?? ''))]
               const key = strip === true ? `${[low, high].map(({ panel }) => `${panel.pieceId}#${panel.region}`).sort().join('|')}` : [...strip.foldLineIds].sort().join('|')

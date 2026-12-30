@@ -38,6 +38,7 @@ import {
 } from './editor-constants'
 import type { DimensionAnchor, DimensionKind, DimensionLine, PrintArea } from './cad/cad-types'
 import { isPart, parsePart } from './ops/hardware-parts'
+import { parsePieceCloth } from './ops/piece-cloth'
 
 export { parseAvatarSpec, parsePiecePlacement3d, parseThreePreviewSettings, sanitizePiecePlacement3d, sanitizeThreePreviewSettings } from './editor-preview-parsers'
 export { parseBackdrop, parseTracingOverlay } from './editor-overlay-parsers'
@@ -289,6 +290,7 @@ export function parsePatternPiece(value: unknown): PatternPiece | null {
     color: typeof candidate.color === 'string' ? candidate.color : undefined,
     fill: typeof candidate.fill === 'string' ? candidate.fill : undefined,
     edgeFinish: parsePieceEdgeFinish(candidate.edgeFinish),
+    ...parsePieceCloth(candidate.cloth),
     ...parseGoesWith(candidate.goesWith),
   }
 }

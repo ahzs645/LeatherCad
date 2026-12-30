@@ -16,6 +16,7 @@ import { SEAM_CLOSED_TOLERANCE_MM, type MeetingFaces } from '../assembly/seam-ga
 import { resolveConnectionSide, sampleSide, stretchPoint } from '../assembly/seam-geometry'
 import type { DrawnFolds } from './close-seams'
 import { signedArea } from './crease-inference'
+import { clothMm } from '../ops/piece-cloth'
 import type { PieceMeshData } from './piece-mesh-data'
 import { currentFit, posedPiece, poseFromPlacement, turningFolds } from './piece-pose'
 import { outsideFaces } from './seam-join'
@@ -153,16 +154,16 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
   /** Joins whose two pieces are both in place, in the order that came about. */
   const settled: ResolvedFaceJoin[] = []
 
-  /** How many pieces already lie on this face there. */
+  /** How much already lies on this face there, its own cloth too, in thicknesses of the leather. */
   const layersOn = (pieceId: string, face: PieceFace, point: Point, except: string) => {
-    let count = 0
+    let count = clothMm(meshById.get(pieceId), face) / thicknessMm
     for (const join of settled) {
       for (const seen of [seenFrom(join, join.pieceId), seenFrom(join, join.ontoPieceId)]) {
         const coverId = seen.otherId === join.pieceId ? join.ontoPieceId : join.pieceId
         if (seen.otherId !== pieceId || seen.face !== face || coverId === except || join.pieceId === join.ontoPieceId) continue
         const pairs = join.spots.map((spot): FaceSpot => ({ at: seen.theirs(spot), on: seen.mine(spot) }))
         if (nearestTo(pairs.map(({ at }) => at), point) < COVER_MM || coveredBy(pairs, join, meshById.get(coverId)!, point)) {
-          count += 1
+          count += 1 + clothMm(meshById.get(coverId)) / thicknessMm
           break
         }
       }

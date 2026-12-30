@@ -4,6 +4,7 @@ import { LINE_TYPE_STYLES, lineTypeColorForSurface, lineTypeStrokeDasharray, res
 import { useLinePalette, type LinePalette } from '../hooks/useLinePalette'
 import { useTranslate } from '../hooks/useTranslate'
 import { LINE_TYPE_ROLES, lineTypeName } from '../ops/line-type-ops'
+import { OwnColor } from './OwnColor'
 import { CanvasContextMenu, type ContextMenuItem } from './CanvasContextMenu'
 
 type Surface = LinePalette['surface']
@@ -60,8 +61,8 @@ function LineTypeEditor({ palette, lineType, surface }: { palette: LinePalette; 
         />
       </label>
       <div className="field-row">
-        <span id="line-type-color">{t('Color')}</span>
-        <input type="color" aria-labelledby="line-type-color" value={color} onChange={(event) => setColor(event.target.value)} />
+        <span>{t('Color')}</span>
+        <OwnColor label={t('Color')} value={color} onPick={setColor} />
         <input className="line-type-hex" type="text" maxLength={7} spellCheck={false} key={color} defaultValue={color} aria-label={t('Color code')} onChange={(event) => setColor(event.target.value)} />
       </div>
       <label className="layer-toggle-item">

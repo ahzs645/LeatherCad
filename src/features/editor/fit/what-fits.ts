@@ -6,6 +6,7 @@ import { foldLinesForPiece } from '../three/assembled-fold-regions'
 import { layOnFaces } from '../three/face-join-placement'
 import type { PieceMeshData } from '../three/piece-mesh-data'
 import { turningFolds } from '../three/piece-pose'
+import { clothMm } from '../ops/piece-cloth'
 import { stacksIn, type Stack } from './contents'
 import { findPockets, piecesLyingOn, type Lying, type Pocket } from './pockets'
 import { backOnto, closingRoom, lyingHeight, pocketHeight, type ClosedLeather, type ClosingReport } from './room'
@@ -142,7 +143,9 @@ function goingAlong({ lying, meshById, thicknessMm, leatherOf, foldLinesOf }: La
     const carrier = follow(entry.ontoPieceId)
     const [o, a, b] = [entry.onto({ x: 0, y: 0 }), entry.onto({ x: 1, y: 0 }), entry.onto({ x: 0, y: 1 })]
     const facing = Math.sign((a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x))
-    const lift = (entry.side === 'front' ? 1 : -1) * thicknessMm
+    const out = entry.side === 'front' ? 1 : -1
+    const between = clothMm(meshById.get(entry.ontoPieceId), entry.side) + clothMm(meshById.get(pieceId), facing * out > 0 ? 'back' : 'front')
+    const lift = out * (thicknessMm + between)
     const own = carrier && {
       point: (at: Point, height = 0) => carrier.point(entry.onto(at), lift + height * facing),
       normal: (at: Point) => carrier.normal(entry.onto(at)).multiplyScalar(facing),

@@ -623,9 +623,15 @@ export type PatternPiece = {
   color?: string
   fill?: string
   edgeFinish?: PieceEdgeFinish
+  cloth?: PieceCloth
   /** It only goes round metal that is hidden between two other pieces. */
   goesWith?: HiddenHelper
 }
+
+export type ClothKind = 'twill' | 'canvas' | 'satin' | 'nylon' | 'suede'
+
+/** Fabric or thin suede glued to one face of the leather. */
+export type PieceCloth = { kind: ClothKind; color: string; thicknessMm: number; side: PieceFace }
 
 /** A filler lies round the metal and is as thick; a wrapper is folded over it. */
 export type HiddenHelper = { markerIds: string[]; as: 'filler' | 'wrapper' }

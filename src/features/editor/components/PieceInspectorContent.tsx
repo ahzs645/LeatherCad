@@ -8,6 +8,7 @@ import type {
   SeamConnection,
 } from '../cad/cad-types'
 import { RAW_EDGE } from '../ops/edge-finish'
+import { ClothFields } from './ClothFields'
 import { EdgeFinishFields } from './EdgeFinishFields'
 import { AVAILABLE_PIECE_LABEL_TOKENS } from '../ops/pattern-piece-ops'
 import type { SeamSide, SeamSideMeasure } from '../assembly/seam-spans'
@@ -175,6 +176,11 @@ export function PieceInspectorContent({
       <div className="control-block">
         <h3>Edge Finish</h3>
         <EdgeFinishFields finish={piece.edgeFinish ?? RAW_EDGE} onChange={(update) => onUpdatePiece({ edgeFinish: update(piece.edgeFinish) })} />
+      </div>
+
+      <div className="control-block">
+        <h3>Fabric inside</h3>
+        <ClothFields key={piece.id} cloth={piece.cloth} onChange={(cloth) => onUpdatePiece({ cloth })} />
       </div>
 
       <div className="control-block">

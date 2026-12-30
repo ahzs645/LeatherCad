@@ -1,22 +1,7 @@
-import { useEffect, useRef } from 'react'
 import type { EdgeSealer, PieceEdgeFinish } from '../cad/cad-types'
 import { DEFAULT_EDGE_PAINT_COLOR } from '../editor-constants'
 import { EDGE_COLORS, EDGE_SEALERS, edgeColor, edgeKind, withEdge, type EdgeKind } from '../ops/edge-finish'
-
-/** A colour of one's own. Taken when the picker is done, so that one choice is one step to undo. */
-function OwnColor({ value, onPick }: { value: string; onPick: (color: string) => void }) {
-  const input = useRef<HTMLInputElement>(null)
-  const pick = useRef(onPick)
-  useEffect(() => { pick.current = onPick })
-  useEffect(() => { if (input.current) input.current.value = value }, [value])
-  useEffect(() => {
-    const element = input.current!
-    const done = () => pick.current(element.value)
-    element.addEventListener('change', done)
-    return () => element.removeEventListener('change', done)
-  }, [])
-  return <input ref={input} type="color" aria-label="Another edge colour" title="Another colour" defaultValue={value} />
-}
+import { OwnColor } from './OwnColor'
 
 /** How cut edges are finished, coloured and sealed. Null: the pieces shown differ. */
 export function EdgeFinishFields({ finish, onChange }: { finish: PieceEdgeFinish | null; onChange: (change: (finish: PieceEdgeFinish | undefined) => PieceEdgeFinish) => void }) {
@@ -43,7 +28,7 @@ export function EdgeFinishFields({ finish, onChange }: { finish: PieceEdgeFinish
             {EDGE_COLORS.map((entry) => (
               <button key={entry.color} type="button" aria-label={entry.label} title={entry.label} aria-pressed={color === entry.color} style={{ background: entry.color }} onClick={() => set({ color: entry.color })} />
             ))}
-            <OwnColor value={color ?? DEFAULT_EDGE_PAINT_COLOR} onPick={(picked) => set({ color: picked })} />
+            <OwnColor label="Another edge colour" value={color ?? DEFAULT_EDGE_PAINT_COLOR} onPick={(picked) => set({ color: picked })} />
           </div>
           <label className="field-row">
             <span>Sealed with</span>

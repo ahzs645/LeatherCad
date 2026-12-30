@@ -951,6 +951,8 @@ function addFoldDrapeShell(params: {
   drape: FoldDrapeResult
   transform: ModelTransform
   halfThickness: number
+  /** Glued to one face, `thick` in the units of the scene. */
+  cloth?: { material: Material; side: number; thick: number }
   frontMaterial: Material
   /** The front material's skin, when that is leather from the pattern. */
   skin: LeatherSkin | null
@@ -999,10 +1001,10 @@ function addFoldDrapeShell(params: {
       ? stressTintColors(drape.stress)
       : null
 
-  const surface = (side: number, reverse: boolean, material: Material) => {
+  const surface = (side: number, reverse: boolean, material: Material, extra = 0, skin = params.skin) => {
     const positions = new Float32Array(count * 3)
     for (let index = 0; index < count; index += 1) {
-      const offset = side * halfAt(index)
+      const offset = side * (halfAt(index) + extra)
       positions[index * 3] = local[index * 3] + drape.normals[index * 3] * offset
       positions[index * 3 + 1] = local[index * 3 + 1] + drape.normals[index * 3 + 1] * offset
       positions[index * 3 + 2] = local[index * 3 + 2] + drape.normals[index * 3 + 2] * offset
@@ -1011,7 +1013,7 @@ function addFoldDrapeShell(params: {
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
     geometry.setAttribute('uv', new Float32BufferAttribute(uv.slice(), 2))
     geometry.setAttribute('uv1', new Float32BufferAttribute(uvDocument.slice(), 2))
-    if (params.skin) fitSkin(geometry, params.skin)
+    if (skin) fitSkin(geometry, skin)
     if (stressColors) {
       geometry.setAttribute('color', new Float32BufferAttribute(stressColors.slice(), 3))
     }
@@ -1028,48 +1030,54 @@ function addFoldDrapeShell(params: {
     stressColors ? params.shared.vertexTinted(material) : material
   surface(1, false, tinted(params.frontMaterial))
   surface(-1, true, tinted(params.backMaterial))
+  const { cloth } = params
+  if (cloth) surface(cloth.side, cloth.side < 0, tinted(cloth.material), cloth.thick, null)
 
   // Cut walls: one quad strip per boundary loop, spanning the two surfaces.
-  const wallPositions: number[] = []
-  const wallUv: number[] = []
-  const wallUvDocument: number[] = []
-  const wallIndex: number[] = []
-  for (const loop of drape.boundaryLoops) {
-    for (let index = 0; index < loop.length; index += 1) {
-      const a = loop[index]
-      const b = loop[(index + 1) % loop.length]
-      const base = wallPositions.length / 3
-      for (const [vertex, side] of [
-        [a, 1],
-        [b, 1],
-        [b, -1],
-        [a, -1],
-      ] as Array<[number, number]>) {
-        const offset = side * halfAt(vertex)
-        wallPositions.push(
-          local[vertex * 3] + drape.normals[vertex * 3] * offset,
-          local[vertex * 3 + 1] + drape.normals[vertex * 3 + 1] * offset,
-          local[vertex * 3 + 2] + drape.normals[vertex * 3 + 2] * offset,
-        )
-        wallUv.push(uv[vertex * 2], uv[vertex * 2 + 1])
-        wallUvDocument.push(uvDocument[vertex * 2], uvDocument[vertex * 2 + 1])
+  const wall = (heightOf: (vertex: number, side: number) => number, material: Material) => {
+    const wallPositions: number[] = []
+    const wallUv: number[] = []
+    const wallUvDocument: number[] = []
+    const wallIndex: number[] = []
+    for (const loop of drape.boundaryLoops) {
+      for (let index = 0; index < loop.length; index += 1) {
+        const a = loop[index]
+        const b = loop[(index + 1) % loop.length]
+        const base = wallPositions.length / 3
+        for (const [vertex, side] of [
+          [a, 1],
+          [b, 1],
+          [b, -1],
+          [a, -1],
+        ] as Array<[number, number]>) {
+          const offset = heightOf(vertex, side)
+          wallPositions.push(
+            local[vertex * 3] + drape.normals[vertex * 3] * offset,
+            local[vertex * 3 + 1] + drape.normals[vertex * 3 + 1] * offset,
+            local[vertex * 3 + 2] + drape.normals[vertex * 3 + 2] * offset,
+          )
+          wallUv.push(uv[vertex * 2], uv[vertex * 2 + 1])
+          wallUvDocument.push(uvDocument[vertex * 2], uvDocument[vertex * 2 + 1])
+        }
+        wallIndex.push(base, base + 1, base + 2, base, base + 2, base + 3)
       }
-      wallIndex.push(base, base + 1, base + 2, base, base + 2, base + 3)
+    }
+    if (wallIndex.length > 0) {
+      const geometry = new BufferGeometry()
+      geometry.setAttribute('position', new Float32BufferAttribute(wallPositions, 3))
+      geometry.setAttribute('uv', new Float32BufferAttribute(wallUv, 2))
+      geometry.setAttribute('uv1', new Float32BufferAttribute(wallUvDocument, 2))
+      geometry.setIndex(wallIndex)
+      geometry.computeVertexNormals()
+      // The loop's winding decides which way the quads face; double-sided keeps
+      // the cut visible either way, the same accommodation the bend makes.
+      const mesh = new Mesh(geometry, bendSurfaceMaterial(material))
+      mesh.name = ASSEMBLED_DRAPE_MESH_NAME
+      params.parent.add(mesh)
     }
   }
-  if (wallIndex.length > 0) {
-    const geometry = new BufferGeometry()
-    geometry.setAttribute('position', new Float32BufferAttribute(wallPositions, 3))
-    geometry.setAttribute('uv', new Float32BufferAttribute(wallUv, 2))
-    geometry.setAttribute('uv1', new Float32BufferAttribute(wallUvDocument, 2))
-    geometry.setIndex(wallIndex)
-    geometry.computeVertexNormals()
-    // The loop's winding decides which way the quads face; double-sided keeps
-    // the cut visible either way, the same accommodation the bend makes.
-    const mesh = new Mesh(geometry, bendSurfaceMaterial(params.edgeMaterial))
-    mesh.name = ASSEMBLED_DRAPE_MESH_NAME
-    params.parent.add(mesh)
-  }
+  wall((vertex, side) => side * halfAt(vertex), params.edgeMaterial)
+  if (cloth) wall((vertex, side) => cloth.side * (halfAt(vertex) + (side > 0 ? cloth.thick : 0)), cloth.material)
 
   // The piece outline, following the outer cut edge over the folds.
   const outer = drape.boundaryLoops[0] ?? []
@@ -1109,6 +1117,7 @@ function addDrapedStitchHoles(
   drape: FoldDrapeResult,
   transform: ModelTransform,
   halfThickness: number,
+  side: 1 | -1,
   holes: StitchHole[],
   threadColor: string,
   shared: SharedMaterials,
@@ -1121,7 +1130,7 @@ function addDrapedStitchHoles(
     const solved = drape.mapPoint(point)
     const normal = drape.mapNormal(point)
     // A skived crease is thinner, and its holes sink with it.
-    const lift = halfThickness * (drape.surface.sample(drape.thicknessScale, point) ?? 1) + extraLift
+    const lift = side * (halfThickness * (drape.surface.sample(drape.thicknessScale, point) ?? 1) + extraLift)
     return new Vector3(
       (solved.x - transform.centerX) * scale + normal.x * lift,
       solved.y * scale + normal.y * lift,
@@ -1174,6 +1183,7 @@ function addAssembledStitchHoles(
   group: Group,
   piece: PatternPiece,
   topY: number,
+  side: 1 | -1,
   holes: StitchHole[],
   threadColor: string,
   transform: ModelTransform,
@@ -1191,7 +1201,7 @@ function addAssembledStitchHoles(
 
   holes.forEach((hole, index) => {
     const projected = projectPiecePoint(hole.point, transform.scale, transform.centerX, transform.centerY)
-    const world = flatToWorld(projected, topY + 0.0005)
+    const world = flatToWorld(projected, side * (topY + 0.0005))
     matrix.makeTranslation(world.x, world.y, world.z)
     instances.setMatrixAt(index, matrix)
   })
@@ -1203,7 +1213,7 @@ function addAssembledStitchHoles(
   for (const chain of chains) {
     const points = chain.holes.map((hole) => {
       const projected = projectPiecePoint(hole.point, transform.scale, transform.centerX, transform.centerY)
-      return flatToWorld(projected, topY + thread * 0.7)
+      return flatToWorld(projected, side * (topY + thread * 0.7))
     })
     const runs = buildThreadSegments(saddleStitchSegments(points), material, thread, `assembled-stitch-run-${piece.id}-${chain.id}`)
     if (runs) {
@@ -1371,6 +1381,9 @@ function createAssembledPieceGroup({
   const frontMaterial = skin?.front ?? (usesTexture ? materials.leftTextureMaterial : materials.assembledFrontMaterial)
   const backMaterial = skin?.back ?? materials.assembledBackMaterial
   const rawEdge = skin?.edge ?? (usesTexture ? materials.leftTextureMaterial : materials.assembledSideMaterial)
+  const cloth = piece.cloth && { material: materials.shared.cloth(piece.cloth, transform.scale), side: piece.cloth.side === 'front' ? 1 : -1, thick: piece.cloth.thicknessMm * transform.scale }
+  /** How far a face is from the middle of the leather, its cloth on it. */
+  const faceAt = (side: 1 | -1) => halfThickness + (cloth?.side === side ? cloth.thick : 0)
   const isFinished = piece.edgeFinish?.enabled === true
   const sideMaterial = isFinished ? edgeMaterialForPiece(piece, materials, skin?.edge ?? materials.assembledSideMaterial) : rawEdge
   const outlineColor = previewSettings.showPieceOutlines
@@ -1464,6 +1477,12 @@ function createAssembledPieceGroup({
     backGeometry.rotateX(-Math.PI / 2)
     backGeometry.translate(0, -halfThickness - 0.0008, 0)
     target.add(new Mesh(backGeometry, backMaterial))
+    if (cloth) {
+      const clothGeometry = new ExtrudeGeometry(shape, { depth: cloth.thick, bevelEnabled: false, steps: 1 })
+      clothGeometry.rotateX(-Math.PI / 2)
+      clothGeometry.translate(0, cloth.side > 0 ? halfThickness : -halfThickness - cloth.thick, 0)
+      target.add(new Mesh(clothGeometry, cloth.material))
+    }
 
     addRegionOutline(
       target,
@@ -1475,15 +1494,19 @@ function createAssembledPieceGroup({
       materials.shared,
     )
 
-    addAssembledStitchHoles(
-      target,
-      piece,
-      halfThickness,
-      holeBuckets[regionIndex],
-      threadColor,
-      transform,
-      materials.shared,
-    )
+    // Rows show on cloth as they do on the front of the leather.
+    for (const side of cloth?.side === -1 ? [1, -1] as const : [1] as const) {
+      addAssembledStitchHoles(
+        target,
+        piece,
+        faceAt(side),
+        side,
+        holeBuckets[regionIndex],
+        threadColor,
+        transform,
+        materials.shared,
+      )
+    }
   })
 
   let drape: AssembledPieceDrape | null = null
@@ -1496,6 +1519,7 @@ function createAssembledPieceGroup({
       drape: drapeSolve,
       transform,
       halfThickness,
+      cloth,
       frontMaterial,
       skin,
       backMaterial,
@@ -1506,16 +1530,19 @@ function createAssembledPieceGroup({
       showClash: previewSettings.showFoldClashOverlay,
       clashFullScaleMm: previewSettings.thicknessMm,
     })
-    addDrapedStitchHoles(
-      drapeGroup,
-      piece,
-      drapeSolve,
-      transform,
-      halfThickness,
-      pieceHoles,
-      threadColor,
-      materials.shared,
-    )
+    for (const side of cloth?.side === -1 ? [1, -1] as const : [1] as const) {
+      addDrapedStitchHoles(
+        drapeGroup,
+        piece,
+        drapeSolve,
+        transform,
+        faceAt(side),
+        side,
+        pieceHoles,
+        threadColor,
+        materials.shared,
+      )
+    }
     const scale = transform.scale === 0 ? 1 : transform.scale
     drape = {
       solve: drapeSolve,

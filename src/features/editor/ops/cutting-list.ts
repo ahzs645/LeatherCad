@@ -13,6 +13,7 @@ import { resolveConnectionSide, seamSidePolyline } from '../assembly/seam-geomet
 import { distanceToPolyline, piecesLyingOn } from '../fit/pockets'
 import { buildFinishedMeshes, joinedShapes, onFinished } from '../three/turned-mesh'
 import type { PieceMeshData } from '../three/piece-mesh-data'
+import { CLOTHS, clothColorName } from './piece-cloth'
 import { colorName, edgeColor, edgeKey } from './edge-finish'
 import { hardwareLabel, isBar } from './hardware-parts'
 import { resolvePatternPieceChains } from './pattern-piece-ops'
@@ -29,6 +30,8 @@ export type CutPiece = {
   /** Leather one of them takes, cut-outs not taken off: what falls out of them is rarely any use. */
   areaMm2: number
   material: string
+  /** What it is lined with. */
+  cloth?: string
   notes: string[]
   outline: Point[]
   cutOuts: Point[][]
@@ -49,6 +52,8 @@ export type CuttingList = {
   /** Pieces whose outline is open, so nothing can be said about them. */
   unmeasured: string[]
   leather: Array<{ material: string; areaMm2: number }>
+  /** Fabric to line pieces with, a kind to an entry. It is glued on before the piece is cut to its line, so it takes the same area. */
+  cloths: Array<{ label: string; areaMm2: number; colors: string[]; thicknessMm: number }>
   sewing: SewnRow[]
   threadMm: number
   fittings: Fitting[]
@@ -113,7 +118,7 @@ export function buildCuttingList(document: CuttingListDocument, thicknessMm: num
     const doubled = piece.onFold ? 2 : 1
     return [{
       id: piece.id, name: piece.name || 'Piece', count: copiesOf(piece), widthMm: Math.max(...x) - Math.min(...x), heightMm: Math.max(...y) - Math.min(...y),
-      areaMm2: Math.abs(area) * doubled, material: piece.material?.trim() || PLAIN_LEATHER, outline: polygon,
+      areaMm2: Math.abs(area) * doubled, material: piece.material?.trim() || PLAIN_LEATHER, ...(piece.cloth ? { cloth: CLOTHS[piece.cloth.kind].label } : {}), outline: polygon,
       cutOuts: contents.get(piece.id)!.cutOuts.map(({ chain }) => chain.polygon),
       holes: runs.filter(({ pieceId }) => pieceId === piece.id).flatMap(({ holes }) => holes.map(({ point }) => point)),
       folds: foldLines.filter((fold) => (fold.pieceId ? fold.pieceId === piece.id : contents.get(piece.id)!.holds({ x: (fold.start.x + fold.end.x) / 2, y: (fold.start.y + fold.end.y) / 2 }))).map(({ start, end }) => [start, end]),
@@ -122,6 +127,16 @@ export function buildCuttingList(document: CuttingListDocument, thicknessMm: num
   })
   const leather = new Map<string, number>()
   for (const { material, areaMm2, count } of pieces) leather.set(material, (leather.get(material) ?? 0) + areaMm2 * count)
+
+  const cloths = new Map<string, CuttingList['cloths'][number]>()
+  for (const { id, cloth: label, areaMm2, count } of pieces) {
+    const cloth = patternPieces.find((piece) => piece.id === id)!.cloth
+    if (!label || !cloth) continue
+    const known = cloths.get(label)
+    cloths.set(label, {
+      label, areaMm2: (known?.areaMm2 ?? 0) + areaMm2 * count, colors: [...new Set([...(known?.colors ?? []), clothColorName(cloth.color)])], thicknessMm: Math.max(known?.thicknessMm ?? 0, cloth.thicknessMm),
+    })
+  }
 
   const sewing = sewnRows({ runs, meshById, document, placed, nameOf, countOf, thicknessMm })
   const { fittings, spots } = fittingsOf(document, contents, placed, countOf)
@@ -140,8 +155,8 @@ export function buildCuttingList(document: CuttingListDocument, thicknessMm: num
 
   return {
     pieces, unmeasured: patternPieces.filter(({ id }) => !pieces.some((piece) => piece.id === id)).map(({ name }) => name || 'Piece'),
-    leather: [...leather].map(([material, areaMm2]) => ({ material, areaMm2 })), sewing, threadMm: sewing.reduce((sum, row) => sum + row.threadMm, 0),
-    fittings, edges, punches: [...punches.values()], folds, steps: stepsFor({ sewing, spots, folds, edges, nameOf, turned: pieceMeshes.filter((mesh) => mesh.turned).map(({ pieceId }) => pieceId), helpers: patternPieces.filter(({ goesWith }) => goesWith) }),
+    leather: [...leather].map(([material, areaMm2]) => ({ material, areaMm2 })), cloths: [...cloths.values()], sewing, threadMm: sewing.reduce((sum, row) => sum + row.threadMm, 0),
+    fittings, edges, punches: [...punches.values()], folds, steps: stepsFor({ lined: [...cloths.keys()].map((cloth) => ({ cloth, pieces: pieces.filter((piece) => piece.cloth === cloth).map(({ name }) => name) })), sewing, spots, folds, edges, nameOf, turned: pieceMeshes.filter((mesh) => mesh.turned).map(({ pieceId }) => pieceId), helpers: patternPieces.filter(({ goesWith }) => goesWith) }),
   }
 }
 
@@ -340,7 +355,7 @@ function fittingsOf({ faceJoins, hardwareMarkers }: CuttingListDocument, content
 }
 
 /** From the flat pieces to the finished thing: what is easier while a piece lies flat comes first. */
-function stepsFor({ sewing, spots, folds, edges, nameOf, turned, helpers }: { sewing: SewnRow[]; spots: Spot[]; folds: number; edges: FinishedEdge[]; nameOf: (id: string) => string; turned: string[]; helpers: PatternPiece[] }): Said[] {
+function stepsFor({ lined, sewing, spots, folds, edges, nameOf, turned, helpers }: { lined: { cloth: string; pieces: string[] }[]; sewing: SewnRow[]; spots: Spot[]; folds: number; edges: FinishedEdge[]; nameOf: (id: string) => string; turned: string[]; helpers: PatternPiece[] }): Said[] {
   const set = (through: boolean, isHidden = false) => {
     const labels = new Map<string, { label: string; pieceIds: Set<string> }>()
     for (const { label, pieceIds, ...spot } of spots) {
@@ -364,6 +379,7 @@ function stepsFor({ sewing, spots, folds, edges, nameOf, turned, helpers }: { se
     return [say(as === 'wrapper' ? 'Fold {piece} round it and glue it shut: {fitting}' : 'Glue {piece} round it, so that no edge shows: {fitting}', { piece: name, fitting: labels })]
   }))
   return [
+    ...lined.map(({ cloth, pieces }) => say('Glue to the leather for {pieces}: {cloth}', { cloth, pieces })),
     say('Cut the pieces and punch the holes'),
     ...(folds > 0 ? [folds === 1 ? say('Crease the fold') : say('Crease the {count} folds', { count: String(folds) })] : []),
     ...set(false),

@@ -28,8 +28,8 @@ export function saidText({ text, values }: Said, t: Translate) {
   return t(text).replace(/\{(\w+)\}/g, (gap, name: string) => {
     const value = values[name]
     if (value === undefined) return gap
-    // The colours have names of their own; pieces and fittings are called what the user calls them.
-    return Array.isArray(value) ? listOf(value, t) : name === 'color' ? t(value) : value
+    // Colours and cloths have names of their own; pieces and fittings are called what the user calls them.
+    return Array.isArray(value) ? listOf(value, t) : name === 'color' || name === 'cloth' ? t(value) : value
   })
 }
 
@@ -92,9 +92,10 @@ export function cuttingListHtml(list: CuttingList, { title, thicknessMm, unit, p
   const row = (cells: string[], tag = 'td') => `<tr>${cells.map((cell) => `<${tag}>${cell}</${tag}>`).join('')}</tr>`
   const table = (kind: string, head: string[], rows: string[][], foot: string[][] = []) =>
     `<table class="${kind}"><thead>${row(head.map(say), 'th')}</thead><tbody>${rows.map((cells) => row(cells)).join('')}</tbody>${foot.length > 0 ? `<tfoot>${foot.map((cells) => row(cells)).join('')}</tfoot>` : ''}</table>`
-  const thickness = unit === 'in' ? `${inches(thicknessMm)} in` : `${tidy(thicknessMm)} mm`
+  const thick = (mm: number) => (unit === 'in' ? `${inches(mm)} in` : `${Number(mm.toFixed(2))} mm`)
   const materials = lines.map((line) => [
-    line.kind === 'leather' ? `${safe(line.label === 'Leather' ? t('Leather') : line.label)}, ${thickness}` : line.kind === 'thread' ? say('Thread') : safe(line.label),
+    line.cloth ? `${say(line.label)} (${safe(line.cloth.colors.map((color) => t(color)).join(', '))}), ${thick(line.cloth.thicknessMm)}`
+      : line.kind === 'leather' ? `${safe(line.label === 'Leather' ? t('Leather') : line.label)}, ${thick(thicknessMm)}` : line.kind === 'thread' ? say('Thread') : safe(line.label),
     safe(amountText(line, unit)),
     ...(isPriced ? [line.cost === null ? '–' : safe(moneyText(line.cost, prices.currency))] : []),
   ])
@@ -131,7 +132,7 @@ section{break-inside:avoid}
 <header><h1>${safe(title)}</h1><p>${say('Cutting list')} · ${safe(date)}</p></header>
 ${picture(list.pieces, width - 26, Math.min(80, 40 + list.pieces.length * 8))}
 <section><h2>${say('Cut')}</h2>${table('pieces', ['No.', 'Piece', 'How many', 'Size', 'Material'], list.pieces.map((piece, index) => [
-    String(index + 1), `${safe(piece.name)}${piece.notes.length > 0 ? ` (${safe(piece.notes.map((note) => t(note)).join('; '))})` : ''}`, `${piece.count} ×`, safe(sizeText(piece, unit)), piece.material === 'Leather' ? say('Leather') : safe(piece.material),
+    String(index + 1), `${safe(piece.name)}${piece.notes.length > 0 ? ` (${safe(piece.notes.map((note) => t(note)).join('; '))})` : ''}`, `${piece.count} ×`, safe(sizeText(piece, unit)), `${piece.material === 'Leather' ? say('Leather') : safe(piece.material)}${piece.cloth ? ` + ${say(piece.cloth)}` : ''}`,
   ]))}</section>
 <div class="two">
 <section><h2>${say('Materials')}</h2>${table('materials', ['Item', 'Amount', ...(isPriced ? ['Cost'] : [])], materials, isPriced ? [[say(isComplete ? 'Total' : 'Total so far'), '', safe(moneyText(total, prices.currency))]] : [])}</section>
