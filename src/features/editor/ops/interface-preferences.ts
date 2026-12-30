@@ -22,9 +22,9 @@ export type InterfacePreferences = {
   /** Dots on nearby points a drawing tool can snap to. */
   snapDots: boolean
   /** Resting the pointer near a snap point while drawing enlarges the spot. */
+  magnifier: boolean
   /** Leather hides the lines under it. */
   leatherHidesLines: boolean
-  magnifier: boolean
   /** The first-run screen tour has been finished or dismissed. */
   tourCompleted: boolean
   /** Side of the canvas that holds the touch modifier pad, or hidden. */
@@ -44,6 +44,8 @@ export type InterfacePreferences = {
   offsetDistanceMm: number
   cornerAmountMm: number
   cornerStyle: 'round' | 'straight'
+  /** What Offset and Leather take as an area: a joined outline, or whatever the lines around the pointer enclose. */
+  areaMode: 'outline' | 'between'
   rectangleCornerMm: number
   stitchSpacing: 'fit' | 'exact' | 'count'
   stitchCount: number
@@ -55,7 +57,7 @@ export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
   toolLabels: false, displayUnit: 'mm', edgePickRadiusPx: 12, touchPickRadiusPx: 24,
   edgeRulers: true, invertYAxis: false, toolHints: true, snapDots: true, magnifier: true, leatherHidesLines: false, tourCompleted: false, modifierPad: 'left',
   canvasSurface: 'theme', strokeColors: 'line-type',
-  offsetDistanceMm: 3, cornerAmountMm: 5, cornerStyle: 'round', rectangleCornerMm: 0,
+  offsetDistanceMm: 3, cornerAmountMm: 5, cornerStyle: 'round', areaMode: 'outline', rectangleCornerMm: 0,
   stitchSpacing: 'fit', stitchCount: 20, stitchCorners: true,
 }
 const listeners = new Set<() => void>()
@@ -84,6 +86,7 @@ export function normalizeInterfacePreferences(value: unknown): InterfacePreferen
     modifierPad: input.modifierPad === 'right' || input.modifierPad === 'off' ? input.modifierPad : 'left',
     canvasSurface: input.canvasSurface === 'light' || input.canvasSurface === 'dark' ? input.canvasSurface : 'theme',
     strokeColors: input.strokeColors === 'layer' ? 'layer' : 'line-type',
+    areaMode: input.areaMode === 'between' ? 'between' : 'outline',
     offsetDistanceMm: bounded(input.offsetDistanceMm, 3, 0.01, 1000),
     cornerAmountMm: bounded(input.cornerAmountMm, 5, 0.01, 1000),
     cornerStyle: input.cornerStyle === 'straight' ? 'straight' : 'round',

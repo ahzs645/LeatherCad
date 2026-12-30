@@ -104,8 +104,12 @@ export function createColorLeather(name: string, color: string): LeatherImageFil
   }
 }
 
-/** Covers the area with a leather, or bares it when it already has that one. An area carries one leather. */
-export function toggleLeatherArea(fills: LeatherImageFill[], fillId: string, areaShapeIds: string[], box: Box | null): LeatherImageFill[] {
+/**
+ * Covers an outline with a leather, or bares it when it already has that one. An
+ * outline carries one leather. The first one a leather covers also places it,
+ * unless it is `placed` already.
+ */
+export function toggleLeatherArea(fills: LeatherImageFill[], fillId: string, areaShapeIds: string[], box: Box | null, placed = false): LeatherImageFill[] {
   const area = new Set(areaShapeIds)
   const has = (fill: LeatherImageFill) => fill.assignedShapeIds.some((id) => area.has(id))
   return fills.map((fill) => {
@@ -115,7 +119,7 @@ export function toggleLeatherArea(fills: LeatherImageFill[], fillId: string, are
       ...fill,
       visible: true,
       assignedShapeIds: [...fill.assignedShapeIds, ...areaShapeIds],
-      ...(fill.assignedShapeIds.length === 0 && box && !fill.color ? coverBox(fill, box) : {}),
+      ...(fill.assignedShapeIds.length === 0 && !placed && box && !fill.color ? coverBox(fill, box) : {}),
     }
   })
 }

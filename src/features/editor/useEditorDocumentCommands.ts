@@ -1,4 +1,5 @@
 import { useMemo, type Dispatch, type SetStateAction } from 'react'
+import { keepLeatherOnShapes } from './ops/leather-cover'
 import type {
   DocFile,
   Shape,
@@ -169,10 +170,7 @@ export function useEditorDocumentCommands({
       avatars,
       threeTextureSource,
       threeTextureShapeIds: threeTextureShapeIds.filter((shapeId) => shapes.some((shape) => shape.id === shapeId)),
-      leatherImageFills: (leatherImageFills ?? []).map((fill) => ({
-        ...fill,
-        assignedShapeIds: fill.assignedShapeIds.filter((shapeId) => shapes.some((shape) => shape.id === shapeId)),
-      })),
+      leatherImageFills: (leatherImageFills ?? []).map((fill) => keepLeatherOnShapes(fill, (shapeId) => shapes.some((shape) => shape.id === shapeId))),
       activeLeatherImageFillId,
       showCanvasRuler,
       showDimensions,

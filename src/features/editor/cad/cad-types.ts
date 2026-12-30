@@ -717,6 +717,9 @@ export type LeatherImageCrop = {
   height: number
 }
 
+/** An area no outline describes: the shapes around it, and a point inside to tell it from others they bound. */
+export type LeatherArea = { shapeIds: string[]; at: Point }
+
 export type LeatherImageFill = {
   id: string
   name: string
@@ -737,6 +740,8 @@ export type LeatherImageFill = {
   flipY?: boolean
   /** A plain colour (hex) instead of the image. */
   color?: string
+  /** Covered areas between lines, beside the whole outlines in `assignedShapeIds`. */
+  areas?: LeatherArea[]
 }
 
 export type DimensionLine = {

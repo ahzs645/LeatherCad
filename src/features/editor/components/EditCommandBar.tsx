@@ -61,6 +61,21 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
           />
         </div>
       )}
+      {((mode === 'offset' && selectionCount === 0) || mode === 'leather') && (
+        <div className="tool-option-group">
+          <label className="tool-option-field">
+            <span>{t('Area')}</span>
+            <select
+              value={preferences.areaMode}
+              data-testid="area-mode"
+              onChange={(event) => updateInterfacePreferences({ areaMode: event.target.value === 'between' ? 'between' : 'outline' })}
+            >
+              <option value="outline">{t('Whole outline')}</option>
+              <option value="between">{t('Between lines')}</option>
+            </select>
+          </label>
+        </div>
+      )}
       {mode === 'corner' && selectionCount >= 2 && (
         <div className="tool-option-group">
           <button type="button" data-testid="corner-apply" onClick={() => run(`corner ${size} ${preferences.cornerStyle}`)}>

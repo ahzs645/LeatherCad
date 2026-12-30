@@ -43,6 +43,7 @@ import {
   sanitizeThreePreviewSettings,
 } from '../editor-parsers'
 import { parseCommunityProvenance } from '../ops/community-provenance'
+import { keepLeatherOnShapes } from '../ops/leather-cover'
 import { normalizeStitchHoleSequences } from '../ops/stitch-hole-ops'
 import { createDefaultLayer } from '../editor-utils'
 import { sanitizeSketchGroupLinks } from '../ops/sketch-link-ops'
@@ -315,10 +316,7 @@ export function useLoadedDocumentActions(params: UseLoadedDocumentActionsParams)
     const normalizedThreeTextureShapeIds = Array.isArray(doc.threeTextureShapeIds)
       ? doc.threeTextureShapeIds.filter((shapeId): shapeId is string => typeof shapeId === 'string' && shapeIdSet.has(shapeId))
       : []
-    const normalizedLeatherImageFills = (doc.leatherImageFills ?? []).map((fill) => ({
-      ...fill,
-      assignedShapeIds: fill.assignedShapeIds.filter((shapeId) => shapeIdSet.has(shapeId)),
-    }))
+    const normalizedLeatherImageFills = (doc.leatherImageFills ?? []).map((fill) => keepLeatherOnShapes(fill, (shapeId) => shapeIdSet.has(shapeId)))
     const normalizedActiveLeatherImageFillId =
       doc.activeLeatherImageFillId &&
       normalizedLeatherImageFills.some((fill) => fill.id === doc.activeLeatherImageFillId)

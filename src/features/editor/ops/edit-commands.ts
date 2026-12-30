@@ -2,7 +2,8 @@ import { distance } from '../cad/cad-geometry'
 import type { Layer, LineShape, LineType, Point, Shape, StitchHole, StitchHoleDefaults } from '../cad/cad-types'
 import { applyCorners, type CornerStyle } from './geometry/corner-ops'
 import { detectOutlines, type OutlineChain } from './outline-detection'
-import { closedChainAt, offsetChain, sideOfChain } from './outline-offset'
+import { pointableAreas, smallestAt, type AreaMode } from './enclosed-areas'
+import { offsetAreaPolygon, offsetChain, sideOfChain } from './outline-offset'
 import { normalizeStitchHoleSequences } from './stitch-hole-ops'
 import { stitchRun, type StitchRunSettings } from './stitch-run'
 
@@ -37,17 +38,6 @@ export function editableShapes(shapes: Shape[], layers: Layer[]): Shape[] {
   return shapes.filter((shape) => !shape.locked && !locked.has(shape.layerId))
 }
 
-// Hovering asks for the same drawing's outlines on every pointer move.
-const outlineCache = new WeakMap<Shape[], { lineTypesById: Record<string, LineType>; chains: OutlineChain[] }>()
-
-function outlinesOf(shapes: Shape[], lineTypesById: Record<string, LineType>) {
-  const cached = outlineCache.get(shapes)
-  if (cached && cached.lineTypesById === lineTypesById) return cached.chains
-  const chains = detectOutlines(shapes, Object.values(lineTypesById))
-  outlineCache.set(shapes, { lineTypesById, chains })
-  return chains
-}
-
 type OffsetParams = {
   shapes: Shape[]
   selectedShapeIds: string[]
@@ -58,33 +48,43 @@ type OffsetParams = {
   point?: Point | null
   /** Used without a pointer: true puts a closed outline's offset on the outside. */
   outward?: boolean
+  areaMode?: AreaMode
 }
 
-export function offsetEdit({ shapes, selectedShapeIds, lineTypesById, lineTypeId, distanceMm, point, outward }: OffsetParams): EditResult {
+export function offsetEdit({ shapes, selectedShapeIds, lineTypesById, lineTypeId, distanceMm, point, outward, areaMode = 'outline' }: OffsetParams): EditResult {
   if (!(distanceMm > 0)) return failed('Offset distance must be above 0')
+  const byId = new Map(shapes.map((shape) => [shape.id, shape]))
+  const styleOf = (source: Shape) => ({ layerId: source.layerId, lineTypeId: lineTypeId || source.lineTypeId, groupId: source.groupId })
   let chains: OutlineChain[]
   if (selectedShapeIds.length > 0) {
     const selected = new Set(selectedShapeIds)
     chains = detectOutlines(shapes.filter((shape) => selected.has(shape.id)), [])
     if (chains.length === 0) return failed('Text cannot be offset')
   } else {
-    const chain = point ? closedChainAt(shapes, point, outlinesOf(shapes, lineTypesById)) : null
-    if (!chain) return failed('Point inside a closed outline, or click a line to offset it')
-    chains = [chain]
+    const area = point ? smallestAt(pointableAreas(shapes, Object.values(lineTypesById), areaMode), point) : null
+    if (!area) return failed('Point inside a closed area, or click a line to offset it')
+    if (!area.outline) {
+      const source = byId.get(area.shapeIds[0])
+      const result = source ? offsetAreaPolygon(area.polygon, distanceMm, -1, styleOf(source)) : null
+      if (!result) return failed(`${mm(distanceMm)} mm does not fit inside this area`)
+      return {
+        ok: true,
+        message: `Offset ${mm(distanceMm)} mm inside: ${plural(result.created.length, 'shape')} added`,
+        created: result.created,
+        updated: [],
+        removedIds: new Set(),
+      }
+    }
+    chains = [area.outline]
   }
 
-  const byId = new Map(shapes.map((shape) => [shape.id, shape]))
   const created: Shape[] = []
   const sides = new Set<string>()
   for (const chain of chains) {
     const source = byId.get(chain.shapeIds[0])
     if (!source) continue
     const side = point ? sideOfChain(chain, point) : outward ? 1 : -1
-    const result = offsetChain(chain, shapes, distanceMm, side, {
-      layerId: source.layerId,
-      lineTypeId: lineTypeId || source.lineTypeId,
-      groupId: source.groupId,
-    })
+    const result = offsetChain(chain, shapes, distanceMm, side, styleOf(source))
     if (!result) continue
     created.push(...result.created)
     sides.add(chain.isClosed ? (side > 0 ? 'outside' : 'inside') : 'beside')

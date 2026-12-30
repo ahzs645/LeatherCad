@@ -26,4 +26,10 @@ describe('parseLeatherImageFill', () => {
     expect(fill?.opacity).toBe(1)
     expect(fill?.dpi).toBe(144)
   })
+
+  it('keeps covered areas between lines and drops broken ones', () => {
+    const areas = [{ shapeIds: ['a', 'b'], at: { x: 1, y: 2 } }, { shapeIds: [], at: { x: 1, y: 2 } }, { shapeIds: ['a'] }, null]
+    const fill = parseLeatherImageFill({ id: 'l', name: 'Tan', imageDataUrl: 'data:image/png;base64,AA==', bitmapWidth: 10, bitmapHeight: 10, areas })
+    expect(fill?.areas).toEqual([areas[0]])
+  })
 })
