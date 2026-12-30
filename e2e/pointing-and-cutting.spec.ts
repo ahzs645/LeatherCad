@@ -34,7 +34,7 @@ const ribbon = async (page: Page, tab: string, id: string) => {
   await page.getByTestId(`ribbon-command-${id}`).click()
 }
 
-test('mirrors across a line pointed at, and takes the picks back with Escape', async ({ page }) => {
+test('mirrors across a line pointed at, and takes a point back with Escape', async ({ page }) => {
   await boot(page)
   await command(page, 'l', '0,0', '30,20')
   await page.keyboard.press('Escape')
@@ -43,10 +43,10 @@ test('mirrors across a line pointed at, and takes the picks back with Escape', a
   await page.getByRole('button', { name: 'Fit', exact: true }).last().click()
   await ribbon(page, 'modify', 'mirror-line')
   await clickAt(page, 15, 10)
+  // A first point of the mirror line, taken back: the command goes on, and a line is picked instead.
+  await clickAt(page, 40, 30)
   await page.keyboard.press('Escape')
-  // The line is given back, the command goes on: the next click picks again.
   await expect(page.getByTestId('edit-command-done')).toBeVisible()
-  await clickAt(page, 15, 10)
   await clickAt(page, 50, 25)
   await expect(page.locator('.workbench-inspector-dock')).toContainText('3 shapes across')
   await page.getByTestId('edit-command-done').click()

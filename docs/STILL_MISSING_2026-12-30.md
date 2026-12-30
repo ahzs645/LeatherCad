@@ -17,7 +17,7 @@ answers show; the one nearest the pointer is taken. The geometry is Atelier's
 
 Both are pointing commands (`ops/pointing-commands.ts`): one function gives the
 preview and the click, so what is shown is what is drawn. Escape first takes back
-the last pick, then ends the command.
+the points picked so far, then ends the command.
 
 ## Corners on curved edges
 

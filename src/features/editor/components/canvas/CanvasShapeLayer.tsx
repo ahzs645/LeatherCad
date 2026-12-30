@@ -32,6 +32,9 @@ type CanvasShapeLayerProps = {
   textBaselineAngleDeg: (shape: TextShape) => number
 }
 
+/** On screen, whatever the zoom. */
+const HANDLE_RADIUS_PX = 5
+
 export function CanvasShapeLayer({
   linkedShapeEntities,
   editableShapeEntities,
@@ -100,7 +103,7 @@ export function CanvasShapeLayer({
                   key={`${entity.id}-${entry.key}-handle`}
                   cx={entry.point.x}
                   cy={entry.point.y}
-                  r={2.3}
+                  r={HANDLE_RADIUS_PX / viewportScale}
                   className="shape-handle"
                   onPointerDown={(event) => onShapeHandlePointerDown(event, entity.id, entry.key)}
                   onDoubleClick={() => onShapeHandleDoubleClick?.(entity.id, entry.key)}
@@ -115,7 +118,7 @@ export function CanvasShapeLayer({
                   key={`${entity.id}-${entry.key}-preview-handle`}
                   cx={entry.point.x}
                   cy={entry.point.y}
-                  r={2.3}
+                  r={HANDLE_RADIUS_PX / viewportScale}
                   className="shape-handle shape-handle-preview"
                   onPointerDown={(event) => onShapeHandlePointerDown(event, entity.id, entry.key)}
                   onDoubleClick={() => onShapeHandleDoubleClick?.(entity.id, entry.key)}
