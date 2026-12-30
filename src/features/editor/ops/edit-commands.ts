@@ -1,6 +1,8 @@
 import { distance } from '../cad/cad-geometry'
-import type { Layer, LineShape, LineType, Point, Shape, StitchHole, StitchHoleDefaults } from '../cad/cad-types'
+import type { Layer, LineType, Point, Shape, StitchHole, StitchHoleDefaults } from '../cad/cad-types'
 import { applyCorners, type CornerStyle } from './geometry/corner-ops'
+import { isCorner } from './geometry/curved-corner'
+import { shapeEnds } from './geometry/shape-intersections'
 import { detectOutlines, type OutlineChain } from './outline-detection'
 import { pointableAreas, smallestAt, type AreaMode } from './enclosed-areas'
 import { offsetAreaPolygon, offsetChain, sideOfChain } from './outline-offset'
@@ -110,13 +112,13 @@ type CornerParams = {
 }
 
 export function cornerEdit({ shapes, selectedShapeIds, amountMm, style, point, pickRadiusMm = 0 }: CornerParams): EditResult {
-  const lines = shapes.filter((shape): shape is LineShape => shape.type === 'line' && !shape.stitchHoleMarker)
+  const sides = shapes.filter((shape) => shape.type !== 'text' && !(shape.type === 'line' && shape.stitchHoleMarker))
   const selected = new Set(selectedShapeIds)
-  let targets = lines.filter((line) => selected.has(line.id))
+  let targets = sides.filter((shape) => selected.has(shape.id))
   if (targets.length < 2) {
     if (!point) return failed('Select two or more lines that meet, or point at a corner')
-    targets = linesAtCorner(lines, point, pickRadiusMm)
-    if (targets.length < 2) return failed('Point at a corner where two straight lines meet')
+    targets = sidesAtCorner(sides, point, pickRadiusMm)
+    if (targets.length < 2) return failed('Point at a corner where two lines meet')
   }
   if (!(amountMm > 0)) return failed('Corner size must be above 0')
   const result = applyCorners(targets, amountMm, style)
@@ -127,20 +129,22 @@ export function cornerEdit({ shapes, selectedShapeIds, amountMm, style, point, p
     ok: true,
     message: `${verb} ${plural(result.appliedCornerCount, 'corner')} at ${mm(amountMm)} mm${reduced}`,
     created: result.connectors,
-    updated: [...result.trimmedLinesById.values()],
-    removedIds: result.removedLineIds,
+    updated: [...result.trimmedById.values()],
+    removedIds: result.removedIds,
   }
 }
 
-function linesAtCorner(lines: LineShape[], point: Point, radiusMm: number): LineShape[] {
-  const ends = lines.flatMap((line) => [{ line, at: line.start }, { line, at: line.end }])
+function sidesAtCorner(sides: Shape[], point: Point, radiusMm: number): Shape[] {
+  const ends = sides.flatMap((side) => (shapeEnds(side) ?? []).map((at, index) => ({ side, at, end: index === 0 ? 'start' as const : 'end' as const })))
   const near = ends
     .map((end) => ({ ...end, gap: distance(end.at, point) }))
     .filter((end) => end.gap <= radiusMm)
     .sort((a, b) => a.gap - b.gap)
   for (const first of near) {
-    const partner = near.find((end) => end.line.id !== first.line.id && distance(end.at, first.at) <= 0.15)
-    if (partner) return [first.line, partner.line]
+    const partner = near.find((end) => end.side.id !== first.side.id && distance(end.at, first.at) <= 0.15 &&
+      // Where a line runs on smoothly into the next there is nothing to cut.
+      isCorner(first.side, first.end, end.side, end.end))
+    if (partner) return [first.side, partner.side]
   }
   return []
 }

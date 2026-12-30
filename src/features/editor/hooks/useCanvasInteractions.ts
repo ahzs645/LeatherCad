@@ -321,7 +321,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   const {
     interactionPreview,
     handleShapePointerDown: pressShape,
-    handleShapeHandlePointerDown,
+    handleShapeHandlePointerDown: pressHandle,
     handleDragPointerMove,
     handleDragPointerUp,
   } = useCanvasShapeDragInteractions({
@@ -710,6 +710,9 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   // leaving it to bubble lets the canvas handler below run it.
   const handleShapePointerDown = (event: ReactPointerEvent<SVGElement>, shapeId: string) => {
     if (!cadCommandMode) pressShape(event, shapeId)
+  }
+  const handleShapeHandlePointerDown: typeof pressHandle = (...args) => {
+    if (!cadCommandMode) pressHandle(...args)
   }
 
   const handlePointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {

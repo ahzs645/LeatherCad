@@ -175,7 +175,7 @@ export const drawingToolDefinitions = {
       const rounded = radius > 0 ? applyCorners(sides, radius, 'round') : null
       runtime.setShapes((previous) => [
         ...previous,
-        ...(rounded ? [...rounded.trimmedLinesById.values(), ...rounded.connectors] : sides),
+        ...(rounded ? [...rounded.trimmedById.values(), ...rounded.connectors] : sides),
       ])
       pickToolPoint(runtime, point)
       runtime.clearDraft()
