@@ -1,5 +1,7 @@
 import type { LineShape, Point, Tool } from '../cad/cad-types'
-import { createOffsetGeometryForSelection } from '../ops/advanced-pattern-ops'
+import { applyEditResult, cornerEdit, editableShapes, offsetEdit, type EditResult } from '../ops/edit-commands'
+import { getInterfacePreferences, updateInterfacePreferences } from '../ops/interface-preferences'
+import { COMMAND_HINTS } from '../ops/tool-shortcuts'
 import { extendLineToShape, trimShapeAtPoint } from '../ops/geometry/line-editing'
 import { flipSelection, mirrorSelectionAcrossAxis } from '../ops/transform-ops'
 import type { EditorToolSession } from './tool-session'
@@ -26,7 +28,7 @@ export function executeToolCommand(tool: Tool, command: string, runtime: ToolRun
   const commandName = parts[0]
 
   if (normalized === 'help') {
-    return 'Commands: l, pl, rect, c, ellipse, arc, bezier, cubic, offset [mm], trim [start|end], extend [start|end], mirror [h|v|angle], finish, x,y, @x,y, r<deg.'
+    return 'Commands: l, pl, rect, c, ellipse, arc, bezier, cubic, offset [mm], corner [mm] [round|straight], trim [start|end], extend [start|end], mirror [h|v|angle], finish, x,y, @x,y, r<deg.'
   }
 
   const toolAlias: Partial<Record<string, Tool>> = {
@@ -73,7 +75,7 @@ export function executeToolCommand(tool: Tool, command: string, runtime: ToolRun
   }
 
   if (tool === 'pan') {
-    return 'Select a drawing tool first, or run a CAD command like offset, trim, extend, or mirror.'
+    return 'Select a drawing tool first, or run a command like offset, corner, trim, extend, or mirror.'
   }
 
   if (definition.onCommand) {
@@ -94,32 +96,52 @@ export function executeToolCommand(tool: Tool, command: string, runtime: ToolRun
   return 'Point accepted'
 }
 
+function runEdit(runtime: ToolRuntime, edit: EditResult): string {
+  if (!edit.ok) return edit.message
+  runtime.setShapes((previous) => applyEditResult(previous, edit))
+  runtime.setSelectedShapeIds(edit.created.map((shape) => shape.id))
+  return edit.message
+}
+
 function executeGlobalCadCommand(commandName: string, args: string[], runtime: ToolRuntime): string | null {
   if (commandName === 'offset' || commandName === 'o') {
-    const session = runtime.toolSession as EditorToolSession & { lastOffsetDistanceMm?: number }
-    const parsedDistance = args[0] ? parseNumber(args[0]) : Number.NaN
-    const offsetMm = Number.isFinite(parsedDistance)
-      ? parsedDistance
-      : Number.isFinite(session.lastOffsetDistanceMm)
-        ? session.lastOffsetDistanceMm
-        : Number.NaN
-    if (!Number.isFinite(offsetMm)) {
-      return 'Offset distance required. Use: offset 3'
+    if (args.length === 0) {
+      runtime.setActiveTool('pan')
+      runtime.setCadCommandMode('offset')
+      return COMMAND_HINTS.offset
     }
-    const safeOffsetMm = Number(offsetMm)
-    const result = createOffsetGeometryForSelection(
-      Object.values(runtime.shapesById),
-      new Set(runtime.selectedShapeIds),
-      safeOffsetMm,
-      runtime.activeLineTypeId,
-    )
-    if (!result.ok) {
-      return result.message
+    const distanceMm = parseNumber(args[0])
+    if (!Number.isFinite(distanceMm) || distanceMm === 0) {
+      return 'Offset needs a distance, e.g. offset 3 (outside) or offset -3 (inside)'
     }
-    session.lastOffsetDistanceMm = safeOffsetMm
-    runtime.setShapes((previous) => [...previous, ...result.created])
-    runtime.setSelectedShapeIds(result.created.map((shape) => shape.id))
-    return `${result.message}. Offset distance ${safeOffsetMm} mm remains active.`
+    updateInterfacePreferences({ offsetDistanceMm: Math.abs(distanceMm) })
+    return runEdit(runtime, offsetEdit({
+      shapes: Object.values(runtime.shapesById),
+      selectedShapeIds: runtime.selectedShapeIds,
+      lineTypesById: runtime.lineTypesById,
+      lineTypeId: runtime.activeLineTypeId,
+      distanceMm: Math.abs(distanceMm),
+      outward: distanceMm > 0,
+    }))
+  }
+
+  if (commandName === 'corner' || commandName === 'fillet' || commandName === 'chamfer') {
+    const style = commandName === 'chamfer' || args.includes('straight') ? 'straight' : commandName === 'fillet' || args.includes('round') ? 'round' : null
+    if (style) updateInterfacePreferences({ cornerStyle: style })
+    const amount = args.map(parseNumber).find(Number.isFinite)
+    if (amount === undefined) {
+      runtime.setActiveTool('pan')
+      runtime.setCadCommandMode('corner')
+      return COMMAND_HINTS.corner
+    }
+    if (!(amount > 0)) return 'Corner size must be above 0'
+    updateInterfacePreferences({ cornerAmountMm: amount })
+    return runEdit(runtime, cornerEdit({
+      shapes: editableShapes(Object.values(runtime.shapesById), runtime.layers),
+      selectedShapeIds: runtime.selectedShapeIds,
+      amountMm: amount,
+      style: style ?? getInterfacePreferences().cornerStyle,
+    }))
   }
 
   if (commandName === 'mirror' || commandName === 'mi') {

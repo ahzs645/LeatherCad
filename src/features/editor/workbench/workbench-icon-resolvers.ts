@@ -129,6 +129,8 @@ export function resolveRibbonCommandIcon(item: Pick<RibbonCommandItem, 'id' | 'i
       return 'convert'
     case 'cad-offset':
       return 'offset'
+    case 'cad-corner':
+      return 'corner'
     case 'cad-trim':
       return 'trim'
     case 'cad-extend':

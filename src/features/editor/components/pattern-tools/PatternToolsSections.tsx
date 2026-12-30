@@ -64,13 +64,14 @@ export function SnapAlignBlock({
         <span>Grid snap step (mm)</span>
         <input
           type="number"
-          min={0.1}
+          min={0}
           step={0.5}
+          title="0 follows the grid lines on screen"
           value={snapSettings.gridStep}
           onChange={(event) =>
             onSetSnapSettings((previous) => ({
               ...previous,
-              gridStep: clamp(Number(event.target.value) || 0.1, 0.1, 1000),
+              gridStep: Number(event.target.value) > 0 ? clamp(Number(event.target.value), 0.1, 1000) : 0,
             }))
           }
         />

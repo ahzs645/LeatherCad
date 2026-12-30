@@ -1,4 +1,6 @@
 import type { ComponentProps, RefObject } from 'react'
+import { useOptionalEditorToolState } from '../state/providers/EditorToolStateProvider'
+import { EditCommandBar } from './EditCommandBar'
 import { EditorCanvasPane } from './EditorCanvasPane'
 import { ErrorBoundary } from './ErrorBoundary'
 import { EditorPreviewPane } from './EditorPreviewPane'
@@ -27,6 +29,8 @@ export function EditorMobileShell({
   precisionPanelProps,
   statusBarProps,
 }: EditorMobileShellProps) {
+  const mode = useOptionalEditorToolState()?.cadCommandMode
+  const commandMode = mode === 'offset' || mode === 'corner' ? mode : null
   return (
     <>
       <EditorTopbar {...topbarProps} />
@@ -38,6 +42,14 @@ export function EditorMobileShell({
             auto-sized implicit row. On a phone that cost the 3D canvas 170px. */}
         <div className={`canvas-stage ${hideCanvasPane ? 'panel-hidden' : ''}`}>
           <ErrorBoundary>
+            {commandMode && (
+              <EditCommandBar
+                mode={commandMode}
+                displayUnit={canvasPaneProps.displayUnit}
+                selectionCount={canvasPaneProps.selectedShapeIdSet.size}
+                onRunCommand={precisionPanelProps.onRunCommand}
+              />
+            )}
             <EditorCanvasPane {...canvasPaneProps} hideCanvasPane={hideCanvasPane} />
           </ErrorBoundary>
         </div>

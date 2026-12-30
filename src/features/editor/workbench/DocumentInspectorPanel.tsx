@@ -1,8 +1,8 @@
+import { GridStepSelect } from '../components/GridStepSelect'
 import type { ChangeEvent } from 'react'
 import type { Layer, LeatherImageFill, LineTypeRole, LineTypeStyle, SnapSettings } from '../cad/cad-types'
 import type { DisplayUnit } from '../ops/unit-ops'
 import type { SketchWorkspaceMode, ThemeMode } from '../editor-types'
-import { GRID_SPACING_OPTIONS } from '../editor-constants'
 import { LayerColorSettingsSection } from '../components/LayerColorSettingsSection'
 import { LeatherImageFillSection } from '../components/LeatherImageFillSection'
 import { LineTypeManagerSection } from '../components/LineTypeManagerSection'
@@ -25,8 +25,6 @@ const CAD_SNAP_AIDS: Array<{ icon: WorkbenchIconName; label: string; value: stri
 export type DocumentInspectorPanelProps = {
   displayUnit: DisplayUnit
   onSetDisplayUnit: (unit: DisplayUnit) => void
-  gridSpacing: number
-  onSetGridSpacing: (spacing: number) => void
   showCanvasRuler: boolean
   onToggleCanvasRuler: () => void
   showDimensions: boolean
@@ -86,8 +84,6 @@ export type DocumentInspectorPanelProps = {
 export function DocumentInspectorPanel({
   displayUnit,
   onSetDisplayUnit,
-  gridSpacing,
-  onSetGridSpacing,
   showCanvasRuler,
   onToggleCanvasRuler,
   showDimensions,
@@ -155,16 +151,7 @@ export function DocumentInspectorPanel({
               <option value="in">Inches</option>
             </select>
           </label>
-          <label className="field-row">
-            <span>Grid</span>
-            <select value={gridSpacing} onChange={(event) => onSetGridSpacing(Number(event.target.value))}>
-              {GRID_SPACING_OPTIONS.map((value) => (
-                <option key={value} value={value}>
-                  {value} mm
-                </option>
-              ))}
-            </select>
-          </label>
+          <GridStepSelect className="field-row" />
           <label className="field-row">
             <span>Workspace</span>
             <select

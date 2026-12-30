@@ -18,8 +18,6 @@ type DesktopRibbonStripProps = Pick<
   | 'onSetThemeMode'
   | 'displayUnit'
   | 'onSetDisplayUnit'
-  | 'gridSpacing'
-  | 'onSetGridSpacing'
   | 'showCanvasRuler'
   | 'onToggleCanvasRuler'
   | 'onOpenHelpModal'
@@ -39,8 +37,6 @@ export function DesktopRibbonStrip({
   onSetThemeMode,
   displayUnit,
   onSetDisplayUnit,
-  gridSpacing,
-  onSetGridSpacing,
   showCanvasRuler,
   onToggleCanvasRuler,
   onOpenHelpModal,
@@ -77,8 +73,6 @@ export function DesktopRibbonStrip({
         <TopbarSettingsDropdown
           displayUnit={displayUnit}
           onSetDisplayUnit={onSetDisplayUnit}
-          gridSpacing={gridSpacing}
-          onSetGridSpacing={onSetGridSpacing}
           showCanvasRuler={showCanvasRuler}
           onToggleCanvasRuler={onToggleCanvasRuler}
           onOpenHelpModal={onOpenHelpModal}

@@ -11,6 +11,7 @@ type CanvasInteractionOverlayProps = {
   selectionBoxEntities: SelectionBoxEntity[]
   snapAnchorEntities: SnapAnchorEntity[]
   angleGuideEntities: AngleGuideEntity[]
+  viewportScale: number
   previewElement: React.ReactElement | null
   onShapePointerDown: (event: React.PointerEvent<SVGElement>, shapeId: string) => void
   buildTextGlyphPlacements: (shape: TextShape) => Array<{ x: number; y: number; rotationDeg: number; char: string }>
@@ -23,6 +24,7 @@ export function CanvasInteractionOverlay({
   selectionBoxEntities,
   snapAnchorEntities,
   angleGuideEntities,
+  viewportScale,
   previewElement,
   onShapePointerDown,
   buildTextGlyphPlacements,
@@ -30,6 +32,8 @@ export function CanvasInteractionOverlay({
   textBaselineAngleDeg,
 }: CanvasInteractionOverlayProps) {
   const hasRenderModelPreviews = selectionBoxEntities.length > 0 || previewShapeEntities.length > 0
+  // Markers keep one size on screen: in drawing units they hid the corner they mark.
+  const px = 1 / Math.max(viewportScale, 0.01)
   const hasSnapOverlay = snapAnchorEntities.length > 0 || angleGuideEntities.length > 0
 
   return (
@@ -51,8 +55,8 @@ export function CanvasInteractionOverlay({
             if (active) {
               return (
                 <g key={entity.id}>
-                  <circle cx={point.x} cy={point.y} r={4} fill="none" stroke="#10b981" strokeWidth={1.5} />
-                  <circle cx={point.x} cy={point.y} r={1.2} fill="#10b981" />
+                  <circle cx={point.x} cy={point.y} r={5 * px} fill="none" stroke="#10b981" strokeWidth={1.5 * px} />
+                  <circle cx={point.x} cy={point.y} r={1.5 * px} fill="#10b981" />
                   <title>{`Snapped to ${reason}`}</title>
                 </g>
               )
@@ -60,8 +64,8 @@ export function CanvasInteractionOverlay({
 
             return (
               <g key={entity.id} className={entity.paint.className}>
-                <circle cx={point.x} cy={point.y} r={5.5} />
-                <path d={`M ${point.x - 3.5} ${point.y} L ${point.x + 3.5} ${point.y} M ${point.x} ${point.y - 3.5} L ${point.x} ${point.y + 3.5}`} />
+                <circle cx={point.x} cy={point.y} r={5.5 * px} />
+                <path d={`M ${point.x - 3.5 * px} ${point.y} L ${point.x + 3.5 * px} ${point.y} M ${point.x} ${point.y - 3.5 * px} L ${point.x} ${point.y + 3.5 * px}`} />
                 <title>{`Marked ${reason}`}</title>
               </g>
             )

@@ -32,6 +32,7 @@ import {
 } from './ops/fold-line-ops'
 import {
   DEFAULT_SEAM_ALLOWANCE_MM,
+  AUTO_GRID_STEP,
   DEFAULT_SNAP_SETTINGS,
   HARDWARE_PRESETS,
 } from './editor-constants'
@@ -646,7 +647,7 @@ export function parseSnapSettings(value: unknown): SnapSettings | null {
     grid: typeof candidate.grid === 'boolean' ? candidate.grid : DEFAULT_SNAP_SETTINGS.grid,
     gridStep:
       typeof candidate.gridStep === 'number' && Number.isFinite(candidate.gridStep)
-        ? Math.max(0.1, candidate.gridStep)
+        ? candidate.gridStep > 0 ? Math.max(0.1, candidate.gridStep) : AUTO_GRID_STEP
         : DEFAULT_SNAP_SETTINGS.gridStep,
     endpoints: typeof candidate.endpoints === 'boolean' ? candidate.endpoints : DEFAULT_SNAP_SETTINGS.endpoints,
     midpoints: typeof candidate.midpoints === 'boolean' ? candidate.midpoints : DEFAULT_SNAP_SETTINGS.midpoints,

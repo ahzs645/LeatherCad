@@ -424,7 +424,8 @@ export function buildRibbonModel(params: {
         title: 'Geometry',
         items: [
           { id: 'arc-to-bezier', label: 'Arc→Bez', icon: 'convert', disabled: selectedShapeCount === 0 },
-          { id: 'cad-offset', label: 'Offset', icon: 'offset', disabled: selectedShapeCount === 0 },
+          { id: 'cad-offset', label: 'Offset', icon: 'offset' },
+          { id: 'cad-corner', label: 'Corner', icon: 'corner' },
           { id: 'cad-trim', label: 'Trim', icon: 'trim' },
           { id: 'cad-extend', label: 'Extend', icon: 'trim' },
           { id: 'cad-mirror', label: 'Mirror', icon: 'mirror', disabled: selectedShapeCount === 0 },

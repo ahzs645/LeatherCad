@@ -11,6 +11,10 @@ export type PanState = {
 export type ShapeDragState = {
   pointerId: number
   start: Point
+  /** Screen position of the press: a drag starts once the pointer leaves it. */
+  startClient: Point
+  /** Point of the dragged shapes that lands on grid and object snaps. */
+  anchor: Point
   shapeIds: string[]
   initialShapesById: Map<string, Shape>
   didMove: boolean
@@ -41,6 +45,8 @@ export type CanvasInteractionPreview =
 
 export type HandleDragState = {
   pointerId: number
+  startClient: Point
+  didMove: boolean
   shapeId: string
   pointKey: HandlePointKey
 }

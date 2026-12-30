@@ -9,7 +9,7 @@ import type { DisplayUnit } from './unit-ops'
 
 const MM_TICKS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500]
 const INCH_TICKS = [1 / 128, 1 / 64, 1 / 32, 1 / 16, 1 / 8, 0.25, 0.5, 1, 2, 4, 8, 24]
-const MM_PER_INCH = 25.4
+export const MM_PER_INCH = 25.4
 const MIN_TICK_SCREEN_PX = 10
 
 export type TickLadder = {
@@ -34,6 +34,24 @@ export function referenceTickLadder(scale: number, unit: DisplayUnit): TickLadde
     }
   }
   return { tickMm, smallEvery: inch ? 4 : 5, largeEvery: inch ? 8 : 10 }
+}
+
+/**
+ * The grid that is drawn. With a fixed step every line is a multiple of it, so a
+ * line is always somewhere a point can snap; otherwise it follows the zoom.
+ */
+export function gridLadder(scale: number, unit: DisplayUnit, stepMm: number): TickLadder {
+  const ladder = referenceTickLadder(scale, unit)
+  if (!(stepMm > 0)) return ladder
+  const safeScale = Number.isFinite(scale) && scale > 0 ? scale : 1
+  const multiples = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000]
+  const multiple = multiples.find((entry) => entry * stepMm * safeScale >= MIN_TICK_SCREEN_PX) ?? multiples[multiples.length - 1]
+  return { ...ladder, tickMm: multiple * stepMm }
+}
+
+/** What grid snapping rounds to at this zoom. */
+export function resolveGridStep(stepMm: number, scale: number, unit: DisplayUnit): number {
+  return stepMm > 0 ? stepMm : referenceTickLadder(scale, unit).tickMm
 }
 
 export function classifyTick(index: number, ladder: TickLadder): TickKind {

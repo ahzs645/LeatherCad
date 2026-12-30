@@ -67,3 +67,11 @@ export const TOOL_IDLE_HINTS: Record<Tool, string> = {
   'cut-line': 'Click the start point',
   dimension: 'Click the first point',
 }
+
+/** Next step while a modify command waits for a click. */
+export const COMMAND_HINTS = {
+  trim: 'Trim: click the part to remove',
+  extend: 'Extend: click near the end to extend',
+  offset: 'Offset: click inside a closed outline, or click a line and then the side',
+  corner: 'Corner: click where two lines meet',
+}

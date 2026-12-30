@@ -5,15 +5,15 @@ import {
   MIN_SHAPE_DISTANCE,
   addLineShape,
   clamp,
-  createPolylineAsLines,
   createTextShapeLength,
   distance,
-  ellipsePolylinePoints,
   pickToolPoint,
   uid,
   withWritableShapeTarget,
 } from './tool-helpers'
-import type { Point } from '../cad/cad-types'
+import type { LineShape, Point } from '../cad/cad-types'
+import { applyCorners } from '../ops/geometry/corner-ops'
+import { getInterfacePreferences } from '../ops/interface-preferences'
 
 /**
  * Apply the active line-tool constraint to a candidate endpoint. Source app
@@ -158,44 +158,21 @@ export const drawingToolDefinitions = {
       const p3 = { x: point.x, y: point.y }
       const p4 = { x: start.x, y: point.y }
 
+      const corners = [p1, p2, p3, p4]
+      const sides = corners.map((corner, index): LineShape => ({
+        id: uid(),
+        type: 'line',
+        layerId: runtime.activeLayerId,
+        lineTypeId: runtime.activeLineTypeId,
+        groupId: runtime.activeSketchGroup?.id,
+        start: corner,
+        end: corners[(index + 1) % 4],
+      }))
+      const radius = getInterfacePreferences().rectangleCornerMm
+      const rounded = radius > 0 ? applyCorners(sides, radius, 'round') : null
       runtime.setShapes((previous) => [
         ...previous,
-        {
-          id: uid(),
-          type: 'line',
-          layerId: runtime.activeLayerId,
-          lineTypeId: runtime.activeLineTypeId,
-          groupId: runtime.activeSketchGroup?.id,
-          start: p1,
-          end: p2,
-        },
-        {
-          id: uid(),
-          type: 'line',
-          layerId: runtime.activeLayerId,
-          lineTypeId: runtime.activeLineTypeId,
-          groupId: runtime.activeSketchGroup?.id,
-          start: p2,
-          end: p3,
-        },
-        {
-          id: uid(),
-          type: 'line',
-          layerId: runtime.activeLayerId,
-          lineTypeId: runtime.activeLineTypeId,
-          groupId: runtime.activeSketchGroup?.id,
-          start: p3,
-          end: p4,
-        },
-        {
-          id: uid(),
-          type: 'line',
-          layerId: runtime.activeLayerId,
-          lineTypeId: runtime.activeLineTypeId,
-          groupId: runtime.activeSketchGroup?.id,
-          start: p4,
-          end: p1,
-        },
+        ...(rounded ? [...rounded.trimmedLinesById.values(), ...rounded.connectors] : sides),
       ])
       pickToolPoint(runtime, point)
       runtime.clearDraft()
@@ -220,14 +197,18 @@ export const drawingToolDefinitions = {
 
       const center = runtime.draftPoints[0]
       const radius = distance(center, point)
-      const points = ellipsePolylinePoints(center, radius, radius)
-      if (points.length < 2) {
+      if (radius < MIN_SHAPE_DISTANCE) {
         runtime.setStatus('Circle ignored: radius too small')
         runtime.clearDraft()
         return
       }
 
-      createPolylineAsLines(runtime, points)
+      // One true circle: it stays selectable, dimensioned and cut as a circle.
+      runtime.setShapes((previous) => [...previous, {
+        id: uid(), type: 'ellipse', layerId: runtime.activeLayerId,
+        lineTypeId: runtime.activeLineTypeId, groupId: runtime.activeSketchGroup?.id,
+        center: { ...center }, radiusX: radius, radiusY: radius, rotationDeg: 0, startAngleDeg: 0, sweepDeg: 360,
+      }])
       pickToolPoint(runtime, point)
       runtime.clearDraft()
       runtime.setStatus('Circle created')

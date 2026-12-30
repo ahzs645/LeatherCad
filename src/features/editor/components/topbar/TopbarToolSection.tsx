@@ -16,8 +16,6 @@ type TopbarToolSectionProps = Pick<
   | 'showThreePreview'
   | 'displayUnit'
   | 'onSetDisplayUnit'
-  | 'gridSpacing'
-  | 'onSetGridSpacing'
   | 'showCanvasRuler'
   | 'onToggleCanvasRuler'
   | 'onOpenHelpModal'
@@ -34,8 +32,6 @@ export function TopbarToolSection({
   showThreePreview,
   displayUnit,
   onSetDisplayUnit,
-  gridSpacing,
-  onSetGridSpacing,
   showCanvasRuler,
   onToggleCanvasRuler,
   onOpenHelpModal,
@@ -104,8 +100,6 @@ export function TopbarToolSection({
           <TopbarSettingsDropdown
             displayUnit={displayUnit}
             onSetDisplayUnit={onSetDisplayUnit}
-            gridSpacing={gridSpacing}
-            onSetGridSpacing={onSetGridSpacing}
             showCanvasRuler={showCanvasRuler}
             onToggleCanvasRuler={onToggleCanvasRuler}
             onOpenHelpModal={onOpenHelpModal}

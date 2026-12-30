@@ -295,6 +295,13 @@ function renderIcon(name: WorkbenchIconName) {
           <circle cx="12" cy="7" r="1.5" fill="currentColor" />
         </>
       )
+    case 'corner':
+      return (
+        <>
+          <path {...STROKE_PROPS} d="M5 19V12a7 7 0 0 1 7-7h7" />
+          <path {...STROKE_PROPS} strokeDasharray="1.5 2.5" d="M5 9V5h4" />
+        </>
+      )
     case 'offset':
       return (
         <>

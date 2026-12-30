@@ -59,8 +59,6 @@ export type EditorTopbarProps = {
   gridBackgroundMode: 'theme' | 'light' | 'dark'
   onSetGridBackgroundLight: () => void
   onSetGridBackgroundDark: () => void
-  gridSpacing: number
-  onSetGridSpacing: (spacing: number) => void
   sketchWorkspaceMode: SketchWorkspaceMode
   onSetSketchWorkspaceMode: (mode: SketchWorkspaceMode) => void
   showEditSection: boolean

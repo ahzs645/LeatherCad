@@ -1,5 +1,4 @@
 import { createContext, useContext, useEffect, useMemo, useReducer, type ReactNode } from 'react'
-import { DEFAULT_GRID_SPACING } from '../../editor-constants'
 import { DEFAULT_PRESET_ID } from '../../data/sample-doc-meta'
 import { loadFontList } from '../../ops/font-list-ops'
 import { loadAutoSaveEnabled, loadAutoSaveEnabledFromLocalDb } from '../../ops/autosave'
@@ -42,7 +41,6 @@ const initialEditorUIState: EditorUIState = {
   mobileLayerAction: 'add',
   mobileFileAction: 'save-json',
   displayUnit: getInterfacePreferences().displayUnit,
-  gridSpacing: DEFAULT_GRID_SPACING,
   legendMode: 'layer',
   sketchWorkspaceMode: 'assembly',
   selectedPresetId: DEFAULT_PRESET_ID,
@@ -157,8 +155,6 @@ function createEditorUIStateActions(dispatch: React.Dispatch<PropertyAction<Edit
       dispatch({ type: 'mobileFileAction', value }),
     setDisplayUnit: (value: React.SetStateAction<EditorUIState['displayUnit']>) =>
       dispatch({ type: 'displayUnit', value }),
-    setGridSpacing: (value: React.SetStateAction<EditorUIState['gridSpacing']>) =>
-      dispatch({ type: 'gridSpacing', value }),
     setLegendMode: (value: React.SetStateAction<EditorUIState['legendMode']>) =>
       dispatch({ type: 'legendMode', value }),
     setSketchWorkspaceMode: (value: React.SetStateAction<EditorUIState['sketchWorkspaceMode']>) =>

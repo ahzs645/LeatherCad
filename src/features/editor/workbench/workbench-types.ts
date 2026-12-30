@@ -51,6 +51,7 @@ export type WorkbenchIconName =
   | 'notes'
   | 'open'
   | 'offset'
+  | 'corner'
   | 'paste'
   | 'pdf'
   | 'peek'

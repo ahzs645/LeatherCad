@@ -1,16 +1,19 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { StitchHoleRenderShape, Tool } from '../cad/cad-types'
 import { toolLabel } from '../editor-utils'
 import { useTranslate } from '../hooks/useTranslate'
 import { requestSelectionGeometryFocus } from '../ops/selection-geometry-focus'
 import { saveEditorPreferences } from '../ops/editor-prefs'
-import { evaluateNumericExpression, isComputedExpression } from '../ops/numeric-expression'
 import { TOOL_IDLE_HINTS, toolShortcutLabel } from '../ops/tool-shortcuts'
 import { fromDisplayValue, toDisplayValue, type DisplayUnit } from '../ops/unit-ops'
 import { useEditorToolActions, useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
 import { useEditorUIActions, useEditorUISelector } from '../state/providers/EditorUIStateProvider'
 import type { ContextMenuItem } from './CanvasContextMenu'
+import { constrainToArmed, setArmedSizes, useArmedSizes } from '../ops/armed-sizes'
+import { updateInterfacePreferences, useInterfacePreferences } from '../ops/interface-preferences'
 import { buildArmedCommand, type Armed } from '../ops/tool-option-commands'
+import { EditCommandBar } from './EditCommandBar'
+import { ExpressionField } from './ExpressionField'
 import { TOOL_ACTION_ICONS } from './tool-action-icons'
 
 type ToolOptionsBarProps = {
@@ -19,78 +22,6 @@ type ToolOptionsBarProps = {
   /** Runs a command-line command; returns the status text. */
   onRunCommand: (command: string) => string
   buildSelectionActions?: () => ContextMenuItem[]
-}
-
-type FieldProps = {
-  label: string
-  /** Current value in field units, or null when the field is free. */
-  value: number | null
-  unit?: string
-  /** Display unit used to convert unit suffixes; null for unitless values. */
-  lengthUnit?: DisplayUnit | null
-  placeholder?: string
-  min?: number
-  testId?: string
-  /** Relative fields (rotate by, scale by) return to their resting value after applying. */
-  resetAfterCommit?: boolean
-  onCommit: (value: number | null) => void
-}
-
-const formatNumber = (value: number) => String(Number(value.toFixed(4)))
-
-/** Compact numeric field: accepts arithmetic, commits on Enter/blur, Escape reverts. */
-export function ExpressionField({ label, value, unit, lengthUnit = null, placeholder, min, testId, resetAfterCommit = false, onCommit }: FieldProps) {
-  const id = useId()
-  const t = useTranslate()
-  const shown = value === null ? '' : formatNumber(value)
-  const [text, setText] = useState(shown)
-  const [syncedFrom, setSyncedFrom] = useState(shown)
-  if (syncedFrom !== shown) {
-    setSyncedFrom(shown)
-    setText(shown)
-  }
-  const evaluated = text.trim() === '' ? null : evaluateNumericExpression(text, lengthUnit)
-  const invalid = text.trim() !== '' && (evaluated === null || (min !== undefined && evaluated < min))
-  const commit = () => {
-    if (invalid) return
-    if (evaluated === null) {
-      if (value !== null) onCommit(null)
-      return
-    }
-    if (value === null || Math.abs(evaluated - value) > 1e-9) onCommit(evaluated)
-    setText(resetAfterCommit ? shown : formatNumber(evaluated))
-  }
-  return (
-    <label className={`tool-option-field${invalid ? ' invalid' : ''}`} htmlFor={id}>
-      <span>{t(label)}</span>
-      <input
-        id={id}
-        type="text"
-        inputMode="decimal"
-        autoComplete="off"
-        spellCheck={false}
-        data-testid={testId}
-        value={text}
-        placeholder={placeholder ? t(placeholder) : undefined}
-        aria-invalid={invalid}
-        title={evaluated !== null && isComputedExpression(text) ? `= ${formatNumber(evaluated)}` : t('Accepts arithmetic and units, e.g. 100/3 or 5/32in')}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === 'Enter') {
-            event.preventDefault()
-            commit()
-          } else if (event.key === 'Escape') {
-            event.preventDefault()
-            event.stopPropagation()
-            setText(shown)
-            event.currentTarget.blur()
-          }
-        }}
-      />
-      {unit && <span className="tool-option-unit">{unit}</span>}
-    </label>
-  )
 }
 
 function Group({ children }: { children: ReactNode }) {
@@ -114,9 +45,12 @@ const HOLE_SHAPES: Array<{ value: StitchHoleRenderShape; label: string }> = [
 export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, buildSelectionActions }: ToolOptionsBarProps) {
   const selectionCount = selectedShapeIdSet.size
   const t = useTranslate()
-  const { tool, draftPointCount, textDraftValue, textFontFamily, textFontSizeMm, stitchHoleDefaults } = useEditorToolSelector((state) => ({
+  const { tool, draftPointCount, draftPoints, cursorPoint, cadCommandMode, textDraftValue, textFontFamily, textFontSizeMm, stitchHoleDefaults } = useEditorToolSelector((state) => ({
     tool: state.tool,
     draftPointCount: state.draftPoints.length,
+    draftPoints: state.draftPoints,
+    cursorPoint: state.cursorPoint,
+    cadCommandMode: state.cadCommandMode,
     textDraftValue: state.textDraftValue,
     textFontFamily: state.textFontFamily,
     textFontSizeMm: state.textFontSizeMm,
@@ -134,7 +68,8 @@ export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, 
     fontList: state.fontList,
   }))
   const uiActions = useEditorUIActions()
-  const [armed, setArmed] = useState<Armed>({})
+  const armed = useArmedSizes()
+  const preferences = useInterfacePreferences()
   const [result, setResult] = useState<{ tool: Tool; text: string } | null>(null)
   const lastResult = result?.tool === tool ? result.text : null
   const setLastResult = (text: string) => setResult({ tool, text })
@@ -154,11 +89,18 @@ export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, 
     queueMicrotask(() => setResult({ tool, text }))
   }, [armed, draftPointCount, onRunCommand, tool])
 
-  const arm = (key: keyof Armed) => (value: number | null) => {
+  const arm = (key: keyof Armed, value: number | null, finish: boolean) => {
     const next = { ...armed, [key]: value === null ? null : fromDisplay(value) }
     if (key === 'angle') next.angle = value
-    setArmed(next)
-    if (draftPointCount === 1) {
+    setArmedSizes(next)
+    if (draftPointCount === 1 && !finish) {
+      // Show the size being typed. Enter finishes a rectangle right and down.
+      const [start] = draftPoints
+      const pointed = cursorPoint ?? { x: start.x + 1, y: start.y }
+      const from = tool === 'rectangle' ? { x: start.x + Math.abs(pointed.x - start.x), y: start.y + Math.abs(pointed.y - start.y) } : pointed
+      toolActions.setCursorPoint(constrainToArmed(tool, draftPoints, from))
+    }
+    if (draftPointCount === 1 && finish) {
       const command = buildArmedCommand(tool, next)
       if (command) setLastResult(onRunCommand(command))
     }
@@ -169,15 +111,18 @@ export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, 
     return key === 'angle' ? value : toDisplay(value)
   }
   const sizeField = (key: keyof Armed, label: string, testId: string) => (
-    <ExpressionField key={key} label={label} value={armedDisplay(key)} unit={unitLabel} lengthUnit={displayUnit} placeholder="free" min={0} testId={testId} onCommit={arm(key)} />
+    <ExpressionField key={key} label={label} value={armedDisplay(key)} unit={unitLabel} lengthUnit={displayUnit} placeholder="free" min={0} testId={testId} onLiveChange={(value) => arm(key, value, false)} onCommit={(value, by) => arm(key, value, by === 'enter')} />
   )
 
   let body: ReactNode = null
+  if (cadCommandMode === 'offset' || cadCommandMode === 'corner') {
+    return <EditCommandBar mode={cadCommandMode} displayUnit={displayUnit} selectionCount={selectionCount} onRunCommand={onRunCommand} />
+  }
   if (tool === 'line') {
     body = <>
       <Group>
         {sizeField('length', 'Length', 'tool-option-length')}
-        <ExpressionField label="Angle" value={armedDisplay('angle')} unit="°" placeholder="free" testId="tool-option-angle" onCommit={arm('angle')} />
+        <ExpressionField label="Angle" value={armedDisplay('angle')} unit="°" placeholder="free" testId="tool-option-angle" onLiveChange={(value) => arm('angle', value, false)} onCommit={(value, by) => arm('angle', value, by === 'enter')} />
       </Group>
       <Group>
         <label className="tool-option-field">
@@ -212,7 +157,9 @@ export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, 
       </Group>
     </>
   } else if (tool === 'rectangle') {
-    body = <Group>{sizeField('width', 'Width', 'tool-option-width')}{sizeField('height', 'Height', 'tool-option-height')}</Group>
+    body = <Group>{sizeField('width', 'Width', 'tool-option-width')}{sizeField('height', 'Height', 'tool-option-height')}
+      <ExpressionField label="Corner radius" value={toDisplay(preferences.rectangleCornerMm)} unit={unitLabel} lengthUnit={displayUnit} min={0} testId="tool-option-corner" onCommit={(value) => updateInterfacePreferences({ rectangleCornerMm: value === null ? 0 : fromDisplay(value) })} />
+    </Group>
   } else if (tool === 'circle') {
     body = <Group>{sizeField('radius', 'Radius', 'tool-option-radius')}</Group>
   } else if (tool === 'ellipse') {

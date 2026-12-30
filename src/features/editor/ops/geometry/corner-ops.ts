@@ -1,160 +1,161 @@
-import type { Point, LineShape, ArcShape } from '../../cad/cad-types'
-import { distance, uid, round } from '../../cad/cad-geometry'
+import type { ArcShape, LineShape, Point } from '../../cad/cad-types'
+import { distance, round, uid } from '../../cad/cad-geometry'
 
-// ---------------------------------------------------------------------------
-// Chamfer / Fillet corner (actMentori — corner beveling)
-// ---------------------------------------------------------------------------
+export type CornerStyle = 'round' | 'straight'
 
-function normalizeVector(vx: number, vy: number): { x: number; y: number } | null {
-  const len = Math.hypot(vx, vy)
-  if (len < 1e-9) return null
-  return { x: vx / len, y: vy / len }
+/** Ends closer than this belong to the same corner. */
+const CORNER_TOLERANCE_MM = 0.15
+/** A side trimmed shorter than this no longer exists. */
+const USED_UP_MM = 1e-3
+
+function infiniteLineIntersection(a: LineShape, b: LineShape): Point | null {
+  const dax = a.end.x - a.start.x
+  const day = a.end.y - a.start.y
+  const dbx = b.end.x - b.start.x
+  const dby = b.end.y - b.start.y
+  const cross = dax * dby - day * dbx
+  const scale = Math.hypot(dax, day) * Math.hypot(dbx, dby)
+  if (scale < 1e-12 || Math.abs(cross) < scale * 1e-6) return null
+  const t = ((b.start.x - a.start.x) * dby - (b.start.y - a.start.y) * dbx) / cross
+  return { x: a.start.x + dax * t, y: a.start.y + day * t }
+}
+
+type LineEnd = 'start' | 'end'
+const opposite = (end: LineEnd): LineEnd => (end === 'start' ? 'end' : 'start')
+
+type CornerCut = {
+  endA: LineEnd
+  endB: LineEnd
+  pointA: Point
+  pointB: Point
+  connector: ArcShape | LineShape
+  /** What was actually used: smaller than asked for when the sides are short. */
+  amountMm: number
 }
 
 /**
- * Intersection of two infinite lines (no segment bounds). Returns null when the
- * lines are parallel.
+ * Work out one corner. Only the ends at the corner move; a stitch run or seam
+ * reads a line's own direction, so neither line is ever turned round.
  */
-export function infiniteLineIntersection(a: LineShape, b: LineShape): Point | null {
-  const x1 = a.start.x
-  const y1 = a.start.y
-  const x2 = a.end.x
-  const y2 = a.end.y
-  const x3 = b.start.x
-  const y3 = b.start.y
-  const x4 = b.end.x
-  const y4 = b.end.y
-  const denom = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4)
-  if (Math.abs(denom) < 1e-10) return null
-  const t = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / denom
-  return { x: x1 + t * (x2 - x1), y: y1 + t * (y2 - y1) }
-}
+function cutCorner(
+  lineA: LineShape,
+  lineB: LineShape,
+  amountMm: number,
+  style: CornerStyle,
+  shareOfA: number,
+  shareOfB: number,
+): CornerCut | null {
+  if (!Number.isFinite(amountMm) || amountMm <= 0) return null
+  const corner = infiniteLineIntersection(lineA, lineB)
+  if (!corner) return null
+  const side = (line: LineShape) => {
+    const end: LineEnd = distance(line.start, corner) < distance(line.end, corner) ? 'start' : 'end'
+    const away = line[opposite(end)]
+    const length = distance(away, corner)
+    return { end, length, direction: { x: (away.x - corner.x) / length, y: (away.y - corner.y) / length } }
+  }
+  const a = side(lineA)
+  const b = side(lineB)
+  const room = Math.min(a.length * shareOfA, b.length * shareOfB)
+  if (!(room > USED_UP_MM)) return null
 
-export type FilletResult = {
-  trimmedA: LineShape
-  trimmedB: LineShape
-  arc: ArcShape
+  const half = Math.acos(Math.max(-1, Math.min(1, a.direction.x * b.direction.x + a.direction.y * b.direction.y))) / 2
+  const perAmount = style === 'round' ? 1 / Math.tan(half) : 1
+  const setback = Math.min(amountMm * perAmount, room)
+  const amount = setback / perAmount
+  const along = (direction: Point): Point => ({ x: round(corner.x + direction.x * setback), y: round(corner.y + direction.y * setback) })
+  const pointA = along(a.direction)
+  const pointB = along(b.direction)
+  const base = { id: uid(), layerId: lineA.layerId, lineTypeId: lineA.lineTypeId, groupId: lineA.groupId, start: pointA, end: pointB }
+  if (style === 'straight') {
+    return { endA: a.end, endB: b.end, pointA, pointB, connector: { ...base, type: 'line' }, amountMm: amount }
+  }
+  // The arc's middle lies on the bisector, between the corner and the centre.
+  const bisector = { x: a.direction.x + b.direction.x, y: a.direction.y + b.direction.y }
+  const length = Math.hypot(bisector.x, bisector.y)
+  const reach = amount / Math.sin(half) - amount
+  const mid = { x: round(corner.x + (bisector.x / length) * reach), y: round(corner.y + (bisector.y / length) * reach) }
+  return { endA: a.end, endB: b.end, pointA, pointB, connector: { ...base, type: 'arc', mid }, amountMm: amount }
 }
 
 /**
- * Round the corner where two lines meet (or would meet if extended) with a
- * tangent arc of the given radius. Returns null when the lines are parallel or
- * the radius is too large for the available line lengths.
+ * Round one corner with an exact radius. Null when the lines are parallel or too
+ * short for it; `applyCorners` shrinks the radius instead.
  */
 export function filletCorner(
   lineA: LineShape,
   lineB: LineShape,
   radiusMm: number,
-): FilletResult | null {
-  if (!Number.isFinite(radiusMm) || radiusMm <= 0) return null
-
-  const corner = infiniteLineIntersection(lineA, lineB)
-  if (!corner) return null
-
-  // Pick the "near" endpoint on each line (closer to the corner) as the one to trim.
-  const distAStart = distance(lineA.start, corner)
-  const distAEnd = distance(lineA.end, corner)
-  const awayA = distAStart >= distAEnd ? lineA.start : lineA.end
-  const distBStart = distance(lineB.start, corner)
-  const distBEnd = distance(lineB.end, corner)
-  const awayB = distBStart >= distBEnd ? lineB.start : lineB.end
-
-  const v1 = normalizeVector(awayA.x - corner.x, awayA.y - corner.y)
-  const v2 = normalizeVector(awayB.x - corner.x, awayB.y - corner.y)
-  if (!v1 || !v2) return null
-
-  const dotProduct = v1.x * v2.x + v1.y * v2.y
-  const clampedDot = Math.max(-1, Math.min(1, dotProduct))
-  const angle = Math.acos(clampedDot)
-  if (angle < 1e-3 || Math.abs(Math.PI - angle) < 1e-3) return null
-
-  const trimDist = radiusMm / Math.tan(angle / 2)
-  const maxTrim = Math.min(distance(awayA, corner), distance(awayB, corner))
-  if (trimDist >= maxTrim - 1e-6) return null
-
-  const trimA = { x: corner.x + v1.x * trimDist, y: corner.y + v1.y * trimDist }
-  const trimB = { x: corner.x + v2.x * trimDist, y: corner.y + v2.y * trimDist }
-
-  const bisector = normalizeVector(v1.x + v2.x, v1.y + v2.y)
-  if (!bisector) return null
-  const centerDist = radiusMm / Math.sin(angle / 2)
-  const arcCenter = {
-    x: corner.x + bisector.x * centerDist,
-    y: corner.y + bisector.y * centerDist,
-  }
-  const arcMid = {
-    x: arcCenter.x - bisector.x * radiusMm,
-    y: arcCenter.y - bisector.y * radiusMm,
-  }
-
-  const roundPoint = (point: Point): Point => ({ x: round(point.x), y: round(point.y) })
+): { trimmedA: LineShape; trimmedB: LineShape; arc: ArcShape } | null {
+  const cut = cutCorner(lineA, lineB, radiusMm, 'round', 1, 1)
+  if (!cut || cut.amountMm < radiusMm - 1e-9 || cut.connector.type !== 'arc') return null
   return {
-    trimmedA: { ...lineA, start: roundPoint(awayA), end: roundPoint(trimA) },
-    trimmedB: { ...lineB, start: roundPoint(awayB), end: roundPoint(trimB) },
-    arc: {
-      id: uid(),
-      type: 'arc',
-      layerId: lineA.layerId,
-      lineTypeId: lineA.lineTypeId,
-      groupId: lineA.groupId,
-      start: roundPoint(trimA),
-      mid: roundPoint(arcMid),
-      end: roundPoint(trimB),
-    },
+    trimmedA: { ...lineA, [cut.endA]: cut.pointA },
+    trimmedB: { ...lineB, [cut.endB]: cut.pointB },
+    arc: cut.connector,
   }
 }
 
-export type BatchFilletResult = {
+export type CornerBatchResult = {
+  /** Every supplied line that is left, trimmed where one of its corners was cut. */
   trimmedLinesById: Map<string, LineShape>
-  arcs: ArcShape[]
+  /** Sides the corners used up completely. */
+  removedLineIds: Set<string>
+  connectors: Array<ArcShape | LineShape>
   appliedCornerCount: number
+  /** The smallest amount used, when a side was too short for the one asked for. */
+  reducedToMm: number | null
 }
 
 /**
- * Source-app v2.3.1: "Supported batch beveling by range-selection." Walks every
- * adjacent endpoint pair across the supplied lines, applying `filletCorner` to
- * each in-place so a single chained selection can be rounded in one shot.
+ * Round or cut every corner where two of the supplied lines meet. A pair that
+ * does not touch is first extended to its crossing, so two lines picked by hand
+ * work with a gap between them. An amount too large for a side is shrunk to fit;
+ * a side with a corner at each end gives half its length to each.
  */
-export function filletAdjacentCorners(lines: LineShape[], radiusMm: number): BatchFilletResult {
-  const tolerance = 1e-3
-  const working = new Map<string, LineShape>(lines.map((line) => [line.id, { ...line }]))
-  const arcs: ArcShape[] = []
-  const consumedEndpoints = new Set<string>()
-  let appliedCornerCount = 0
-
-  const endpointKey = (lineId: string, end: 'start' | 'end') => `${lineId}:${end}`
-  const endpointsMatch = (p1: Point, p2: Point) => distance(p1, p2) < tolerance
-
-  const lineIds = Array.from(working.keys())
-  for (let i = 0; i < lineIds.length; i += 1) {
-    for (let j = i + 1; j < lineIds.length; j += 1) {
-      const lineA = working.get(lineIds[i])
-      const lineB = working.get(lineIds[j])
-      if (!lineA || !lineB) continue
-
-      const aEnds: Array<'start' | 'end'> = ['start', 'end']
-      const bEnds: Array<'start' | 'end'> = ['start', 'end']
-      let matched = false
-      for (const aEnd of aEnds) {
-        if (matched) break
-        if (consumedEndpoints.has(endpointKey(lineA.id, aEnd))) continue
-        for (const bEnd of bEnds) {
-          if (consumedEndpoints.has(endpointKey(lineB.id, bEnd))) continue
-          if (!endpointsMatch(lineA[aEnd], lineB[bEnd])) continue
-          const result = filletCorner(lineA, lineB, radiusMm)
-          if (!result) continue
-          working.set(lineA.id, result.trimmedA)
-          working.set(lineB.id, result.trimmedB)
-          arcs.push(result.arc)
-          appliedCornerCount += 1
-          consumedEndpoints.add(endpointKey(lineA.id, aEnd))
-          consumedEndpoints.add(endpointKey(lineB.id, bEnd))
-          matched = true
-          break
+export function applyCorners(lines: LineShape[], amountMm: number, style: CornerStyle): CornerBatchResult {
+  const pairs: Array<{ a: LineShape; b: LineShape }> = []
+  const usedEnds = new Set<string>()
+  const cornersOnLine = new Map<string, number>()
+  const ends: LineEnd[] = ['start', 'end']
+  const pair = (a: LineShape, b: LineShape) => {
+    pairs.push({ a, b })
+    for (const line of [a, b]) cornersOnLine.set(line.id, (cornersOnLine.get(line.id) ?? 0) + 1)
+  }
+  for (let i = 0; i < lines.length; i += 1) {
+    for (let j = i + 1; j < lines.length; j += 1) {
+      const a = lines[i]
+      const b = lines[j]
+      for (const endA of ends) {
+        for (const endB of ends) {
+          const keys = [`${a.id}:${endA}`, `${b.id}:${endB}`]
+          if (distance(a[endA], b[endB]) > CORNER_TOLERANCE_MM || keys.some((key) => usedEnds.has(key))) continue
+          if (!infiniteLineIntersection(a, b)) continue
+          for (const key of keys) usedEnds.add(key)
+          pair(a, b)
         }
       }
     }
   }
+  if (pairs.length === 0 && lines.length === 2 && infiniteLineIntersection(lines[0], lines[1])) pair(lines[0], lines[1])
 
-  return { trimmedLinesById: working, arcs, appliedCornerCount }
+  const working = new Map(lines.map((line) => [line.id, line]))
+  const connectors: Array<ArcShape | LineShape> = []
+  let reducedToMm: number | null = null
+  for (const { a, b } of pairs) {
+    const cut = cutCorner(a, b, amountMm, style, 1 / cornersOnLine.get(a.id)!, 1 / cornersOnLine.get(b.id)!)
+    if (!cut) continue
+    working.set(a.id, { ...working.get(a.id)!, [cut.endA]: cut.pointA })
+    working.set(b.id, { ...working.get(b.id)!, [cut.endB]: cut.pointB })
+    connectors.push(cut.connector)
+    if (cut.amountMm < amountMm - 1e-6) reducedToMm = Math.min(reducedToMm ?? Infinity, cut.amountMm)
+  }
+  const removedLineIds = new Set<string>()
+  for (const [id, line] of working) {
+    if (distance(line.start, line.end) <= USED_UP_MM) {
+      removedLineIds.add(id)
+      working.delete(id)
+    }
+  }
+  return { trimmedLinesById: working, removedLineIds, connectors, appliedCornerCount: connectors.length, reducedToMm }
 }

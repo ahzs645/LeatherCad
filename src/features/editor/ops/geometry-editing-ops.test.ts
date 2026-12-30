@@ -255,8 +255,10 @@ describe('filletCorner', () => {
     if (!result) return
     expect(result.trimmedA.end.x).toBeCloseTo(8)
     expect(result.trimmedA.end.y).toBeCloseTo(0)
-    expect(result.trimmedB.end.x).toBeCloseTo(10)
-    expect(result.trimmedB.end.y).toBeCloseTo(2)
+    // The vertical line starts at the corner, so its start moves and it still runs downwards.
+    expect(result.trimmedB.start.x).toBeCloseTo(10)
+    expect(result.trimmedB.start.y).toBeCloseTo(2)
+    expect(result.trimmedB.end).toEqual({ x: 10, y: 10 })
     expect(result.arc.type).toBe('arc')
     // Arc bulges toward the original corner: midpoint on the near-side of the fillet arc.
     expect(result.arc.mid.x).toBeCloseTo(10 - 2 + 2 / Math.SQRT2, 1)

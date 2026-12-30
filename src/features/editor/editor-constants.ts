@@ -4,8 +4,6 @@ import type { DesktopRibbonTab, ExportRoleFilters, MobileOptionsTab } from './ed
 export const GRID_EXTENT = 4000
 export const MIN_ZOOM = 0.1
 export const MAX_ZOOM = 40
-export const GRID_SPACING_OPTIONS = [1, 2, 5, 10, 25, 50, 100] as const
-export const DEFAULT_GRID_SPACING = 10
 /**
  * Below this, the editor falls back to the compact single-pane shell.
  *
@@ -29,10 +27,13 @@ export const FOLD_COLOR_LIGHT = '#dc2626'
 export const DEFAULT_SEAM_ALLOWANCE_MM = 4
 export const SUB_SKETCH_COPY_OFFSET_MM = 18
 
+/** Grid snapping follows the lines drawn at the current zoom. */
+export const AUTO_GRID_STEP = 0
+
 export const DEFAULT_SNAP_SETTINGS: SnapSettings = {
   enabled: true,
   grid: true,
-  gridStep: 10,
+  gridStep: AUTO_GRID_STEP,
   endpoints: true,
   midpoints: true,
   quarterPoints: false,

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { Viewport } from '../cad/cad-types'
-import { classifyTick, referenceTickLadder, SURFACE_PALETTES, tickIndexRange, type TickKind } from '../ops/reference-grid'
+import { classifyTick, gridLadder, SURFACE_PALETTES, tickIndexRange, type TickKind } from '../ops/reference-grid'
 import type { DisplayUnit } from '../ops/unit-ops'
 
 type UseCanvasGridParams = {
   viewport: Viewport
-  /** Retained for callers; the drafting grid density follows zoom, as in the reference editor. */
-  gridSpacing: number
+  /** Distance between grid lines; 0 follows the zoom. */
+  gridStepMm: number
   displayUnit: DisplayUnit
   showGrid?: boolean
   gridBackgroundMode?: 'light' | 'dark'
@@ -22,7 +22,7 @@ const DRAW_ORDER: TickKind[] = ['minor', 'small', 'major', 'axis']
  * the drawing area.
  */
 export function useCanvasGrid(params: UseCanvasGridParams) {
-  const { viewport, displayUnit, showGrid = true, gridBackgroundMode = 'dark' } = params
+  const { viewport, gridStepMm, displayUnit, showGrid = true, gridBackgroundMode = 'dark' } = params
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const rafRef = useRef<number>(0)
 
@@ -52,7 +52,7 @@ export function useCanvasGrid(params: UseCanvasGridParams) {
     if (!showGrid) return
 
     const { scale, x: offsetX, y: offsetY } = viewport
-    const ladder = referenceTickLadder(scale, displayUnit)
+    const ladder = gridLadder(scale, displayUnit, gridStepMm)
     const lines: Record<TickKind, Array<{ position: number; vertical: boolean }>> = { minor: [], small: [], major: [], axis: [] }
     const xRange = tickIndexRange(-offsetX / scale, (width - offsetX) / scale, ladder)
     for (let index = xRange.first; index <= xRange.last; index += 1) {
@@ -84,7 +84,7 @@ export function useCanvasGrid(params: UseCanvasGridParams) {
     }
     ctx.setLineDash([])
     ctx.restore()
-  }, [viewport, displayUnit, showGrid, gridBackgroundMode])
+  }, [viewport, gridStepMm, displayUnit, showGrid, gridBackgroundMode])
 
   useEffect(() => {
     cancelAnimationFrame(rafRef.current)

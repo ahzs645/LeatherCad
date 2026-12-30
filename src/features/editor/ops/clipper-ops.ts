@@ -262,8 +262,7 @@ export function offsetOpenPath(
 /**
  * Creates proper offset geometry for selected shapes using Clipper.
  *
- * Replaces the naive perpendicular offset in advanced-pattern-ops.ts
- * with Clipper's robust polygon offset that handles:
+ * Uses Clipper's robust polygon offset that handles:
  *  - Self-intersection removal
  *  - Corner treatment (miter/round/square)
  *  - Closed polygon detection

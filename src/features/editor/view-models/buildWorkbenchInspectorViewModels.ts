@@ -210,8 +210,6 @@ export function buildPieceInspectorContentProps({
 type BuildDocumentInspectorPropsInput = {
   displayUnit: DisplayUnit
   setDisplayUnit: (unit: DisplayUnit) => void
-  gridSpacing: number
-  setGridSpacing: (spacing: number) => void
   showCanvasRuler: boolean
   setShowCanvasRuler: Dispatch<SetStateAction<boolean>>
   showDimensions: boolean
@@ -271,8 +269,6 @@ type BuildDocumentInspectorPropsInput = {
 export function buildDocumentInspectorProps({
   displayUnit,
   setDisplayUnit,
-  gridSpacing,
-  setGridSpacing,
   showCanvasRuler,
   setShowCanvasRuler,
   showDimensions,
@@ -331,8 +327,6 @@ export function buildDocumentInspectorProps({
   return {
     displayUnit,
     onSetDisplayUnit: setDisplayUnit,
-    gridSpacing,
-    onSetGridSpacing: setGridSpacing,
     showCanvasRuler,
     onToggleCanvasRuler: () => setShowCanvasRuler((previous) => !previous),
     showDimensions,

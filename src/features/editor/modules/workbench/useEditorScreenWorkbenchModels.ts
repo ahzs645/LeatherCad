@@ -87,8 +87,6 @@ export function useEditorScreenWorkbenchModels({
     setSecondaryPreviewMode,
     displayUnit,
     setDisplayUnit,
-    gridSpacing,
-    setGridSpacing,
     sketchWorkspaceMode,
     setSketchWorkspaceMode,
     themeMode,
@@ -477,8 +475,6 @@ export function useEditorScreenWorkbenchModels({
   const documentInspectorProps = buildDocumentInspectorProps({
     displayUnit,
     setDisplayUnit,
-    gridSpacing,
-    setGridSpacing,
     showCanvasRuler,
     setShowCanvasRuler,
     showDimensions,

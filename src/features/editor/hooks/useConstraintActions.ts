@@ -10,10 +10,8 @@ import type {
   StitchHole,
   SketchGroup,
 } from '../cad/cad-types'
-import {
-  applyCornerOnSelectedLines,
-  createOffsetGeometryForSelection,
-} from '../ops/advanced-pattern-ops'
+import { updateInterfacePreferences } from '../ops/interface-preferences'
+import { COMMAND_HINTS } from '../ops/tool-shortcuts'
 import {
   alignSelectedShapes,
   alignSelectedShapesToGrid,
@@ -22,7 +20,7 @@ import {
 import type { BoxStitchHelperSettings } from '../ops/box-stitch-settings'
 import { normalizeStitchHoleSequences } from '../ops/stitch-hole-ops'
 import { useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
-import { useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
+import { useEditorToolActions, useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
 import { useEditorUIActions } from '../state/providers/EditorUIStateProvider'
 
 type AdvancedBoxStitchOpsModule = typeof import('../ops/advanced-box-stitch-ops')
@@ -70,7 +68,6 @@ export function useConstraintActions(params: UseConstraintActionsParams) {
   const {
     activeLayer,
     activeLayerId,
-    activeLineTypeId,
     stitchLineTypeId,
     layers,
     shapes,
@@ -109,6 +106,7 @@ export function useConstraintActions(params: UseConstraintActionsParams) {
     stitchHoleDefaults: state.stitchHoleDefaults,
   }))
   const { setStatus } = useEditorUIActions()
+  const { setActiveTool, setCadCommandMode } = useEditorToolActions()
 
   const runBoxStitchApply = (
     createBoxStitchFromSelection: AdvancedBoxStitchOpsModule['createBoxStitchFromSelection'],
@@ -207,7 +205,7 @@ export function useConstraintActions(params: UseConstraintActionsParams) {
       setStatus('Select one or more shapes to align to the grid')
       return
     }
-    setShapes((previous) => alignSelectedShapesToGrid(previous, selectedShapeIdSet, snapSettings.gridStep))
+    setShapes((previous) => alignSelectedShapesToGrid(previous, selectedShapeIdSet, snapSettings.gridStep || 1))
     setStatus('Aligned selected shapes to grid')
   }
 
@@ -294,57 +292,25 @@ export function useConstraintActions(params: UseConstraintActionsParams) {
     setConstraints((previous) => previous.filter((entry) => entry.id !== constraintId))
   }
 
+  // These open the command on the canvas, where its size and result can be seen
+  // before anything changes.
+  const openCommand = (mode: 'offset' | 'corner') => {
+    setActiveTool('pan')
+    setCadCommandMode(mode)
+    setStatus(COMMAND_HINTS[mode])
+  }
+
   const handleBevelSelectedCorner = () => {
-    const input = Number(window.prompt('Bevel distance (mm)', '4'))
-    if (!Number.isFinite(input) || input <= 0) {
-      setStatus('Bevel cancelled')
-      return
-    }
-    const result = applyCornerOnSelectedLines(shapes, selectedShapeIdSet, 'bevel', input, activeLineTypeId)
-    if (!result.ok) {
-      setStatus(result.message)
-      return
-    }
-    setShapes(() => result.nextShapes)
-    if (result.createdShapeIds.length > 0) {
-      setSelectedShapeIds(result.createdShapeIds)
-    }
-    setStatus(result.message)
+    updateInterfacePreferences({ cornerStyle: 'straight' })
+    openCommand('corner')
   }
 
   const handleRoundSelectedCorner = () => {
-    const input = Number(window.prompt('Round distance (mm)', '4'))
-    if (!Number.isFinite(input) || input <= 0) {
-      setStatus('Round cancelled')
-      return
-    }
-    const result = applyCornerOnSelectedLines(shapes, selectedShapeIdSet, 'round', input, activeLineTypeId)
-    if (!result.ok) {
-      setStatus(result.message)
-      return
-    }
-    setShapes(() => result.nextShapes)
-    if (result.createdShapeIds.length > 0) {
-      setSelectedShapeIds(result.createdShapeIds)
-    }
-    setStatus(result.message)
+    updateInterfacePreferences({ cornerStyle: 'round' })
+    openCommand('corner')
   }
 
-  const handleCreateOffsetGeometryFromSelection = () => {
-    const input = Number(window.prompt('Offset distance (mm). Negative values offset the opposite side.', '4'))
-    if (!Number.isFinite(input) || Math.abs(input) < 0.001) {
-      setStatus('Offset cancelled')
-      return
-    }
-    const result = createOffsetGeometryForSelection(shapes, selectedShapeIdSet, input, activeLineTypeId)
-    if (!result.ok) {
-      setStatus(result.message)
-      return
-    }
-    setShapes((previous) => [...previous, ...result.created])
-    setSelectedShapeIds(result.created.map((shape) => shape.id))
-    setStatus(result.message)
-  }
+  const handleCreateOffsetGeometryFromSelection = () => openCommand('offset')
 
   const applyBoxStitchToSelection = (settings: BoxStitchHelperSettings) => {
     if (createBoxStitchFromSelectionCached) {

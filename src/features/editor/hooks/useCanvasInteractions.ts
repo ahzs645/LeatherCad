@@ -1,5 +1,4 @@
-import { useMemo, useRef, useState, type Dispatch, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction } from 'react'
-import { sampleShapePoints } from '../cad/cad-geometry'
+import { useEffect, useMemo, useRef, useState, type Dispatch, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction } from 'react'
 import type {
   DimensionLine,
   FoldLine,
@@ -18,11 +17,18 @@ import type {
   Viewport,
 } from '../cad/cad-types'
 import { resolveExtendPreview, resolveTrimPreview } from '../ops/geometry/line-editing'
+import { constrainToArmed } from '../ops/armed-sizes'
+import { applyEditResult, cornerEdit, editableShapes, offsetEdit, type EditResult } from '../ops/edit-commands'
+import { resolveGridStep } from '../ops/reference-grid'
+import { COMMAND_HINTS } from '../ops/tool-shortcuts'
+import { useInterfacePreferences } from '../ops/interface-preferences'
+import { dragThresholdPx, pickNearestShape, pickRadiusPx, setHoveredShapeId, shapeMatchesBox } from '../ops/shape-picking'
+import { detectOutlines } from '../ops/outline-detection'
 import { computeMandalaIntersectionCandidates, snapPointToContext } from '../ops/pattern-ops'
 import type { ToolRuntime } from '../tools/tool-types'
 import { useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
 import { useEditorToolActions, useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
-import { useEditorUIActions } from '../state/providers/EditorUIStateProvider'
+import { useEditorUIActions, useEditorUISelector } from '../state/providers/EditorUIStateProvider'
 import type { CanvasInteractionPreview, PanState } from './canvas-interactions/canvas-interaction-types'
 import { useCanvasPanAndZoom } from './canvas-interactions/useCanvasPanAndZoom'
 import { useCanvasTouchGestures } from './canvas-interactions/useCanvasTouchGestures'
@@ -187,6 +193,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     }),
   )
   const { setStatus } = useEditorUIActions()
+  const displayUnit = useEditorUISelector((state) => state.displayUnit)
   const {
     setActiveTool,
     setAngleGuideLines,
@@ -198,7 +205,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     setSnapIndicator,
     clearDraft,
   } = useEditorToolActions()
-  const selectionBoxRef = useRef<{ pointerId: number; start: Point; current: Point; didMove: boolean; additive: boolean } | null>(null)
+  const selectionBoxRef = useRef<{ pointerId: number; start: Point; current: Point; didMove: boolean; additive: boolean; startClient: Point } | null>(null)
   const [selectionBoxPreview, setSelectionBoxPreview] = useState<CanvasInteractionPreview | null>(null)
   const lastSnapRef = useRef<{ key: string; firstSeen: number } | null>(null)
 
@@ -220,9 +227,9 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     [snapShapes],
   )
 
-  const getSnappedPoint = (point: Point) =>
-    snapPointToContext(point, snapSettings, {
-      shapes: snapShapes,
+  const getSnappedPoint = (point: Point, ignoreShapeIds?: ReadonlySet<string>) =>
+    snapPointToContext(point, { ...snapSettings, gridStep: resolveGridStep(snapSettings.gridStep, viewport.scale, displayUnit) }, {
+      shapes: ignoreShapeIds ? snapShapes.filter((shape) => !ignoreShapeIds.has(shape.id)) : snapShapes,
       foldLines,
       hardwareMarkers: visibleHardwareMarkers,
       viewportScale: viewport.scale,
@@ -283,7 +290,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
 
   const {
     interactionPreview,
-    handleShapePointerDown,
+    handleShapePointerDown: pressShape,
     handleShapeHandlePointerDown,
     handleDragPointerMove,
     handleDragPointerUp,
@@ -376,6 +383,13 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   })
   toolSessionRef = toolSession
 
+  /** Snapping for the active tool: a size typed in the option bar wins over a snap. */
+  const snapForTool = (point: Point) => {
+    const snap = getSnappedPoint(point)
+    const constrained = constrainToArmed(tool, draftPoints, snap.point)
+    return constrained === snap.point ? snap : { ...snap, point: constrained, reason: null }
+  }
+
   const updateSnapGuides = (snap: ReturnType<typeof getSnappedPoint>, now = performance.now()) => {
     if (!snap.reason || snap.reason === 'grid') {
       lastSnapRef.current = null
@@ -429,27 +443,84 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     setAngleGuideLines(lines)
   }
 
-  const shapeIntersectsBox = (shape: Shape, minX: number, minY: number, maxX: number, maxY: number, contained: boolean) => {
-    const samples = sampleShapePoints(shape, 24)
-    if (samples.length === 0) {
-      return false
+  const preferences = useInterfacePreferences()
+  const lastRawPointRef = useRef<Point | null>(null)
+
+  // Offset is mostly aimed at areas, so a line has to be pointed at closely there.
+  const nearestShape = (point: Point, pointerType: string, additive = false) =>
+    pickNearestShape(displayShapes, point, pickRadiusPx(pointerType, additive) * (cadCommandMode === 'offset' ? 0.4 : 1) / viewport.scale)
+
+  /** What a click would do in offset or corner mode, given where the pointer is. */
+  const buildEdit = (point: Point | null, pointerType = 'mouse'): EditResult | null => {
+    if (cadCommandMode === 'offset') {
+      return offsetEdit({
+        shapes: displayShapes,
+        selectedShapeIds,
+        lineTypesById,
+        lineTypeId: activeLineTypeId,
+        distanceMm: preferences.offsetDistanceMm,
+        point,
+      })
     }
-    if (contained) {
-      return samples.every((point) => point.x >= minX && point.x <= maxX && point.y >= minY && point.y <= maxY)
+    if (cadCommandMode === 'corner') {
+      return cornerEdit({
+        shapes: editableShapes(displayShapes, layers),
+        selectedShapeIds,
+        amountMm: preferences.cornerAmountMm,
+        style: preferences.cornerStyle,
+        point,
+        pickRadiusMm: pickRadiusPx(pointerType) / viewport.scale,
+      })
     }
-    if (samples.some((point) => point.x >= minX && point.x <= maxX && point.y >= minY && point.y <= maxY)) {
-      return true
+    return null
+  }
+
+  const previewOfEdit = (edit: EditResult | null) => (edit?.ok ? [...edit.updated, ...edit.created] : [])
+
+  // A change of size, style or selection redraws the preview without waiting for
+  // the pointer to move. Offset needs a side, so it waits for one.
+  useEffect(() => {
+    if (cadCommandMode !== 'offset' && cadCommandMode !== 'corner') return
+    if (cadCommandMode === 'offset' && !lastRawPointRef.current) return
+    setCommandPreviewShapes(previewOfEdit(buildEdit(lastRawPointRef.current)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the pointer handlers cover the rest
+  }, [cadCommandMode, preferences.offsetDistanceMm, preferences.cornerAmountMm, preferences.cornerStyle, selectedShapeIds, displayShapes])
+
+  const applyEdit = (edit: EditResult) => {
+    setStatus(edit.message)
+    if (!edit.ok) return false
+    setShapes((previous) => applyEditResult(previous, edit))
+    setSelectedShapeIds([])
+    setCommandPreviewShapes([])
+    return true
+  }
+
+  /**
+   * A click in offset or corner mode. The mode stays on, so several corners or
+   * outlines can be done in a row; Escape or Done ends it.
+   */
+  const clickEdit = (point: Point, pointerType: string, additive: boolean) => {
+    const picked = nearestShape(point, pointerType, additive)?.shape
+    if (additive) {
+      if (picked) {
+        setSelectedShapeIds(selectedShapeIds.includes(picked.id) ? selectedShapeIds.filter((id) => id !== picked.id) : [...selectedShapeIds, picked.id])
+      }
+      return
     }
-    const shapeMinX = Math.min(...samples.map((point) => point.x))
-    const shapeMinY = Math.min(...samples.map((point) => point.y))
-    const shapeMaxX = Math.max(...samples.map((point) => point.x))
-    const shapeMaxY = Math.max(...samples.map((point) => point.y))
-    return shapeMaxX >= minX && shapeMinX <= maxX && shapeMaxY >= minY && shapeMinY <= maxY
+    if (cadCommandMode === 'offset' && selectedShapeIds.length === 0 && picked) {
+      // Clicking a line takes the whole run it belongs to; the next click picks the side.
+      const run = detectOutlines(displayShapes.filter((shape) => shape.lineTypeId === picked.lineTypeId), []).find((chain) => chain.shapeIds.includes(picked.id))
+      setSelectedShapeIds(run?.shapeIds ?? [picked.id])
+      setStatus('Offset: click on the side to add the new line')
+      return
+    }
+    const edit = buildEdit(point, pointerType)
+    if (edit) applyEdit(edit)
   }
 
   const buildCadCommandPreview = (point: Point): Shape[] => {
-    const selectedShapes = selectedShapeIds.map((id) => shapesById[id]).filter((shape): shape is Shape => Boolean(shape))
-    const candidateShapes = selectedShapes.length > 0 ? selectedShapes : displayShapes
+    const selectedShapes = editableShapes(selectedShapeIds.map((id) => shapesById[id]).filter((shape): shape is Shape => Boolean(shape)), layers)
+    const candidateShapes = selectedShapes.length > 0 ? selectedShapes : editableShapes(displayShapes, layers)
     if (cadCommandMode === 'trim') {
       const trimPreview = resolveTrimPreview(candidateShapes, point)
       return trimPreview ? [trimPreview.preview] : []
@@ -458,7 +529,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       const selectedLineCandidates = selectedShapes.filter((shape): shape is LineShape => shape.type === 'line')
       const lineCandidates = selectedLineCandidates.length > 0
         ? selectedLineCandidates
-        : displayShapes.filter((shape): shape is LineShape => shape.type === 'line')
+        : editableShapes(displayShapes, layers).filter((shape): shape is LineShape => shape.type === 'line')
       const targetCandidates = selectedShapes.length > 0 && (selectedLineCandidates.length === 0 || selectedShapes.length > 1)
         ? selectedShapes
         : displayShapes
@@ -468,16 +539,25 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     return []
   }
 
-  const updateCadCommandPreview = (point: Point) => {
+  const updateCadCommandPreview = (point: Point, rawPoint: Point, pointerType: string) => {
     if (!cadCommandMode) {
+      return
+    }
+    if (cadCommandMode === 'offset' || cadCommandMode === 'corner') {
+      const wantsLine = cadCommandMode === 'offset' && selectedShapeIds.length === 0 && nearestShape(rawPoint, pointerType)
+      setCommandPreviewShapes(wantsLine ? [] : previewOfEdit(buildEdit(rawPoint, pointerType)))
       return
     }
     setCommandPreviewShapes(buildCadCommandPreview(point))
   }
 
-  const commitCadCommandPreview = (point: Point) => {
+  const commitCadCommandPreview = (point: Point, rawPoint: Point, pointerType: string, additive: boolean) => {
     if (!cadCommandMode) {
       return false
+    }
+    if (cadCommandMode === 'offset' || cadCommandMode === 'corner') {
+      clickEdit(rawPoint, pointerType, additive)
+      return true
     }
     const previews = buildCadCommandPreview(point)
     if (previews.length === 0) {
@@ -493,6 +573,12 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     return true
   }
 
+  // While a command waits for a click, a press on a shape belongs to the command:
+  // leaving it to bubble lets the canvas handler below run it.
+  const handleShapePointerDown = (event: ReactPointerEvent<SVGElement>, shapeId: string) => {
+    if (!cadCommandMode) pressShape(event, shapeId)
+  }
+
   const handlePointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {
     if (event.pointerType === 'touch' && gestureActiveRef.current) {
       return
@@ -505,29 +591,38 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       return
     }
 
+    // Presses are handled here, so the browser does not move focus itself. A size
+    // box left focused would swallow every shortcut that follows.
+    if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur()
+
     if (tool === 'pan' && event.button === 0) {
       const rawPoint = toWorldPoint(event.clientX, event.clientY)
       if (!rawPoint) {
         return
       }
       const snap = getSnappedPoint(rawPoint)
-      if (commitCadCommandPreview(snap.point)) {
+      const additive = event.shiftKey || incrementalSelection === true
+      if (commitCadCommandPreview(snap.point, rawPoint, event.pointerType, additive)) {
         event.preventDefault()
         return
       }
+      // Pressing near a selected shape grabs it. Near an unselected one it may
+      // still become a selection box, so that waits for the release.
+      const near = nearestShape(rawPoint, event.pointerType, additive)
+      if (near && !additive && selectedShapeIds.includes(near.shape.id)) {
+        pressShape(event, near.shape.id)
+        event.preventDefault()
+        return
+      }
+      setHoveredShapeId(null)
       selectionBoxRef.current = {
+        startClient: { x: event.clientX, y: event.clientY },
         pointerId: event.pointerId,
         start: rawPoint,
         current: rawPoint,
         didMove: false,
-        additive: event.shiftKey || incrementalSelection === true,
+        additive,
       }
-      setSelectionBoxPreview({
-        kind: 'selection-box',
-        start: rawPoint,
-        end: rawPoint,
-        mode: 'contained',
-      })
       event.preventDefault()
       try {
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -558,7 +653,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     if (!rawPoint) {
       return
     }
-    const snap = getSnappedPoint(rawPoint)
+    const snap = snapForTool(rawPoint)
     setCursorPoint(snap.point)
     setSnapIndicator(snap.reason ? { point: snap.point, reason: snap.reason } : null)
     updateSnapGuides(snap)
@@ -591,7 +686,11 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
         return
       }
       selectionBox.current = point
-      selectionBox.didMove = selectionBox.didMove || Math.hypot(point.x - selectionBox.start.x, point.y - selectionBox.start.y) > 1 / Math.max(0.1, viewport.scale)
+      selectionBox.didMove = selectionBox.didMove ||
+        Math.hypot(event.clientX - selectionBox.startClient.x, event.clientY - selectionBox.startClient.y) >= dragThresholdPx(event.pointerType)
+      if (!selectionBox.didMove) {
+        return
+      }
       setSelectionBoxPreview({
         kind: 'selection-box',
         start: selectionBox.start,
@@ -603,12 +702,18 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
 
     const point = toWorldPoint(event.clientX, event.clientY)
     if (point) {
-      const snap = getSnappedPoint(point)
+      lastRawPointRef.current = point
+      const snap = snapForTool(point)
+      setHoveredShapeId(
+        tool === 'pan' && event.pointerType !== 'touch' && (!cadCommandMode || (cadCommandMode === 'offset' && selectedShapeIds.length === 0))
+          ? nearestShape(point, event.pointerType, event.shiftKey || incrementalSelection === true)?.shape.id ?? null
+          : null,
+      )
       setCursorPoint(snap.point)
       setSnapIndicator(snap.reason ? { point: snap.point, reason: snap.reason } : null)
       updateSnapGuides(snap)
       updateAngleGuides(snap.point)
-      updateCadCommandPreview(snap.point)
+      updateCadCommandPreview(snap.point, point, event.pointerType)
       // Sliding a finger before lifting moves the pending tap point.
       if (pendingTouchRef.current?.pointerId === event.pointerId) {
         pendingTouchRef.current = { pointerId: event.pointerId, point: snap.point }
@@ -629,7 +734,17 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       selectionBoxRef.current = null
       setSelectionBoxPreview(null)
       if (!selectionBox.didMove) {
-        if (!selectionBox.additive) {
+        const picked = event.type === 'pointercancel' ? null : nearestShape(selectionBox.start, event.pointerType, selectionBox.additive)?.shape
+        if (picked) {
+          const next = !selectionBox.additive
+            ? [picked.id]
+            : selectedShapeIds.includes(picked.id)
+              ? selectedShapeIds.filter((id) => id !== picked.id)
+              : [...selectedShapeIds, picked.id]
+          setSelectedHardwareMarkerId(null)
+          setSelectedShapeIds(next)
+          setStatus(next.length === 0 ? 'Shape selection cleared' : `${next.length} shape${next.length === 1 ? '' : 's'} selected`)
+        } else if (!selectionBox.additive) {
           setSelectedShapeIds([])
           setStatus('Shape selection cleared')
         }
@@ -640,7 +755,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
         const maxY = Math.max(selectionBox.start.y, selectionBox.current.y)
         const contained = selectionBox.current.x >= selectionBox.start.x
         const picked = displayShapes
-          .filter((shape) => shapeIntersectsBox(shape, minX, minY, maxX, maxY, contained))
+          .filter((shape) => shapeMatchesBox(shape, { minX, minY, maxX, maxY }, contained))
           .map((shape) => shape.id)
         const nextSelection = selectionBox.additive ? Array.from(new Set([...selectedShapeIds, ...picked])) : picked
         setSelectedShapeIds(nextSelection)
@@ -661,7 +776,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     }
   }
 
-  const toolHint = resolveToolHint(draftPoints)
+  const toolHint = cadCommandMode ? COMMAND_HINTS[cadCommandMode] : resolveToolHint(draftPoints)
 
   return {
     handleZoomStep,

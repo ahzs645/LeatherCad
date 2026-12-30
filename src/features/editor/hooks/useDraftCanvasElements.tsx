@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { arcPath, round } from '../cad/cad-geometry'
+import { useInterfacePreferences } from '../ops/interface-preferences'
 import { useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
 
 type UseDraftPreviewElementParams = {
@@ -61,6 +62,7 @@ export function useCombinedDraftAndSnapElement(params: UseDraftPreviewElementPar
 }
 
 export function useDraftPreviewElement(params: UseDraftPreviewElementParams) {
+  const { rectangleCornerMm } = useInterfacePreferences()
   const { activeLineTypeStrokeColor, activeLineTypeDasharray } = params
   const { cursorPoint, draftPoints, tool } = useEditorToolSelector((state) => ({
     cursorPoint: state.cursorPoint,
@@ -112,6 +114,7 @@ export function useDraftPreviewElement(params: UseDraftPreviewElementParams) {
           y={minY}
           width={width}
           height={height}
+          rx={Math.min(rectangleCornerMm, width / 2, height / 2)}
           className="shape-preview"
           style={{ stroke: activeLineTypeStrokeColor, strokeDasharray: activeLineTypeDasharray }}
         />
@@ -204,5 +207,5 @@ export function useDraftPreviewElement(params: UseDraftPreviewElementParams) {
     }
 
     return null
-  }, [cursorPoint, draftPoints, tool, activeLineTypeStrokeColor, activeLineTypeDasharray])
+  }, [cursorPoint, draftPoints, tool, activeLineTypeStrokeColor, activeLineTypeDasharray, rectangleCornerMm])
 }

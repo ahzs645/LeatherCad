@@ -54,7 +54,7 @@ export type ToolRuntime = {
   shapesById: Record<string, Shape>
   layers: Layer[]
   selectedShapeIds: string[]
-  cadCommandMode: 'trim' | 'extend' | null
+  cadCommandMode: 'trim' | 'extend' | 'offset' | 'corner' | null
   stitchHoles: StitchHole[]
   pieceNotches: PieceNotch[]
   seamConnections: SeamConnection[]
@@ -63,7 +63,7 @@ export type ToolRuntime = {
   setDraftPoints: (updater: Point[] | ((previous: Point[]) => Point[])) => void
   clearDraft: () => void
   setActiveTool: (tool: Tool) => void
-  setCadCommandMode: (mode: 'trim' | 'extend' | null) => void
+  setCadCommandMode: (mode: 'trim' | 'extend' | 'offset' | 'corner' | null) => void
   setStatus: (status: string) => void
   setShapes: (updater: Shape[] | ((previous: Shape[]) => Shape[])) => void
   setSelectedShapeIds: (updater: string[] | ((previous: string[]) => string[])) => void

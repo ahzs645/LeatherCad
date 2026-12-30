@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ExpressionField } from '../components/ToolOptionsBar'
+import { ExpressionField } from '../components/ExpressionField'
 import { useTranslate } from '../hooks/useTranslate'
 import { useInterfacePreferences } from '../ops/interface-preferences'
 import { FOCUS_SELECTION_GEOMETRY_EVENT } from '../ops/selection-geometry-focus'

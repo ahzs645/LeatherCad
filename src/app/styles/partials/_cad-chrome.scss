@@ -964,3 +964,24 @@
   white-space: pre;
   color: var(--text-muted-strong);
 }
+
+/* ---- The shape a click would pick ---- */
+.canvas-hovered-shape {
+  stroke: var(--cad-accent);
+  opacity: 0.35;
+}
+
+.app-shell .workbench-statusbar .statusbar-grid-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.app-shell .workbench-statusbar .statusbar-grid-step select {
+  height: var(--ctl-h-xs);
+  min-height: 0;
+  width: auto;
+  padding: 0 4px;
+  font-size: inherit;
+}

@@ -36,7 +36,12 @@ import { CanvasViewportChrome } from './canvas/CanvasViewportChrome'
 import { CanvasEdgeRulers } from './canvas/CanvasEdgeRulers'
 import { CanvasToolHint } from './canvas/CanvasToolHint'
 import { CanvasTouchPad } from './canvas/CanvasTouchPad'
+import { resolveGridStep } from '../ops/reference-grid'
+import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
+import { HoveredShapeOutline } from './canvas/HoveredShapeOutline'
 import { LinkedPointMarker } from './canvas/LinkedPointMarker'
+import { COMMAND_HINTS } from '../ops/tool-shortcuts'
+import { setHoveredShapeId } from '../ops/shape-picking'
 import { setLinkedPointer } from '../ops/linked-pointer'
 import { getToolHint } from '../tools/tool-executor'
 import { useInterfacePreferences } from '../ops/interface-preferences'
@@ -76,7 +81,6 @@ export type EditorCanvasPaneProps = {
   onTracingOverlayOffset?: (overlayId: string, nextOffsetX: number, nextOffsetY: number) => void
   viewport: Viewport
   displayUnit: DisplayUnit
-  gridSpacing: number
   showCanvasRuler: boolean
   showDimensions: boolean
   onZoomOut: () => void
@@ -164,7 +168,6 @@ export function EditorCanvasPane({
   onTracingOverlayOffset,
   viewport,
   displayUnit,
-  gridSpacing,
   showCanvasRuler,
   showDimensions,
   onZoomOut,
@@ -230,7 +233,8 @@ export function EditorCanvasPane({
   drawFirstPos = false,
 }: EditorCanvasPaneProps) {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null)
-  const { angleGuideLines, commandPreviewShapes, markedSnapPoints, snapIndicator, activeTool, cursorPoint, draftPoints } = useEditorToolSelector((state) => ({
+  const { cadCommandMode, angleGuideLines, commandPreviewShapes, markedSnapPoints, snapIndicator, activeTool, cursorPoint, draftPoints } = useEditorToolSelector((state) => ({
+    cadCommandMode: state.cadCommandMode,
     angleGuideLines: state.angleGuideLines,
     commandPreviewShapes: state.commandPreviewShapes,
     markedSnapPoints: state.markedSnapPoints,
@@ -256,7 +260,7 @@ export function EditorCanvasPane({
     }
     return bounds
   }, [selectedShapeIdSet, visibleShapes])
-  const toolHint = getToolHint(activeTool, draftPoints)
+  const toolHint = cadCommandMode ? COMMAND_HINTS[cadCommandMode] : getToolHint(activeTool, draftPoints)
   useEffect(() => {
     const onView = (event: Event) => {
       const action = (event as CustomEvent<'reset' | 'fit'>).detail
@@ -266,7 +270,8 @@ export function EditorCanvasPane({
     window.addEventListener(CANVAS_VIEW_EVENT, onView)
     return () => window.removeEventListener(CANVAS_VIEW_EVENT, onView)
   }, [onFitView, onResetView])
-  const { canvasRef: gridCanvasRef } = useCanvasGrid({ viewport, gridSpacing, displayUnit, showGrid, gridBackgroundMode })
+  const snapSettings = useOptionalEditorDocumentApi()?.state.snapSettings
+  const { canvasRef: gridCanvasRef } = useCanvasGrid({ viewport, gridStepMm: snapSettings?.enabled && snapSettings.grid ? snapSettings.gridStep : 0, displayUnit, showGrid, gridBackgroundMode })
   const shapeStrokeOpacity = sketchWorkspaceMode === 'assembly' ? 0.85 : 1
   const detailPadding = Math.max(32, 96 / Math.max(viewport.scale, 0.1))
   const showOpenPathLabels = typeof window !== 'undefined' && safeLocalStorageGet('leathercad_show_open_path_labels') === '1'
@@ -424,7 +429,7 @@ export function EditorCanvasPane({
       {engineV2 && (
         <CanvasEngineV2
           viewport={viewport}
-          gridSpacing={gridSpacing}
+          gridSpacing={resolveGridStep(snapSettings?.gridStep ?? 0, viewport.scale, displayUnit)}
           darkMode={gridBackgroundMode === 'dark'}
           entities={renderModel.entities.all}
           width={ESTIMATED_CANVAS_WIDTH_PX}
@@ -443,7 +448,10 @@ export function EditorCanvasPane({
           })
           onPointerMove(event)
         }}
-        onPointerLeave={() => setLinkedPointer('2d', null)}
+        onPointerLeave={() => {
+          setLinkedPointer('2d', null)
+          setHoveredShapeId(null)
+        }}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onContextMenu={(event) => {
@@ -516,6 +524,7 @@ export function EditorCanvasPane({
             selectionBoxEntities={renderModel.entities.selectionBoxes}
             snapAnchorEntities={renderModel.entities.snapAnchors}
             angleGuideEntities={renderModel.entities.angleGuides}
+            viewportScale={viewport.scale}
             previewElement={previewElement}
             onShapePointerDown={onShapePointerDown}
             buildTextGlyphPlacements={buildTextGlyphPlacements}
@@ -586,6 +595,7 @@ export function EditorCanvasPane({
             onHardwarePointerDown={onHardwarePointerDown}
           />
 
+          <HoveredShapeOutline shapes={visibleShapes} selectedShapeIdSet={selectedShapeIdSet} viewportScale={viewport.scale} />
           <LinkedPointMarker viewportScale={viewport.scale} />
         </g>
       </svg>

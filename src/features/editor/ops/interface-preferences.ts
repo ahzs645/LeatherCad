@@ -34,6 +34,11 @@ export type InterfacePreferences = {
    * editor draws) or the layer (to tell stacked pieces apart).
    */
   strokeColors: 'line-type' | 'layer'
+  /** Last amounts used by the Offset and Corner commands and the Rectangle tool. */
+  offsetDistanceMm: number
+  cornerAmountMm: number
+  cornerStyle: 'round' | 'straight'
+  rectangleCornerMm: number
 }
 const defaultOrder = DESKTOP_TOOL_ICON_ITEMS.map(item => item.value)
 export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
@@ -41,6 +46,7 @@ export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
   toolLabels: false, displayUnit: 'mm', edgePickRadiusPx: 12, touchPickRadiusPx: 24,
   edgeRulers: true, invertYAxis: false, toolHints: true, tourCompleted: false, modifierPad: 'left',
   canvasSurface: 'theme', strokeColors: 'line-type',
+  offsetDistanceMm: 3, cornerAmountMm: 5, cornerStyle: 'round', rectangleCornerMm: 0,
 }
 const listeners = new Set<() => void>()
 let snapshot: InterfacePreferences | undefined
@@ -65,6 +71,10 @@ export function normalizeInterfacePreferences(value: unknown): InterfacePreferen
     modifierPad: input.modifierPad === 'right' || input.modifierPad === 'off' ? input.modifierPad : 'left',
     canvasSurface: input.canvasSurface === 'light' || input.canvasSurface === 'dark' ? input.canvasSurface : 'theme',
     strokeColors: input.strokeColors === 'layer' ? 'layer' : 'line-type',
+    offsetDistanceMm: bounded(input.offsetDistanceMm, 3, 0.01, 1000),
+    cornerAmountMm: bounded(input.cornerAmountMm, 5, 0.01, 1000),
+    cornerStyle: input.cornerStyle === 'straight' ? 'straight' : 'round',
+    rectangleCornerMm: bounded(input.rectangleCornerMm, 0, 0, 1000),
   }
 }
 export function getInterfacePreferences() {

@@ -301,7 +301,10 @@ describe('tool executor', () => {
     const result = executeToolCommand('circle', '15', runtime)
 
     expect(result).toBe('Circle radius applied')
-    expect(shapes.length).toBeGreaterThan(20)
+    expect(shapes).toHaveLength(1)
+    expect(shapes[0]).toMatchObject({ type: 'ellipse', center: { x: 10, y: 10 }, sweepDeg: 360 })
+    const [circle] = shapes
+    if (circle.type === 'ellipse') expect(circle.radiusX).toBe(circle.radiusY)
     expect(getToolHint('circle', [{ x: 10, y: 10 }])).toBe('Circle: pick radius point (or type radius)')
   })
 })

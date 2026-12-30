@@ -1,5 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type { Shape, BezierShape, ArcShape, LineShape, Point } from '../cad/cad-types'
+import { applyEditResult, cornerEdit } from '../ops/edit-commands'
 import { distance, uid } from '../cad/cad-geometry'
 import { isNativeCurve, nativeCurveBounds, nativeCurveEndpoints } from '../cad/native-curve-ops'
 import {
@@ -10,8 +11,6 @@ import {
   convertArcToBezier,
   convertShapeToPathBeziers,
   extendLineToShape,
-  filletAdjacentCorners,
-  filletCorner,
   findNearestIntersection,
   makeBezierCpFlat,
   makeBezierCpSameLength,
@@ -665,34 +664,9 @@ export function useGeometryEditingActions(params: UseGeometryEditingActionsParam
       setStatus('Fillet radius must be positive')
       return
     }
-    if (lines.length === 2) {
-      const result = filletCorner(lines[0], lines[1], radiusMm)
-      if (!result) {
-        setStatus('Could not fillet: lines are parallel, non-intersecting, or too short')
-        return
-      }
-      setShapes((prev) => {
-        const next = prev.map((shape) => {
-          if (shape.id === result.trimmedA.id) return result.trimmedA
-          if (shape.id === result.trimmedB.id) return result.trimmedB
-          return shape
-        })
-        return [...next, result.arc]
-      })
-      setStatus(`Filleted corner with radius ${radiusMm.toFixed(2)}mm`)
-      return
-    }
-    // Source v2.3.1: batch beveling across a multi-line selection.
-    const batch = filletAdjacentCorners(lines, radiusMm)
-    if (batch.appliedCornerCount === 0) {
-      setStatus('No adjacent corners found in selection to fillet')
-      return
-    }
-    setShapes((prev) => {
-      const next = prev.map((shape) => batch.trimmedLinesById.get(shape.id) ?? shape)
-      return [...next, ...batch.arcs]
-    })
-    setStatus(`Filleted ${batch.appliedCornerCount} corner${batch.appliedCornerCount === 1 ? '' : 's'} (r=${radiusMm.toFixed(2)}mm)`)
+    const edit = cornerEdit({ shapes: lines, selectedShapeIds: lines.map((line) => line.id), amountMm: radiusMm, style: 'round' })
+    setStatus(edit.message)
+    if (edit.ok) setShapes((prev) => applyEditResult(prev, edit))
   }
 
   // ---------------------------------------------------------------------------

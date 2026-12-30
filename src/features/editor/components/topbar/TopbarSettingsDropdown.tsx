@@ -1,12 +1,10 @@
+import { GridStepSelect } from '../GridStepSelect'
 import { useEffect, useRef, useState } from 'react'
-import { GRID_SPACING_OPTIONS } from '../../editor-constants'
 import type { DisplayUnit } from '../../ops/unit-ops'
 
 type TopbarSettingsDropdownProps = {
   displayUnit: DisplayUnit
   onSetDisplayUnit: (unit: DisplayUnit) => void
-  gridSpacing: number
-  onSetGridSpacing: (spacing: number) => void
   showCanvasRuler: boolean
   onToggleCanvasRuler: () => void
   onOpenHelpModal: () => void
@@ -35,8 +33,6 @@ function SettingsGearIcon({ size }: { size: number }) {
 export function TopbarSettingsDropdown({
   displayUnit,
   onSetDisplayUnit,
-  gridSpacing,
-  onSetGridSpacing,
   showCanvasRuler,
   onToggleCanvasRuler,
   onOpenHelpModal,
@@ -88,20 +84,7 @@ export function TopbarSettingsDropdown({
               <option value="in">in</option>
             </select>
           </label>
-          <label className="stitch-pitch-inline">
-            <span>Grid</span>
-            <select
-              className="line-type-select"
-              value={gridSpacing}
-              onChange={(event) => onSetGridSpacing(Number(event.target.value))}
-            >
-              {GRID_SPACING_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {option}mm
-                </option>
-              ))}
-            </select>
-          </label>
+          <GridStepSelect className="stitch-pitch-inline" />
           <button type="button" onClick={onToggleCanvasRuler}>
             {showCanvasRuler ? 'Hide XY Ruler' : 'Show XY Ruler'}
           </button>

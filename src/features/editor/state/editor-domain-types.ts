@@ -114,7 +114,6 @@ export type EditorUIState = {
   mobileLayerAction: MobileLayerAction
   mobileFileAction: MobileFileAction
   displayUnit: DisplayUnit
-  gridSpacing: number
   legendMode: LegendMode
   sketchWorkspaceMode: SketchWorkspaceMode
   selectedPresetId: string
@@ -267,7 +266,7 @@ export type EditorToolState = {
   snapIndicator: { point: import('../cad/cad-types').Point; reason: string } | null
   markedSnapPoints: Array<{ point: import('../cad/cad-types').Point; reason: string; markedAt: number }>
   angleGuideLines: Array<{ id: string; start: import('../cad/cad-types').Point; end: import('../cad/cad-types').Point }>
-  cadCommandMode: 'trim' | 'extend' | null
+  cadCommandMode: 'trim' | 'extend' | 'offset' | 'corner' | null
   commandPreviewShapes: import('../cad/cad-types').Shape[]
   textDraftValue: string
   textFontFamily: string

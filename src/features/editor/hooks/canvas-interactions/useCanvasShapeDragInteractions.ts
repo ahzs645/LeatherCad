@@ -2,6 +2,7 @@ import { useRef, useState, type Dispatch, type PointerEvent as ReactPointerEvent
 import type { BezierShape, Point, Shape } from '../../cad/cad-types'
 import { distance as pointDistance } from '../../cad/cad-geometry'
 import { isNativeCurve, transformNativeCurve } from '../../cad/native-curve-ops'
+import { dragAnchor, dragThresholdPx } from '../../ops/shape-picking'
 import type {
   CanvasInteractionPreview,
   HandleDragState,
@@ -85,10 +86,14 @@ type UseCanvasShapeDragInteractionsParams = {
   setCursorPoint: (point: Point) => void
   setStatus: (status: string) => void
   toWorldPoint: (clientX: number, clientY: number) => Point | null
-  getSnappedPoint: (point: Point) => { point: Point }
+  getSnappedPoint: (point: Point, ignoreShapeIds?: ReadonlySet<string>) => { point: Point }
   incrementalSelection?: boolean
   onPickLineTypeFromShape?: (shapeId: string) => void
   onBezierSplitAtPoint?: (shapeId: string, worldPoint: Point) => void
+}
+
+function hasLeftPress(event: ReactPointerEvent<SVGSVGElement>, start: Point) {
+  return Math.hypot(event.clientX - start.x, event.clientY - start.y) >= dragThresholdPx(event.pointerType)
 }
 
 export function useCanvasShapeDragInteractions({
@@ -180,6 +185,8 @@ export function useCanvasShapeDragInteractions({
     shapeDragRef.current = {
       pointerId: event.pointerId,
       start: point,
+      startClient: { x: event.clientX, y: event.clientY },
+      anchor: dragAnchor(initialShapesById.values(), point) ?? point,
       shapeIds: Array.from(initialShapesById.keys()),
       initialShapesById,
       didMove: false,
@@ -212,6 +219,8 @@ export function useCanvasShapeDragInteractions({
     setSelectedHardwareMarkerId(null)
     handleDragRef.current = {
       pointerId: event.pointerId,
+      startClient: { x: event.clientX, y: event.clientY },
+      didMove: false,
       shapeId,
       pointKey,
     }
@@ -230,6 +239,10 @@ export function useCanvasShapeDragInteractions({
       if (event.pointerType === 'touch' && event.pointerId !== handleDragState.pointerId) {
         return true
       }
+      if (!handleDragState.didMove && !hasLeftPress(event, handleDragState.startClient)) {
+        return true
+      }
+      handleDragState.didMove = true
 
       const point = toWorldPoint(event.clientX, event.clientY)
       if (!point) {
@@ -269,6 +282,10 @@ export function useCanvasShapeDragInteractions({
     if (event.pointerType === 'touch' && event.pointerId !== shapeDragState.pointerId) {
       return true
     }
+    if (!shapeDragState.didMove && !hasLeftPress(event, shapeDragState.startClient)) {
+      return true
+    }
+    shapeDragState.didMove = true
 
     const point = toWorldPoint(event.clientX, event.clientY)
     if (!point) {
@@ -277,14 +294,20 @@ export function useCanvasShapeDragInteractions({
     const rawDeltaX = point.x - shapeDragState.start.x
     const rawDeltaY = point.y - shapeDragState.start.y
     // Shift held → lock drag to the dominant axis (source-app behavior).
-    const [deltaX, deltaY] = event.shiftKey
+    const [freeX, freeY] = event.shiftKey
       ? Math.abs(rawDeltaX) >= Math.abs(rawDeltaY)
         ? [rawDeltaX, 0]
         : [0, rawDeltaY]
       : [rawDeltaX, rawDeltaY]
-    if (!shapeDragState.didMove && (Math.abs(deltaX) > 1e-4 || Math.abs(deltaY) > 1e-4)) {
-      shapeDragState.didMove = true
-    }
+    // The grabbed corner or midpoint lands on the grid and on other shapes, as a
+    // drawn point would. Ctrl or Cmd moves freely.
+    const { anchor } = shapeDragState
+    const target = { x: anchor.x + freeX, y: anchor.y + freeY }
+    const snapped = event.ctrlKey || event.metaKey
+      ? target
+      : getSnappedPoint(target, new Set(shapeDragState.shapeIds)).point
+    const deltaX = event.shiftKey && freeX === 0 ? 0 : snapped.x - anchor.x
+    const deltaY = event.shiftKey && freeY === 0 ? 0 : snapped.y - anchor.y
     setCursorPoint(point)
     setInteractionPreview((previous) => {
       if (
@@ -412,7 +435,7 @@ export function useCanvasShapeDragInteractions({
           }),
         )
       }
-      if (shapeDragState.didMove) {
+      if (shapeDragState.didMove && preview?.kind === 'move') {
         setStatus(`Moved ${shapeDragState.shapeIds.length} shape${shapeDragState.shapeIds.length === 1 ? '' : 's'}`)
       }
     }

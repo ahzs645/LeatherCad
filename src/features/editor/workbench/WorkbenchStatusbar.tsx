@@ -1,3 +1,4 @@
+import { GridStepSelect } from '../components/GridStepSelect'
 import { useTranslate } from '../hooks/useTranslate'
 import { requestCanvasView } from '../ops/editor-events'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
@@ -91,6 +92,7 @@ export function WorkbenchStatusbar({
           {showGrid ? t('GRID ON') : t('GRID OFF')}
         </button>
       )}
+      <GridStepSelect className="statusbar-grid-step" label="Step" />
       {typeof shapeCount === 'number' && <span>{`${t('Shapes')} ${shapeCount}`}</span>}
       <span>{`${t('Layer')} ${activeLayerName}`}</span>
       <span>{`${t('Type')} ${activeLineTypeName}`}</span>

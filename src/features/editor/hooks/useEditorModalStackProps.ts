@@ -698,9 +698,19 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
       onClearSeamAllowanceOnSelection: handleClearSeamAllowanceOnSelection,
       onClearAllSeamAllowances: handleClearAllSeamAllowances,
       seamAllowanceCount,
-      onBevelSelectedCorner: handleBevelSelectedCorner,
-      onRoundSelectedCorner: handleRoundSelectedCorner,
-      onCreateOffsetGeometryFromSelection: handleCreateOffsetGeometryFromSelection,
+      // Works on the canvas, so the dialog has to get out of the way.
+      onBevelSelectedCorner: () => {
+        setShowPatternToolsModal(false)
+        handleBevelSelectedCorner()
+      },
+      onRoundSelectedCorner: () => {
+        setShowPatternToolsModal(false)
+        handleRoundSelectedCorner()
+      },
+      onCreateOffsetGeometryFromSelection: () => {
+        setShowPatternToolsModal(false)
+        handleCreateOffsetGeometryFromSelection()
+      },
       onCreateBoxStitchFromSelection: handleCreateBoxStitchFromSelection,
       selectedEditableShape,
       onUpdateSelectedShapePoint: handleUpdateSelectedShapePoint,
