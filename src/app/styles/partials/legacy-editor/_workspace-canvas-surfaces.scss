@@ -439,6 +439,13 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* A crease the 3D model needs and nobody has drawn. */
+.suggested-folds line {
+  stroke: var(--fold-line-color);
+  stroke-linecap: round;
+  opacity: 0.8;
+}
+
 .fold-line {
   stroke: var(--fold-line-color);
   stroke-width: 1.8;
