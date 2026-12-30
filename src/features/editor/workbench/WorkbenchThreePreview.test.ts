@@ -52,6 +52,7 @@ function createPreviewHarness({
       shapesIn3dView: [{ id: 'shape-1', layerId: 'layer-1' }],
       visiblePatternPieces: [],
       invalidPatternPieces: [],
+      outlineWarnings: [],
       showPatternPieceEmptyState:
         threePreviewSettings.mode === 'assembled' || threePreviewSettings.mode === 'avatar',
       finalProductSolveResult: null,

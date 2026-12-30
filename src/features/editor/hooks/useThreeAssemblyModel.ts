@@ -4,7 +4,6 @@ import type {
   FoldLine,
   HardwareMarker,
   Layer,
-  LineType,
   PatternPiece,
   PieceInterface,
   SeamConnection,
@@ -15,7 +14,9 @@ import { buildAssemblyDiagnostics } from '../assembly/assembly-diagnostics'
 import { compileAssemblyConnections, mergeCompiledSeams } from '../assembly/assembly-connection-compiler'
 import { compileExplicitSeams } from '../assembly/seam-stitch-compiler'
 import { reconcileSeamConnections } from '../assembly/seam-spans'
-import { resolvePatternPieceChains } from '../ops/pattern-piece-ops'
+import { buildOutlineDiagnostics } from '../assembly/outline-diagnostics'
+import type { OutlineOpening } from '../ops/outline-bridging'
+import { chainsByShape, type OutlineChain } from '../ops/outline-detection'
 import { buildModelLayout } from '../three/model-builder'
 import type { OutlinePolygon } from '../three/three-bridge'
 
@@ -26,10 +27,11 @@ export function useThreeAssemblyModel(params: {
   seamConnections: SeamConnection[]
   hardwareMarkers: HardwareMarker[]
   foldLines: FoldLine[]
+  /** Outlines as drawn in 3D, small openings bridged, with every opening found. */
+  outlines: { chains: OutlineChain[]; openings: OutlineOpening[] }
   outlinePolygons: OutlinePolygon[]
   shapesIn3dView: Shape[]
   layersFor3d: Layer[]
-  lineTypes: LineType[]
   threePreviewSettings: ThreePreviewSettings
 }) {
   const pieceMeshes = useMemo(
@@ -58,7 +60,7 @@ export function useThreeAssemblyModel(params: {
     const reconciled = reconcileSeamConnections({
       seamConnections: merged,
       patternPieces: params.patternPieces,
-      chainsByShapeId: resolvePatternPieceChains(params.shapesIn3dView, params.lineTypes).byShapeId,
+      chainsByShapeId: chainsByShape(params.outlines.chains),
     })
     return {
       effectiveSeamConnections: reconciled.connections,
@@ -66,11 +68,10 @@ export function useThreeAssemblyModel(params: {
     }
   }, [
     params.assemblyConnections,
-    params.lineTypes,
     params.patternPieces,
     params.pieceInterfaces,
+    params.outlines,
     params.seamConnections,
-    params.shapesIn3dView,
   ])
 
   const explicitSeams = useMemo(
@@ -79,7 +80,7 @@ export function useThreeAssemblyModel(params: {
   )
 
   const assemblyDiagnostics = useMemo(
-    () => buildAssemblyDiagnostics({
+    () => [...buildOutlineDiagnostics({ patternPieces: params.patternPieces, ...params.outlines }), ...buildAssemblyDiagnostics({
       patternPieces: params.patternPieces,
       pieceMeshes,
       seamConnections: effectiveSeamConnections,
@@ -87,12 +88,13 @@ export function useThreeAssemblyModel(params: {
       fallbackThicknessMm: params.threePreviewSettings.thicknessMm,
       layers: params.layersFor3d,
       hardwareMarkers: params.hardwareMarkers,
-    }),
+    })],
     [
       effectiveSeamConnections,
       params.foldLines,
       params.hardwareMarkers,
       params.layersFor3d,
+      params.outlines,
       params.patternPieces,
       params.threePreviewSettings.thicknessMm,
       pieceMeshes,

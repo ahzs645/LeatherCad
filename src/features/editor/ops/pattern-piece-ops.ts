@@ -12,7 +12,7 @@ import type {
   Shape,
 } from '../cad/cad-types'
 import { DEFAULT_SEAM_ALLOWANCE_MM } from '../editor-constants'
-import { type OutlineChain, detectOutlines } from './outline-detection'
+import { type OutlineChain, chainsByShape, detectOutlines } from './outline-detection'
 import { buildPatternPieceSeamPolygon, polygonBounds, polygonCenter } from './pattern-piece-seam-geometry'
 export {
   buildPatternPieceSeamPath,
@@ -158,15 +158,9 @@ export function createDefaultPieceSeamAllowance(pieceId: string, offsetMm = DEFA
 
 export function resolvePatternPieceChains(shapes: Shape[], lineTypes: LineType[]) {
   const chains = detectOutlines(shapes, lineTypes)
-  const byShapeId = new Map<string, OutlineChain>()
-  for (const chain of chains) {
-    for (const shapeId of chain.shapeIds) {
-      byShapeId.set(shapeId, chain)
-    }
-  }
   return {
     chains,
-    byShapeId,
+    byShapeId: chainsByShape(chains),
   }
 }
 

@@ -93,7 +93,7 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
     canvasRef,
     containerRef,
     foldLines,
-    invalidPatternPieces,
+    outlineWarnings,
     seamConnections,
     shapesIn3dView,
     threePreviewSettings,
@@ -142,9 +142,10 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
       {interactive && seamToolActive && seamToolStatus ? (
         <p className="hint workbench-three-seam-hint">{seamToolStatus}</p>
       ) : null}
-      {invalidPatternPieces.length > 0 && !compact && (
-        <p className="hint workbench-three-warning">
-          {invalidPatternPieces.length} piece(s) are missing valid closed boundaries for 3D.
+      {outlineWarnings.length > 0 && !compact && (
+        <p className="hint workbench-three-warning" role="status">
+          {outlineWarnings[0].message}
+          {outlineWarnings.length > 1 && ` (and ${outlineWarnings.length - 1} more)`}
         </p>
       )}
       {!compact && <ThreePreviewEmptyState controller={controller} />}

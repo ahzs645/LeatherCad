@@ -20,6 +20,7 @@ export function ThreePreviewPanel({
     captureStudioStill,
     foldLines,
     invalidPatternPieces,
+    outlineWarnings,
     isStudioRendering,
     seamConnections,
     shapesIn3dView,
@@ -45,7 +46,7 @@ export function ThreePreviewPanel({
       <p>2D shapes: {shapesIn3dView.length} | pieces: {visiblePatternPieces.length}</p>
       <p>Mode: {threePreviewSettings.mode} | fold lines: {foldLines.length} | seams: {seamConnections.length}</p>
       <p>Stitch holes: {stitchHoles.length}</p>
-      {invalidPatternPieces.length > 0 ? <p className="hint">{invalidPatternPieces.length} piece(s) are missing valid closed boundaries for 3D.</p> : null}
+      {outlineWarnings.map((warning) => <p key={warning.id} className="hint">{warning.message}</p>)}
       <p className="hint three-preview-hint">
         <span className="hint-fine-pointer">Drag to orbit, wheel to zoom, right-drag to pan.</span>
         <span className="hint-coarse-pointer">Drag to orbit, pinch to zoom, two-finger drag to pan.</span>

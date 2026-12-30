@@ -38,6 +38,9 @@ export type OutlineChain = {
   area: number
 }
 
+/** Ends this close are one corner. */
+export const OUTLINE_JOIN_TOLERANCE_MM = 0.5
+
 function dist(a: Point, b: Point) {
   return Math.hypot(a.x - b.x, a.y - b.y)
 }
@@ -54,7 +57,7 @@ function polylineEndpoints(pts: Point[]): { start: Point; end: Point } | null {
 export function detectOutlines(
   shapes: Shape[],
   lineTypes: LineType[],
-  tolerance = 0.5,
+  tolerance = OUTLINE_JOIN_TOLERANCE_MM,
 ): OutlineChain[] {
   const lineTypeMap = new Map(lineTypes.map((lt) => [lt.id, lt]))
 
@@ -155,6 +158,11 @@ export function detectOutlines(
   }
 
   return chains
+}
+
+/** The outline each authored shape is part of. */
+export function chainsByShape(chains: readonly OutlineChain[]): Map<string, OutlineChain> {
+  return new Map(chains.flatMap((chain) => chain.shapeIds.map((shapeId) => [shapeId, chain] as const)))
 }
 
 /** The segment a given authored shape contributed to a chain, if any. */

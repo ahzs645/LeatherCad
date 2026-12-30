@@ -16,6 +16,7 @@ import type {
   TextureSource,
   ThreePreviewSettings,
 } from '../cad/cad-types'
+import { bridgeOpenOutlines } from '../ops/outline-bridging'
 import { detectOutlines } from '../ops/outline-detection'
 import { buildFinalProductDocumentBounds } from '../three/final-product-document-bounds'
 import { analyzeFinalProductFoldSweep } from '../three/final-product-fold-sweep'
@@ -213,8 +214,10 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     return result
   }, [shapes])
 
+  const outlines = useMemo(() => bridgeOpenOutlines(detectOutlines(shapesIn3dView, lineTypes)), [shapesIn3dView, lineTypes])
+
   const outlinePolygons = useMemo<OutlinePolygon[]>(() => {
-    const chains = detectOutlines(shapesIn3dView, lineTypes)
+    const { chains } = outlines
     const result: OutlinePolygon[] = []
     for (const chain of chains) {
       if (!chain.isClosed || chain.area < 1) continue
@@ -228,7 +231,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       })
     }
     return result
-  }, [shapesIn3dView, lineTypes])
+  }, [outlines, shapesIn3dView])
 
   const {
     pieceMeshes,
@@ -242,12 +245,16 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     seamConnections,
     hardwareMarkers,
     foldLines,
+    outlines,
     outlinePolygons,
     shapesIn3dView,
     layersFor3d,
-    lineTypes,
     threePreviewSettings,
   })
+  const outlineWarnings = useMemo(
+    () => assemblyDiagnostics.filter((entry) => entry.code === 'piece.outline_open'),
+    [assemblyDiagnostics],
+  )
 
   const finalProductSolveResult = useMemo(() => {
     if (threePreviewSettings.mode !== 'final') {
@@ -935,6 +942,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     visibleLayerCountIn3d,
     visiblePatternPieces,
     invalidPatternPieces,
+    outlineWarnings,
     showPatternPieceEmptyState,
     finalProductSolveResult,
     assemblyDiagnostics,
