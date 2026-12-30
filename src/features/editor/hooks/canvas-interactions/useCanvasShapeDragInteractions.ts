@@ -87,6 +87,8 @@ type UseCanvasShapeDragInteractionsParams = {
   setStatus: (status: string) => void
   toWorldPoint: (clientX: number, clientY: number) => Point | null
   getSnappedPoint: (point: Point, ignoreShapeIds?: ReadonlySet<string>) => { point: Point }
+  /** Called as a shape's point is dragged, to help place it. */
+  onAimPoint?: (event: ReactPointerEvent<SVGSVGElement>, point: Point) => void
   incrementalSelection?: boolean
   onPickLineTypeFromShape?: (shapeId: string) => void
   onBezierSplitAtPoint?: (shapeId: string, worldPoint: Point) => void
@@ -108,6 +110,7 @@ export function useCanvasShapeDragInteractions({
   setStatus,
   toWorldPoint,
   getSnappedPoint,
+  onAimPoint,
   incrementalSelection = false,
   onPickLineTypeFromShape,
   onBezierSplitAtPoint,
@@ -248,7 +251,8 @@ export function useCanvasShapeDragInteractions({
       if (!point) {
         return true
       }
-      const snapped = getSnappedPoint(point).point
+      onAimPoint?.(event, point)
+      const snapped = event.ctrlKey || event.metaKey ? point : getSnappedPoint(point).point
       setCursorPoint(snapped)
       const target = shapesById[handleDragState.shapeId]
       const followControl = !event.shiftKey && (target?.type === 'bezier' || target?.type === 'cubic') &&

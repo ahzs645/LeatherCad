@@ -178,7 +178,7 @@ test('drawn closed outlines can become shaped pieces from the interface', async 
   const canvasShapeLines = page.locator('svg.canvas .canvas-editable-geometry-layer .shape-line')
   await expect(canvasShapeLines).toHaveCount(4)
 
-  await page.getByRole('button', { name: 'Move' }).click()
+  await page.getByRole('button', { name: 'Move', exact: true }).click()
   for (let index = 0; index < 4; index += 1) {
     await canvasShapeLines.nth(index).dispatchEvent('pointerdown', {
       bubbles: true,

@@ -282,6 +282,8 @@
 
 /* ---- Tool options bar ---- */
 .tool-options-bar {
+  position: relative;
+  z-index: 5;
   flex: none;
   display: flex;
   align-items: center;
@@ -293,7 +295,8 @@
   color: var(--cad-chrome-text);
   background: var(--cad-chrome-bg);
   font-size: 12px;
-  /* A second row beats controls hidden past the edge. */
+  /* A second row beats controls hidden past the edge. It lies over the canvas:
+     pushing the canvas down would move the drawing under the pointer. */
   flex-wrap: wrap;
   row-gap: 4px;
 }
@@ -1023,6 +1026,58 @@
   min-height: 0;
   padding: 0 8px;
   font-size: var(--ctl-font);
+}
+
+/* Always one row tall in the layout, however many the bar needs. */
+.canvas-pane-frame:has(> .tool-options-bar) {
+  padding-top: 46px;
+  position: relative;
+}
+
+.canvas-pane-frame > .tool-options-bar {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.snap-dot {
+  fill: var(--cad-chrome-bg);
+  stroke: #10b981;
+}
+
+.snap-dot-weak {
+  stroke: #64748b;
+}
+
+.aim-magnifier-rim {
+  fill: none;
+  stroke: var(--cad-accent);
+  stroke-width: 2;
+}
+
+.aim-magnifier-label {
+  fill: var(--cad-chrome-strong);
+  font: 600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-anchor: middle;
+}
+
+.aim-magnifier-badge {
+  fill: var(--cad-chrome-bg);
+  stroke: var(--cad-accent);
+}
+
+.aim-magnifier-target {
+  fill: none;
+  stroke: #10b981;
+  stroke-width: 1.5;
+}
+
+/* Reaches into the enlarged copy of the drawing, which ordinary selectors cannot. */
+.aim-magnifier-scene {
+  --canvas-markers: none;
+}
+
+.canvas-markers {
+  display: var(--canvas-markers, inline);
 }
 
 .canvas-trim-cut {

@@ -54,6 +54,11 @@ export function resolveGridStep(stepMm: number, scale: number, unit: DisplayUnit
   return stepMm > 0 ? stepMm : referenceTickLadder(scale, unit).tickMm
 }
 
+/** The grid inside the magnifier: every line shown there is one a point can snap to. */
+export function magnifiedGridStep(stepMm: number, magnifiedScale: number, unit: DisplayUnit): number {
+  return gridLadder(magnifiedScale, unit, stepMm > 0 ? stepMm / 10 : 0).tickMm
+}
+
 export function classifyTick(index: number, ladder: TickLadder): TickKind {
   if (index === 0) return 'axis'
   if (index % ladder.largeEvery === 0) return 'major'

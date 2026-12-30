@@ -104,6 +104,9 @@ export const drawingToolDefinitions = {
       pickToolPoint(runtime, vector.point)
       return 'Point accepted'
     },
+    getHint(draftPoints) {
+      return draftPoints.length > 0 ? 'Line: click the end point, or type a length' : null
+    },
   },
   polyline: {
     onPointerDown(point, runtime) {

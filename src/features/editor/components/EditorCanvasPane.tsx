@@ -18,6 +18,9 @@ import type { AnnotationLabel, LegendMode, PiecePlacementGuide, SeamGuide, Sketc
 import type { ConstraintSuggestion } from '../ops/auto-constraint-ops'
 import type { DisplayUnit } from '../ops/unit-ops'
 import type { PrintPlan } from '../preview/print-preview'
+import { stopAiming } from '../ops/aiming'
+import { AimMagnifier } from './canvas/AimMagnifier'
+import { SnapDots } from './canvas/SnapDots'
 import { useCanvasGrid } from '../hooks/useCanvasGrid'
 import { CanvasEngineV2 } from '../render-v2/CanvasEngineV2'
 import { isEngineV2Enabled } from '../render-v2/engine-v2-flags'
@@ -458,6 +461,7 @@ export function EditorCanvasPane({
         }}
         onPointerLeave={() => {
           setLinkedPointer('2d', null)
+          stopAiming()
           setHoveredShapeId(null)
         }}
         onPointerUp={onPointerUp}
@@ -472,7 +476,7 @@ export function EditorCanvasPane({
           }
         }}
       >
-        <g transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.scale})`}>
+        <g id="canvas-scene" transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.scale})`}>
           <CanvasViewportChrome
             showCanvasRuler={showAxisRuler}
             displayUnit={displayUnit}
@@ -614,8 +618,19 @@ export function EditorCanvasPane({
           <HoveredShapeOutline shapes={visibleShapes} selectedShapeIdSet={selectedShapeIdSet} viewportScale={viewport.scale} />
           {commandPreviewCut && <ShapeOutline shape={commandPreviewCut} className="canvas-trim-cut" widthPx={3} viewportScale={viewport.scale} />}
           <DrawingCheckMarkers viewportScale={viewport.scale} />
+          {interfacePreferences.snapDots && <SnapDots viewportScale={viewport.scale} />}
           <LinkedPointMarker viewportScale={viewport.scale} />
         </g>
+        <AimMagnifier
+          sceneId="canvas-scene"
+          viewport={viewport}
+          displayUnit={displayUnit}
+          gridStepMm={snapSettings?.enabled && snapSettings.grid ? snapSettings.gridStep : 0}
+          showGrid={showGrid}
+          mode={surfaceMode}
+          snapPoint={snapIndicator?.point ?? null}
+          showDots={interfacePreferences.snapDots}
+        />
       </svg>
 
       {showEdgeRulers && (

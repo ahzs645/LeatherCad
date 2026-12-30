@@ -39,7 +39,7 @@ export function CanvasInteractionOverlay({
   return (
     <>
       {hasSnapOverlay && (
-        <g className="snap-indicator" pointerEvents="none">
+        <g className="snap-indicator canvas-markers" pointerEvents="none">
           {angleGuideEntities.map((entity) => (
             <line
               key={entity.id}

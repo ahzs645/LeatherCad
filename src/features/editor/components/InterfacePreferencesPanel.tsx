@@ -26,6 +26,8 @@ export function InterfacePreferencesPanel() {
     <label className="layer-toggle-item"><input type="checkbox" checked={prefs.edgeRulers} onChange={event => updateInterfacePreferences({ edgeRulers: event.target.checked })} /><span>{t('Edge rulers (S shows or hides them)')}</span></label>
     <label className="layer-toggle-item"><input type="checkbox" checked={prefs.invertYAxis} onChange={event => updateInterfacePreferences({ invertYAxis: event.target.checked })} /><span>{t('Invert Y axis (up = positive) in rulers and size fields')}</span></label>
     <label className="layer-toggle-item"><input type="checkbox" checked={prefs.toolHints} onChange={event => updateInterfacePreferences({ toolHints: event.target.checked })} /><span>{t('Show the tool hint bubble')}</span></label>
+    <label className="layer-toggle-item"><input type="checkbox" checked={prefs.snapDots} onChange={event => updateInterfacePreferences({ snapDots: event.target.checked })} /><span>{t('Show snap points near the pointer')}</span></label>
+    <label className="layer-toggle-item"><input type="checkbox" checked={prefs.magnifier} onChange={event => updateInterfacePreferences({ magnifier: event.target.checked })} /><span>{t('Magnify when the pointer rests near a point while drawing')}</span></label>
     <label className="field-row"><span>{t('Stroke colours in Assembly')}</span><select aria-label={t('Stroke colours in Assembly')} value={prefs.strokeColors} onChange={event => updateInterfacePreferences({ strokeColors: event.target.value as typeof prefs.strokeColors })}>
       <option value="line-type">{t('Line type (reference)')}</option><option value="layer">{t('Layer')}</option>
     </select></label>

@@ -19,10 +19,11 @@ import type {
 import { resolveExtendPreview } from '../ops/geometry/line-editing'
 import { constrainToArmed, constrainToShift, drawsByDragging } from '../ops/armed-sizes'
 import { applyEditResult, applyStitchEdit, connectedRunIds, cornerEdit, editableShapes, offsetEdit, stitchEdit, type EditResult, type StitchEditResult } from '../ops/edit-commands'
-import { resolveGridStep } from '../ops/reference-grid'
+import { aimAt, aimScale, isMagnified, keepLevel, stopAiming, useMagnified } from '../ops/aiming'
+import { magnifiedGridStep, resolveGridStep } from '../ops/reference-grid'
 import { COMMAND_HINTS } from '../ops/tool-shortcuts'
 import { trimEdit, trimStitchHoles } from '../ops/trim-edit'
-import { useInterfacePreferences } from '../ops/interface-preferences'
+import { getInterfacePreferences, useInterfacePreferences } from '../ops/interface-preferences'
 import { dragThresholdPx, pickNearestShape, pickRadiusPx, setHoveredShapeId, shapeMatchesBox } from '../ops/shape-picking'
 import { computeMandalaIntersectionCandidates, snapPointToContext } from '../ops/pattern-ops'
 import type { ToolRuntime } from '../tools/tool-types'
@@ -235,12 +236,16 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     [snapShapes],
   )
 
+  const gridStepHere = () => isMagnified()
+    ? magnifiedGridStep(snapSettings.gridStep, aimScale(viewport.scale), displayUnit)
+    : resolveGridStep(snapSettings.gridStep, viewport.scale, displayUnit)
+
   const getSnappedPoint = (point: Point, ignoreShapeIds?: ReadonlySet<string>) =>
-    snapPointToContext(point, { ...snapSettings, gridStep: resolveGridStep(snapSettings.gridStep, viewport.scale, displayUnit) }, {
+    snapPointToContext(point, { ...snapSettings, gridStep: gridStepHere() }, {
       shapes: ignoreShapeIds ? snapShapes.filter((shape) => !ignoreShapeIds.has(shape.id)) : snapShapes,
       foldLines,
       hardwareMarkers: visibleHardwareMarkers,
-      viewportScale: viewport.scale,
+      viewportScale: aimScale(viewport.scale),
       customSnapPoints: [
         ...(customSnapPoint ? [customSnapPoint] : []),
         ...markedSnapPoints.map((entry) => entry.point),
@@ -296,6 +301,17 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     setStatus,
   })
 
+  /** Shows what the pointer can snap to, and enlarges the spot when it rests there. */
+  const aim = (event: ReactPointerEvent<SVGSVGElement>, world: Point, mayMagnify: boolean) => {
+    const { snapDots, magnifier } = getInterfacePreferences()
+    if (event.pointerType === 'touch' || (!snapDots && !magnifier) || event.ctrlKey || event.metaKey) {
+      stopAiming()
+      return
+    }
+    const screen = { x: world.x * viewport.scale + viewport.x, y: world.y * viewport.scale + viewport.y }
+    aimAt({ screen, world, scale: viewport.scale, shapes: snapShapes, settings: snapSettings, mayMagnify: mayMagnify && magnifier })
+  }
+
   const {
     interactionPreview,
     handleShapePointerDown: pressShape,
@@ -314,6 +330,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     setStatus,
     toWorldPoint,
     getSnappedPoint,
+    onAimPoint: (event, point) => aim(event, point, true),
     incrementalSelection,
     onPickLineTypeFromShape,
     onBezierSplitAtPoint,
@@ -399,7 +416,11 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       const sized = constrainToArmed(tool, draftPoints, straight)
       if (sized !== snap.point) return { point: sized, reason: null }
     }
-    const constrained = constrainToArmed(tool, draftPoints, snap.point)
+    const free = !snap.reason || snap.reason === 'grid'
+    const level = free && !keys.ctrlKey && !keys.metaKey
+      ? keepLevel(tool, draftPoints[draftPoints.length - 1], point, snap.point, aimScale(viewport.scale))
+      : snap.point
+    const constrained = constrainToArmed(tool, draftPoints, level)
     return constrained === snap.point ? snap : { ...snap, point: constrained, reason: null }
   }
 
@@ -772,6 +793,8 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     const point = toWorldPoint(event.clientX, event.clientY)
     if (point) {
       lastRawPointRef.current = point
+      if (tool === 'pan') stopAiming()
+      else aim(event, point, draftPoints.length > 0)
       const snap = snapForTool(point, event)
       setHoveredShapeId(
         tool === 'pan' && event.pointerType !== 'touch' && (!cadCommandMode || cadCommandMode === 'stitch' || (cadCommandMode === 'offset' && selectedShapeIds.length === 0))
@@ -841,6 +864,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     }
     handlePanPointerUp(event.pointerId, event.pointerType)
     handleDragPointerUp(event)
+    if (tool === 'pan') stopAiming()
 
     if (event.pointerType !== 'touch') {
       try {
@@ -852,6 +876,20 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       }
     }
   }
+
+  // Opening the magnifier refines the grid without the pointer moving, so the point
+  // on screen is worked out again; otherwise a click would land elsewhere.
+  const magnified = useMagnified()
+  const resnapRef = useRef<() => void>(() => {})
+  resnapRef.current = () => {
+    const point = lastRawPointRef.current
+    if (tool === 'pan' || draftPoints.length === 0 || !point) return
+    const snap = snapForTool(point, { shiftKey: false, ctrlKey: false, metaKey: false })
+    setCursorPoint(snap.point)
+    setSnapIndicator(snap.reason ? { point: snap.point, reason: snap.reason } : null)
+  }
+  useEffect(() => resnapRef.current(), [magnified])
+  useEffect(() => stopAiming, [tool, draftPoints.length])
 
   /** Double-clicking a line selects everything joined to it. */
   const handleDoubleClick = (event: ReactMouseEvent<SVGSVGElement>) => {

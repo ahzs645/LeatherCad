@@ -19,6 +19,10 @@ export type InterfacePreferences = {
   invertYAxis: boolean
   /** Hint bubble with the active tool and its next step. */
   toolHints: boolean
+  /** Dots on nearby points a drawing tool can snap to. */
+  snapDots: boolean
+  /** Resting the pointer near a snap point while drawing enlarges the spot. */
+  magnifier: boolean
   /** The first-run screen tour has been finished or dismissed. */
   tourCompleted: boolean
   /** Side of the canvas that holds the touch modifier pad, or hidden. */
@@ -47,7 +51,7 @@ const defaultOrder = DESKTOP_TOOL_ICON_ITEMS.map(item => item.value)
 export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
   wheelMode: 'auto', trackpadSensitivity: 1, toolOrder: defaultOrder,
   toolLabels: false, displayUnit: 'mm', edgePickRadiusPx: 12, touchPickRadiusPx: 24,
-  edgeRulers: true, invertYAxis: false, toolHints: true, tourCompleted: false, modifierPad: 'left',
+  edgeRulers: true, invertYAxis: false, toolHints: true, snapDots: true, magnifier: true, tourCompleted: false, modifierPad: 'left',
   canvasSurface: 'theme', strokeColors: 'line-type',
   offsetDistanceMm: 3, cornerAmountMm: 5, cornerStyle: 'round', rectangleCornerMm: 0,
   stitchSpacing: 'fit', stitchCount: 20, stitchCorners: true,
@@ -71,6 +75,8 @@ export function normalizeInterfacePreferences(value: unknown): InterfacePreferen
     edgeRulers: input.edgeRulers !== false,
     invertYAxis: input.invertYAxis === true,
     toolHints: input.toolHints !== false,
+    snapDots: input.snapDots !== false,
+    magnifier: input.magnifier !== false,
     tourCompleted: input.tourCompleted === true,
     modifierPad: input.modifierPad === 'right' || input.modifierPad === 'off' ? input.modifierPad : 'left',
     canvasSurface: input.canvasSurface === 'light' || input.canvasSurface === 'dark' ? input.canvasSurface : 'theme',
