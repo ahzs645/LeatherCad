@@ -1,11 +1,13 @@
 import { useMemo } from 'react'
 import { arcPath, round } from '../cad/cad-geometry'
+import { DimensionPreview } from '../components/canvas/DimensionPreview'
 import { useInterfacePreferences } from '../ops/interface-preferences'
 import { useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
 
 type UseDraftPreviewElementParams = {
   activeLineTypeStrokeColor: string
   activeLineTypeDasharray: string | undefined
+  viewportScale: number
 }
 
 export function useSnapIndicatorElement() {
@@ -63,7 +65,7 @@ export function useCombinedDraftAndSnapElement(params: UseDraftPreviewElementPar
 
 export function useDraftPreviewElement(params: UseDraftPreviewElementParams) {
   const { rectangleCornerMm } = useInterfacePreferences()
-  const { activeLineTypeStrokeColor, activeLineTypeDasharray } = params
+  const { activeLineTypeStrokeColor, activeLineTypeDasharray, viewportScale } = params
   const { cursorPoint, draftPoints, tool } = useEditorToolSelector((state) => ({
     cursorPoint: state.cursorPoint,
     draftPoints: state.draftPoints,
@@ -71,6 +73,10 @@ export function useDraftPreviewElement(params: UseDraftPreviewElementParams) {
   }))
 
   return useMemo(() => {
+    if (tool === 'dimension') {
+      return <DimensionPreview draftPoints={draftPoints} cursorPoint={cursorPoint} viewportScale={viewportScale} />
+    }
+
     if (!cursorPoint || draftPoints.length === 0) {
       return null
     }
@@ -207,5 +213,5 @@ export function useDraftPreviewElement(params: UseDraftPreviewElementParams) {
     }
 
     return null
-  }, [cursorPoint, draftPoints, tool, activeLineTypeStrokeColor, activeLineTypeDasharray, rectangleCornerMm])
+  }, [cursorPoint, draftPoints, tool, activeLineTypeStrokeColor, activeLineTypeDasharray, rectangleCornerMm, viewportScale])
 }

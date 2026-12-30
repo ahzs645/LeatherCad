@@ -1,12 +1,14 @@
 import type { Dispatch, SetStateAction } from 'react'
 import { uid } from '../cad/cad-geometry'
 import type {
+  DimensionLine,
   HardwareMarker,
   Layer,
   ParametricConstraint,
   Shape,
   SketchGroup,
 } from '../cad/cad-types'
+import { copyDimensions } from '../ops/dimension-links'
 import { newLayerName } from '../editor-utils'
 
 type UseLayerActionsParams = {
@@ -19,6 +21,7 @@ type UseLayerActionsParams = {
   setShapes: Dispatch<SetStateAction<Shape[]>>
   setSketchGroups: Dispatch<SetStateAction<SketchGroup[]>>
   setHardwareMarkers: Dispatch<SetStateAction<HardwareMarker[]>>
+  setDimensionLines: Dispatch<SetStateAction<DimensionLine[]>>
   setConstraints: Dispatch<SetStateAction<ParametricConstraint[]>>
   setSelectedShapeIds: Dispatch<SetStateAction<string[]>>
   setStatus: Dispatch<SetStateAction<string>>
@@ -35,6 +38,7 @@ export function useLayerActions(params: UseLayerActionsParams) {
     setShapes,
     setSketchGroups,
     setHardwareMarkers,
+    setDimensionLines,
     setConstraints,
     setSelectedShapeIds,
     setStatus,
@@ -357,6 +361,16 @@ export function useLayerActions(params: UseLayerActionsParams) {
     setStatus(`Flattened ${layers.length} layers into "${targetLayer.name}"`)
   }
 
+  const copySelectedTo = (layerId: string) => {
+    const copyOf = new Map<string, string>()
+    const copies = shapes.filter((shape) => selectedShapeIdSet.has(shape.id)).map((shape): Shape => {
+      const id = uid()
+      copyOf.set(shape.id, id)
+      return { ...shape, id, layerId, groupId: undefined }
+    })
+    return { copies, copyOf }
+  }
+
   const handleDuplicateSelectedShapesOnBelowLayer = () => {
     if (selectedShapeIdSet.size === 0) {
       setStatus('Select one or more shapes to duplicate')
@@ -367,14 +381,13 @@ export function useLayerActions(params: UseLayerActionsParams) {
       setStatus('No layer below the active one to duplicate onto')
       return
     }
-    const copies: Shape[] = shapes
-      .filter((shape) => selectedShapeIdSet.has(shape.id))
-      .map((shape) => ({ ...shape, id: uid(), layerId: targetLayer.id, groupId: undefined }))
+    const { copies, copyOf } = copySelectedTo(targetLayer.id)
     if (copies.length === 0) {
       setStatus('No shapes to duplicate')
       return
     }
     setShapes((previous) => [...previous, ...copies])
+    setDimensionLines((previous) => [...previous, ...copyDimensions(previous, copyOf, { layerId: targetLayer.id })])
     setSelectedShapeIds(copies.map((shape) => shape.id))
     setActiveLayerId(targetLayer.id)
     setStatus(`Duplicated ${copies.length} shape${copies.length === 1 ? '' : 's'} to "${targetLayer.name}"`)
@@ -435,10 +448,9 @@ export function useLayerActions(params: UseLayerActionsParams) {
       setStatus(`Moved ${amount} to "${target.name}"`)
       return
     }
-    const copies: Shape[] = shapes
-      .filter((shape) => selectedShapeIdSet.has(shape.id))
-      .map((shape) => ({ ...shape, id: uid(), layerId: target.id, groupId: undefined }))
+    const { copies, copyOf } = copySelectedTo(target.id)
     setShapes((previous) => [...previous, ...copies])
+    setDimensionLines((previous) => [...previous, ...copyDimensions(previous, copyOf, { layerId: target.id })])
     setSelectedShapeIds(copies.map((shape) => shape.id))
     setStatus(`Copied ${amount} to "${target.name}"`)
   }

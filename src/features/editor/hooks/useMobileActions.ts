@@ -36,6 +36,7 @@ type UseMobileActionsParams = {
   setShowLocalProjectsModal: Dispatch<SetStateAction<boolean>>
   setShowTemplateRepositoryModal: Dispatch<SetStateAction<boolean>>
   setShowPatternToolsModal: Dispatch<SetStateAction<boolean>>
+  setShowWizardModal: Dispatch<SetStateAction<boolean>>
   setShowPrintPreviewModal: Dispatch<SetStateAction<boolean>>
   setShowThreePreview: Dispatch<SetStateAction<boolean>>
 }
@@ -76,6 +77,7 @@ export function useMobileActions(params: UseMobileActionsParams) {
     setShowLocalProjectsModal,
     setShowTemplateRepositoryModal,
     setShowPatternToolsModal,
+    setShowWizardModal,
     setShowPrintPreviewModal,
     setShowThreePreview,
   } = params
@@ -201,6 +203,11 @@ export function useMobileActions(params: UseMobileActionsParams) {
 
     if (mobileFileAction === 'pattern-tools') {
       setShowPatternToolsModal(true)
+      return
+    }
+
+    if (mobileFileAction === 'pattern-generators') {
+      setShowWizardModal(true)
       return
     }
 

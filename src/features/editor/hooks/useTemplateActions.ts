@@ -1,6 +1,7 @@
 import type { ChangeEvent, Dispatch, SetStateAction } from 'react'
 import { uid } from '../cad/cad-geometry'
 import type {
+  DimensionLine,
   DocFile,
   FoldLine,
   Layer,
@@ -87,6 +88,7 @@ type UseTemplateActionsParams = {
   setShapes: Dispatch<SetStateAction<Shape[]>>
   setFoldLines: Dispatch<SetStateAction<FoldLine[]>>
   setStitchHoles: Dispatch<SetStateAction<StitchHole[]>>
+  setDimensionLines: Dispatch<SetStateAction<DimensionLine[]>>
   setSketchGroups: Dispatch<SetStateAction<SketchGroup[]>>
   setSelectedShapeIds: Dispatch<SetStateAction<string[]>>
   setActiveLayerId: Dispatch<SetStateAction<string>>
@@ -126,6 +128,7 @@ export function useTemplateActions(params: UseTemplateActionsParams) {
     setShapes,
     setFoldLines,
     setStitchHoles,
+    setDimensionLines,
     setSketchGroups,
     setSelectedShapeIds,
     setActiveLayerId,
@@ -290,6 +293,7 @@ export function useTemplateActions(params: UseTemplateActionsParams) {
     setShapes(taggedShapes)
     setFoldLines(inserted.foldLines)
     setStitchHoles(normalizeStitchHoleSequences(inserted.stitchHoles))
+    setDimensionLines((previous) => [...previous, ...inserted.insertedDimensionLines])
     setSketchGroups((previous) =>
       inserted.insertedShapeIds.length > 0 ? [...previous, templateGroup] : previous,
     )

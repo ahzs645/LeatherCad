@@ -63,6 +63,7 @@ import { remapSeamConnection } from './assembly/seam-spans'
 import { parseFaceJoin } from './editor-face-join-parsers'
 import { keepSoundFaceJoins, renameFaceJoin } from './ops/face-join-ops'
 import { DEFAULT_SNAP_SETTINGS, DEFAULT_THREE_PREVIEW_SETTINGS } from './editor-constants'
+import { relinkDimension } from './ops/dimension-links'
 import { normalizeStitchHoleSequences, parseStitchHole } from './ops/stitch-hole-ops'
 import { sanitizeSketchGroupLinks } from './ops/sketch-link-ops'
 import { migrateLegacySeamAllowances } from './ops/pattern-piece-ops'
@@ -556,11 +557,13 @@ export function parseImportedJsonDocument(raw: string, options: { preserveShapeI
       ? parsed.activeLeatherImageFillId
       : nextLeatherImageFills[0]?.id ?? null
 
+  const dimensionTargetIds = new Map([...shapeIdMap, ...[...nextFoldLines, ...nextHardwareMarkers].map((entry): [string, string] => [entry.id, entry.id])])
   const nextDimensionLines = Array.isArray(parsed.dimensionLines)
     ? parsed.dimensionLines
         .map(parseDimensionLine)
         .filter((dim): dim is DimensionLine => dim !== null)
         .filter((dim) => nextLayerIdSet.has(dim.layerId))
+        .map((dim) => relinkDimension(dim, dimensionTargetIds))
     : []
 
   const nextPrintAreas = Array.isArray(parsed.printAreas)

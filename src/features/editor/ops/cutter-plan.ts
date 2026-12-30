@@ -1,5 +1,6 @@
 import { sampleShapePoints } from '../cad/cad-geometry'
 import type { LineTypeRole, Shape } from '../cad/cad-types'
+import { DIMENSION_SHAPE_PREFIX } from './dimension-drawing'
 import { shapeEnds, TOUCH_MM } from './geometry/shape-intersections'
 
 /**
@@ -8,6 +9,8 @@ import { shapeEnds, TOUCH_MM } from './geometry/shape-intersections'
  * holes, and the cuts last. The colours are ones cutter software tells apart.
  */
 export const CUTTER_STEPS = [
+  // Only for reading: DXF has them on a layer to switch off, the cutter's SVG has none.
+  { id: 'DIMENSIONS', name: 'Dimensions', color: '#808080' },
   { id: 'LABELS', name: 'Labels', color: '#ff00ff' },
   { id: 'MARKS', name: 'Marks', color: '#00a000' },
   { id: 'STITCH_LINES', name: 'Stitch lines', color: '#ff8000' },
@@ -25,6 +28,7 @@ export const HARDWARE_HOLE_PREFIX = 'hardware-hole-'
 
 export function cutterStep(shape: Shape, role: LineTypeRole | undefined): CutterStep {
   if (shape.id.startsWith(HARDWARE_HOLE_PREFIX)) return 'HOLES'
+  if (shape.id.startsWith(DIMENSION_SHAPE_PREFIX)) return 'DIMENSIONS'
   return shape.type === 'text' ? 'LABELS' : STEP_FOR_ROLE[role ?? 'cut']
 }
 

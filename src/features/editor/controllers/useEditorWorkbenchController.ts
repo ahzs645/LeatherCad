@@ -70,6 +70,7 @@ type UseEditorWorkbenchControllerParams = {
   handleUndo: () => void
   handleRedo: () => void
   setShowHelpModal: React.Dispatch<React.SetStateAction<boolean>>
+  setShowDimensionInspectorModal: React.Dispatch<React.SetStateAction<boolean>>
   handleFitView: () => void
   handleResetView: () => void
   setShowCanvasRuler: React.Dispatch<React.SetStateAction<boolean>>
@@ -175,6 +176,7 @@ export function useEditorWorkbenchController({
   handleUndo,
   handleRedo,
   setShowHelpModal,
+  setShowDimensionInspectorModal,
   handleFitView,
   handleResetView,
   setShowCanvasRuler,
@@ -349,6 +351,8 @@ export function useEditorWorkbenchController({
     switch (commandId) {
       case 'tool-cubic': setActiveTool('cubic'); break
       case 'tool-ellipse': setActiveTool('ellipse'); break
+      case 'tool-dimension': setActiveTool('dimension'); break
+      case 'edit-dimensions': setShowDimensionInspectorModal(true); break
       case 'fit-view':
         handleFitView()
         break

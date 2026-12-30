@@ -31,6 +31,8 @@ export type CanvasContextMenuHandlers = {
   handleMoveSelectionBackward?: () => void
   handleGroupSelection?: () => void
   handleUngroupSelection?: () => void
+  /** Absent unless what is selected was made by one generator. */
+  handleEditInGenerator?: () => void
   handleRotateSelection?: (angleDeg: number) => void
   handleFlipSelection?: (axis: 'horizontal' | 'vertical') => void
   handleSetAsRotationCenter?: () => void
@@ -108,6 +110,7 @@ export function buildCanvasContextMenuItems(params: BuildCanvasContextMenuItemsP
     add('order', params.handleMoveSelectionBackward && { id: 'send-backward', label: 'Send backward', onSelect: params.handleMoveSelectionBackward })
     add('order', { id: 'send-to-back', label: 'Send to Back', bar: true, onSelect: params.handleSendSelectionToBack })
 
+    add('organize', params.handleEditInGenerator && { id: 'edit-in-generator', label: 'Edit in generator', bar: true, onSelect: params.handleEditInGenerator })
     add('organize', count >= 2 && params.handleGroupSelection && { id: 'group', label: 'Group', bar: true, onSelect: params.handleGroupSelection })
     add('organize', grouped && params.handleUngroupSelection && { id: 'ungroup', label: 'Ungroup', bar: true, onSelect: params.handleUngroupSelection })
     add('organize', lockedCount < count && params.handleSetSelectionLocked && { id: 'lock', label: 'Lock', bar: true, onSelect: () => params.handleSetSelectionLocked?.(true) })

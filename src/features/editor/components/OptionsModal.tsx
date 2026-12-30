@@ -241,7 +241,7 @@ export function OptionsModal({
       onChangeLineToolConstraint(defaults.lineToolConstraint); onChangeRelativeAngleStepDeg(defaults.relativeAngleStepDeg)
       onChangeArcDrawMode(defaults.arcDrawMode); onChangeArcRadiusMm(defaults.arcRadiusMm); onChangeArcHalfMoonRatio(defaults.arcHalfMoonRatio)
       onChangeTangentCircleMode(false); onChangeTangentCircleDispStep(defaults.tangentCircleDispStep); onChangeGridBackgroundMode('theme')
-      onChangeDimensionDefaults({ fontSizeMm: 5, precision: 1, arrowOnly: false, singleLine: false, textInside: true, textReverse: false }); onChangeDimensionLineTypeId(null)
+      onChangeDimensionDefaults({ fontSizeMm: 3, precision: 2, arrowOnly: false, singleLine: false, textInside: true, textReverse: false }); onChangeDimensionLineTypeId(null)
     } else if (category === 'stitch') {
       onChangeForceFitLastPrick(false); onChangeAutoPitchSettings(getDefaultStitchAutoPitchSettings()); onChangeBoxStitchHelperSettings(getDefaultBoxStitchHelperSettings())
     } else if (category === 'output') {

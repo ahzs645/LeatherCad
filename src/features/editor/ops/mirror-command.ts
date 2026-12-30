@@ -1,5 +1,6 @@
 import { distance, uid } from '../cad/cad-geometry'
 import type { LineShape, Point, Shape, StitchHole, TextShape } from '../cad/cad-types'
+import { copyDimensions } from './dimension-links'
 import { applyEditResult, connectedRunIds, type EditResult } from './edit-commands'
 import { shapeEnds } from './geometry/shape-intersections'
 import { mirrorPoint, mirrorShape } from './geometry/shape-transform'
@@ -68,7 +69,7 @@ function mirroredHole(hole: StitchHole, axis: Axis): StitchHole {
 }
 
 /** Mirrors shapes and their stitch holes: as a copy, or in place when `keep` is false. */
-export function mirrorEdit(shapes: Shape[], stitchHoles: StitchHole[], axis: Axis, keep: boolean): EditResult & { holes: StitchHole[] } {
+export function mirrorEdit(shapes: Shape[], stitchHoles: StitchHole[], axis: Axis, keep: boolean): EditResult & { holes: StitchHole[]; copyOf: ReadonlyMap<string, string> } {
   // A line lying on the axis is its own mirror image.
   const moving = keep
     ? shapes.filter((shape) => shape.type !== 'line' || !onAxis(shape.start, axis) || !onAxis(shape.end, axis))
@@ -77,7 +78,7 @@ export function mirrorEdit(shapes: Shape[], stitchHoles: StitchHole[], axis: Axi
   const movingIds = new Set(moving.map((shape) => shape.id))
   const holes = stitchHoles.filter((hole) => movingIds.has(hole.shapeId)).map((hole) => mirroredHole(hole, axis))
   if (!keep) {
-    return { ok: results.length > 0, message: `Mirror ${plural(results.length, 'shape')}`, created: [], updated: results, removedIds: new Set(), holes }
+    return { ok: results.length > 0, message: `Mirror ${plural(results.length, 'shape')}`, created: [], updated: results, removedIds: new Set(), holes, copyOf: new Map() }
   }
   const newId = new Map(moving.map((shape) => [shape.id, uid()]))
   const groups = new Map<string, string>()
@@ -96,6 +97,7 @@ export function mirrorEdit(shapes: Shape[], stitchHoles: StitchHole[], axis: Axi
     })),
     updated: [],
     removedIds: new Set(),
+    copyOf: newId,
     holes: holes.map((hole) => ({
       ...hole,
       id: uid(),
@@ -151,6 +153,8 @@ export function aimMirror(context: PointingContext): PointingAim {
           const updated = new Map(edit.holes.map((hole) => [hole.id, hole]))
           return previous.map((hole) => updated.get(hole.id) ?? hole)
         },
+        // Moved lines take their dimensions along by themselves; copies need their own.
+        ...(keep ? { dimensionLines: (previous) => [...previous, ...copyDimensions(previous, edit.copyOf, { place: (at) => mirrorPoint(at, axis.start, axis.end) })] } : {}),
       },
     }
   }

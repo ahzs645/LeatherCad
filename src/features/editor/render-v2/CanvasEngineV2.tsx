@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import type { Point, StitchHole } from '../cad/cad-types'
 import type { Viewport } from '../cad/cad-types'
 import { computeAdaptiveSpacing } from '../ops/grid-spacing'
+import { resolveAdaptiveTextFontSize } from '../components/canvas/canvas-geometry'
 import { createStitchHolePrimitive } from '../ops/stitch-hole-render'
 import type { CanvasRenderEntity } from '../render/canvas-render-model'
 
@@ -271,8 +272,10 @@ function drawDimensionLine(ctx: CanvasRenderingContext2D, project: ScreenProject
   const measureEnd = project(dim.measureEnd)
   const firstMeasureEnd = dim.firstMeasureEnd ? project(dim.firstMeasureEnd) : null
   const secondMeasureStart = dim.secondMeasureStart ? project(dim.secondMeasureStart) : null
+  const color = dim.dimension.loose ? '#64748b' : '#d97706'
   ctx.save()
-  setStroke(ctx, '#d97706', 0.8)
+  setStroke(ctx, color, 0.8)
+  if (dim.dimension.loose) ctx.setLineDash([3, 3])
   ctx.beginPath()
   ctx.moveTo(extensionStart.x, extensionStart.y)
   ctx.lineTo(measureStart.x, measureStart.y)
@@ -287,13 +290,18 @@ function drawDimensionLine(ctx: CanvasRenderingContext2D, project: ScreenProject
     ctx.moveTo(measureStart.x, measureStart.y)
     ctx.lineTo(measureEnd.x, measureEnd.y)
   }
+  if (dim.label?.underline) {
+    const [from, to] = dim.label.underline.map(project)
+    ctx.moveTo(from.x, from.y)
+    ctx.lineTo(to.x, to.y)
+  }
   ctx.stroke()
-  ctx.fillStyle = '#d97706'
-  drawArrowHead(ctx, measureEnd, measureStart, 6, true)
+  ctx.fillStyle = color
+  if (dim.arrowStart !== false) drawArrowHead(ctx, measureEnd, measureStart, 6, true)
   drawArrowHead(ctx, measureStart, measureEnd, 6, true)
   if (dim.label) {
     const labelPoint = project(dim.label.point)
-    ctx.font = `600 ${Math.max(8, dim.label.fontSizeMm * scale)}px sans-serif`
+    ctx.font = `600 ${dim.dimension.kind ? resolveAdaptiveTextFontSize(dim.label.fontSizeMm, scale) * scale : Math.max(8, dim.label.fontSizeMm * scale)}px sans-serif`
     ctx.textAlign = dim.label.center ? 'center' : 'start'
     ctx.textBaseline = 'middle'
     ctx.save()

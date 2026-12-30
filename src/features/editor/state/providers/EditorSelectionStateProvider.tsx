@@ -77,3 +77,8 @@ export function useEditorSelectionStateApi(): EditorSelectionStateApi {
     [state, actions],
   )
 }
+
+/** The selected shapes when rendered inside the editor providers, otherwise none (standalone UI and tests). */
+export function useOptionalSelectedShapeIds(): string[] {
+  return useContext(EditorSelectionStateContext)?.selectedShapeIds ?? []
+}

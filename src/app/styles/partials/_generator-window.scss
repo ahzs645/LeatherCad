@@ -1,0 +1,223 @@
+/* Pattern generators: the settings beside the pattern they make. */
+.modal-content.generator-window {
+  /* Only the settings scroll, so the pattern and the buttons stay in sight. */
+  display: flex;
+  flex-direction: column;
+  width: min(980px, 100%);
+  height: min(88dvh, 760px);
+  max-height: none;
+  overflow: hidden;
+
+  > h3 {
+    margin: 0;
+  }
+
+  > :not(.generator-body) {
+    flex: none;
+  }
+}
+
+.generator-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 14px;
+  min-height: 0;
+}
+
+.generator-view {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.generator-figure {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+
+  figcaption {
+    padding: 6px 2px 0;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.generator-preview {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--surface-input);
+
+  svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.generator-outline {
+  fill: none;
+  stroke: var(--app-text);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+
+.generator-measured {
+  stroke: #d97706;
+  stroke-width: 3;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Readable where it lies across the pattern. */
+.generator-preview .dimension-label {
+  stroke: var(--surface-input);
+  stroke-width: 5px;
+  paint-order: stroke;
+  vector-effect: non-scaling-stroke;
+}
+
+.is-outdated .generator-outline {
+  opacity: 0.3;
+}
+
+.generator-note {
+  min-height: 2.8em;
+  margin: 4px 2px 0;
+  color: var(--text-muted-strong);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.generator-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 2px 6px 2px 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  > * {
+    flex: none;
+  }
+
+  .field-row {
+    grid-template-columns: minmax(0, 1fr) 120px;
+    align-items: center;
+  }
+}
+
+.generator-problem {
+  grid-column: 1 / -1;
+  color: #c2410c;
+  font-size: 12px;
+}
+
+[data-theme='dark'] .generator-problem,
+[data-theme='dark'] .generator-stop {
+  color: #fb923c;
+}
+
+.app-shell .field-row.has-problem input {
+  border-color: #ea580c;
+  outline: 1px solid #ea580c;
+}
+
+.generator-sizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 12px;
+
+  small {
+    width: 100%;
+  }
+}
+
+.generator-size-set,
+.generator-size-name {
+  display: inline-flex;
+  gap: 2px;
+  max-width: 100%;
+
+  > :first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.generator-size-name input {
+  width: 150px;
+  padding: 6px 8px;
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  color: var(--app-text);
+  background: var(--surface-input);
+}
+
+.generator-selected,
+.generator-question p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.generator-question {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid #ea580c;
+  border-radius: 8px;
+}
+
+.generator-window .modal-actions {
+  align-items: center;
+}
+
+.generator-stop {
+  margin-right: auto;
+  color: #c2410c;
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .modal-content.generator-window {
+    height: calc(100dvh - 28px);
+
+    /* One row of generators that slides, instead of three. */
+    > .button-row {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+
+      button {
+        flex: none;
+      }
+    }
+  }
+
+  .generator-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(150px, 38%) minmax(0, 1fr);
+  }
+
+  .generator-stop {
+    flex: 1 0 100%;
+  }
+
+  .generator-note:empty {
+    display: none;
+  }
+
+  .generator-note {
+    min-height: 0;
+  }
+}

@@ -1,4 +1,4 @@
-import { createElement } from 'react'
+import { act, createElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { changeValue, cleanupRender, click, getByText, renderForTest } from '../../../test/render'
 import { generateWatchStrap, type WatchStrapParams } from '../ops/wizard-ops'
@@ -82,5 +82,66 @@ describe('WizardModal', () => {
     expect(generate((field) => changeValue(field('Wrist'), '140'))).toBe('138')
     expect(generate((field) => changeValue(field('Total Length'), '190'))).toBe('190')
     expect(generate((field) => { changeValue(field('Total Length'), '190'); changeValue(field('Wrist'), '200') })).toBe('198')
+  })
+
+  const openWindow = (onGenerate = vi.fn()) => {
+    const rendered = renderForTest(createElement(WizardModal, {
+      open: true, onClose: () => undefined, onGenerate, defaultLayerId: 'layer-1', defaultLineTypeId: 'line-1',
+    }))
+    lastRender = rendered
+    const byTestId = <T extends Element>(id: string) => rendered.container.querySelector<T>(`[data-testid="${id}"]`)!
+    return { ...rendered, onGenerate, byTestId, field: (key: string) => byTestId<HTMLInputElement>(`generator-${key}`) }
+  }
+
+  it('marks a value that cannot be and holds back Generate until it is changed', () => {
+    const { container, field, byTestId, onGenerate } = openWindow()
+    click(getByText(container, 'button', 'Jigsaw'))
+    changeValue(field('tabDepth'), '25')
+    expect(field('tabDepth').getAttribute('aria-invalid')).toBe('true')
+    expect(field('tabDepth').closest('label')?.textContent).toContain('Use 19.5 or less.')
+    expect(byTestId<HTMLButtonElement>('generator-create').disabled).toBe(true)
+    changeValue(field('tabDepth'), '')
+    expect(field('tabDepth').value).toBe('')
+    expect(byTestId<HTMLButtonElement>('generator-create').disabled).toBe(true)
+    changeValue(field('tabDepth'), '12')
+    click(byTestId('generator-create'))
+    expect(onGenerate).toHaveBeenCalledWith('jigsaw', expect.objectContaining({ tabDepth: 12, layerId: 'layer-1' }))
+  })
+
+  it('draws the pattern again a moment after typing, with its size', () => {
+    vi.useFakeTimers()
+    try {
+      const { container, field, byTestId } = openWindow()
+      click(getByText(container, 'button', 'Jigsaw'))
+      click(getByText(container, 'button', 'Standard'))
+      act(() => { vi.advanceTimersByTime(100) })
+      expect(byTestId('generator-size').textContent).toContain('160.0 × 120.0 mm')
+      changeValue(field('columns'), '5')
+      expect(byTestId('generator-size').textContent).toContain('160.0')
+      act(() => { vi.advanceTimersByTime(100) })
+      expect(byTestId('generator-size').textContent).toContain('200.0 × 120.0 mm')
+      act(() => { field('columns').focus() })
+      expect(container.querySelector('.dimension-label')?.textContent).toBe('5')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('comes back with the last sizes, and with a saved set', () => {
+    const first = openWindow()
+    click(getByText(first.container, 'button', 'Dice Cup'))
+    changeValue(first.field('height'), '120')
+    click(getByText(first.container, 'button', 'Save these sizes…'))
+    changeValue(first.container.querySelector<HTMLInputElement>('.generator-size-name input'), 'Tall')
+    click(getByText(first.container, 'button', 'Save'))
+    changeValue(first.field('height'), '90')
+    click(getByText(first.container, 'button', 'Cancel'))
+    cleanupRender(first)
+    const again = openWindow()
+    expect(again.field('height').value).toBe('90')
+    click(getByText(again.container, 'button', 'Tall'))
+    expect(again.field('height').value).toBe('120')
+    click(getByText(again.container, 'button', 'Standard'))
+    expect(again.field('height').value).toBe('100')
   })
 })

@@ -16,6 +16,8 @@ import type {
   TextTransformMode,
   Tool,
 } from '../cad/cad-types'
+import type { DimensionTarget } from '../ops/dimension-links'
+import type { DisplayUnit } from '../ops/unit-ops'
 import type { DimensionDefaults } from '../state/editor-domain-types'
 import type { EditorToolSession } from './tool-session'
 
@@ -61,6 +63,11 @@ export type ToolRuntime = {
   seamConnections: SeamConnection[]
   dimensionDefaults: DimensionDefaults
   dimensionLineTypeId?: string | null
+  /** What a dimension's ends can hold on to. */
+  dimensionTargets?: DimensionTarget[]
+  /** Dimensions may be switched off in the view; placing one switches them on. */
+  showDimensions?: () => void
+  displayUnit?: DisplayUnit
   setDraftPoints: (updater: Point[] | ((previous: Point[]) => Point[])) => void
   clearDraft: () => void
   setActiveTool: (tool: Tool) => void

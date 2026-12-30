@@ -65,7 +65,7 @@ export const TOOL_IDLE_HINTS: Record<Tool, string> = {
   text: 'Click where the text goes',
   freehand: 'Drag to draw',
   'cut-line': 'Click the start point',
-  dimension: 'Click the first point',
+  dimension: 'Click the first point, or a circle or arc',
 }
 
 /** Next step while a modify command waits for a click. */

@@ -7,6 +7,8 @@ import { buildAnnotationExportShapes } from '../ops/annotation-export-shapes'
 import { CUTTER_STEPS, cutterStep, HARDWARE_HOLE_PREFIX } from '../ops/cutter-plan'
 import { buildCutterSvg, buildDrawingSvg } from '../io/io-svg-export'
 import type { DisplayUnit } from '../ops/unit-ops'
+import { dimensionShapes } from '../ops/dimension-drawing'
+import { useEditorDocumentSelector } from '../state/providers/EditorDocumentStateProvider'
 import { useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
 import { useEditorUIActions, useEditorUISelector } from '../state/providers/EditorUIStateProvider'
 
@@ -80,7 +82,9 @@ export function useExportActions(params: UseExportActionsParams) {
     dxfLayersBy: state.dxfLayersBy,
   }))
   const { setStatus } = useEditorUIActions()
-  const { exportIncludeText, exportIncludeTemplateMetadata } = useEditorUISelector((state) => ({
+  const { dimensionLines, showDimensions } = useEditorDocumentSelector((state) => ({ dimensionLines: state.dimensionLines, showDimensions: state.showDimensions }))
+  const { displayUnit, exportIncludeText, exportIncludeTemplateMetadata } = useEditorUISelector((state) => ({
+    displayUnit: state.displayUnit,
     exportIncludeText: state.exportIncludeText,
     exportIncludeTemplateMetadata: state.exportIncludeTemplateMetadata,
   }))
@@ -135,8 +139,14 @@ export function useExportActions(params: UseExportActionsParams) {
 
   const annotationLineTypeId = lineTypes.find((lineType) => lineType.role === 'mark')?.id ?? lineTypes[0]?.id ?? 'annotation'
 
-  const getExportableAnnotationShapes = () =>
-    buildAnnotationExportShapes({
+  const getExportableAnnotationShapes = (withDimensions = true) =>
+    [...(withDimensions && showDimensions ? dimensionShapes({
+      dimensions: dimensionLines,
+      unit: displayUnit,
+      onlyShapeIds: exportOnlySelectedShapes ? selectedShapeIdSet : null,
+      lineTypesById,
+      markLineTypeId: annotationLineTypeId,
+    }) : []), ...buildAnnotationExportShapes({
       showAnnotations,
       onlySelected: exportOnlySelectedShapes,
       selectedShapeIdSet,
@@ -147,7 +157,7 @@ export function useExportActions(params: UseExportActionsParams) {
       piecePlacementGuides,
       fallbackLayerId: Array.from(visibleLayerIdSet)[0] ?? shapes[0]?.layerId ?? 'layer-1',
       annotationLineTypeId,
-    }).filter(
+    })].filter(
       (shape) =>
         visibleLayerIdSet.has(shape.layerId) &&
         exportRoleFilters[lineTypesById[shape.lineTypeId]?.role ?? 'mark'] &&
@@ -177,8 +187,9 @@ export function useExportActions(params: UseExportActionsParams) {
   const exportTypes = [...lineTypes, FOLD_EXPORT_TYPE, HOLE_EXPORT_TYPE]
   const exportTypesById = { ...lineTypesById, [FOLD_EXPORT_TYPE.id]: FOLD_EXPORT_TYPE, [HOLE_EXPORT_TYPE.id]: HOLE_EXPORT_TYPE }
 
-  const svgInput = () => ({
-    shapes: [...getExportableShapes(), ...getExportableHardwareHoles(), ...getExportableAnnotationShapes()],
+  const svgInput = (kind: 'drawing' | 'cutter') => ({
+    // A machine would burn the numbers of dimensions into the leather.
+    shapes: [...getExportableShapes(), ...getExportableHardwareHoles(), ...getExportableAnnotationShapes(kind === 'drawing')],
     stitchHoles: getExportableStitchHoles(),
     foldLines: exportRoleFilters.fold ? foldLines : [],
     lineTypesById: exportTypesById,
@@ -191,7 +202,7 @@ export function useExportActions(params: UseExportActionsParams) {
 
   /** The finished text of an SVG, or null after saying why there is none. */
   const buildSvg = (kind: 'drawing' | 'cutter') => {
-    const input = svgInput()
+    const input = svgInput(kind)
     // Guide lines are for the eye; a machine would cut or draw them.
     if (kind === 'cutter') input.shapes = input.shapes.filter((shape) => exportTypesById[shape.lineTypeId]?.role !== 'guide')
     const comment = exportIncludeTemplateMetadata

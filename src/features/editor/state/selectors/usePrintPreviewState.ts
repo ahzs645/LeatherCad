@@ -2,10 +2,13 @@ import { useCallback, useMemo } from 'react'
 import type { DocFile, FoldLine, LineType, PatternPiece, StitchHole } from '../../cad/cad-types'
 import { shouldIgnoreLineTypeInPrint } from '../../cad/line-types'
 import { buildAnnotationExportShapes } from '../../ops/annotation-export-shapes'
+import { dimensionShapes, shownDimensions } from '../../ops/dimension-drawing'
 import { openPrintTilesWindow } from '../../preview/print-output'
 import { buildPrintPlan } from '../../preview/print-preview'
+import { useEditorDocumentSelector } from '../providers/EditorDocumentStateProvider'
+import { useEditorLayerSelector } from '../providers/EditorLayerStateProvider'
 import { useEditorPanelSelector } from '../providers/EditorPanelStateProvider'
-import { useEditorUIActions } from '../providers/EditorUIStateProvider'
+import { useEditorUIActions, useEditorUISelector } from '../providers/EditorUIStateProvider'
 
 type UsePrintPreviewStateParams = {
   lineTypes: LineType[]
@@ -109,12 +112,26 @@ export function usePrintPreviewState({
     ],
   )
 
+  const { dimensionLines, showDimensions } = useEditorDocumentSelector((state) => ({ dimensionLines: state.dimensionLines, showDimensions: state.showDimensions }))
+  const layers = useEditorLayerSelector((state) => state.layers)
+  const displayUnit = useEditorUISelector((state) => state.displayUnit)
+  const printableDimensions = useMemo(
+    () => showDimensions ? dimensionShapes({
+      dimensions: shownDimensions(dimensionLines, layers),
+      unit: displayUnit,
+      onlyShapeIds: printSelectedOnly ? selectedShapeIdSet : null,
+      lineTypesById,
+      markLineTypeId: annotationLineTypeId,
+    }) : [],
+    [annotationLineTypeId, dimensionLines, displayUnit, layers, lineTypesById, printSelectedOnly, selectedShapeIdSet, showDimensions],
+  )
+
   const printOutputShapes = useMemo(
     () =>
-      [...printableShapes, ...printableAnnotationShapes].filter(
+      [...printableShapes, ...printableDimensions, ...printableAnnotationShapes].filter(
         (shape) => printShowIgnoredLineTypes || !shouldIgnoreLineTypeInPrint(lineTypesById[shape.lineTypeId]),
       ),
-    [printableShapes, printableAnnotationShapes, lineTypesById, printShowIgnoredLineTypes],
+    [printableShapes, printableDimensions, printableAnnotationShapes, lineTypesById, printShowIgnoredLineTypes],
   )
 
   // Source `chkPrintIntoMergin` — when enabled, treat printable area as the

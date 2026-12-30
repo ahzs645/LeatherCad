@@ -29,6 +29,7 @@ import { useEditorToolSelector } from '../state/providers/EditorToolStateProvide
 import { safeLocalStorageGet } from '../ops/safe-storage'
 import type { CanvasInteractionPreview, HandlePointKey } from '../hooks/useCanvasInteractions'
 import { LayerLegendPanel } from './LayerLegendPanel'
+import { shownDimensions } from '../ops/dimension-drawing'
 import { CanvasAnnotationLayer } from './canvas/CanvasAnnotationLayer'
 import { CanvasHardwareLayer } from './canvas/CanvasHardwareLayer'
 import { CanvasInteractionOverlay } from './canvas/CanvasInteractionOverlay'
@@ -307,6 +308,7 @@ export function EditorCanvasPane({
   }, [detailPadding, viewport.scale, viewport.x, viewport.y])
 
   const ignoredLayerIds = useMemo(() => new Set(layers.filter((layer) => layer.ignored).map((layer) => layer.id)), [layers])
+  const visibleDimensions = useMemo(() => shownDimensions(dimensionLines, layers), [dimensionLines, layers])
   const renderModel = useMemo(
     () =>
       buildCanvasRenderModel({
@@ -335,7 +337,7 @@ export function EditorCanvasPane({
         foldLines,
         seamGuides,
         annotationLabels,
-        dimensionLines,
+        dimensionLines: visibleDimensions,
         showAnnotations,
         showDimensions,
         showOpenPathLabels,
@@ -357,7 +359,7 @@ export function EditorCanvasPane({
       displayLayerColorsById,
       commandPreviewShapes,
       annotationLabels,
-      dimensionLines,
+      visibleDimensions,
       displayUnit,
       fallbackLayerStroke,
       foldLines,

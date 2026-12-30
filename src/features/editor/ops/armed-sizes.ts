@@ -66,7 +66,7 @@ export function constrainToShift(tool: Tool, draftPoints: Point[], point: Point)
     const size = Math.max(Math.abs(dx), Math.abs(dy))
     return { x: start.x + (dx < 0 ? -size : size), y: start.y + (dy < 0 ? -size : size) }
   }
-  if (tool !== 'line' && tool !== 'polyline' && tool !== 'fold' && tool !== 'cut-line' && tool !== 'dimension') return point
+  if (tool !== 'line' && tool !== 'polyline' && tool !== 'fold' && tool !== 'cut-line') return point
   const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4)
   // Whole steps of the grid stay whole: only the direction is forced.
   const reach = dx * Math.cos(angle) + dy * Math.sin(angle)

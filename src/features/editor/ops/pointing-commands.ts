@@ -1,4 +1,4 @@
-import type { FoldLine, Point, Shape, StitchHole } from '../cad/cad-types'
+import type { DimensionLine, FoldLine, Point, Shape, StitchHole } from '../cad/cad-types'
 import type { InterfacePreferences } from './interface-preferences'
 import { aimMirror } from './mirror-command'
 import { aimTangent } from './tangent-command'
@@ -36,6 +36,7 @@ export type PointingContext = {
 export type DocumentChange = {
   shapes?: (previous: Shape[]) => Shape[]
   stitchHoles?: (previous: StitchHole[]) => StitchHole[]
+  dimensionLines?: (previous: DimensionLine[]) => DimensionLine[]
 }
 
 export type PointingAim = {
