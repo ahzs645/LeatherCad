@@ -186,6 +186,19 @@ export function pouchWithSewnTab(): DocFile {
   })
 }
 
+/** A pouch whose front is sewn to its back on three sides, with a flap over it and a tongue sewn to the end of the flap. */
+export function pouchWithFlap(foldDeg = 90): DocFile {
+  const back = outline('back', 'Back and flap', [[0, 0], [120, 0], [120, 60], [120, 150], [0, 150], [0, 60]])
+  return document('Pouch with a flap', 1.5, {
+    outlines: [back, rectangle('front', 'Front', 140, 60, 120, 90), rectangle('tongue', 'Tongue', 140, 0, 120, 20)],
+    folds: [fold('flap', [0, 60], [120, 60], foldDeg)],
+    seams: [
+      edgeSeam('right', ['front', 'front-3'], ['back', 'back-2'], false), edgeSeam('low', ['front', 'front-2'], ['back', 'back-3'], false),
+      edgeSeam('left', ['front', 'front-1'], ['back', 'back-4'], false), edgeSeam('tongue end', ['tongue', 'tongue-2'], ['back', 'back-0'], true),
+    ],
+  })
+}
+
 /**
  * The round pencil case with what its sample leaves loose: a strap round each end
  * and a stiffener under the edge of the flap. The holes in a strap lie further apart
