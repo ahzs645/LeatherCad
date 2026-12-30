@@ -35,12 +35,6 @@ async function clickAt(page: Page, x: number, y: number) {
 
 const select = (page: Page) => page.locator('.workbench-tool-rail button').first().click()
 
-/** Undo pressed within about 50 ms of any edit still sees the history from before it, and goes back two steps. */
-async function undo(page: Page) {
-  await page.waitForTimeout(300)
-  await page.keyboard.press('Control+z')
-}
-
 test('dimensions follow what they measure, through undo, saving and export', async ({ page }) => {
   await page.goto('./')
   await page.locator('svg.canvas').waitFor()
@@ -63,14 +57,14 @@ test('dimensions follow what they measure, through undo, saving and export', asy
   await page.getByLabel('Radius Y (mm)').fill('30')
   await page.getByRole('button', { name: 'Apply geometry', exact: true }).click()
   await expect(numbers).toHaveText(['80.00', '⌀60.00'])
-  await undo(page)
+  await page.keyboard.press('Control+z')
   await expect(numbers).toHaveText(['80.00', '⌀50.00'])
 
   await page.keyboard.press('Escape')
   await clickAt(page, 20, 0)
   await page.keyboard.press('Delete')
   await expect(page.locator('.dimension-loose')).toHaveCount(1)
-  await undo(page)
+  await page.keyboard.press('Control+z')
   await expect(page.locator('.dimension-loose')).toHaveCount(0)
 
   await page.getByTestId('ribbon-tab-output').click()

@@ -47,8 +47,6 @@ test('a generator shows its pattern while typing, and makes it again from the dr
   await field(page, 'holeCount').fill('2')
   await page.getByTestId('generator-create').click()
   await expect(shapes(page)).toHaveCount(19)
-  // Undo pressed within about 50 ms of any edit still sees the history from before it, and goes back two steps.
-  await page.waitForTimeout(300)
   await page.keyboard.press('Control+z')
   await expect(shapes(page)).toHaveCount(27)
   await page.keyboard.press('Control+y')
