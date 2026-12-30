@@ -31,7 +31,8 @@ export function useOpeningFilm(bridgeRef: RefObject<ThreeBridge | null>, openClo
     await new Promise((resolve) => setTimeout(resolve, 30))
     const film = bridge.startFilm({
       frames, width, height, settings,
-      openedAt,
+      // What does not close all the way is not shown closed.
+      openedAt: (closed) => openedAt(closed * player.position().reach),
     })
     let said: string | null = null
     try {

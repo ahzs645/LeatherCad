@@ -12,6 +12,10 @@ model and never the pattern: nothing is saved and there is nothing to undo.
   the wider one goes round it. A fold timeline made by hand is followed instead.
 - Pieces sewn on follow the part of the leather they are sewn to.
 - Snaps and buckles let go as soon as it is not fully closed.
+- With a card sticking out into a fold, or too much in it, it goes only as far as
+  it can get to, and the bar says how far that is and what is in the way. The
+  slider, the button and the video all stop there. On exact folds that point is a
+  rule of thumb; on bent leather it is where the card would go through the leather.
 - The position is kept outside React, so that a step rebuilds the model only.
 
 Not covered: folds that must move at the same time to pass one another.
@@ -133,6 +137,40 @@ spine bends with the leather under it (`fit/billfold.test.ts`, and
 
 These are estimates: they add up thicknesses and allow 2.5 mm of bulging. Real
 leather stretches with use and bills are rarely flat.
+
+### Pockets, gaps and filling them
+
+- Pockets are found from what is sewn. A piece sewn along one side, or two that
+  meet, makes a *gap*: notes and cards go behind it, coins drop out. A note can also
+  go in behind a pocket that hangs free and tuck in under the piece at the other end.
+- **Good for** says what each pocket is for. **Show** picks its piece on the model.
+- **Fill the pockets for me** puts in an ID, up to three cards, six notes and four
+  coins, each where it is held best, and no more than it closes flat with.
+- A strip widened for what is inside leaves the snap standing off the empty leather.
+  That join counts as closed while the contents fill it, and the bar says by how much.
+
+### Bank notes of other countries
+
+**Load a bank note list** reads a CSV file with the columns `market` (or `country`),
+`denomination`, `long_mm` and `short_mm`. `market_id` and `scope` (Core, Extended,
+Review) are used where they are there. The countries go under **Money**.
+
+Every note is tried in every pocket (`fit/note-list.ts`), and the panel says how many
+go in unfolded or folded once, which one is tightest, and what is in the way of the
+others. The search takes codes and names with commas between. **Size it for** makes the
+pattern take the longest and the tallest of the countries shown.
+
+No list comes with the app: sizes gathered from catalogues are not ours to pass on.
+A list stays in the browser it was loaded in. A project keeps the name and size of the
+notes that are in its pockets, so it opens the same without the list. All notes count
+as 0.15 mm thick, polymer ones too.
+
+## Edges that fold under
+
+A fold marked **Edge folds under** turns the smaller side of the piece behind it. The
+3D model, the pockets, the thickness and the cutting list then use the finished edge,
+and the pattern stays as it is cut. Stitches in the part folded under are hidden, and
+a cut-out over the fold becomes a notch. Skiving is not taken off the thickness.
 
 ## Cutting list
 

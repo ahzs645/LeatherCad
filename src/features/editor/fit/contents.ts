@@ -11,8 +11,10 @@ export type Stack = {
   fit: ItemFit
   /** Whole thickness, coins lying side by side counted once. */
   thickMm: number
-  /** Above what lies under it in the same pocket. */
+  /** Above what lies under it in the same pocket, the pocket's own turned edge included. */
   baseMm: number
+  /** How far it lifts the leather over it. */
+  liftMm: number
   /** The area it covers, in the pocket: along the way out from the floor, and across from the middle. */
   from: Point
   to: Point
@@ -25,12 +27,13 @@ export const MOST_OF_ONE = 60
 
 export function stacksIn(pockets: readonly Pocket[], contents: readonly PocketContent[]): Stack[] {
   return pockets.flatMap((pocket) => {
-    let baseMm = 0
+    let baseMm = pocket.turnedMm
     return contents.filter(({ pocketId, count }) => pocketId === pocket.id && count > 0).flatMap(({ itemId, count }) => {
       const item = pocketItem(itemId)
       if (!item) return []
       const stack = item.round ? coins(pocket, item, count) : flatStack(pocket, item, count)
-      const placed = offTheFloor({ ...stack, baseMm })
+      // The first one lies on the turned edge, and that is lifted over as well.
+      const placed = offTheFloor({ ...stack, baseMm, liftMm: stack.thickMm + (baseMm === pocket.turnedMm ? baseMm : 0) })
       baseMm += stack.thickMm
       return [placed]
     })
@@ -45,7 +48,7 @@ function offTheFloor(stack: Stack): Stack {
   return { ...stack, from: moved(stack.from), to: moved(stack.to), places: stack.places?.map(({ at, layer }) => ({ at: moved(at), layer })) }
 }
 
-function flatStack(pocket: Pocket, item: PocketItem, count: number): Omit<Stack, 'baseMm'> {
+function flatStack(pocket: Pocket, item: PocketItem, count: number): Omit<Stack, 'baseMm' | 'liftMm'> {
   const once = fitItem(pocket, item)
   const thickMm = count * item.thicknessMm * once.layers
   const fit = item.soft ? once : fitItem(pocket, item, thickMm)
@@ -55,7 +58,7 @@ function flatStack(pocket: Pocket, item: PocketItem, count: number): Omit<Stack,
   }
 }
 
-function coins(pocket: Pocket, item: PocketItem, count: number): Omit<Stack, 'baseMm'> {
+function coins(pocket: Pocket, item: PocketItem, count: number): Omit<Stack, 'baseMm' | 'liftMm'> {
   const pitch = item.longMm + GAP_MM
   const fit = fitItem(pocket, item)
   const wideMm = pocket.flat.toMm - pocket.flat.fromMm
@@ -90,7 +93,7 @@ const smooth = (share: number) => { const t = Math.min(1, Math.max(0, share)); r
  * and beyond them, all of its thickness where it lies, less further out.
  */
 export function liftOf(stack: Stack): (point: Point) => number {
-  const { pocket: { walls, floor, out, across }, from, to, thickMm } = stack
+  const { pocket: { walls, floor, out, across }, from, to, liftMm } = stack
   const corners = [from, { x: from.x, y: to.y }, to, { x: to.x, y: from.y }].map((corner) => onCarrier(stack.pocket, corner))
   const gap = Math.min(...walls.flatMap((wall) => [
     ...wall.points.map((point) => outsideStack(stack, point)), ...corners.map((corner) => distanceToPolyline(corner, wall.points)),
@@ -106,7 +109,7 @@ export function liftOf(stack: Stack): (point: Point) => number {
     })
     const way = { x: point.x - near.x, y: point.y - near.y }
     if (walls.some(({ points }) => meets(near, way, points) < 1)) return 0
-    return thickMm * smooth(1 - outside / RAMP_MM) * smooth(Math.min(...walls.map(({ points, insetMm }) => distanceToPolyline(point, points) - insetMm)) / ramp)
+    return liftMm * smooth(1 - outside / RAMP_MM) * smooth(Math.min(...walls.map(({ points, insetMm }) => distanceToPolyline(point, points) - insetMm)) / ramp)
   }
 }
 

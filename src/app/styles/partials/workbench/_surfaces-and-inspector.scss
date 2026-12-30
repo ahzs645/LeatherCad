@@ -498,10 +498,93 @@
   gap: 8px;
 }
 
+.note-list {
+  display: grid;
+  gap: 8px;
+  padding-block: 10px;
+  border-block: 1px solid var(--border-color);
+
+  summary {
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .what-fits-verdict {
+    font-size: 13px;
+  }
+
+  > * + * {
+    margin-top: 8px;
+  }
+}
+
+.note-list-table {
+  max-height: 320px;
+  overflow: auto;
+  border: 1px solid var(--border-color);
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  thead th {
+    position: sticky;
+    top: 0;
+    background: var(--surface-input);
+  }
+
+  th,
+  td {
+    padding: 4px 6px;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  td {
+    white-space: nowrap;
+  }
+
+  tbody tr + tr {
+    border-top: 1px solid var(--border-color);
+  }
+
+  tbody th button {
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    justify-content: flex-start;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-weight: 600;
+    text-align: left;
+    text-decoration: underline;
+  }
+
+  small {
+    display: block;
+    color: var(--text-muted-strong);
+    font-weight: 400;
+  }
+}
+
 .what-fits-pocket {
   h4 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     margin: 0;
     font-size: 13px;
+  }
+
+  &[aria-current] {
+    padding-left: 8px;
+    border-left: 3px solid var(--accent-border);
   }
 
   ul {
@@ -586,6 +669,7 @@
   bottom: 12px;
   left: 50%;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   box-sizing: border-box;
@@ -613,6 +697,12 @@
     color: var(--text-muted-strong);
     font-variant-numeric: tabular-nums;
     text-align: right;
+  }
+
+  p {
+    flex-basis: 100%;
+    margin: 0 0 4px 6px;
+    color: var(--text-muted-strong);
   }
 }
 

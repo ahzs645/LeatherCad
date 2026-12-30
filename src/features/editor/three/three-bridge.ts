@@ -328,11 +328,16 @@ export class ThreeBridge {
   /** Told how far open each seam is whenever the assembly is drawn, or null outside it. */
   onSeamGapsChange: ((gaps: SeamGap[] | null) => void) | null = null
 
+  /** Told how far the finished piece closes with what is in it, whenever it is built: 1 for all the way, null where only folds say. */
+  onReachChange: ((reach: number | null) => void) | null = null
+
   private rebuildModel() {
     this.buildModeModel()
     this.placeGround()
     this.markSelection()
     this.onSeamGapsChange?.(this.rolled ? this.exactGaps : this.measureSeamGaps())
+    // Last, because the model may be moved to where it stops right away.
+    this.onReachChange?.(this.rolled?.model.reach() ?? null)
   }
 
   /** Outline what is selected in the document on the leather it belongs to. */

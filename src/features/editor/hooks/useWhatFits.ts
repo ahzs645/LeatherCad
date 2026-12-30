@@ -44,10 +44,11 @@ export function useWhatFits(params: {
       return { ...previous, contents: list.length > 0 ? list : undefined }
     })
   }, [onSetThreePreviewSettings])
-  const empty = useCallback(() => onSetThreePreviewSettings((previous) => ({ ...previous, contents: undefined })), [onSetThreePreviewSettings])
+  const setContents = useCallback((next: PocketContent[]) =>
+    onSetThreePreviewSettings((previous) => ({ ...previous, contents: next.length > 0 ? next : undefined })), [onSetThreePreviewSettings])
   const filled = fits && fits.stacks.length > 0 ? fits : null
 
-  return { enabled, fits, filled, contents, setCount, empty, isOpen, setIsOpen }
+  return { enabled, fits, filled, contents, setCount, setContents, isOpen, setIsOpen }
 }
 
 export type WhatFitsState = ReturnType<typeof useWhatFits>

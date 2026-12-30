@@ -173,7 +173,7 @@ export function useEditorScreenWorkbenchModels({
     selectedPiecePlacementLabels,
     selectedPieceInternalShapeIdSet,
     selectedPatternPieceEdgeCount,
-    selectedPieceAvailableInternalShapes,
+    selectedPieceInternalPaths,
   } = patternPieceSelection
   const { handleFitView, handleResetView } = canvasController
   const {
@@ -259,7 +259,7 @@ export function useEditorScreenWorkbenchModels({
     openSelectedPatternPieceInspector,
     handleCreatePatternPieceFromSelection,
     handleUpdateSelectedPatternPiece,
-    handleToggleSelectedPieceInternalShape,
+    handleToggleSelectedPieceInternalPath,
     updateSelectedLabel,
     handleUpdateSelectedPieceGrainline,
     handleUpdateSelectedPieceSeamAllowance,
@@ -450,10 +450,10 @@ export function useEditorScreenWorkbenchModels({
     selectedPieceNotches,
     selectedPiecePlacementLabels,
     selectedPatternPieceEdgeCount,
-    selectedPieceAvailableInternalShapes,
+    selectedPieceInternalPaths,
     selectedPieceInternalShapeIdSet,
     handleUpdateSelectedPatternPiece,
-    handleToggleSelectedPieceInternalShape,
+    handleToggleSelectedPieceInternalPath,
     handleUpdateSelectedPieceGrainline,
     updateSelectedLabel,
     handleUpdateSelectedPieceSeamAllowance,

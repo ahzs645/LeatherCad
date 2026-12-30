@@ -2,9 +2,9 @@ import { useOpeningPosition, type OpenClose } from '../hooks/useOpening'
 import type { OpeningFilm } from '../hooks/useOpeningFilm'
 
 /** Opens and closes the finished piece at the folds nothing sewn holds shut. */
-export function OpenCloseBar({ openClose, film }: { openClose: OpenClose; film: OpeningFilm }) {
+export function OpenCloseBar({ openClose, film, why }: { openClose: OpenClose; film: OpeningFilm; why: string | null }) {
   const { opening, player } = openClose
-  const { closed, isPlaying } = useOpeningPosition(openClose)
+  const { closed, isPlaying, reach } = useOpeningPosition(openClose)
   if (!opening) {
     return null
   }
@@ -17,10 +17,11 @@ export function OpenCloseBar({ openClose, film }: { openClose: OpenClose; film: 
       </div>
     )
   }
-  const state = closed <= 0 ? 'Open' : closed >= 1 ? 'Closed' : `${Math.round(closed * 100)}% closed`
+  const isStopped = reach < 1 && closed >= reach
+  const state = isStopped ? `Stops at ${Math.round(reach * 100)}%` : closed <= 0 ? 'Open' : closed >= 1 ? 'Closed' : `${Math.round(closed * 100)}% closed`
   return (
     <div className="open-close-bar" role="group" aria-label="Open and close">
-      <button type="button" onClick={() => player.play(opening.steps.length)}>{isPlaying ? 'Stop' : closed >= 1 ? 'Open' : 'Close'}</button>
+      <button type="button" onClick={() => player.play(opening.steps.length)}>{isPlaying ? 'Stop' : closed >= reach ? 'Open' : 'Close'}</button>
       <input
         type="range"
         min={0}
@@ -32,6 +33,7 @@ export function OpenCloseBar({ openClose, film }: { openClose: OpenClose; film: 
         onChange={(event) => player.setClosed(Number(event.target.value))}
       />
       <output>{state}</output>
+      {isStopped && why && <p role="status">{why}</p>}
     </div>
   )
 }

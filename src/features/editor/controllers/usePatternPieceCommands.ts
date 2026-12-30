@@ -15,6 +15,7 @@ import {
   createDefaultPieceLabels,
   createDefaultPiecePlacementLabel,
   createDefaultPieceSeamAllowance,
+  cutOutsInside,
 } from '../ops/pattern-piece-ops'
 import type { OutlineChain } from '../ops/outline-detection'
 
@@ -144,7 +145,12 @@ export function usePatternPieceCommands({
       return
     }
 
-    const piece = createDefaultPatternPiece(boundaryShapeId, boundaryShape.layerId, `Piece ${patternPieces.length + 1}`)
+    const cutOuts = cutOutsInside(selectedChain, patternPieceChainsByShapeId.values(), patternPieces)
+      .filter(({ shapeIds }) => shapeIds.every((id) => shapesById[id]?.layerId === boundaryShape.layerId))
+    const piece = {
+      ...createDefaultPatternPiece(boundaryShapeId, boundaryShape.layerId, `Piece ${patternPieces.length + 1}`),
+      internalShapeIds: cutOuts.flatMap(({ shapeIds }) => shapeIds),
+    }
     setPatternPieces((previous) => [...previous, piece])
     setPieceGrainlines((previous) => [...previous, createDefaultPieceGrainline(piece.id)])
     setPieceLabels((previous) => [...previous, ...createDefaultPieceLabels(piece)])
@@ -154,13 +160,13 @@ export function usePatternPieceCommands({
     } else {
       setActiveInspectorTab('piece')
     }
-    setStatus(`Created pattern piece "${piece.name}"`)
+    setStatus(`Created pattern piece "${piece.name}"${cutOuts.length === 0 ? '' : cutOuts.length === 1 ? ' with 1 cut-out' : ` with ${cutOuts.length} cut-outs`}`)
   }, [
     ensurePatternPieceSupportRecords,
     isMobileLayout,
     patternPieceByBoundaryShapeId,
     patternPieceChainsByShapeId,
-    patternPieces.length,
+    patternPieces,
     selectedShapeIds,
     setActiveInspectorTab,
     setPatternPieces,
@@ -181,7 +187,7 @@ export function usePatternPieceCommands({
     )
   }, [selectedPatternPiece, setPatternPieces])
 
-  const handleToggleSelectedPieceInternalShape = useCallback((shapeId: string, included: boolean) => {
+  const handleToggleSelectedPieceInternalPath = useCallback((shapeIds: string[], included: boolean) => {
     if (!selectedPatternPiece) {
       return
     }
@@ -191,8 +197,8 @@ export function usePatternPieceCommands({
           return piece
         }
         const internalShapeIds = included
-          ? Array.from(new Set([...piece.internalShapeIds, shapeId]))
-          : piece.internalShapeIds.filter((entry) => entry !== shapeId)
+          ? Array.from(new Set([...piece.internalShapeIds, ...shapeIds]))
+          : piece.internalShapeIds.filter((entry) => !shapeIds.includes(entry))
         return { ...piece, internalShapeIds }
       }),
     )
@@ -333,7 +339,7 @@ export function usePatternPieceCommands({
     openSelectedPatternPieceInspector,
     handleCreatePatternPieceFromSelection,
     handleUpdateSelectedPatternPiece,
-    handleToggleSelectedPieceInternalShape,
+    handleToggleSelectedPieceInternalPath,
     updateSelectedLabel,
     handleUpdateSelectedPieceGrainline,
     handleUpdateSelectedPieceSeamAllowance,

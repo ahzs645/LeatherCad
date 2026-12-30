@@ -63,6 +63,7 @@ export function parseFoldLine(value: unknown): FoldLine | null {
     foldAllowanceMm?: unknown
     bendRadiusMm?: unknown
     lockedHinge?: unknown
+    turnsUnder?: unknown
     thicknessMm?: unknown
     neutralAxisRatio?: unknown
     stiffness?: unknown
@@ -88,6 +89,7 @@ export function parseFoldLine(value: unknown): FoldLine | null {
     foldAllowanceMm: typeof candidate.foldAllowanceMm === 'number' ? candidate.foldAllowanceMm : undefined,
     bendRadiusMm: typeof candidate.bendRadiusMm === 'number' ? candidate.bendRadiusMm : undefined,
     lockedHinge: candidate.lockedHinge === true ? true : undefined,
+    turnsUnder: candidate.turnsUnder === true ? true : undefined,
     angleDeg: typeof candidate.angleDeg === 'number' ? candidate.angleDeg : 0,
     maxAngleDeg: typeof candidate.maxAngleDeg === 'number' ? candidate.maxAngleDeg : 180,
     direction: candidate.direction as FoldLine['direction'],

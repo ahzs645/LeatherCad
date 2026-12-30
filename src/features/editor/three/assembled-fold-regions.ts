@@ -223,6 +223,8 @@ function contains(polygon: Point[], point: Point) {
 export function foldLinesForPiece(piece: PatternPiece, foldLines: FoldLine[], pieceMesh: PieceMeshData) {
   const outline: AssembledFoldRegion = { polygon: pieceMesh.outer, hinges: [] }
   return foldLines.filter((foldLine) => {
+    // An edge that is turned under is the end of the finished piece, and never moves.
+    if (foldLine.turnsUnder) return false
     if (foldLine.pieceId) {
       return foldLine.pieceId === piece.id
     }

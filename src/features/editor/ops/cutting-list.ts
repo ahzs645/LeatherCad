@@ -11,7 +11,7 @@ import type { DocFile, HardwareKind, HardwareMarker, PatternPiece, PieceEdgeFini
 import { resolveFaceJoins } from '../assembly/face-join-spots'
 import { resolveConnectionSide, seamSidePolyline } from '../assembly/seam-geometry'
 import { distanceToPolyline, piecesLyingOn } from '../fit/pockets'
-import { buildPieceMeshes } from '../three/piece-mesh'
+import { buildFinishedMeshes, joinedShapes, onFinished } from '../three/turned-mesh'
 import type { PieceMeshData } from '../three/piece-mesh-data'
 import { colorName, edgeColor, edgeKey } from './edge-finish'
 import { hardwareLabel, isBar } from './hardware-parts'
@@ -80,7 +80,7 @@ type Run = { pieceId: string; holes: StitchHole[]; at: Point[]; lengthMm: number
 export function buildCuttingList(document: CuttingListDocument, thicknessMm: number): CuttingList {
   const { patternPieces, hardwareMarkers, faceJoins, seamConnections, stitchHoles, foldLines, lineTypes } = document
   const shapes = document.objects
-  const pieceMeshes = buildPieceMeshes(patternPieces, resolvePatternPieceChains(shapes, lineTypes).byShapeId)
+  const pieceMeshes = buildFinishedMeshes(patternPieces, resolvePatternPieceChains(shapes, lineTypes).byShapeId, foldLines)
   const meshById = new Map(pieceMeshes.map((mesh) => [mesh.pieceId, mesh]))
   const parts = { ...document, shapes, pieceInterfaces: [], pieceNotches: [], piecePlacementLabels: [], seamAllowances: [], dimensionLines: [] }
   const outlines = documentOutlines(parts).closed.filter((entry): entry is PieceOutline & { piece: PatternPiece } => entry.piece !== null)
@@ -91,12 +91,17 @@ export function buildCuttingList(document: CuttingListDocument, thicknessMm: num
   // Where each piece lies once sewn, on the largest one it hangs together with.
   const lying = piecesLyingOn({
     pieceMeshes, shapes, stitchHoles, seamConnections, faceJoins, foldLinesOf: () => [], sideOf: () => 'front',
-    resolvedJoins: resolveFaceJoins(faceJoins, { patternPieces, shapes, hardwareMarkers, stitchHoles, outlines: new Map(pieceMeshes.map((mesh) => [mesh.pieceId, mesh.outer])) }),
+    resolvedJoins: resolveFaceJoins(faceJoins, { patternPieces, shapes, hardwareMarkers, stitchHoles, ...joinedShapes(pieceMeshes) }),
   })
+  /** Holes in an edge that is folded under end up below others of the piece. */
+  const finishedOn = (pieceId: string, placing: Placing): Placing => {
+    const mesh = meshById.get(pieceId)
+    return mesh?.turned ? (point) => placing(onFinished(mesh, point)) : placing
+  }
   const placed = new Map<string, { root: string; placing: Placing }>()
   for (const { id } of [...outlines].sort((a, b) => b.chain.area - a.chain.area).map(({ piece }) => piece)) {
     if (placed.has(id)) continue
-    for (const [pieceId, placing] of placedOn(id, lying)) if (!placed.has(pieceId)) placed.set(pieceId, { root: id, placing })
+    for (const [pieceId, placing] of placedOn(id, lying)) if (!placed.has(pieceId)) placed.set(pieceId, { root: id, placing: finishedOn(pieceId, placing) })
   }
 
   const runs = runsOf(document, outlines, contents, placed)
@@ -136,7 +141,7 @@ export function buildCuttingList(document: CuttingListDocument, thicknessMm: num
   return {
     pieces, unmeasured: patternPieces.filter(({ id }) => !pieces.some((piece) => piece.id === id)).map(({ name }) => name || 'Piece'),
     leather: [...leather].map(([material, areaMm2]) => ({ material, areaMm2 })), sewing, threadMm: sewing.reduce((sum, row) => sum + row.threadMm, 0),
-    fittings, edges, punches: [...punches.values()], folds, steps: stepsFor({ sewing, spots, folds, edges, nameOf, helpers: patternPieces.filter(({ goesWith }) => goesWith) }),
+    fittings, edges, punches: [...punches.values()], folds, steps: stepsFor({ sewing, spots, folds, edges, nameOf, turned: pieceMeshes.filter((mesh) => mesh.turned).map(({ pieceId }) => pieceId), helpers: patternPieces.filter(({ goesWith }) => goesWith) }),
   }
 }
 
@@ -335,7 +340,7 @@ function fittingsOf({ faceJoins, hardwareMarkers }: CuttingListDocument, content
 }
 
 /** From the flat pieces to the finished thing: what is easier while a piece lies flat comes first. */
-function stepsFor({ sewing, spots, folds, edges, nameOf, helpers }: { sewing: SewnRow[]; spots: Spot[]; folds: number; edges: FinishedEdge[]; nameOf: (id: string) => string; helpers: PatternPiece[] }): Said[] {
+function stepsFor({ sewing, spots, folds, edges, nameOf, turned, helpers }: { sewing: SewnRow[]; spots: Spot[]; folds: number; edges: FinishedEdge[]; nameOf: (id: string) => string; turned: string[]; helpers: PatternPiece[] }): Said[] {
   const set = (through: boolean, isHidden = false) => {
     const labels = new Map<string, { label: string; pieceIds: Set<string> }>()
     for (const { label, pieceIds, ...spot } of spots) {
@@ -364,6 +369,7 @@ function stepsFor({ sewing, spots, folds, edges, nameOf, helpers }: { sewing: Se
     ...set(false),
     ...hiding,
     ...set(false, true),
+    ...(turned.length > 0 ? [say('Fold the edge of {pieces} under, before it is sewn', { pieces: turned.map(nameOf) })] : []),
     ...sewing.map(({ pieceNames, rows, stitches, isDrawn }) => {
       const values = { pieces: pieceNames, stitches: String(stitches), rows: String(rows) }
       if (!isDrawn) return say('Sew {pieces} together (about {stitches} stitches)', values)

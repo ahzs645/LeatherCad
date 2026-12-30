@@ -22,8 +22,8 @@ import { normalizeStitchHoleSequences } from './stitch-hole-ops'
 export type StretchDocument = PieceDocument & { faceJoins: FaceJoin[] }
 /** From one place to another along the way it stretches, and what it gains there. Below 0 it loses. */
 export type StretchBand = { from: number; to: number; byMm: number }
-/** A piece lying flat on another. */
-export type LiesOn = { pieceId: string; ontoPieceId: string; onto: (point: Point) => Point }
+/** A piece lying flat on another. `finished` is its outline once its edges are folded under, where any are. */
+export type LiesOn = { pieceId: string; ontoPieceId: string; onto: (point: Point) => Point; finished?: readonly Point[] }
 export type Stretch = { pieceId: string; along: Point; bands: StretchBand[] }
 
 export type Stretched = {
@@ -98,14 +98,16 @@ export function stretchPiece(document: StretchDocument, { pieceId, along, bands 
     const outline = outlineOf(id)
     if (!outline) continue
     const way = turnedBack(placing, along)
-    const reach = outline.chain.polygon.map((point) => dot(placing(point), along))
-    const [low, high] = [gainAt(bands, Math.min(...reach)), gainAt(bands, Math.max(...reach))]
+    // What is folded under lies back over the piece, so it goes where the fold goes and is not out over the band.
+    const reach = (lying.find((entry) => entry.pieceId === id)?.finished ?? outline.chain.polygon).map((point) => dot(placing(point), along))
+    const [first, last] = [Math.min(...reach), Math.max(...reach)]
+    const [low, high] = [gainAt(bands, first), gainAt(bands, last)]
     if (Math.abs(high - low) < TINY) continue
     // Its left or upper end stays where it is on the sheet. A piece drawn on the first one goes along with it.
     const forward = way.x + way.y > -TINY
     const still = id !== pieceId && reachesSamePlace(placing, outline) ? changed.get(pieceId)?.still : undefined
     const from = still ?? (forward ? low : high)
-    const move = (point: Point) => plus(point, way, gainAt(bands, dot(placing(point), along)) - from)
+    const move = (point: Point) => plus(point, way, gainAt(bands, Math.min(last, Math.max(first, dot(placing(point), along)))) - from)
     const after = stretchOne(next, outline, move, way)
     if ('reason' in after) return { ok: false, reason: after.reason }
     const kept = new Map(next.shapes.map((shape) => [shape.id, shape]))

@@ -7,7 +7,7 @@ import { buildPieceMeshes } from './piece-mesh'
 import { posedPiece, poseFromPlacement } from './piece-pose'
 import { unplaced } from './shaped-placement'
 import { findOpening } from './opening'
-import { billfold, pouchWithFlap, pouchWithTab, toteWithHandles, trifoldWallet } from './face-join-fixtures'
+import { billfold, fixing, pouchWithFlap, pouchWithTab, toteWithHandles, trifoldWallet } from './face-join-fixtures'
 
 function openingOf(doc: DocFile) {
   const pieceMeshes = buildPieceMeshes(doc.patternPieces!, resolvePatternPieceChains(doc.objects, doc.lineTypes).byShapeId)
@@ -36,6 +36,15 @@ describe('a billfold with a lining over its spine', () => {
     expect(roll).toMatchObject({ pieceId: 'body', stepCount: 1 })
     expect(roll!.folds.map(({ turn }) => Math.sign(turn))).toEqual([1, 1])
     expect(Math.abs(roll!.still - (roll!.folds[0].at + roll!.folds[1].at) / 2)).toBeGreaterThan(40)
+  })
+})
+
+describe('a snap on a lining that crosses every fold', () => {
+  it.each([[20, 202], [202, 20]])('is undone and opens, at %i on the lining and %i on the leather behind it', (at, on) => {
+    const doc = billfold()
+    const { join, markers } = fixing({ id: 'snap', kind: 'snap', piece: 'lining', at: [188, at], onto: 'body', on: [48, on] })
+    const { opening } = openingOf({ ...doc, faceJoins: [...doc.faceJoins!, join], hardwareMarkers: [...doc.hardwareMarkers!, ...markers] })
+    expect(opening!.releasedJoinIds).toEqual(['snap'])
   })
 })
 

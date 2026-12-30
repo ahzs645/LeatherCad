@@ -1,7 +1,7 @@
 import { ShapeUtils, Vector2 } from 'three'
 import type { FoldLine } from '../cad/cad-types'
 import type { OutlineChain } from '../ops/outline-detection'
-import { buildPieceMeshes } from './piece-mesh'
+import { buildFinishedMeshes } from './turned-mesh'
 import {
   ensureMinSpan,
   padBounds,
@@ -19,7 +19,7 @@ import type { OutlinePolygon } from './three-bridge-types'
 export type { ModelTransform } from './model-builder-types'
 export { rebuildAssembledModel, rebuildFoldModel }
 
-function buildBoundsFromPieceMeshes(pieceMeshes: ReturnType<typeof buildPieceMeshes>) {
+function buildBoundsFromPieceMeshes(pieceMeshes: ReturnType<typeof buildFinishedMeshes>) {
   if (pieceMeshes.length === 0) {
     return null
   }
@@ -92,7 +92,7 @@ export function buildModelLayout({
   shapes,
   foldLines,
 }: BuildModelLayoutParams): BuildModelLayoutResult {
-  const pieceMeshes = buildPieceMeshes(patternPieces, buildChainsByShapeId(outlinePolygons))
+  const pieceMeshes = buildFinishedMeshes(patternPieces, buildChainsByShapeId(outlinePolygons), foldLines)
 
   let bounds = buildBoundsFromPieceMeshes(pieceMeshes)
   if (!bounds) {

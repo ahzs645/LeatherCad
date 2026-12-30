@@ -1,4 +1,4 @@
-import { MONEY_GROUPS } from './fit/pocket-items'
+import { moneyOf } from './fit/pocket-items'
 import { clamp } from './cad/cad-geometry'
 import type { AvatarSpec, FoldInstructionNode, FoldStepCommand, PieceBend, PieceFit, PiecePlacement3D, PocketContent, ThreePreviewSettings } from './cad/cad-types'
 import { DEFAULT_THREE_PREVIEW_SETTINGS } from './editor-constants'
@@ -239,7 +239,7 @@ export function sanitizeThreePreviewSettings(value: ThreePreviewSettings): Three
     contents: parsePocketContents(value.contents),
     ...(value.leatherFolds === 'exact' ? { leatherFolds: 'exact' as const } : {}),
     ...(typeof value.leatherTemper === 'number' && Number.isFinite(value.leatherTemper) ? { leatherTemper: clamp(value.leatherTemper, 0, 1) } : {}),
-    drawnFor: MONEY_GROUPS.find(({ id }) => id === value.drawnFor)?.id,
+    drawnFor: moneyOf(value.drawnFor)?.id,
     avatarId: typeof value.avatarId === 'string' && value.avatarId.trim().length > 0 ? value.avatarId.trim() : undefined,
   }
 }

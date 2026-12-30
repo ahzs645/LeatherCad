@@ -1,3 +1,4 @@
+import { pointInPolygon } from '@atelier/geometry'
 import { clamp, sampleShapePoints, uid } from '../cad/cad-geometry'
 import type {
   LegacySeamAllowance,
@@ -170,6 +171,38 @@ export function getPatternPieceChain(
 ): OutlineChain | null {
   const chain = chainsByShapeId.get(piece.boundaryShapeId) ?? null
   return chain?.isClosed ? chain : null
+}
+
+/** Closed cut lines inside an outline, which no other piece is made of. */
+export function cutOutsInside(outline: OutlineChain, chains: Iterable<OutlineChain>, pieces: readonly PatternPiece[]): OutlineChain[] {
+  const edges = new Set(pieces.map((piece) => piece.boundaryShapeId))
+  return [...new Set(chains)].filter((chain) => chain !== outline && chain.isClosed && chain.area < outline.area &&
+    !chain.shapeIds.some((id) => edges.has(id)) && chain.polygon.every((point) => pointInPolygon(point, outline.polygon)))
+}
+
+/** What the inspector lists of a layer to go with a piece: a closed line as one, whatever it is drawn of. */
+export type InternalPath = { id: string; shapeIds: string[]; label: string }
+
+export function internalPathsOf(piece: PatternPiece, shapes: readonly Shape[], chainsByShapeId: ReadonlyMap<string, OutlineChain>, pieces: readonly PatternPiece[]): InternalPath[] {
+  const taken = new Set(pieces.flatMap(({ boundaryShapeId }) => [boundaryShapeId, ...(chainsByShapeId.get(boundaryShapeId)?.shapeIds ?? [])]))
+  const outline = chainsByShapeId.get(piece.boundaryShapeId)
+  const listed = new Set<OutlineChain>()
+  const count = new Map<string, number>()
+  return shapes.flatMap((shape): InternalPath[] => {
+    if (shape.layerId !== piece.layerId || taken.has(shape.id)) return []
+    const chain = chainsByShapeId.get(shape.id)
+    if (chain?.isClosed) {
+      if (listed.has(chain)) return []
+      listed.add(chain)
+      const isInside = outline?.isClosed && chain.polygon.every((point) => pointInPolygon(point, outline.polygon))
+      if (!isInside && !chain.shapeIds.some((id) => piece.internalShapeIds.includes(id))) return []
+      const [x, y] = [chain.polygon.map((point) => point.x), chain.polygon.map((point) => point.y)]
+      const sized = [x, y].map((values) => Number((Math.max(...values) - Math.min(...values)).toFixed(1))).join(' × ')
+      return [{ id: shape.id, shapeIds: chain.shapeIds, label: `Cut-out ${sized} mm` }]
+    }
+    count.set(shape.type, (count.get(shape.type) ?? 0) + 1)
+    return [{ id: shape.id, shapeIds: [shape.id], label: `${shape.type} ${count.get(shape.type)}` }]
+  }).sort((a, b) => Number(b.label.startsWith('Cut-out')) - Number(a.label.startsWith('Cut-out')))
 }
 
 export function pointAlongPolyline(polyline: Point[], edgeIndex: number, t: number) {

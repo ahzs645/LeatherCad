@@ -44,9 +44,14 @@ export type RollStrip = {
   fasteners: readonly RollFastener[]
   /** More is in it than goes in: it shuts as far as that lets it, and nothing holds it there. */
   isOverfull?: boolean
+  /** Stiff things that stick out past an end of the strip: from where on it, to where beyond, and how high above its middle. */
+  bars?: readonly { from: number; to: number; heights: readonly number[] }[]
   /** From 0 for soft to 1 for firm. */
   temper?: number
 }
+
+/** The strip at any moment of closing, and how far it closes: 1, or less where something stops it. */
+export type RollShapes = ((closed: number) => RollShape) & { reach: () => number }
 
 export type RollShape = {
   /** Where the strip is `height` above its middle at `s`, and which way it runs there. */
@@ -74,8 +79,19 @@ const eased = (from: number, to: number, value: number) => {
 
 type Panel = { from: number; to: number; heading: number; height: number }
 
-/** Every shape from open to shut, `closed` from 0 to 1. Worked out once, and read from then on. */
-export function rollStrip(strip: RollStrip): (closed: number) => RollShape {
+let latest: { strip: string; shapes: RollShapes } | null = null
+
+/**
+ * Every shape from open to shut, `closed` from 0 to 1. Worked out once, and read from then on:
+ * also when the same piece is drawn again in another colour.
+ */
+export function rollStrip(strip: RollStrip): RollShapes {
+  const asked = JSON.stringify(strip)
+  if (latest?.strip !== asked) latest = { strip: asked, shapes: workOut(strip) }
+  return latest.shapes
+}
+
+function workOut(strip: RollStrip): RollShapes {
   const length = strip.end - strip.start
   const count = Math.max(8, Math.round(length / LENGTH_MM))
   const step = length / count
@@ -343,6 +359,33 @@ export function rollStrip(strip: RollStrip): (closed: number) => RollShape {
     return deep
   }
 
+  /** Whether anything that sticks out past an end goes through the leather. */
+  const isPierced = (angles: Float64Array) => {
+    place(angles)
+    const apart = Math.ceil(14 / step)
+    return (strip.bars ?? []).some(({ from, to, heights }) => {
+      const isAfter = to > strip.end
+      const end = isAfter ? count - 1 : 0
+      const [c, s] = [Math.cos(angles[end]), Math.sin(angles[end])]
+      const far = isAfter ? to - strip.end : from - strip.start
+      const [ex, ey] = isAfter ? [x[count], y[count]] : [x[0], y[0]]
+      return heights.some((height) => {
+        const [ax, ay] = [ex - s * height, ey + c * height]
+        const [bx, by] = [c * far, s * far]
+        for (let j = 0; j < count; j += 1) {
+          if (Math.abs(end - j) < apart) continue
+          const [dx, dy] = [x[j + 1] - x[j], y[j + 1] - y[j]]
+          const cross = bx * dy - by * dx
+          if (Math.abs(cross) < 1e-9) continue
+          const [qx, qy] = [x[j] - ax, y[j] - ay]
+          const [t, u] = [(qx * dy - qy * dx) / cross, (qx * by - qy * bx) / cross]
+          if (t >= 0 && t <= 1 && u >= 0 && u <= 1) return true
+        }
+        return false
+      })
+    })
+  }
+
   const frames = strip.stepCount * FRAMES_PER_STEP
   const known: Float64Array[] = []
   let isBlocked = false
@@ -351,13 +394,20 @@ export function rollStrip(strip: RollStrip): (closed: number) => RollShape {
     while (known.length <= frame) {
       const angles = known.length > 0 ? known[known.length - 1].slice() : new Float64Array(count)
       if (!isBlocked) solve(angles, sharesAt(known.length))
-      if (strip.isOverfull && !isBlocked && known.length > 0) isBlocked = pressedIn(angles) > BLOCKED_MM
+      if (strip.isOverfull && !isBlocked && known.length > 0) isBlocked = pressedIn(angles) > BLOCKED_MM || isPierced(angles)
       known.push(isBlocked ? known[known.length - 1] : angles)
     }
     return known[frame]
   }
 
-  return (closed) => {
+  const reach = () => {
+    if (!strip.isOverfull) return 1
+    anglesAt(frames)
+    const stopped = known.findIndex((angles, frame) => frame > 0 && angles === known[frame - 1])
+    return stopped < 0 ? 1 : (stopped - 1) / frames
+  }
+
+  return Object.assign((closed: number): RollShape => {
     const at = Math.min(1, Math.max(0, closed)) * frames
     const low = Math.min(frames - 1, Math.floor(at))
     const [before, after] = [anglesAt(low), anglesAt(low + 1)]
@@ -381,7 +431,7 @@ export function rollStrip(strip: RollStrip): (closed: number) => RollShape {
         }
       },
     }
-  }
+  }, { reach })
 }
 
 /** Solves for the way down, in place, and says how far the furthest goes. */

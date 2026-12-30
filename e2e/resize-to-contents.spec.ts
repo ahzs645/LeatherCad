@@ -16,7 +16,7 @@ test('one button widens the strips until an overfull wallet closes flat, and one
   const verdict = page.locator('.what-fits').getByRole('status')
   const seams = page.locator('.workbench-three-seams')
   await expect(seams).toContainText('of 5 joins')
-  const asDrawn = await seams.innerText()
+  const widest = /[\d.]+ mm at \w/.exec(await seams.innerText())![0]
   await page.getByLabel('US bill in Divider', { exact: true }).fill('40')
   await expect(verdict).toContainText('Does not close')
   const widen = page.getByRole('button', { name: 'Widen until it closes flat' })
@@ -24,8 +24,8 @@ test('one button widens the strips until an overfull wallet closes flat, and one
   await expect(verdict).toContainText('Closes flat')
   await expect(verdict).toContainText('Widened between spine-')
   await expect(widen).toHaveCount(0)
-  // Every join meets as well as it did.
-  await expect(seams).toHaveText(asDrawn, { useInnerText: true })
+  // Every join meets as well as it did, and with the bills in it all of them do.
+  await expect(seams).toContainText(`All 5 joins are closed with what is in it · ${widest}`)
 
   await page.getByRole('button', { name: 'Undo' }).first().click()
   await expect(verdict).toContainText('Does not close')

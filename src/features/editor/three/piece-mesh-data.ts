@@ -1,4 +1,4 @@
-import type { PatternPiece, Point } from '../cad/cad-types'
+import type { PatternPiece, PieceFace, Point } from '../cad/cad-types'
 import type { OutlineChain } from '../ops/outline-detection'
 
 export type PieceOutlineEdge = {
@@ -20,6 +20,20 @@ export type PieceShapeSegment = {
   lastEdgeIndex: number
 }
 
+/** An edge that is folded over and lies under the piece. */
+export type TurnedEdge = {
+  foldId: string
+  /** The fold, from one side of the piece to the other. */
+  start: Point
+  end: Point
+  /** From the fold into the finished piece. */
+  way: Point
+  /** How far the turned part reaches back under it. */
+  depthMm: number
+  under: PieceFace
+  radiusMm: number
+}
+
 export type PieceMeshData = {
   pieceId: string
   name: string
@@ -36,6 +50,8 @@ export type PieceMeshData = {
   }
   center: Point
   edges: PieceOutlineEdge[]
+  /** Set when edges are folded under: the piece as it is cut, which goes on past those folds. */
+  turned?: { outer: Point[]; holes: Point[][]; edges: TurnedEdge[] }
 }
 
 function pointsEqual(a: Point, b: Point, epsilon = 1e-6) {
@@ -49,7 +65,7 @@ export function normalizeClosedPolygon(points: Point[]) {
   return [...points]
 }
 
-function boundsFromPolygon(points: Point[]) {
+export function boundsFromPolygon(points: Point[]) {
   let minX = Number.POSITIVE_INFINITY
   let minY = Number.POSITIVE_INFINITY
   let maxX = Number.NEGATIVE_INFINITY
@@ -76,7 +92,7 @@ function boundsFromPolygon(points: Point[]) {
   }
 }
 
-function buildEdges(points: Point[]): PieceOutlineEdge[] {
+export function buildEdges(points: Point[]): PieceOutlineEdge[] {
   const polygon = normalizeClosedPolygon(points)
   const edges: PieceOutlineEdge[] = []
   for (let index = 0; index < polygon.length; index += 1) {
@@ -116,9 +132,9 @@ export function buildPieceMeshData(
     return null
   }
 
-  const holes = piece.internalShapeIds
-    .map((shapeId) => chainsByShapeId.get(shapeId))
-    .filter((chain): chain is OutlineChain => Boolean(chain?.isClosed))
+  // Every line round a cut-out may name it. It is still one hole.
+  const holes = [...new Set(piece.internalShapeIds.map((shapeId) => chainsByShapeId.get(shapeId)))]
+    .filter((chain): chain is OutlineChain => chain !== outerChain && Boolean(chain?.isClosed))
     .map((chain) => normalizeClosedPolygon(chain.polygon))
     .filter((polygon) => polygon.length >= 3)
 

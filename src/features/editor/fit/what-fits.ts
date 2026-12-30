@@ -8,18 +8,22 @@ import type { PieceMeshData } from '../three/piece-mesh-data'
 import { turningFolds } from '../three/piece-pose'
 import { stacksIn, type Stack } from './contents'
 import { findPockets, piecesLyingOn, type Lying, type Pocket } from './pockets'
-import { backOnto, closingRoom, pocketHeight, type ClosedLeather, type ClosingReport } from './room'
+import { backOnto, closingRoom, lyingHeight, pocketHeight, type ClosedLeather, type ClosingReport } from './room'
 
 export type WhatFits = {
   pockets: Pocket[]
   /** Every piece sewn down flat on another, pocket or not. */
   lying: Lying[]
+  /** Those of them that are no pocket. */
+  loose: Lying[]
   stacks: Stack[]
   closing: ClosingReport
   /** The same with something else in the pockets. */
   closingWith: (contents: readonly PocketContent[]) => { stacks: Stack[]; closing: ClosingReport }
   /** How high the leather of each pocket lies above its carrier when empty. */
   heightsMm: Map<string, number>
+  /** Whether coins could drop out of a piece. */
+  hasHoles: (pieceId: string) => boolean
   /** Where the leather of a piece is once all is folded and shut. */
   leatherOf: (pieceId: string) => ClosedLeather | null
 }
@@ -79,7 +83,8 @@ export function whatFits(params: WhatFitsParams): WhatFits {
   const room = isPressed
     ? goingAlong({ lying, meshById, thicknessMm, leatherOf: lay(filled), foldLinesOf: (pieceId: string) => filled.get(pieceId) ?? [] })
     : { leatherOf, foldLinesOf: bentAt }
-  const pockets = findPockets(lying, { pieceMeshes, foldLinesOf: bentAt })
+  const pockets = findPockets(lying, { pieceMeshes, foldLinesOf: bentAt, thicknessMm, closures: new Set(resolvedJoins.filter(({ opens }) => opens).map(({ pieceId }) => pieceId)) })
+  const loose = lying.filter(({ id }) => !pockets.some((pocket) => pocket.id === id))
   const closes = closingRoom({
     pieceMeshes, seamConnections, pockets, thicknessMm, ...room,
     laid: new Set(pockets.map(({ pieceId }) => pieceId).concat(resolvedJoins.filter(({ opens }) => !opens).map(({ pieceId }) => pieceId))),
@@ -89,8 +94,15 @@ export function whatFits(params: WhatFitsParams): WhatFits {
     return { stacks, closing: closes(stacks) }
   }
   return {
-    pockets, lying, leatherOf, closingWith, ...closingWith(params.contents),
-    heightsMm: new Map(pockets.map((pocket) => [pocket.id, pocketHeight(pocket, leatherOf, thicknessMm)])),
+    pockets, lying, loose, leatherOf, closingWith, hasHoles: (pieceId) => {
+      const mesh = meshById.get(pieceId)
+      // One over a fold is a notch in the finished edge, and as good a way out.
+      return (mesh?.turned?.holes ?? mesh?.holes ?? []).length > 0
+    }, ...closingWith(params.contents),
+    heightsMm: new Map([
+      ...pockets.map((pocket) => [pocket.id, pocketHeight(pocket, leatherOf, thicknessMm)] as const),
+      ...loose.map((entry) => [entry.id, lyingHeight(entry, leatherOf, thicknessMm)] as const),
+    ]),
   }
 }
 

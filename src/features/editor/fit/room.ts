@@ -10,12 +10,13 @@
 
 import { meshSheet, pointInPolygon } from '@atelier/geometry'
 import { Vector3 } from 'three'
+import type { SeamGap } from '../assembly/seam-gaps'
 import type { FoldLine, PieceFace, Point, SeamConnection } from '../cad/cad-types'
 import { splitPieceByFolds } from '../three/assembled-fold-regions'
 import type { PieceMeshData } from '../three/piece-mesh-data'
 import { turningFolds } from '../three/piece-pose'
 import { onCarrier, outsideStack, type Stack } from './contents'
-import type { Pocket } from './pockets'
+import type { Lying, Pocket } from './pockets'
 
 /** Too thick by less than this, veg-tan of the usual weight still snaps shut, bulging. */
 export const GIVE_MM = 2.5
@@ -32,7 +33,24 @@ export type Room = {
   between: string[]
 }
 
-export type ClosingReport = { verdict: 'flat' | 'bulges' | 'open'; overMm: number; rooms: Room[] }
+/** Something stiff that sticks out of its pocket to where other leather comes down. No strip is wide enough for that. */
+export type InTheWay = { pocketId: string; pocketName: string; itemId: string; itemLabel: string; count: number; outMm: number; foldLineIds: string[] }
+
+export type ClosingReport = { verdict: 'flat' | 'bulges' | 'open'; overMm: number; rooms: Room[]; inTheWay: InTheWay[] }
+
+/**
+ * Closures that stand off the empty leather only because its strips were made for
+ * what goes in. They meet once it is in: it closes flat, and there is that much of it.
+ */
+export function closedWhenFilled(gaps: readonly SeamGap[], closing: ClosingReport | null, closureIds: ReadonlySet<string>): readonly SeamGap[] {
+  if (closing?.verdict !== 'flat') return gaps
+  const filledMm = Math.max(0, ...closing.rooms.filter(({ spine }) => spine).map((room) => room.filledMm))
+  if (filledMm === 0) return gaps
+  return gaps.map((gap) => (!gap.closed && closureIds.has(gap.seamId) && gap.gapMm <= filledMm ? { ...gap, closed: true, filled: true } : gap))
+}
+
+/** What the thickness alone says. */
+export const verdictOf = (overMm: number): ClosingReport['verdict'] => (overMm <= 0.05 ? 'flat' : overMm <= GIVE_MM ? 'bulges' : 'open')
 
 /** How high above its carrier a pocket's own leather lies when all is empty and shut. */
 export function pocketHeight(pocket: Pocket, leatherOf: (pieceId: string) => ClosedLeather | null, thicknessMm: number) {
@@ -45,6 +63,14 @@ export function pocketHeight(pocket: Pocket, leatherOf: (pieceId: string) => Clo
   return Math.max(thicknessMm, above)
 }
 
+/** The same for a piece that is no pocket, at its stitches. */
+export function lyingHeight({ walls, onto, ontoPieceId, pieceId, side }: Lying, leatherOf: (pieceId: string) => ClosedLeather | null, thicknessMm: number) {
+  const [carrier, own] = [leatherOf(ontoPieceId), leatherOf(pieceId)]
+  const on = walls[0]?.points[Math.floor(walls[0].points.length / 2)]
+  if (!carrier || !own || !on) return thicknessMm
+  return Math.max(thicknessMm, own.point(backOnto(onto, on)).sub(carrier.point(on)).dot(carrier.normal(on)) * outward(side))
+}
+
 const outward = (side: PieceFace) => (side === 'front' ? 1 : -1)
 
 /** A flat move has an inverse; three points say what it is. */
@@ -55,6 +81,12 @@ export function backOnto(onto: (point: Point) => Point, target: Point): Point {
   const determinant = ax * by - ay * bx
   return { x: (dx * by - dy * bx) / determinant, y: (ax * dy - ay * dx) / determinant }
 }
+
+/** Less than this past the edge of the leather is not in the way of anything. */
+const LEAST_OUT_MM = 1.5
+
+/** Stands for a turned edge among the parts of a piece. It fills room and holds nothing apart. */
+const TURNED = -1
 
 type Panel = { pieceId: string; region: number; corners: Vector3[] }
 
@@ -88,12 +120,20 @@ export function closingRoom(params: {
       const at = Array.from({ length: rest.length / 2 }, (_, index) => leather.point({ x: rest[index * 2], y: rest[index * 2 + 1] }))
       panels.push({ pieceId: mesh.pieceId, region, corners: Array.from(triangles, (corner) => at[corner]) })
     })
+    // A turned edge is one more layer, just under the leather it belongs to.
+    for (const { start, end, way, depthMm, under } of mesh.turned?.edges ?? []) {
+      const [a, b, c, d] = [[start, 0], [end, 0], [end, depthMm], [start, depthMm]].map(([point, mm]) => {
+        const { x, y } = point as Point
+        return leather.point({ x: x + way.x * (mm as number), y: y + way.y * (mm as number) }, (under === 'back' ? -1 : 1) * thicknessMm * 0.4)
+      })
+      panels.push({ pieceId: mesh.pieceId, region: TURNED, corners: [a, b, c, a, c, d] })
+    }
   }
   const heightOf = new Map(pockets.map((pocket) => [pocket.id, pocketHeight(pocket, leatherOf, thicknessMm)]))
 
   /** Two parts of one piece a strip holds apart, or two pieces a gusset does. */
   const heldApart = (a: Panel, b: Panel, between: readonly Panel[], onLine: readonly Panel[]): Room['spine'] | true | null => {
-    if (laid.has(a.pieceId) || laid.has(b.pieceId)) return null
+    if (laid.has(a.pieceId) || laid.has(b.pieceId) || a.region === TURNED || b.region === TURNED) return null
     if (a.pieceId !== b.pieceId) {
       return between.every(({ pieceId }) => laid.has(pieceId)) && bodyOf(a.pieceId) === bodyOf(b.pieceId) ? true : null
     }
@@ -133,6 +173,26 @@ export function closingRoom(params: {
     return hits
   }
   const seen = new Map<string, Array<{ panel: (typeof panels)[number]; height: number }>>()
+
+  /** Straight on past the edge of the leather it lies on, does it meet any other leather once all is shut? */
+  const stickingInto = ({ pocket, item, count, from, to, baseMm }: Stack): InTheWay | null => {
+    const outMm = to.x - pocket.leatherMm
+    const carrier = leatherOf(pocket.ontoPieceId)
+    if (item.soft || outMm < LEAST_OUT_MM || !carrier) return null
+    const up = outward(pocket.side) * (heightOf.get(pocket.id)! - thicknessMm / 2 + baseMm)
+    for (const w of [0.5, 0.2, 0.8]) {
+      const [near, far] = [0.05, 1.05].map((back) => carrier.point(onCarrier(pocket, { x: pocket.leatherMm - back, y: from.y + (to.y - from.y) * w }), up))
+      const met = panels.flatMap((panel) => {
+        if (panel.pieceId === pocket.pieceId || panel.region === TURNED) return []
+        const away = crossing(panel.corners, near, near.clone().sub(far).normalize())
+        return away !== null && away > LEAST_OUT_MM && away < outMm ? [{ panel, away }] : []
+      }).sort((a, b) => a.away - b.away)[0]
+      if (!met) continue
+      const foldsTo = ({ pieceId, region }: Panel) => regionsOf.get(pieceId)?.[region].hinges.map(({ foldLineId }) => foldLineId) ?? []
+      return { pocketId: pocket.id, pocketName: pocket.name, itemId: item.id, itemLabel: item.label, count, outMm, foldLineIds: foldsTo(met.panel) }
+    }
+    return null
+  }
   return (stacks) => {
     // A bill that goes over a crease lies on both sides of it, and takes up room on both.
     const partsOf = new Map(stacks.map((stack) => [stack, partsAcross(stack, regionsOf.get(stack.pocket.ontoPieceId) ?? [], foldLinesOf(stack.pocket.ontoPieceId))]))
@@ -171,7 +231,8 @@ export function closingRoom(params: {
     }
     const all = [...rooms.values()].sort((a, b) => b.filledMm - b.airMm - (a.filledMm - a.airMm))
     const overMm = all.length > 0 ? all[0].filledMm - all[0].airMm : -Infinity
-    return { verdict: overMm <= 0.05 ? 'flat' : overMm <= GIVE_MM ? 'bulges' : 'open', overMm, rooms: all }
+    const inTheWay = stacks.flatMap((stack) => stickingInto(stack) ?? [])
+    return { verdict: inTheWay.length > 0 ? 'open' : verdictOf(overMm), overMm, rooms: all, inTheWay }
   }
 }
 
@@ -189,6 +250,18 @@ function partsAcross(stack: Stack, regions: ReturnType<typeof splitPieceByFolds>
     const off = (start.x - pocket.floor.x) * pocket.across.x + (start.y - pocket.floor.y) * pocket.across.y
     return Math.abs(up) > Math.abs(along) * 3 && off > from.y + 1 && off < to.y - 1
   })
+  // A note that is held at both ends goes round every crease with the leather.
+  if (pocket.passesUnder) {
+    const [along, sideways] = [Math.ceil((to.x - from.x) / 2), 9]
+    const spots = Array.from({ length: along * sideways }, (_, index) => onCarrier(pocket, {
+      x: from.x + ((to.x - from.x) * (Math.floor(index / sideways) + 0.5)) / along, y: from.y + ((to.y - from.y) * ((index % sideways) + 0.5)) / sideways,
+    }))
+    const parts = regions.flatMap(({ polygon }): Part[] => {
+      const here = spots.filter((spot) => pointInPolygon(spot, polygon))
+      return here.length < sideways ? [] : [{ polygon, middle: { x: here.reduce((sum, { x: at }) => sum + at / here.length, 0), y: here.reduce((sum, { y: at }) => sum + at / here.length, 0) } }]
+    })
+    if (parts.length > 0) return parts
+  }
   if (!isCrossed) return whole
   const steps = 60
   const inside = Array.from({ length: steps }, (_, index) => from.y + ((to.y - from.y) * (index + 0.5)) / steps)

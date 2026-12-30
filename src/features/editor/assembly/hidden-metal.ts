@@ -15,7 +15,7 @@ import { translateShape } from '../ops/pattern-ops'
 import { splitPieceByFolds } from '../three/assembled-fold-regions'
 import { contains, distanceToLoop } from '../three/face-join-placement'
 import type { PieceMeshData } from '../three/piece-mesh-data'
-import { buildPieceMeshes } from '../three/piece-mesh'
+import { buildFinishedMeshes, joinedShapes } from '../three/turned-mesh'
 import { coversAt, placedHardware, PLATE_CLEARANCE_MM, type PlacedHardware } from './hardware-checks'
 import { resolveFaceJoins, type ResolvedFaceJoin } from './face-join-spots'
 
@@ -32,10 +32,10 @@ const BESIDE_MM = 15
 export type HardwareScene = { joins: readonly ResolvedFaceJoin[]; meshes: readonly PieceMeshData[]; placed: readonly PlacedHardware[] }
 
 /** The hardware on the pieces as they lie on each other, read off the drawing. */
-export function hardwareSceneOf(document: Pick<PieceDocument, 'shapes' | 'lineTypes' | 'patternPieces' | 'hardwareMarkers' | 'stitchHoles'> & { faceJoins: readonly FaceJoin[] }): HardwareScene {
+export function hardwareSceneOf(document: Pick<PieceDocument, 'shapes' | 'lineTypes' | 'patternPieces' | 'hardwareMarkers' | 'stitchHoles' | 'foldLines'> & { faceJoins: readonly FaceJoin[] }): HardwareScene {
   const { patternPieces, shapes, hardwareMarkers, stitchHoles } = document
-  const meshes = buildPieceMeshes(patternPieces, resolvePatternPieceChains(shapes, document.lineTypes).byShapeId)
-  const joins = resolveFaceJoins(document.faceJoins, { patternPieces, shapes, hardwareMarkers, stitchHoles, outlines: new Map(meshes.map((mesh) => [mesh.pieceId, mesh.outer])) })
+  const meshes = buildFinishedMeshes(patternPieces, resolvePatternPieceChains(shapes, document.lineTypes).byShapeId, document.foldLines)
+  const joins = resolveFaceJoins(document.faceJoins, { patternPieces, shapes, hardwareMarkers, stitchHoles, ...joinedShapes(meshes) })
   return { joins, meshes, placed: placedHardware(hardwareMarkers, joins, meshes) }
 }
 

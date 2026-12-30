@@ -33,7 +33,7 @@ export function closeFaceJoins(assembly: Assembly, seams: Pick<SeamClosure, 'pla
 
   const lay = (folds: DrawnFolds, rigidOnly: boolean) => {
     const layout = layOnFaces({ pieceMeshes, seamConnections, faceJoins, thicknessMm, placements, drawnFolds: folds, rigidOnly })
-    return { layout, gaps: measureFaceJoinGaps({ faceJoins, layers: layout.layers, thicknessMm, leatherOf: layout.leatherOf }) }
+    return { layout, gaps: measureFaceJoinGaps({ faceJoins, layers: layout.layers, thicknessMm, leatherOf: layout.leatherOf, creasesOf: layout.creasesOf }) }
   }
   const resting = new Map([...(restingFolds ?? [])].map(([pieceId, folds]) => [pieceId, folds.map((fold) => turnedById.get(fold.id) ?? fold)]))
   const start = new Map([...(drawnFolds ?? []), ...(turnedById.size > 0 ? resting : [])])

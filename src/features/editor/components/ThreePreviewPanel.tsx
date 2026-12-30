@@ -94,7 +94,7 @@ export function ThreePreviewPanel({
 
       <div ref={containerRef} className="three-preview-canvas-wrap">
         <canvas ref={canvasRef} className="three-preview-canvas" />
-        <OpenCloseBar openClose={controller.openClose} film={controller.film} />
+        <OpenCloseBar openClose={controller.openClose} film={controller.film} why={controller.whyItStops} />
       </div>
 
       {/* Self-gates on controller.showPatternPieceEmptyState, so it costs no height

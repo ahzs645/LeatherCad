@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import type {
   PatternPiece,
   PieceGrainline,
@@ -7,13 +6,13 @@ import type {
   PieceNotch,
   PieceSeamAllowance,
   SeamConnection,
-  Shape,
 } from '../cad/cad-types'
 import { RAW_EDGE } from '../ops/edge-finish'
 import { EdgeFinishFields } from './EdgeFinishFields'
 import { AVAILABLE_PIECE_LABEL_TOKENS } from '../ops/pattern-piece-ops'
 import type { SeamSide, SeamSideMeasure } from '../assembly/seam-spans'
 import { SeamConnectionEditor } from './SeamConnectionEditor'
+import type { InternalPath } from '../ops/pattern-piece-ops'
 
 type PieceSeamConnectionEntry = {
   connection: SeamConnection
@@ -31,11 +30,11 @@ export type PieceInspectorContentProps = {
   notches: PieceNotch[]
   placementLabels: PiecePlacementLabel[]
   edgeCount: number
-  availableInternalShapes: Shape[]
+  internalPaths: InternalPath[]
   selectedInternalShapeIds: Set<string>
   autoFocusName?: boolean
   onUpdatePiece: (patch: Partial<PatternPiece>) => void
-  onToggleInternalShape: (shapeId: string, included: boolean) => void
+  onToggleInternalPath: (shapeIds: string[], included: boolean) => void
   onUpdateGrainline: (patch: Partial<PieceGrainline>) => void
   onUpdatePieceLabel: (patch: Partial<PieceLabel>) => void
   onUpdatePatternLabel: (patch: Partial<PieceLabel>) => void
@@ -64,11 +63,11 @@ export function PieceInspectorContent({
   notches,
   placementLabels,
   edgeCount,
-  availableInternalShapes,
+  internalPaths,
   selectedInternalShapeIds,
   autoFocusName = false,
   onUpdatePiece,
-  onToggleInternalShape,
+  onToggleInternalPath,
   onUpdateGrainline,
   onUpdatePieceLabel,
   onUpdatePatternLabel,
@@ -81,11 +80,6 @@ export function PieceInspectorContent({
   onUpdatePlacementLabel,
   onDeletePlacementLabel,
 }: PieceInspectorContentProps) {
-  const orderedInternalShapes = useMemo(
-    () => availableInternalShapes.slice().sort((left, right) => left.id.localeCompare(right.id)),
-    [availableInternalShapes],
-  )
-
   if (!piece) {
     return (
       <div className="control-block">
@@ -185,18 +179,18 @@ export function PieceInspectorContent({
 
       <div className="control-block">
         <h3>Internal Paths</h3>
-        {orderedInternalShapes.length === 0 ? (
+        {internalPaths.length === 0 ? (
           <p className="hint">No additional shapes on this layer are available to link.</p>
         ) : (
           <div className="pattern-toggle-grid">
-            {orderedInternalShapes.map((shape) => (
-              <label key={shape.id} className="layer-toggle-item">
+            {internalPaths.map(({ id, shapeIds, label }) => (
+              <label key={id} className="layer-toggle-item">
                 <input
                   type="checkbox"
-                  checked={selectedInternalShapeIds.has(shape.id)}
-                  onChange={(event) => onToggleInternalShape(shape.id, event.target.checked)}
+                  checked={shapeIds.some((shapeId) => selectedInternalShapeIds.has(shapeId))}
+                  onChange={(event) => onToggleInternalPath(shapeIds, event.target.checked)}
                 />
-                <span>{`${shape.type} ${shape.id.slice(0, 8)}`}</span>
+                <span>{label}</span>
               </label>
             ))}
           </div>

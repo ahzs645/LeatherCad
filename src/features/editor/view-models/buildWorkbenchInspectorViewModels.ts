@@ -21,6 +21,7 @@ import type { SketchWorkspaceMode, ThemeMode } from '../editor-types'
 import type { PieceInspectorContentProps } from '../components/PieceInspectorContent'
 import type { DocumentInspectorPanelProps } from '../workbench/DocumentInspectorPanel'
 import type { SelectionInspectorPanelProps } from '../workbench/SelectionInspectorPanel'
+import type { InternalPath } from '../ops/pattern-piece-ops'
 
 type BuildSelectionInspectorPropsInput = {
   context: SelectionInspectorPanelProps['context']
@@ -136,10 +137,10 @@ type BuildPieceInspectorContentPropsInput = {
   selectedPieceNotches: PieceNotch[]
   selectedPiecePlacementLabels: PiecePlacementLabel[]
   selectedPatternPieceEdgeCount: number
-  selectedPieceAvailableInternalShapes: Shape[]
+  selectedPieceInternalPaths: InternalPath[]
   selectedPieceInternalShapeIdSet: Set<string>
   handleUpdateSelectedPatternPiece: (patch: Partial<PatternPiece>) => void
-  handleToggleSelectedPieceInternalShape: (shapeId: string, included: boolean) => void
+  handleToggleSelectedPieceInternalPath: (shapeIds: string[], included: boolean) => void
   handleUpdateSelectedPieceGrainline: (patch: Partial<PieceGrainline>) => void
   updateSelectedLabel: (kind: 'piece' | 'pattern', patch: Partial<PieceLabel>) => void
   handleUpdateSelectedPieceSeamAllowance: (patch: Partial<PieceSeamAllowance>) => void
@@ -162,10 +163,10 @@ export function buildPieceInspectorContentProps({
   selectedPieceNotches,
   selectedPiecePlacementLabels,
   selectedPatternPieceEdgeCount,
-  selectedPieceAvailableInternalShapes,
+  selectedPieceInternalPaths,
   selectedPieceInternalShapeIdSet,
   handleUpdateSelectedPatternPiece,
-  handleToggleSelectedPieceInternalShape,
+  handleToggleSelectedPieceInternalPath,
   handleUpdateSelectedPieceGrainline,
   updateSelectedLabel,
   handleUpdateSelectedPieceSeamAllowance,
@@ -187,10 +188,10 @@ export function buildPieceInspectorContentProps({
     notches: selectedPieceNotches,
     placementLabels: selectedPiecePlacementLabels,
     edgeCount: selectedPatternPieceEdgeCount,
-    availableInternalShapes: selectedPieceAvailableInternalShapes,
+    internalPaths: selectedPieceInternalPaths,
     selectedInternalShapeIds: selectedPieceInternalShapeIdSet,
     onUpdatePiece: handleUpdateSelectedPatternPiece,
-    onToggleInternalShape: handleToggleSelectedPieceInternalShape,
+    onToggleInternalPath: handleToggleSelectedPieceInternalPath,
     onUpdateGrainline: handleUpdateSelectedPieceGrainline,
     onUpdatePieceLabel: (patch: Partial<PieceLabel>) => updateSelectedLabel('piece', patch),
     onUpdatePatternLabel: (patch: Partial<PieceLabel>) => updateSelectedLabel('pattern', patch),

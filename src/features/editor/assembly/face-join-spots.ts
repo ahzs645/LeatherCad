@@ -44,6 +44,8 @@ export type FaceJoinDocument = {
   stitchHoles?: readonly StitchHole[]
   /** Outline of each piece, to tell which side of an edge its leather is on. */
   outlines?: ReadonlyMap<string, Point[]>
+  /** For pieces with an edge folded under: where a point drawn on them is once that is done. */
+  finished?: ReadonlyMap<string, (point: Point) => Point>
 }
 
 const JOIN_MM = 0.5
@@ -333,7 +335,11 @@ export function resolveFaceJoin(join: FaceJoin, document: FaceJoinDocument): Res
     }
   }
   const shapeById = new Map(document.shapes.map((shape) => [shape.id, shape]))
-  const [runs, onto] = [faceLineRuns(join.lines, shapeById), faceLineRuns(join.ontoLines, shapeById)]
+  const madeUp = (lines: readonly FaceLine[], pieceId: string) => {
+    const [drawn, fold] = [faceLineRuns(lines, shapeById), document.finished?.get(pieceId)]
+    return fold ? drawn.map((run) => run.map(fold)) : drawn
+  }
+  const [runs, onto] = [madeUp(join.lines, join.pieceId), madeUp(join.ontoLines, join.ontoPieceId)]
   if (runs.length === 0 || onto.length === 0) return null
   const total = (side: Point[][]) => side.reduce((sum, run) => sum + polylineLengthMm(run), 0)
   return {

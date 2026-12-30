@@ -1,0 +1,100 @@
+import { useMemo, useRef, useState } from 'react'
+import { checkNotes, largestOf, marketsOf, NOTE_KINDS, searchMarkets, valueLabel, type ListedNote, type NoteKind, type NoteMarket } from '../fit/note-list'
+import type { MoneyId } from '../fit/pocket-items'
+import type { Pocket } from '../fit/pockets'
+import type { NoteListState } from '../hooks/useNoteList'
+import type { DisplayUnit } from '../ops/unit-ops'
+import { describeNoteCheck, describeNoteFit, noteSize } from './what-fits-text'
+
+const KIND_LABELS: Record<NoteKind, string> = {
+  usual: 'Notes in use', 'less common': 'Less common ones too', historical: 'All, with old and doubtful ones',
+}
+
+const labelFor = (markets: readonly NoteMarket[]) => (markets.length === 1 ? markets[0].market : markets.length <= 4 ? markets.map(({ code }) => code).join(', ') : `${markets.length} countries`)
+
+/** Bank notes from somebody's own list, every one tried in every pocket. */
+export function NoteListPanel({ noteList, pockets, unit, kind, onSetKind, onPickMarket, onSizeFor }: {
+  noteList: NoteListState
+  pockets: readonly Pocket[]
+  unit: DisplayUnit
+  kind: NoteKind
+  onSetKind: (kind: NoteKind) => void
+  onPickMarket: (code: string) => void
+  onSizeFor?: (money: MoneyId) => void
+}) {
+  const { list, said, load, remove } = noteList
+  const [search, setSearch] = useState('')
+  const input = useRef<HTMLInputElement | null>(null)
+  const markets = useMemo(() => (list ? searchMarkets(marketsOf(list.notes, kind), search) : []), [kind, list, search])
+  const check = useMemo(() => checkNotes(pockets, markets.flatMap(({ notes }) => notes)), [markets, pockets])
+  const rows = useMemo(() => {
+    const missed = new Map<string, typeof check.misses>()
+    for (const miss of check.misses) missed.set(miss.note.code, [...(missed.get(miss.note.code) ?? []), miss])
+    const area = ({ longMm, shortMm }: ListedNote) => longMm * shortMm
+    return markets.map(({ code, market, notes }) => ({ code, market, notes, misses: missed.get(code) ?? [], largest: notes.reduce((best, note) => (area(note) > area(best) ? note : best)) }))
+      .sort((a, b) => Number(b.misses.length > 0) - Number(a.misses.length > 0) || a.market.localeCompare(b.market))
+  }, [check, markets])
+  const pick = (
+    <input
+      ref={input} type="file" hidden accept=".csv,text/csv" aria-label="Bank note list"
+      onChange={(event) => { const [file] = event.target.files ?? []; event.target.value = ''; if (file) void load(file) }}
+    />
+  )
+  if (!list) {
+    return (
+      <div className="note-list">
+        {pick}
+        <button type="button" onClick={() => input.current?.click()}>Load a bank note list…</button>
+        <p className="hint">{said || 'A CSV file with the columns market, denomination, long_mm and short_mm. Its countries go under Money, and every note is tried in every pocket.'}</p>
+      </div>
+    )
+  }
+  return (
+    <details className="note-list" open>
+      <summary>Every note on the list</summary>
+      {pick}
+      <p className="hint">{list.name}: {valueLabel(list.notes.length)} notes. {said}</p>
+      <div className="button-row">
+        <button type="button" onClick={() => input.current?.click()}>Load another…</button>
+        <button type="button" onClick={remove}>Take it away</button>
+      </div>
+      <label className="field-row">
+        <span>Which notes</span>
+        <select aria-label="Which notes" value={kind} onChange={(event) => onSetKind(event.target.value as NoteKind)}>
+          {NOTE_KINDS.map((id) => <option key={id} value={id}>{KIND_LABELS[id]}</option>)}
+        </select>
+      </label>
+      <label className="field-row">
+        <span>Countries</span>
+        <input type="search" aria-label="Countries" placeholder="All, or CAD, Japan, euro" value={search} onChange={(event) => setSearch(event.target.value)} />
+      </label>
+      <div className={`what-fits-verdict is-${check.misses.length > 0 ? 'open' : 'flat'}`} role="status" aria-label="Notes that fit">
+        {describeNoteCheck(check, unit).map((line) => <p key={line}>{line}</p>)}
+      </div>
+      {onSizeFor && markets.length > 0 && check.misses.length > 0 && (
+        <button type="button" onClick={() => onSizeFor(largestOf(labelFor(markets), markets.flatMap(({ notes }) => notes)))}>Size it for {labelFor(markets)}</button>
+      )}
+      {rows.length > 0 && (
+        <div className="note-list-table">
+          <table>
+            <thead><tr><th scope="col">Country</th><th scope="col">Largest</th><th scope="col">Fit</th></tr></thead>
+            <tbody>
+              {rows.map(({ code, market, notes, misses, largest }) => (
+                <tr key={code} className={misses.length > 0 ? 'does-not-fit' : undefined}>
+                  <th scope="row">
+                    <button type="button" title={`Put in ${market} notes`} onClick={() => onPickMarket(code)}>{market}</button>
+                    {misses.map(({ note, fit }) => (
+                      <small key={`${note.value} ${note.longMm} ${note.shortMm} ${note.kind}`}>{valueLabel(note.value)}, {noteSize(note, unit)}: {describeNoteFit(fit, unit)}</small>
+                    ))}
+                  </th>
+                  <td>{noteSize(largest, unit)}</td>
+                  <td>{notes.length - misses.length} of {notes.length}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </details>
+  )
+}

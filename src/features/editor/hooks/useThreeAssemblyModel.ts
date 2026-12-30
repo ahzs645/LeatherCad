@@ -13,11 +13,11 @@ import type {
   StitchHole,
   ThreePreviewSettings,
 } from '../cad/cad-types'
-import { buildAssemblyDiagnostics } from '../assembly/assembly-diagnostics'
+import { buildAssemblyDiagnostics, type AssemblyDiagnostic } from '../assembly/assembly-diagnostics'
 import { compileAssemblyConnections, mergeCompiledSeams } from '../assembly/assembly-connection-compiler'
 import { buildFaceGapDiagnostics, buildMeetingFaceDiagnostics, buildFaceJoinDiagnostics } from '../assembly/face-join-diagnostics'
 import type { SeamGap } from '../assembly/seam-gaps'
-import { resolveFaceJoins } from '../assembly/face-join-spots'
+import { resolveFaceJoins, type ResolvedFaceJoin } from '../assembly/face-join-spots'
 import { buildHardwareDiagnostics, buildPostTurnDiagnostics, closureFits, placedHardware } from '../assembly/hardware-checks'
 import { contains } from '../three/face-join-placement'
 import { setClosureFits } from '../ops/closure-fits'
@@ -27,7 +27,9 @@ import { buildOutlineDiagnostics } from '../assembly/outline-diagnostics'
 import { setAssemblyIssues } from '../ops/assembly-issues'
 import type { OutlineOpening } from '../ops/outline-bridging'
 import { chainsByShape, type OutlineChain } from '../ops/outline-detection'
+import type { PieceMeshData } from '../three/piece-mesh-data'
 import { buildModelLayout } from '../three/model-builder'
+import { joinedShapes } from '../three/turned-mesh'
 import type { OutlinePolygon } from '../three/three-bridge'
 
 export function useThreeAssemblyModel(params: {
@@ -37,8 +39,6 @@ export function useThreeAssemblyModel(params: {
   seamConnections: SeamConnection[]
   hardwareMarkers: HardwareMarker[]
   faceJoins: FaceJoin[]
-  /** As measured on the model that is shown. */
-  seamGaps: SeamGap[] | null
   piecePlacements3d: PiecePlacement3D[]
   stitchHoles: StitchHole[]
   foldLines: FoldLine[]
@@ -95,7 +95,7 @@ export function useThreeAssemblyModel(params: {
       shapes: params.shapesIn3dView,
       hardwareMarkers: params.hardwareMarkers,
       stitchHoles: params.stitchHoles,
-      outlines: new Map(pieceMeshes.map((mesh) => [mesh.pieceId, mesh.outer])),
+      ...joinedShapes(pieceMeshes),
     }),
     [params.faceJoins, params.hardwareMarkers, params.patternPieces, params.shapesIn3dView, params.stitchHoles, pieceMeshes],
   )
@@ -140,8 +140,26 @@ export function useThreeAssemblyModel(params: {
     ],
   )
 
-  // Measured on the model, so kept out of the diagnostics the model is built with.
-  const { seamGaps, piecePlacements3d } = params
+  return {
+    pieceMeshes,
+    effectiveSeamConnections,
+    resolvedFaceJoins,
+    hardware,
+    repairedSeamIds,
+    explicitSeams,
+    assemblyDiagnostics,
+  }
+}
+
+/** Tells the rest of the editor what is wrong, with what was measured on the model that is shown. */
+export function useReportedAssemblyIssues({ assemblyDiagnostics, resolvedFaceJoins, seamGaps, pieceMeshes, piecePlacements3d }: {
+  assemblyDiagnostics: AssemblyDiagnostic[]
+  resolvedFaceJoins: ResolvedFaceJoin[]
+  seamGaps: readonly SeamGap[] | null
+  pieceMeshes: PieceMeshData[]
+  piecePlacements3d: PiecePlacement3D[]
+}) {
+  // Kept out of the diagnostics the model is built with.
   const gapDiagnostics = useMemo(
     () => [
       ...buildFaceGapDiagnostics(resolvedFaceJoins, seamGaps ?? [], new Set(piecePlacements3d.map(({ pieceId }) => pieceId)),
@@ -155,14 +173,4 @@ export function useThreeAssemblyModel(params: {
     setAssemblyIssues([...assemblyDiagnostics, ...gapDiagnostics])
     return () => setAssemblyIssues([])
   }, [assemblyDiagnostics, gapDiagnostics])
-
-  return {
-    pieceMeshes,
-    effectiveSeamConnections,
-    resolvedFaceJoins,
-    hardware,
-    repairedSeamIds,
-    explicitSeams,
-    assemblyDiagnostics,
-  }
 }

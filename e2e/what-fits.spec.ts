@@ -59,3 +59,87 @@ test('bills, cards and coins go into the pockets, and it says when the wallet st
   await expect(verdict).toContainText('of contents')
   await expect(page.getByLabel('US bill in Divider', { exact: true })).toHaveValue('0')
 })
+
+test('it fills the pockets by itself, shows where each one is, and keeps an ID in a slot', async ({ page }) => {
+  await openWallet(page)
+  await page.getByTestId('inspector-tab-preview3d').click()
+  await page.locator('.what-fits > summary').click()
+  const panel = page.locator('.what-fits')
+  const cards = panel.getByRole('region', { name: 'Card pocket' })
+  await expect(cards).toContainText('Good for notes, cards and IDs')
+  await panel.getByRole('button', { name: 'Fill the pockets for me' }).click()
+  await expect(panel.getByRole('status')).toContainText('Closes flat')
+  await expect(page.getByLabel('ID or driving licence in Card pocket', { exact: true })).toHaveValue('1')
+  await expect(page.getByLabel('US bill in Divider', { exact: true })).not.toHaveValue('0')
+
+  await expect(cards).not.toHaveAttribute('aria-current')
+  await panel.getByRole('button', { name: 'Show Card pocket on the model' }).click()
+  await expect(cards).toHaveAttribute('aria-current', 'true')
+})
+
+test('a card that sticks out into a fold stops it closing, and it says why', async ({ page }) => {
+  // The card pocket sewn 17 mm further in on both sides: a card only goes in standing up.
+  type Line = { id: string; start: { x: number; y: number }; end: { x: number; y: number } }
+  type Sewn = { id: string; lines: Array<{ shapeId: string }>; ontoLines: Array<{ shapeId: string }> }
+  const doc = JSON.parse(await readFile('docs/fixtures/trifold-wallet.doc.json', 'utf8')) as { objects: Line[]; faceJoins: Sewn[] }
+  const inwards: Record<string, number> = { 'card-pocket-2': -17, 'card-pocket-6': 17, 'body-4': -17, 'body-6': 17 }
+  for (const [id, by] of Object.entries(inwards)) {
+    const line = doc.objects.find((entry) => entry.id === id)!
+    doc.objects.push({ ...line, id: `${id}-in`, start: { ...line.start, x: line.start.x + by }, end: { ...line.end, x: line.end.x + by } })
+  }
+  const seam = doc.faceJoins.find(({ id }) => id === 'pocket sides')!
+  for (const line of [...seam.lines, ...seam.ontoLines]) line.shapeId += '-in'
+
+  await page.goto('./')
+  await page.locator('svg.canvas').waitFor()
+  await page.locator('input[type="file"][accept*="application/json"]').first()
+    .setInputFiles({ name: 'narrow.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(doc)) })
+  await page.getByRole('button', { name: 'Replace current drawing', exact: true }).click()
+  await page.getByRole('button', { name: '3D Assembly', exact: true }).click()
+  const bar = page.getByRole('group', { name: 'Open and close' })
+  await expect(bar.locator('output')).toHaveText('Closed')
+  await page.getByTestId('inspector-tab-preview3d').click()
+  await page.locator('.what-fits > summary').click()
+  await page.getByRole('button', { name: 'Put in one Bank card, Card pocket' }).click()
+  await expect(page.locator('.what-fits').getByRole('status')).toContainText('Does not close')
+  await expect(bar.locator('output')).toHaveText(/^Stops at \d+%$/, { timeout: 30_000 })
+  await expect(bar.locator('p')).toContainText('Bank card')
+  // It opens from there, and closes again only as far.
+  await page.getByLabel('How far closed').fill('0')
+  await expect(bar.locator('output')).toHaveText('Open')
+  await page.getByLabel('How far closed').fill('1')
+  await expect(bar.locator('output')).toHaveText(/^Stops at \d+%$/)
+  await page.getByRole('button', { name: 'Take everything out' }).click()
+  await expect(bar.locator('output')).toHaveText('Closed', { timeout: 30_000 })
+})
+
+test('a list of bank notes is loaded, tried in every pocket, and used to fill and size the wallet', async ({ page }) => {
+  await openWallet(page)
+  await page.getByTestId('inspector-tab-preview3d').click()
+  await page.locator('.what-fits > summary').click()
+  const rows = ['market_id,market,denomination,long_mm,short_mm,scope', 'AAA,Aland,5,120,62,Core', 'AAA,Aland,20,133,72,Core', 'BBB,Bigland,50,240,120,Core', 'AAA,Aland,1000,250,130,Review']
+  const file = (text: string) => ({ name: 'my-notes.csv', mimeType: 'text/csv', buffer: Buffer.from(text) })
+  await page.getByLabel('Bank note list').setInputFiles(file('country,size\nX,5'))
+  await expect(page.locator('.note-list')).toContainText('No column for')
+  await page.getByLabel('Bank note list').setInputFiles(file(rows.join('\n')))
+  const result = page.getByRole('status', { name: 'Notes that fit' })
+  await expect(result).toContainText('2 of 3 notes fit')
+  await expect(page.getByRole('row', { name: /Bigland/ })).toContainText('Too', { ignoreCase: true })
+  await page.getByLabel('Which notes').selectOption('historical')
+  await expect(result).toContainText('2 of 4 notes fit')
+  await page.getByLabel('Which notes').selectOption('usual')
+  await page.getByLabel('Countries', { exact: true }).fill('aland')
+  await expect(result).toContainText('All 2 notes fit')
+
+  // Picked in the table, its notes can be put in, and stay in the project by their size.
+  await page.getByRole('button', { name: 'Aland', exact: true }).click()
+  await expect(page.getByLabel('Money', { exact: true })).toHaveValue('list:AAA')
+  await page.getByLabel('AAA 20 in Divider', { exact: true }).fill('4')
+  await expect(page.locator('.what-fits-verdict').first()).toContainText('Closes flat')
+  await page.getByLabel('Money', { exact: true }).selectOption('us')
+  await expect(page.getByLabel('AAA 20 in Divider', { exact: true })).toHaveValue('4')
+
+  await page.getByRole('button', { name: 'Take it away' }).click()
+  await expect(page.getByRole('button', { name: 'Load a bank note list…' })).toBeVisible()
+  await expect(page.getByLabel('AAA 20 in Divider', { exact: true })).toHaveValue('4')
+})

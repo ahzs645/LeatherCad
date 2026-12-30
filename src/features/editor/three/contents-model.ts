@@ -10,7 +10,7 @@ import { meshSheet, pointInPolygon } from '@atelier/geometry'
 import { BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Quaternion, Vector3 } from 'three'
 import type { PieceFace, PiecePlacement3D, Point } from '../cad/cad-types'
 import { liftOf, onCarrier, type Stack } from '../fit/contents'
-import type { Pocket } from '../fit/pockets'
+import type { Lying, Pocket } from '../fit/pockets'
 import type { ClosingReport } from '../fit/room'
 import type { PieceMeshData } from './piece-mesh-data'
 import { shapedPlacement } from './shaped-placement'
@@ -18,6 +18,8 @@ import { shapedPlacement } from './shaped-placement'
 export type FilledPockets = {
   pockets: readonly Pocket[]
   stacks: readonly Stack[]
+  /** Pieces sewn down that hold nothing themselves. What goes on under one from a pocket lifts it too. */
+  loose?: readonly Lying[]
   heightsMm: ReadonlyMap<string, number>
   closing: Pick<ClosingReport, 'verdict'>
 }
@@ -31,7 +33,7 @@ const CARD_AS_LAYERS = 15
 const outward = (side: PieceFace) => (side === 'front' ? 1 : -1)
 
 /** Whether a pocket's leather has its front the way the leather under it has: 1, or -1 where it is turned over. */
-function facingOf({ onto }: Pocket) {
+function facingOf({ onto }: Lying) {
   const [o, a, b] = [onto({ x: 0, y: 0 }), onto({ x: 1, y: 0 }), onto({ x: 0, y: 1 })]
   return Math.sign((a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x))
 }
@@ -61,32 +63,43 @@ export function beyondEdge({ outer }: Pick<PieceMeshData, 'outer'>, place: (poin
   }
 }
 
+/** How far what is in the pocket of a piece lifts that piece, by place on it. */
+export function liftWithin(filled: FilledPockets, pieceId: string): (point: Point) => number {
+  const pocket = filled.pockets.find((entry) => entry.pieceId === pieceId)
+  const lifts = filled.stacks.filter((stack) => stack.pocket === pocket).map(liftOf)
+  return (point) => (pocket ? lifts.reduce((sum, liftAt) => sum + liftAt(pocket.onto(point)), 0) : 0)
+}
+
 /** Placements for the leather above what is in the pockets, lifted off it. */
 export function liftedPlacements(filled: FilledPockets, meshes: ReadonlyMap<string, PieceMeshData>, onLeather: OnLeather): PiecePlacement3D[] {
-  const heightOf = (pocket: Pocket) => filled.heightsMm.get(pocket.id) ?? 0
-  const liftsUnder = new Map(filled.pockets.map((pocket) => [pocket.id, filled.stacks.filter(({ pocket: other }) =>
+  const covers: readonly Lying[] = [...filled.pockets, ...(filled.loose ?? [])]
+  const heightOf = ({ id }: Pick<Lying, 'id'>) => filled.heightsMm.get(id) ?? 0
+  const liftsUnder = new Map(covers.map((pocket) => [pocket.id, filled.stacks.filter(({ pocket: other }) =>
     other.ontoPieceId === pocket.ontoPieceId && other.side === pocket.side && heightOf(other) <= heightOf(pocket) + 1e-6).map(liftOf)]))
   /** How far a lining is pushed up, towards its own front, and with it all that is sewn to it. */
   const raised = (pieceId: string, point: Point, depth = 0): number => {
-    const lining = filled.pockets.find((pocket) => pocket.pieceId === pieceId)
+    const lining = covers.find((pocket) => pocket.pieceId === pieceId)
     if (!lining || depth > 8) return 0
     const on = lining.onto(point)
     const lift = outward(lining.side) * liftsUnder.get(lining.id)!.reduce((sum, liftAt) => sum + liftAt(on), 0)
     return facingOf(lining) * (lift + raised(lining.ontoPieceId, on, depth + 1))
   }
   const isRaised = (pieceId: string, depth = 0): boolean => {
-    const lining = filled.pockets.find((pocket) => pocket.pieceId === pieceId)
+    const lining = covers.find((pocket) => pocket.pieceId === pieceId)
     return lining !== undefined && depth <= 8 && (liftsUnder.get(lining.id)!.length > 0 || isRaised(lining.ontoPieceId, depth + 1))
   }
-  return filled.pockets.flatMap((pocket) => {
+  return covers.flatMap((pocket) => {
     const mesh = meshes.get(pocket.pieceId)
     const height = heightOf(pocket)
     const lifts = liftsUnder.get(pocket.id)!
     if (!mesh || (lifts.length === 0 && !isRaised(pocket.ontoPieceId))) return []
     const { rest, triangles } = meshSheet({ outer: mesh.outer, holes: mesh.holes, spacing: Math.max(2.5, Math.min(mesh.bounds.width, mesh.bounds.height) / 14) })
+    const spots = Array.from({ length: rest.length / 2 }, (_, index) => pocket.onto({ x: rest[index * 2], y: rest[index * 2 + 1] }))
+    // A piece that is no pocket may well have nothing under it.
+    if (!filled.pockets.some(({ id }) => id === pocket.id) && !isRaised(pocket.ontoPieceId) && !spots.some((on) => lifts.some((lift) => lift(on) > 0.01))) return []
     const positions = new Float64Array((rest.length / 2) * 3)
     for (let index = 0; index < rest.length / 2; index += 1) {
-      const on = pocket.onto({ x: rest[index * 2], y: rest[index * 2 + 1] })
+      const on = spots[index]
       const at = onLeather(pocket.ontoPieceId, on, outward(pocket.side) * (height + lifts.reduce((sum, lift) => sum + lift(on), 0)) + raised(pocket.ontoPieceId, on))
       if (!at) return []
       positions.set([at.x, at.y, at.z], index * 3)

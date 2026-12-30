@@ -9,7 +9,7 @@ describe('what a wallet holds and still closes', () => {
   const cards = (count: number): PocketContent => ({ pocketId: 'pocket sides', itemId: 'card', count })
 
   it('has the air of each spine, less the leather between', () => {
-    const { closing, heightsMm } = filled(trifoldWallet(90), [])
+    const { closing, heightsMm, pockets, loose } = filled(trifoldWallet(90), [])
     const airOf = (first: string) => closing.rooms.find(({ spine }) => spine?.foldNames.includes(first))!
     // 10 wide, less half a layer on each side, the divider and the coin pocket.
     expect(airOf('spine-3')).toMatchObject({ spine: { widthMm: 10 }, filledMm: 0 })
@@ -17,7 +17,10 @@ describe('what a wallet holds and still closes', () => {
     // 14 wide, less those, the front panel, the card pocket and the facing.
     expect(airOf('spine-1').airMm).toBeCloseTo(14 - 6 * 1.2, 1)
     expect(closing.verdict).toBe('flat')
-    expect([...heightsMm.values()].map((height) => Number(height.toFixed(1))).sort()).toEqual([1.2, 1.2, 2.4])
+    const heightsOf = (lying: ReadonlyArray<{ id: string }>) => lying.map(({ id }) => Number(heightsMm.get(id)!.toFixed(1))).sort()
+    expect(heightsOf(pockets)).toEqual([1.2, 1.2, 2.4])
+    // The facing on the flap lies right on it.
+    expect(heightsOf(loose)).toEqual([1.2])
   })
 
   it('has the same room when the empty flap is pressed down to its snap', () => {

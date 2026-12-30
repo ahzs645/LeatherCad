@@ -16,6 +16,7 @@ export const JAPANESE_CUTTING_LIST: TranslationMap = {
   'Rows marked “about” have no holes in the drawing yet.': '「約」の付いた列は、まだ図面に穴がありません。', 'Not in the list, as the outline is open:': '輪郭が開いているため、リストに含まれないもの：',
   'Round stitch hole': '丸い縫い穴', 'Round stitch hole, {size} mm': '丸い縫い穴 {size} mm', 'Slanted stitch slit': '菱目の縫い穴', 'Slanted stitch slit, {size} mm': '菱目の縫い穴 {size} mm', 'Hole for {fitting}, {size} mm': '{fitting}用の穴 {size} mm',
   'Cut the pieces and punch the holes': 'パーツを裁断し、穴をあける', 'Crease the fold': '折り目を付ける', 'Crease the {count} folds': '{count} か所に折り目を付ける', 'Finish the edges': 'コバを仕上げる',
+  'Fold the edge of {pieces} under, before it is sewn': '縫う前に{pieces}の端を裏へ折り返す',
   'Set: {fitting}': '取り付け：{fitting}', 'Set on {pieces}: {fitting}': '{pieces}に取り付け：{fitting}', 'Set through {pieces}: {fitting}': '{pieces}を貫いて取り付け：{fitting}',
   'Sew {pieces} ({stitches} stitches)': '{pieces}を縫う（{stitches} 目）', 'Sew {pieces} ({rows} rows of {stitches} stitches)': '{pieces}を縫う（{stitches} 目を {rows} 列）',
   'Sew {pieces} together ({stitches} stitches)': '{pieces}を縫い合わせる（{stitches} 目）', 'Sew {pieces} together ({rows} rows of {stitches} stitches)': '{pieces}を縫い合わせる（{stitches} 目を {rows} 列）',

@@ -18,7 +18,7 @@ export function pocketsOf(doc: DocFile) {
       patternPieces: doc.patternPieces!, shapes: doc.objects, hardwareMarkers: doc.hardwareMarkers!, outlines: new Map(pieceMeshes.map((mesh) => [mesh.pieceId, mesh.outer])),
     }),
   }
-  return findPockets(piecesLyingOn(params), params)
+  return findPockets(piecesLyingOn(params), { ...params, thicknessMm: 1.2 })
 }
 
 describe('the pockets of a wallet', () => {

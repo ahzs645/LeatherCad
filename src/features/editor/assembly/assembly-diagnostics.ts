@@ -320,7 +320,8 @@ export function buildFoldAssemblyDiagnostics(params: {
     }
 
     for (const piece of pieceMeshes) {
-      if (onFoldPieceIds.has(piece.pieceId)) {
+      // An edge that is folded under ends at its fold, as it should.
+      if (onFoldPieceIds.has(piece.pieceId) || foldLine.turnsUnder) {
         continue
       }
       const onBoundary = piece.edges.some((edge) =>

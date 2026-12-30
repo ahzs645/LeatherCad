@@ -3,6 +3,7 @@ import type { PatternPiece, PiecePlacementLabel, Shape } from '../../cad/cad-typ
 import { clamp, getBounds } from '../../cad/cad-geometry'
 import {
   getPatternPieceChain,
+  internalPathsOf,
 } from '../../ops/pattern-piece-ops'
 import { measureSeamSides } from '../../assembly/seam-spans'
 
@@ -166,22 +167,10 @@ export function usePatternPieceSelection({
       })
   }, [tool, isPieceInspectorOpen, patternPieces, visibleLayerIdSet, patternPieceChains.byShapeId, selectedPatternPiece])
 
-  const selectedPieceAvailableInternalShapes = useMemo(() => {
-    if (!selectedPatternPiece) {
-      return []
-    }
-    const otherBoundaryShapeIdSet = new Set(
-      patternPieces
-        .filter((piece) => piece.id !== selectedPatternPiece.id)
-        .map((piece) => piece.boundaryShapeId),
-    )
-    return shapes.filter(
-      (shape) =>
-        shape.layerId === selectedPatternPiece.layerId &&
-        shape.id !== selectedPatternPiece.boundaryShapeId &&
-        !otherBoundaryShapeIdSet.has(shape.id),
-    )
-  }, [selectedPatternPiece, patternPieces, shapes])
+  const selectedPieceInternalPaths = useMemo(
+    () => (selectedPatternPiece ? internalPathsOf(selectedPatternPiece, shapes, patternPieceChains.byShapeId, patternPieces) : []),
+    [selectedPatternPiece, patternPieces, patternPieceChains, shapes],
+  )
 
   const sanitizePlacementLabelPatch = (
     patch: Partial<PiecePlacementLabel>,
@@ -213,7 +202,7 @@ export function usePatternPieceSelection({
     selectedPieceInternalShapeIdSet,
     selectedPatternPieceEdgeCount,
     pieceEdgeLabels,
-    selectedPieceAvailableInternalShapes,
+    selectedPieceInternalPaths,
     patternPieceByBoundaryShapeId,
     sanitizePlacementLabelPatch,
   }

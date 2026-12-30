@@ -70,7 +70,7 @@ export function buildJoinedModels(params: {
   const layout = layOnFaces({
     pieceMeshes, seamConnections, faceJoins, thicknessMm, drawnFolds, leatherOf, keepShapes: true, placements: [...current.values()],
   })
-  const gaps = measureFaceJoinGaps({ faceJoins, layers: layout.layers, thicknessMm, leatherOf: layout.leatherOf })
+  const gaps = measureFaceJoinGaps({ faceJoins, layers: layout.layers, thicknessMm, leatherOf: layout.leatherOf, creasesOf: layout.creasesOf })
   laid.clear()
   for (const placement of layout.placements) laid.set(placement.pieceId, { from: own.get(placement.pieceId), placement })
   const placements = new Map(own)

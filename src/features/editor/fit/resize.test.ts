@@ -33,6 +33,26 @@ const drawn = (document: StretchDocument, pieceId: string) => documentOutlines(d
 const heightOf = (document: StretchDocument, pieceId: string) => { const y = drawn(document, pieceId).map((point) => point.y); return Math.max(...y) - Math.min(...y) }
 const widthOf = (document: StretchDocument, pieceId: string) => { const x = drawn(document, pieceId).map((point) => point.x); return Math.max(...x) - Math.min(...x) }
 
+describe('a piece with its end folded under, lying up to the band', () => {
+  it('stays as it is when only the leather under it gets longer past the fold', () => {
+    // The divider ends 14 mm short of its cut edge once that is folded under, and the band is out there.
+    const doc = open(trifoldWallet(90))
+    const cut = drawn(doc, 'divider')
+    const finished = cut.map(({ x, y }) => ({ x, y: Math.max(y, 84) }))
+    const onto = ({ x, y }: { x: number; y: number }) => ({ x: x - 140, y: y + 6 })
+    const band = { pieceId: 'body', along: { x: 0, y: 1 }, bands: [{ from: 78, to: 88, byMm: 4 }] }
+    const change = (lies: { finished?: typeof cut }) => {
+      const result = stretchPiece(doc, band, [{ pieceId: 'divider', ontoPieceId: 'body', onto, ...lies }])
+      if (!result.ok) throw new Error(result.reason)
+      return result
+    }
+    expect(change({}).pieces).toEqual(['body', 'divider'])
+    expect(heightOf(change({}).document, 'divider')).toBeCloseTo(60, 6)
+    expect(change({ finished }).pieces).toEqual(['body'])
+    expect(drawn(change({ finished }).document, 'divider')).toEqual(cut)
+  })
+})
+
 describe('widening strips for what is inside', () => {
   const wallet = open(trifoldWallet(90))
 

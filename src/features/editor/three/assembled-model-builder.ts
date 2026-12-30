@@ -55,13 +55,14 @@ import {
 } from './assembled-fold-drape'
 import { bendPiece, creasedPlates, rimsOf, shapedPiece, withOpenings } from './assembled-piece-bend'
 import { currentFit, fitSurface, sheetBendFor, suggestedFoldLines } from './piece-pose'
-import { addContents, beyondEdge, liftedPlacements, type OnLeather } from './contents-model'
+import { addContents, beyondEdge, liftedPlacements, liftWithin, type OnLeather } from './contents-model'
 import type { FoldDrapeRequest, FoldDrapeStore } from './fold-drape-store'
 import { prepareCoupledLeatherSurface } from './coupled-leather-surface'
 import type { SharedMaterials } from './shared-materials'
 import { clearGroup, disposeObjectGraph } from './bridge/scene-lifecycle'
-import type { FaceJoinGap } from './face-join-placement'
+import { touching, type FaceJoinGap } from './face-join-placement'
 import { addHardwareParts } from './hardware-models'
+import { turnedPlacement } from './turned-edges'
 import { addFixingCaps, buildJoinedModels, joinedNeighbours } from './joined-models'
 import { windowOf } from '../ops/hardware-parts'
 import { buildStitchChains } from './final-product-stitch-pairing'
@@ -71,7 +72,8 @@ import type { StitchPair } from './final-product-types'
 import { buildThreadSegments, saddleStitchSegments } from './stitch-thread'
 import { stitchesByPiece } from './stitches-of-piece'
 
-const DEFAULT_THICKNESS_WORLD = 0.005
+/** Leather is drawn as thick as it is, however large the drawing. Without any thickness its two faces would flicker. */
+const THINNEST_MM = 0.2
 
 /** A clasp still turns with its halves this far out. */
 const LATCHED_MM = 2
@@ -831,7 +833,7 @@ export function drapeObstaclesForPiece(params: {
     transform,
   }).invert()
   const scale = transform.scale === 0 ? 1 : transform.scale
-  const halfThicknessWorld = Math.max(previewSettings.thicknessMm * scale, DEFAULT_THICKNESS_WORLD) / 2
+  const halfThicknessWorld = Math.max(previewSettings.thicknessMm, THINNEST_MM) * scale / 2
 
   const obstacles: DrapeObstacleMesh[] = []
   pieces.forEach((piece, index) => {
@@ -1092,7 +1094,7 @@ function addFoldDrapeShell(params: {
 }
 
 /** Waxed thread is some 0.8 mm across. Not drawn thinner than can be seen on a bag, nor thicker than looks like thread on a wallet. */
-const threadRadius = ({ scale }: ModelTransform) => MathUtils.clamp(0.4 * scale, 0.0018, 0.0035)
+const threadRadius = ({ scale }: ModelTransform) => Math.min(0.4 * scale, 0.0035)
 
 /**
  * Stitch holes and thread runs carried onto the draped surface.
@@ -1362,7 +1364,7 @@ function createAssembledPieceGroup({
   const group = new Group()
   // Tagged so a raycast hit can be traced back to the piece it belongs to.
   group.userData.pieceId = piece.id
-  const thicknessWorld = Math.max(previewSettings.thicknessMm * transform.scale, DEFAULT_THICKNESS_WORLD)
+  const thicknessWorld = Math.max(previewSettings.thicknessMm, THINNEST_MM) * transform.scale
   const halfThickness = thicknessWorld / 2
   const usesTexture = pieceUsesTexture(piece, texturedShapeIdSet, hasActiveTexture)
   const skin = materials.leather?.skinFor(piece.id, materials.assembledFrontMaterial) ?? null
@@ -1408,7 +1410,7 @@ function createAssembledPieceGroup({
           folds: drapeFolds,
           thicknessMm: Math.max(
             previewSettings.thicknessMm,
-            DEFAULT_THICKNESS_WORLD / (transform.scale === 0 ? 1 : transform.scale),
+            THINNEST_MM,
           ),
           obstacles: drapeObstaclesForPiece({
             pieceId: piece.id,
@@ -1434,7 +1436,7 @@ function createAssembledPieceGroup({
       ? bendPiece({
           pieceMesh: { outer: pieceMesh.outer, holes },
           bend,
-          thicknessMm: Math.max(previewSettings.thicknessMm, DEFAULT_THICKNESS_WORLD / (transform.scale || 1)),
+          thicknessMm: Math.max(previewSettings.thicknessMm, THINNEST_MM),
         })
       : null
     : foldDrape
@@ -1889,7 +1891,7 @@ export function rebuildAssembledModel({
           return pieceMesh ? [[piece.id, foldLinesForPiece(piece, foldLines, pieceMesh)] as const] : []
         })),
         // Leather is never drawn thinner than this, and is laid as thick as it shows.
-        thicknessMm: Math.max(previewSettings.thicknessMm, DEFAULT_THICKNESS_WORLD / (transform.scale || 1)),
+        thicknessMm: Math.max(previewSettings.thicknessMm, THINNEST_MM),
         laid: laidLeather, build, drawnAt, transform,
         discard: (group) => disposeObjectGraph(group, preservedMaterials),
       })
@@ -1899,24 +1901,35 @@ export function rebuildAssembledModel({
     } else {
       for (const { pieceId } of drawnMeshes) models.set(pieceId, build(pieceId, piecePlacements3d))
     }
-    if (filled && filled.stacks.length > 0) {
-      const leatherAt = (exploded: boolean): OnLeather => (pieceId, point, heightMm) => {
-        const model = models.get(pieceId)
-        if (!model) return null
-        const { x, y, z } = beyondEdge(model.pieceMesh, (at, height) => {
-          const world = drawnAt(model, at, height * transform.scale)
-          return exploded ? world : world.sub(model.exploded)
-        })(point, heightMm)
-        return new Vector3(x / transform.scale + transform.centerX, y / transform.scale, z / transform.scale + transform.centerY)
-      }
-      for (const placement of liftedPlacements(filled, pieceMeshById, leatherAt(false))) {
-        const flat = models.get(placement.pieceId)
-        if (!flat) continue
-        disposeObjectGraph(flat.group, preservedMaterials)
-        placements = [...placements.filter(({ pieceId }) => pieceId !== placement.pieceId), placement]
-        models.set(placement.pieceId, build(placement.pieceId, placements))
-      }
-      addContents(assembledGroup, filled, {
+    const leatherAt = (exploded: boolean): OnLeather => (pieceId, point, heightMm) => {
+      const model = models.get(pieceId)
+      if (!model) return null
+      const { x, y, z } = beyondEdge(model.pieceMesh, (at, height) => {
+        const world = drawnAt(model, at, height * transform.scale)
+        return exploded ? world : world.sub(model.exploded)
+      })(point, heightMm)
+      return new Vector3(x / transform.scale + transform.centerX, y / transform.scale, z / transform.scale + transform.centerY)
+    }
+    const reshape = (placement: PiecePlacement3D) => {
+      const flat = models.get(placement.pieceId)
+      if (!flat) return
+      disposeObjectGraph(flat.group, preservedMaterials)
+      placements = [...placements.filter(({ pieceId }) => pieceId !== placement.pieceId), placement]
+      models.set(placement.pieceId, build(placement.pieceId, placements))
+    }
+    const contents = filled && filled.stacks.length > 0 ? filled : null
+    if (contents) liftedPlacements(contents, pieceMeshById, leatherAt(false)).forEach(reshape)
+    for (const mesh of drawnMeshes) {
+      const placement = turnedPlacement(mesh, {
+        thicknessMm: Math.max(previewSettings.thicknessMm, THINNEST_MM),
+        leather: (point, height) => leatherAt(false)(mesh.pieceId, point, height),
+        liesOn: ({ under }) => shownJoins.some((join) => join.kind === 'sewn' && join.pieceId === mesh.pieceId && touching(join) === under),
+        liftedMm: contents ? liftWithin(contents, mesh.pieceId) : undefined,
+      })
+      if (placement) reshape(placement)
+    }
+    if (contents) {
+      addContents(assembledGroup, contents, {
         onLeather: leatherAt(true), thicknessMm: previewSettings.thicknessMm, scale: transform.scale,
         world: ({ x, y, z }) => new Vector3((x - transform.centerX) * transform.scale, y * transform.scale, (z - transform.centerY) * transform.scale),
       })

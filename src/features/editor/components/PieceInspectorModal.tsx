@@ -7,10 +7,10 @@ import type {
   PieceNotch,
   PieceSeamAllowance,
   SeamConnection,
-  Shape,
 } from '../cad/cad-types'
 import type { SeamSide, SeamSideMeasure } from '../assembly/seam-spans'
 import { PieceInspectorContent } from './PieceInspectorContent'
+import type { InternalPath } from '../ops/pattern-piece-ops'
 
 type PieceSeamConnectionEntry = {
   connection: SeamConnection
@@ -29,11 +29,11 @@ export type PieceInspectorModalProps = {
   notches: PieceNotch[]
   placementLabels: PiecePlacementLabel[]
   edgeCount: number
-  availableInternalShapes: Shape[]
+  internalPaths: InternalPath[]
   selectedInternalShapeIds: Set<string>
   onClose: () => void
   onUpdatePiece: (patch: Partial<PatternPiece>) => void
-  onToggleInternalShape: (shapeId: string, included: boolean) => void
+  onToggleInternalPath: (shapeIds: string[], included: boolean) => void
   onUpdateGrainline: (patch: Partial<PieceGrainline>) => void
   onUpdatePieceLabel: (patch: Partial<PieceLabel>) => void
   onUpdatePatternLabel: (patch: Partial<PieceLabel>) => void
@@ -58,11 +58,11 @@ export function PieceInspectorModal({
   notches,
   placementLabels,
   edgeCount,
-  availableInternalShapes,
+  internalPaths,
   selectedInternalShapeIds,
   onClose,
   onUpdatePiece,
-  onToggleInternalShape,
+  onToggleInternalPath,
   onUpdateGrainline,
   onUpdatePieceLabel,
   onUpdatePatternLabel,
@@ -119,11 +119,11 @@ export function PieceInspectorModal({
           notches={notches}
           placementLabels={placementLabels}
           edgeCount={edgeCount}
-          availableInternalShapes={availableInternalShapes}
+          internalPaths={internalPaths}
           selectedInternalShapeIds={selectedInternalShapeIds}
           autoFocusName
           onUpdatePiece={onUpdatePiece}
-          onToggleInternalShape={onToggleInternalShape}
+          onToggleInternalPath={onToggleInternalPath}
           onUpdateGrainline={onUpdateGrainline}
           onUpdatePieceLabel={onUpdatePieceLabel}
           onUpdatePatternLabel={onUpdatePatternLabel}

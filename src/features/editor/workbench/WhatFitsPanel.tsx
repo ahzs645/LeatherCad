@@ -1,28 +1,62 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { MOST_OF_ONE } from '../fit/contents'
-import { MONEY_GROUPS, POCKET_ITEMS, type MoneyGroup } from '../fit/pocket-items'
+import { fillFor, usesOf } from '../fit/fill'
+import { itemsOf, largestOf, marketsOf, type NoteKind } from '../fit/note-list'
+import { MONEY_GROUPS, moneyOf, pocketItem, POCKET_ITEMS, type MoneyGroup, type MoneyId, type PocketItem } from '../fit/pocket-items'
 import { fitItem } from '../fit/pockets'
 import { capacityKey, useCapacities } from '../hooks/useCapacities'
+import { useNoteList } from '../hooks/useNoteList'
 import type { ResizeActions } from '../hooks/useResize'
 import type { WhatFitsState } from '../hooks/useWhatFits'
 import type { DisplayUnit } from '../ops/unit-ops'
-import { describeCapacity, describeClosing, describeFit, describePocket } from './what-fits-text'
+import { NoteListPanel } from './NoteListPanel'
+import { describeCapacity, describeClosing, describeFit, describePocket, describeUses } from './what-fits-text'
 
 const BUSINESS_CARD: Record<MoneyGroup, string> = {
   us: 'business-card-us', canada: 'business-card-us', euro: 'business-card-eu', uk: 'business-card-eu', japan: 'business-card-jp',
 }
 
-const labelOf = (group: MoneyGroup) => MONEY_GROUPS.find(({ id }) => id === group)!.label
+const labelOf = (id: MoneyId) => moneyOf(id)!.label
+/** How a country on a list goes by in the choice of money. */
+const LISTED = 'list:'
+const largestItem = (items: PocketItem[]) => items.reduce((best, item) => (item.longMm * item.shortMm > best.longMm * best.shortMm ? item : best))
+const isUsual = (id: string): id is MoneyGroup => MONEY_GROUPS.some((group) => group.id === id)
 
 /** Bills, cards and coins at their real size, pocket by pocket, and whether it still closes with them in. */
-export function WhatFitsPanel({ whatFits, resize, unit }: { whatFits: WhatFitsState; resize: ResizeActions; unit: DisplayUnit }) {
-  const { enabled, fits, contents, setCount, empty, isOpen, setIsOpen } = whatFits
-  const [money, setMoney] = useState<MoneyGroup>(() =>
-    MONEY_GROUPS.find(({ id }) => contents.some(({ itemId }) => POCKET_ITEMS.some((item) => item.id === itemId && item.group === id)))?.id ?? resize?.drawnFor ?? 'us')
-  const items = useMemo(() => POCKET_ITEMS.filter((item) =>
-    item.group === money || item.group === 'other' || item.id === 'card' || item.id === BUSINESS_CARD[money]), [money])
+export function WhatFitsPanel({ whatFits, resize, unit, selectedPieceIds, onSelectPiece }: {
+  whatFits: WhatFitsState
+  resize: ResizeActions
+  unit: DisplayUnit
+  selectedPieceIds: ReadonlySet<string>
+  onSelectPiece: (pieceId: string) => void
+}) {
+  const { enabled, fits, contents, setCount, setContents, isOpen, setIsOpen } = whatFits
+  const noteList = useNoteList()
+  const { list } = noteList
+  const [kind, setKind] = useState<NoteKind>('usual')
+  const [chosen, setChosen] = useState<string>(() =>
+    MONEY_GROUPS.find(({ id }) => contents.some(({ itemId }) => pocketItem(itemId)?.group === id))?.id ?? (isUsual(resize?.drawnFor ?? 'us') ? resize?.drawnFor ?? 'us' : 'us'))
+  const markets = useMemo(() => (list ? marketsOf(list.notes) : []), [list])
+  const market = markets.find(({ code }) => chosen === LISTED + code)
+  // The notes asked for, or all there are when a country has only others.
+  const listed = useMemo(() => market && { ...market, notes: marketsOf(market.notes, kind)[0]?.notes ?? market.notes }, [kind, market])
+  const usual: MoneyGroup = isUsual(chosen) ? chosen : 'us'
+  const money: MoneyId = useMemo(() => (listed ? largestOf(listed.market, listed.notes) : usual), [listed, usual])
+  // Put in by itself is a note there is, not the longest and the tallest in one.
+  const carried: MoneyId = useMemo(() => (listed ? largestItem(itemsOf(listed)).id as MoneyId : usual), [listed, usual])
+  const items = useMemo(() => {
+    const cards = ['card', 'id-card', ...(listed ? [] : [BUSINESS_CARD[usual]])]
+    const shown = [...cards.map((id) => pocketItem(id)!), ...(listed ? itemsOf(listed) : POCKET_ITEMS.filter(({ group }) => group === usual)), ...POCKET_ITEMS.filter(({ group }) => group === 'other')]
+    // What is in there can always be taken out again.
+    const inside = contents.flatMap(({ itemId }) => pocketItem(itemId) ?? []).filter((item, index, all) => !shown.includes(item) && all.indexOf(item) === index)
+    return [...shown, ...inside]
+  }, [contents, listed, usual])
   const itemIds = useMemo(() => items.map(({ id }) => id), [items])
   const { capacities, isCounting } = useCapacities(enabled && isOpen ? fits : null, contents, itemIds)
+  const uses = useMemo(() => new Map(enabled && isOpen && fits ? fits.pockets.map((pocket) => [pocket.id, usesOf(fits, pocket, money)]) : []), [enabled, fits, isOpen, money])
+  // Picked on the model, its pocket comes into view here.
+  const picked = useRef<HTMLElement | null>(null)
+  useEffect(() => picked.current?.scrollIntoView({ block: 'nearest' }), [selectedPieceIds])
   if (!enabled) {
     return null
   }
@@ -47,25 +81,43 @@ export function WhatFitsPanel({ whatFits, resize, unit }: { whatFits: WhatFitsSt
           </div>
           <label className="field-row">
             <span>Money</span>
-            <select aria-label="Money" value={money} onChange={(event) => setMoney(event.target.value as MoneyGroup)}>
+            <select aria-label="Money" value={market ? chosen : usual} onChange={(event) => setChosen(event.target.value)}>
               {MONEY_GROUPS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+              {list && (
+                <optgroup label={list.name}>
+                  {markets.map(({ code, market: name }) => <option key={code} value={LISTED + code}>{name} ({code})</option>)}
+                </optgroup>
+              )}
             </select>
           </label>
+          <button type="button" disabled={![...uses.values()].some((list) => list.length > 0)} onClick={() => setContents(fillFor(fits, carried))}>Fill the pockets for me</button>
           {resize && money !== resize.drawnFor && (
             <div className="what-fits-size">
               <label className="field-row">
                 <span>Drawn for</span>
-                <select aria-label="Drawn for" value={resize.drawnFor} onChange={(event) => resize.setDrawnFor(event.target.value as MoneyGroup)}>
+                <select aria-label="Drawn for" value={resize.drawnFor} onChange={(event) => resize.setDrawnFor(event.target.value as MoneyId)}>
+                  {!isUsual(resize.drawnFor) && <option value={resize.drawnFor}>{labelOf(resize.drawnFor)}</option>}
                   {MONEY_GROUPS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
                 </select>
               </label>
               <button type="button" onClick={() => resize.sizeFor(resize.drawnFor, money)}>Size it for {labelOf(money)} money</button>
             </div>
           )}
+          <NoteListPanel
+            noteList={noteList} pockets={fits.pockets} unit={unit} kind={kind} onSetKind={setKind}
+            onPickMarket={(code) => setChosen(LISTED + code)} onSizeFor={resize ? (to) => resize.sizeFor(resize.drawnFor, to) : undefined}
+          />
           {fits.pockets.map((pocket) => (
-            <section key={pocket.id} className="what-fits-pocket" aria-label={pocket.name}>
-              <h4>{pocket.name}</h4>
+            <section
+              key={pocket.id} className="what-fits-pocket" aria-label={pocket.name}
+              ref={selectedPieceIds.has(pocket.pieceId) ? picked : undefined} aria-current={selectedPieceIds.has(pocket.pieceId) || undefined}
+            >
+              <h4>
+                {pocket.name}
+                <button type="button" aria-label={`Show ${pocket.name} on the model`} onClick={() => onSelectPiece(pocket.pieceId)}>Show</button>
+              </h4>
               <p className="hint">{describePocket(pocket, unit)}</p>
+              <p className="hint">{describeUses(uses.get(pocket.id) ?? [])}</p>
               <ul>
                 {items.map((item) => {
                   const fit = fits.stacks.find((stack) => stack.pocket === pocket && stack.item === item)?.fit ?? fitItem(pocket, item)
@@ -98,7 +150,7 @@ export function WhatFitsPanel({ whatFits, resize, unit }: { whatFits: WhatFitsSt
               </ul>
             </section>
           ))}
-          <button type="button" disabled={total === 0} onClick={empty}>Take everything out</button>
+          <button type="button" disabled={total === 0} onClick={() => setContents([])}>Take everything out</button>
         </>
       )}
     </details>

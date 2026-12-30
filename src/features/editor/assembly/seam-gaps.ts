@@ -13,17 +13,18 @@ import { describeSeamConnection } from './seam-spans'
 
 const GAP_SAMPLES = 32
 
-/** Beyond the leather's own thickness, a thread pulls this much shut without strain. */
 /** As a face join says it: the face lain on, and whether the piece on it lies on its front. */
 export type MeetingFaces = { side: PieceFace; faceDown: boolean }
 
+/** Beyond the leather's own thickness, a thread pulls this much shut without strain. */
 export const SEAM_CLOSED_TOLERANCE_MM = 1
-
 
 
 export type SeamGap = {
   seamId: string
   name: string
+  /** A closure that stands off the empty leather by no more than what is carried fills. */
+  filled?: true
   /** Widest opening along the seam, less the thickness two stacked layers stand apart. */
   gapMm: number
   /** The same if the second side were sewn from its other end. */

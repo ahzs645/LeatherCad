@@ -42,12 +42,14 @@ import { useWhatFits } from './useWhatFits'
 import { useSeamAssembly } from './useSeamAssembly'
 import { useUndoGesture } from './useUndoGesture'
 import { LEATHER_PRESETS } from '../three/material-presets'
-import { useThreeAssemblyModel } from './useThreeAssemblyModel'
+import { closedWhenFilled } from '../fit/room'
+import { useReportedAssemblyIssues, useThreeAssemblyModel } from './useThreeAssemblyModel'
 import { getLinkedPointer, setLinkedPointer, subscribeLinkedPointer } from '../ops/linked-pointer'
 import type { TickLadder } from '../ops/reference-grid'
 import { useEditorSelectionActions, useEditorSelectionSelector } from '../state/providers/EditorSelectionStateProvider'
 import { useOptionalDisplayUnit } from '../state/providers/EditorUIStateProvider'
 import type { OutlinePolygon, ThreeBridge as ThreeBridgeClass } from '../three/three-bridge'
+import { describeStop } from '../workbench/what-fits-text'
 import { leatherCovers, type LeatherCover } from '../ops/leather-cover'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 import type { ThreeBridgeDocument, ThreeBridgePresentationState, ThreeMaterialState } from '../three/three-bridge-types'
@@ -167,7 +169,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   const [isBridgeReady, setIsBridgeReady] = useState(false)
   const [displayUnit] = useOptionalDisplayUnit()
   const leatherImageFills = useOptionalEditorDocumentApi()?.state.leatherImageFills ?? NO_FILLS
-  const [seamGaps, setSeamGaps] = useState<SeamGap[] | null>(null)
+  const [measuredGaps, setSeamGaps] = useState<SeamGap[] | null>(null)
   const [gridLadder, setGridLadder] = useState<TickLadder | null>(null)
 
   const [textureForm, setTextureForm] = useState<TextureSource>(() => threeTextureSource ?? DEFAULT_TEXTURE_FORM)
@@ -248,7 +250,6 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     seamConnections,
     hardwareMarkers,
     faceJoins,
-    seamGaps,
     piecePlacements3d,
     stitchHoles,
     foldLines,
@@ -258,17 +259,8 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     layersFor3d,
     threePreviewSettings,
   })
-  const openClose = useOpening({
-    enabled: threePreviewSettings.mode === 'assembled',
-    patternPieces,
-    pieceMeshes,
-    foldLines,
-    piecePlacements3d,
-    seamConnections: effectiveSeamConnections,
-    faceJoins: resolvedFaceJoins,
-    timeline: threePreviewSettings.foldTimeline,
-    temper: bendingTemper(threePreviewSettings),
-  })
+  /** Folds marked as an edge folded under that go right across their piece. */
+  const turnedFoldIds = useMemo(() => new Set(pieceMeshes.flatMap(({ turned }) => turned?.edges.map(({ foldId }) => foldId) ?? [])), [pieceMeshes])
   const whatFits = useWhatFits({
     enabled: threePreviewSettings.mode === 'assembled',
     patternPieces,
@@ -284,6 +276,25 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     contents: threePreviewSettings.contents,
     onSetThreePreviewSettings,
   })
+  const closing = whatFits.filled?.closing ?? null
+  const seamGaps = useMemo(
+    () => measuredGaps && closedWhenFilled(measuredGaps, closing, new Set(resolvedFaceJoins.filter(({ opens }) => opens).map(({ id }) => id))),
+    [closing, measuredGaps, resolvedFaceJoins],
+  )
+  useReportedAssemblyIssues({ assemblyDiagnostics, resolvedFaceJoins, seamGaps, pieceMeshes, piecePlacements3d })
+  const openClose = useOpening({
+    enabled: threePreviewSettings.mode === 'assembled',
+    patternPieces,
+    pieceMeshes,
+    foldLines,
+    piecePlacements3d,
+    seamConnections: effectiveSeamConnections,
+    faceJoins: resolvedFaceJoins,
+    timeline: threePreviewSettings.foldTimeline,
+    temper: bendingTemper(threePreviewSettings),
+    closing,
+  })
+  const { setRolledReach } = openClose.player
   const resize = useResize({ layers, placements: piecePlacements3d, settings: threePreviewSettings, onSetThreePreviewSettings, unit: displayUnit })
   const drawnRef = useRef<{ bridge: ThreeBridgeClass; documentState: ThreeBridgeDocument } | null>(null)
   const outlineWarnings = useMemo(
@@ -500,6 +511,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
         bridge.onGridLadderChange = setGridLadder
         // Swinging a flap measures every seam again and finds them as they were.
         bridge.onSeamGapsChange = (gaps) => setSeamGaps((previous) => (sameGaps(previous, gaps) ? previous : gaps))
+        bridge.onReachChange = setRolledReach
         activeBridge = bridge
         bridgeRef.current = bridge
         setIsBridgeReady(true)
@@ -528,7 +540,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       activeBridge?.dispose()
       bridgeRef.current = null
     }
-  }, [])
+  }, [setRolledReach])
 
   // Pointing at one view marks the same place on the leather in the other.
   useEffect(() => {
@@ -595,6 +607,16 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       bridgeRef.current?.setSelection(selectedShapeIds, selectedSeamId)
     }
   }, [isBridgeReady, selectedSeamId, selectedShapeIds])
+  const selectedPieceIds = useMemo(() => {
+    const selected = new Set(selectedShapeIds)
+    return new Set(pieceMeshes.filter(({ shapeSegments }) => shapeSegments.some(({ shapeId }) => selected.has(shapeId))).map(({ pieceId }) => pieceId))
+  }, [pieceMeshes, selectedShapeIds])
+  const handleSelectPiece = (pieceId: string) => {
+    const mesh = pieceMeshes.find((entry) => entry.pieceId === pieceId)
+    if (!mesh) return
+    setSelectedSeamId(null)
+    setSelectedShapeIds([...new Set(mesh.shapeSegments.map(({ shapeId }) => shapeId))])
+  }
 
   const handleViewportSelect = (clientX: number, clientY: number, extend: boolean) => {
     const picked = bridgeRef.current?.selectionAt(clientX, clientY) ?? null
@@ -1022,8 +1044,11 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     handleSelectSeam,
     ...seamAssembly,
     openClose,
+    whyItStops: whatFits.filled ? describeStop(whatFits.filled.closing, displayUnit) : null,
     film,
     whatFits,
+    selectedPieceIds,
+    handleSelectPiece,
     resize,
     seamSewPlan,
     sewProgress,
@@ -1043,6 +1068,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     clearSelectionTexture,
     resetMaterial,
     onUpdateFoldLine: updateFoldLine,
+    turnedFoldIds,
     seamGaps,
     beginSliderGesture,
   }

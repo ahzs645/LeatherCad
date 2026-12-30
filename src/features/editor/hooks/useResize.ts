@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { FaceJoin, Layer, PiecePlacement3D, PocketContent, Shape, ThreePreviewSettings } from '../cad/cad-types'
-import type { MoneyGroup } from '../fit/pocket-items'
+import type { MoneyId } from '../fit/pocket-items'
 import { sizeForMoney, widenToClose } from '../fit/resize'
 import type { PieceDocument } from '../ops/piece-outline'
 import { changesLocked } from '../ops/piece-change'
@@ -38,13 +38,13 @@ export function useResize({ layers, placements, settings, onSetThreePreviewSetti
   return {
     said: said?.about === state.shapes ? said.lines : [],
     drawnFor: settings.drawnFor ?? 'us',
-    setDrawnFor: (drawnFor: MoneyGroup) => onSetThreePreviewSettings((previous) => ({ ...previous, drawnFor })),
+    setDrawnFor: (drawnFor: MoneyId) => onSetThreePreviewSettings((previous) => ({ ...previous, drawnFor })),
     widen: () => {
       const result = widenToClose(state, base)
       if (!result.ok) setSaid({ lines: [`${result.reason}.`], about: state.shapes })
       else put(result.document, describeWidened(result, unit))
     },
-    sizeFor: (from: MoneyGroup, to: MoneyGroup) => {
+    sizeFor: (from: MoneyId, to: MoneyId) => {
       const result = sizeForMoney(state, from, to, base)
       if (!result.ok) return setSaid({ lines: [`${result.reason}.`], about: state.shapes })
       if (!put(result.document, describeMoneySize(result, from, to, unit))) return

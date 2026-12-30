@@ -27,6 +27,8 @@ type Stiff = { object: Object3D; index: number; matrix: Matrix4; undo: Matrix4; 
 
 export type RolledModel = {
   pose: (closed: number) => void
+  /** How far it closes: 1, or less where something in it stops it. */
+  reach: () => number
   /** Where a point of the flat model has gone, in the space of the group. */
   carry: (point: Vector3) => Vector3
 }
@@ -60,6 +62,7 @@ export function rollModel({ group, plan, models, pointOn, faceJoins, matrix, tra
   const stiff: Stiff[] = []
   const solid: { local: Float32Array; pieceId: string | null }[] = []
   const braces: { from: number; to: number; layers: number }[] = []
+  const boards: Box3[] = []
   const visit = (object: Object3D, pieceId: string | null, isStiff: boolean) => {
     const owner = (object.userData.pieceId as string | undefined) ?? pieceId
     const rigid = isStiff || object.userData.stiff === true
@@ -105,6 +108,7 @@ export function rollModel({ group, plan, models, pointOn, faceJoins, matrix, tra
         if (typeof object.userData.stiffAs === 'number') {
           const reach = new Box3().setFromArray(made.local)
           braces.push({ from: reach.min.x, to: reach.max.x, layers: object.userData.stiffAs })
+          boards.push(reach)
         }
       }
     }
@@ -167,6 +171,7 @@ export function rollModel({ group, plan, models, pointOn, faceJoins, matrix, tra
   const shapeAt = rollStrip({
     start, end, spacing, front: [...front], back: [...back], layers: [...layers], braces: [...braced], folds: plan.folds, stepCount: plan.stepCount,
     still: plan.still, fasteners, temper, isOverfull,
+    bars: boards.filter(({ min, max }) => max.x > end + 1 || min.x < start - 1).map(({ min, max }) => ({ from: min.x, to: max.x, heights: [min.y, max.y] })),
   })
 
   let shape: RollShape = shapeAt(0)
@@ -229,7 +234,7 @@ export function rollModel({ group, plan, models, pointOn, faceJoins, matrix, tra
     const { x, y } = shape.at(at.x, at.y)
     return new Vector3(x, y, at.z).applyMatrix4(outTo)
   }
-  return { pose, carry }
+  return { pose, carry, reach: shapeAt.reach }
 }
 
 type Corner = { at: number[]; local: Vector3 }

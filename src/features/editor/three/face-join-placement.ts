@@ -51,6 +51,8 @@ export type FaceJoinLayout = {
   /** Layers already lying between the two sides of each spot, by join. */
   layers: Map<string, number[]>
   leatherOf: (pieceId: string) => Leather | null
+  /** Where a piece is creased, by its own folds or by those of what it is laid over. */
+  creasesOf: (pieceId: string) => ReadonlyArray<readonly [Point, Point]>
 }
 
 /** A piece that lands this near its spots keeps its shape. */
@@ -63,6 +65,34 @@ const KEPT_TURN = 0.15
 const MOST_PINS = 24
 const COVER_MM = 0.6
 const LANDED_MM = 0.05
+
+/** Sewn down flat, give or take this much. */
+const COVER_OFF_MM = 1.5
+
+/** This far behind the leather it lies on is through it, not a round of the crease. */
+const INTRUDES_MM = 4
+
+type Sheet = { key: string; rest: Float64Array; triangles: Uint32Array }
+const sheets = new WeakMap<PieceMeshData, Sheet>()
+/** The net a piece is bent on, with edges along the lines. */
+function sheetOf(mesh: PieceMeshData, lines: ReadonlyArray<readonly [Point, Point]> = []): Sheet {
+  const key = lines.map((line) => line.map(({ x, y }) => `${x.toFixed(3)},${y.toFixed(3)}`).join(' ')).join('|')
+  const known = sheets.get(mesh)
+  if (known?.key === key) return known
+  const spacing = Math.max(2, Math.min(mesh.bounds.width, mesh.bounds.height) / 3, Math.max(mesh.bounds.width, mesh.bounds.height) / 90)
+  const { rest, triangles } = meshSheet({ outer: mesh.outer, holes: mesh.holes, spacing, ...(lines.length > 0 ? { lines: [...lines], tolerance: 0.2 } : {}) })
+  // The page's y runs down it, so anticlockwise on the page faces the bench.
+  const made = { key, rest, triangles: triangles.map((_, index, all) => all[index - (index % 3) + (2 - (index % 3))]) }
+  sheets.set(mesh, made)
+  return made
+}
+
+/** The place on a laid piece that lies on this one of the leather behind. */
+function backFrom(onto: (point: Point) => Point, on: Point): Point {
+  const [o, a, b] = [onto({ x: 0, y: 0 }), onto({ x: 1, y: 0 }), onto({ x: 0, y: 1 })]
+  const [dx, dy] = [on.x - o.x, on.y - o.y]
+  return { x: dx * (a.x - o.x) + dy * (a.y - o.y), y: dx * (b.x - o.x) + dy * (b.y - o.y) }
+}
 
 const vec = (vector: Vector3): Vec3 => [vector.x, vector.y, vector.z]
 const outward = (side: PieceFace) => (side === 'front' ? 1 : -1)
@@ -103,6 +133,7 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
   const placementOf = (pieceId: string) => placements.get(pieceId) ?? unplaced(pieceId)
   const laid = new Map<string, PiecePlacement3D>()
   const layers = new Map<string, number[]>()
+  const creases = new Map<string, Array<[Point, Point]>>()
 
   const known = new Map<string, Leather | null>()
   const leatherOf = (pieceId: string): Leather | null => {
@@ -213,6 +244,13 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
     const turned = matrixOf(rigid)
     const off = Math.max(...held.map(({ pieceId, at, to }) =>
       (motion?.get(pieceId) ?? flatLeather).point(at).applyMatrix4(turned).distanceTo(to)))
+    if (!motion) {
+      const covering = coverOver(members[0], held, binding.map(({ join }) => join), off > RIGID_MM ? null : (point) => flatLeather.point(point).applyMatrix4(turned))
+      if (covering) {
+        put(covering)
+        return
+      }
+    }
     // Off by the arm alone is a normal that cannot be met flat.
     if (!motion && !scene.rigidOnly && (off > RIGID_MM || rigid.worst > 2)) {
       if (scene.keepShapes && moveAsBent()) return
@@ -285,6 +323,51 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
     return drawn.point(point).sub(placed.point(point))
   }
 
+  /** Where a piece is creased: at its own folds, or at those it was laid over. */
+  function creasesUnder(pieceId: string): Array<[Point, Point]> {
+    return creases.get(pieceId) ?? (drawnFolds?.get(pieceId) ?? []).map(({ start, end }) => [start, end])
+  }
+
+  /**
+   * A lining, or a panel that runs over a crease: sewn down flat on leather that
+   * goes on behind all of it. It bends where that does. One that would do as it is,
+   * and not go through the leather behind, stays flat.
+   */
+  function coverOver(mesh: PieceMeshData, held: readonly Held[], by: readonly ResolvedFaceJoin[], rigid: ((point: Point) => Vector3) | null): PiecePlacement3D | null {
+    const join = by.find(({ kind, pieceId }) => kind === 'sewn' && pieceId === mesh.pieceId)
+    const behind = join && meshById.get(join.ontoPieceId)
+    if (!join || !behind || join.spots.length < 2) return null
+    const { off, onto } = fitFlat(join.spots, liesMirrored(join))
+    const outline = mesh.outer.map(onto)
+    if (off > COVER_OFF_MM || !outline.every((point) => contains(behind.outer, point) || distanceToLoop(behind.outer, point) <= COVER_OFF_MM)) return null
+    const leather = leatherOf(join.ontoPieceId)
+    if (!leather) return null
+    const layersUnder = Math.min(...join.spots.map((spot) => layersBetween(join, spot)))
+    const away = outward(join.side) * thicknessMm * (1 + layersUnder)
+    const at = (point: Point) => leather.point(onto(point), away)
+    const alongEdge = mesh.edges.flatMap(({ start, end, lengthMm }) => {
+      const steps = Math.ceil(lengthMm / 3)
+      return Array.from({ length: steps }, (_, step) => ({ x: start.x + ((end.x - start.x) * step) / steps, y: start.y + ((end.y - start.y) * step) / steps }))
+    })
+    if (rigid && !alongEdge.some((point) => {
+      const on = onto(point)
+      return rigid(point).sub(leather.point(on)).dot(leather.normal(on)) * outward(join.side) < -INTRUDES_MM
+    })) return null
+    if (held.some((spot) => at(spot.at).distanceTo(spot.to) > COVER_OFF_MM)) return null
+    // The net has an edge along every crease, so nothing is cut short there.
+    const lines = creasesUnder(join.ontoPieceId).map((line) => line.map((point) => backFrom(onto, point)) as [Point, Point])
+    creases.set(mesh.pieceId, lines)
+    // In a square crease a layer turns its own thickness before the one behind, and after it.
+    const { rest, triangles } = sheetOf(mesh, lines.flatMap(([start, end]) => {
+      const length = Math.hypot(end.x - start.x, end.y - start.y)
+      const aside = { x: (-(end.y - start.y) / length) * away, y: ((end.x - start.x) / length) * away }
+      return [1, -1].map((side): [Point, Point] => [{ x: start.x + aside.x * side, y: start.y + aside.y * side }, { x: end.x + aside.x * side, y: end.y + aside.y * side }])
+    }))
+    const positions = new Float64Array((rest.length / 2) * 3)
+    for (let index = 0; index < rest.length / 2; index += 1) positions.set(vec(at({ x: rest[index * 2], y: rest[index * 2 + 1] })), index * 3)
+    return shapedPlacement(mesh, { rest, triangles, positions })
+  }
+
   /** Bend one piece along itself through the places it is held at. */
   function bendOnto(mesh: PieceMeshData, held: Held[], join: ResolvedFaceJoin): PiecePlacement3D | null {
     const obstacle = obstacleFor(mesh.pieceId, join)
@@ -311,15 +394,12 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
     }
     if (!best) return null
     const { at } = best
-    const spacing = Math.max(2, Math.min(mesh.bounds.width, mesh.bounds.height) / 3, Math.max(mesh.bounds.width, mesh.bounds.height) / 90)
-    const { rest, triangles } = meshSheet({ outer: mesh.outer, holes: mesh.holes, spacing })
+    const { rest, triangles } = sheetOf(mesh)
     const positions = new Float64Array((rest.length / 2) * 3)
     for (let index = 0; index < rest.length / 2; index += 1) {
       positions.set(at({ x: rest[index * 2], y: rest[index * 2 + 1] }), index * 3)
     }
-    // The page's y runs down it, so anticlockwise on the page faces the bench.
-    const facingUp = triangles.map((_, index, all) => all[index - (index % 3) + (2 - (index % 3))])
-    return shapedPlacement(mesh, { rest, triangles: facingUp, positions })
+    return shapedPlacement(mesh, { rest, triangles, positions })
   }
 
   /** The leather a strap has to go round: the body it is held to. */
@@ -351,7 +431,7 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
       : undefined
   }
 
-  return { placements: [...laid.values()], layers, leatherOf }
+  return { placements: [...laid.values()], layers, leatherOf, creasesOf: creasesUnder }
 }
 
 /** Pieces sewn edge to edge stand or move as one. */
@@ -560,13 +640,18 @@ export function measureFaceJoinGaps(params: {
   layers: ReadonlyMap<string, readonly number[]>
   thicknessMm: number
   leatherOf: (pieceId: string) => Leather | null
+  creasesOf?: FaceJoinLayout['creasesOf']
 }): FaceJoinGap[] {
-  const { faceJoins, layers, thicknessMm, leatherOf } = params
+  const { faceJoins, layers, thicknessMm, leatherOf, creasesOf } = params
   return faceJoins.flatMap((join): FaceJoinGap[] => {
     const [piece, onto] = [leatherOf(join.pieceId), leatherOf(join.ontoPieceId)]
     if (!piece || !onto) return []
-    const gaps = join.spots.map((spot, index) => piece.point(spot.at)
-      .distanceTo(onto.point(spot.on, outward(join.side) * thicknessMm * (1 + (layers.get(join.id)?.[index] ?? 0)))))
+    const awayAt = (index: number) => thicknessMm * (1 + (layers.get(join.id)?.[index] ?? 0))
+    // Right in a crease the layers bunch up, and there is no telling what is beside what.
+    const creases = join.kind === 'sewn' ? creasesOf?.(join.ontoPieceId) ?? [] : []
+    const isBunched = join.spots.map(({ on }, index) => creases.some((line) => distanceToLoop(line, on) <= awayAt(index) * 1.05))
+    const gaps = join.spots.map((spot, index) => (isBunched[index] && isBunched.includes(false) ? 0
+      : piece.point(spot.at).distanceTo(onto.point(spot.on, outward(join.side) * awayAt(index)))))
     const gapMm = Math.max(...gaps)
     const closed = gapMm <= SEAM_CLOSED_TOLERANCE_MM
     const [plate, post] = join.markers ?? []

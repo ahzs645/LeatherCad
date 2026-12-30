@@ -183,7 +183,7 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
           <GroundGridScale controller={controller} />
           <SeamClosure controller={controller} interactive={interactive} />
         </div>
-        {interactive && <OpenCloseBar openClose={controller.openClose} film={controller.film} />}
+        {interactive && <OpenCloseBar openClose={controller.openClose} film={controller.film} why={controller.whyItStops} />}
       </div>
       {interactive && seamToolActive && seamToolStatus ? (
         <p className="hint workbench-three-seam-hint">{seamToolStatus}</p>
@@ -228,6 +228,7 @@ export function WorkbenchThreePreviewInspector({
     setHidden3dLayerIds,
     foldLines,
     onUpdateFoldLine,
+    turnedFoldIds,
     visiblePatternPieces,
     piecePlacementById,
     updatePlacement,
@@ -659,7 +660,7 @@ export function WorkbenchThreePreviewInspector({
 
       <EdgePanel />
       <FilmPanel film={controller.film} />
-      <WhatFitsPanel whatFits={controller.whatFits} resize={controller.resize} unit={displayUnit} />
+      <WhatFitsPanel whatFits={controller.whatFits} resize={controller.resize} unit={displayUnit} selectedPieceIds={controller.selectedPieceIds} onSelectPiece={controller.handleSelectPiece} />
 
       <details className="control-block inspector-disclosure">
         <summary>
@@ -747,20 +748,38 @@ export function WorkbenchThreePreviewInspector({
         ) : (
           foldLines.map((foldLine) => (
             <div key={foldLine.id} className="fold-control-card">
-              <label className="field-row">
-                <span>
-                  {foldLine.name}: {Math.round(foldLine.angleDeg)} deg
-                </span>
+              {foldLine.turnsUnder ? <strong>{foldLine.name}</strong> : (
+                <label className="field-row">
+                  <span>
+                    {foldLine.name}: {Math.round(foldLine.angleDeg)} deg
+                  </span>
+                  <input
+                    type="range"
+                    min={-foldLine.maxAngleDeg}
+                    max={foldLine.maxAngleDeg}
+                    step={1}
+                    value={foldLine.angleDeg}
+                    onPointerDown={beginSliderGesture}
+                    onChange={(event) => onUpdateFoldLine(foldLine.id, { angleDeg: Number(event.target.value) })}
+                  />
+                </label>
+              )}
+              <label className="layer-toggle-item">
                 <input
-                  type="range"
-                  min={-foldLine.maxAngleDeg}
-                  max={foldLine.maxAngleDeg}
-                  step={1}
-                  value={foldLine.angleDeg}
-                  onPointerDown={beginSliderGesture}
-                  onChange={(event) => onUpdateFoldLine(foldLine.id, { angleDeg: Number(event.target.value) })}
+                  type="checkbox"
+                  data-testid="fold-turns-under"
+                  checked={foldLine.turnsUnder === true}
+                  onChange={(event) => onUpdateFoldLine(foldLine.id, { turnsUnder: event.target.checked ? true : undefined })}
                 />
+                <span>Edge folds under and stays there</span>
               </label>
+              {foldLine.turnsUnder && (
+                <p className="hint" data-testid="fold-turned-note">
+                  {turnedFoldIds.has(foldLine.id)
+                    ? 'The smaller side of this fold lies under the piece, and shuts a pocket there like a row of stitches. The pattern stays flat, as it is cut.'
+                    : 'This fold has to cross its piece once, from edge to edge, before the edge can fold under.'}
+                </p>
+              )}
               <label className="field-row">
                 <span>Direction</span>
                 <select
@@ -771,8 +790,8 @@ export function WorkbenchThreePreviewInspector({
                     })
                   }
                 >
-                  <option value="mountain">Mountain</option>
-                  <option value="valley">Valley</option>
+                  <option value="mountain">{foldLine.turnsUnder ? 'Mountain (to the back)' : 'Mountain'}</option>
+                  <option value="valley">{foldLine.turnsUnder ? 'Valley (to the front)' : 'Valley'}</option>
                 </select>
               </label>
               <label className="field-row">
@@ -786,56 +805,58 @@ export function WorkbenchThreePreviewInspector({
                   onChange={(event) => onUpdateFoldLine(foldLine.id, { radiusMm: Number(event.target.value) })}
                 />
               </label>
-              {shows('foldMaterial') && (
+              {!foldLine.turnsUnder && <>
+                {shows('foldMaterial') && (
+                  <label className="field-row">
+                    <span>Material Thickness (mm)</span>
+                    <input
+                      type="number"
+                      min={0.2}
+                      max={20}
+                      step={0.1}
+                      value={foldLine.thicknessMm ?? DEFAULT_FOLD_THICKNESS_MM}
+                      onChange={(event) => onUpdateFoldLine(foldLine.id, { thicknessMm: Number(event.target.value) })}
+                    />
+                  </label>
+                )}
                 <label className="field-row">
-                  <span>Material Thickness (mm)</span>
+                  <span>Clearance (mm)</span>
                   <input
                     type="number"
-                    min={0.2}
+                    min={0}
                     max={20}
-                    step={0.1}
-                    value={foldLine.thicknessMm ?? DEFAULT_FOLD_THICKNESS_MM}
-                    onChange={(event) => onUpdateFoldLine(foldLine.id, { thicknessMm: Number(event.target.value) })}
+                    step={0.05}
+                    value={foldLine.clearanceMm ?? DEFAULT_FOLD_CLEARANCE_MM}
+                    onChange={(event) => onUpdateFoldLine(foldLine.id, { clearanceMm: Number(event.target.value) })}
                   />
                 </label>
-              )}
-              <label className="field-row">
-                <span>Clearance (mm)</span>
-                <input
-                  type="number"
-                  min={0}
-                  max={20}
-                  step={0.05}
-                  value={foldLine.clearanceMm ?? DEFAULT_FOLD_CLEARANCE_MM}
-                  onChange={(event) => onUpdateFoldLine(foldLine.id, { clearanceMm: Number(event.target.value) })}
-                />
-              </label>
-              {shows('foldMaterial') && (
-                <label className="field-row">
-                  <span>Neutral Axis Ratio</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.01}
-                    value={foldLine.neutralAxisRatio ?? DEFAULT_FOLD_NEUTRAL_AXIS_RATIO}
-                    onChange={(event) => onUpdateFoldLine(foldLine.id, { neutralAxisRatio: Number(event.target.value) })}
-                  />
-                </label>
-              )}
-              {shows('foldMaterial') && (
-                <label className="field-row">
-                  <span>Stiffness</span>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.01}
-                    value={foldLine.stiffness ?? DEFAULT_FOLD_STIFFNESS}
-                    onChange={(event) => onUpdateFoldLine(foldLine.id, { stiffness: Number(event.target.value) })}
-                  />
-                </label>
-              )}
+                {shows('foldMaterial') && (
+                  <label className="field-row">
+                    <span>Neutral Axis Ratio</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      value={foldLine.neutralAxisRatio ?? DEFAULT_FOLD_NEUTRAL_AXIS_RATIO}
+                      onChange={(event) => onUpdateFoldLine(foldLine.id, { neutralAxisRatio: Number(event.target.value) })}
+                    />
+                  </label>
+                )}
+                {shows('foldMaterial') && (
+                  <label className="field-row">
+                    <span>Stiffness</span>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.01}
+                      value={foldLine.stiffness ?? DEFAULT_FOLD_STIFFNESS}
+                      onChange={(event) => onUpdateFoldLine(foldLine.id, { stiffness: Number(event.target.value) })}
+                    />
+                  </label>
+                )}
+              </>}
             </div>
           ))
         )}

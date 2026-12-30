@@ -203,6 +203,8 @@ export type FoldLine = {
   foldAllowanceMm?: number
   bendRadiusMm?: number
   lockedHinge?: boolean
+  /** Folded right over for good, as an edge that is turned under. It is drawn and cut flat. */
+  turnsUnder?: true
   thicknessMm?: number
   neutralAxisRatio?: number
   stiffness?: number
@@ -576,7 +578,7 @@ export type ThreePreviewSettings = {
   /** What has been put into the pockets to see whether it fits. */
   contents?: PocketContent[]
   /** Whose money the pockets have the size for. US when nothing is said. */
-  drawnFor?: 'us' | 'canada' | 'euro' | 'uk' | 'japan'
+  drawnFor?: 'us' | 'canada' | 'euro' | 'uk' | 'japan' | `note:${string}`
 }
 
 /**

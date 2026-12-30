@@ -10,6 +10,7 @@ import type { FaceJoin, FoldLine, PieceFace, Point, SeamConnection, Shape, Stitc
 import { faceLinePoints, fitFlat, liesMirrored, pointAlong, polylineLengthMm, type ResolvedFaceJoin } from '../assembly/face-join-spots'
 import { resolveConnectionSide, seamSidePolyline } from '../assembly/seam-geometry'
 import type { PieceMeshData } from '../three/piece-mesh-data'
+import { isTurnedUnder } from '../three/turned-mesh'
 import type { PocketItem } from './pocket-items'
 
 /** Stitches run about this far inside an edge that has no holes along it yet. */
@@ -51,12 +52,18 @@ export type Pocket = {
   riseMm: (acrossMm: number) => number
   /** The stitches, for what has to stay down when the pocket is filled. */
   walls: Wall[]
+  /** Its own turned edge lies this thick in it, at the floor. */
+  turnedMm: number
+  /** Sewn along one side, or two that meet: things can be slipped behind it, and only the closed leather keeps them there. */
+  isGap?: true
+  /** Pieces further out that hang free over the leather behind: a note goes on under them. Never set on a pocket that holds things by itself. */
+  passesUnder?: Array<{ pieceId: string; fromMm: number; toMm: number }>
 }
 
 /** An edge it is sewn along, and how far inside that edge the stitches run. */
 export type Wall = { points: Point[]; insetMm: number }
 /** A piece sewn down flat on another, and where on it. */
-export type Lying = { id: string; name: string; pieceId: string; ontoPieceId: string; side: PieceFace; onto: (point: Point) => Point; walls: Wall[] }
+export type Lying = { id: string; name: string; pieceId: string; ontoPieceId: string; side: PieceFace; onto: (point: Point) => Point; walls: Wall[]; /** Its outline as it lies there, where edges of it are folded under. */ finished?: readonly Point[] }
 
 const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -123,12 +130,18 @@ export function piecesLyingOn(params: LyingParams): Lying[] {
     const flat = fitFlat(resolved.spots, liesMirrored(resolved))
     if (flat.off > 1.5) continue
     const edges = new Set(mesh.shapeSegments.map(({ shapeId }) => shapeId))
+    let isHidden = false
     const walls = join.lines.flatMap((line): Wall[] => {
       const points = faceLinePoints(line, shapeById)
       if (points.length < 2) return []
+      // Stitches in an edge that is folded under hold that, and leave the leather over it free.
+      if (isTurnedUnder(mesh, pointAlong(points, polylineLengthMm(points) / 2))) {
+        isHidden = true
+        return []
+      }
       return [{ points: points.map(flat.onto), insetMm: edges.has(line.shapeId) ? insetOf(points, stitchHoles) : 0 }]
     })
-    if (walls.length > 0) lying.push({ id: join.id, name: mesh.name, pieceId: mesh.pieceId, ontoPieceId: onto.pieceId, side: join.side, onto: flat.onto, walls })
+    if (walls.length > 0 || isHidden) lying.push({ id: join.id, name: mesh.name, pieceId: mesh.pieceId, ontoPieceId: onto.pieceId, side: join.side, onto: flat.onto, walls })
   }
 
   const pairs = new Map<string, SeamConnection[]>()
@@ -163,15 +176,62 @@ export function piecesLyingOn(params: LyingParams): Lying[] {
     })
   }
 
-  return lying
+  return lying.map((entry) => { const mesh = meshById.get(entry.pieceId)!; return mesh.turned ? { ...entry, finished: mesh.outer } : entry })
 }
 
-export function findPockets(lying: readonly Lying[], { pieceMeshes, foldLinesOf }: Pick<LyingParams, 'pieceMeshes' | 'foldLinesOf'>): Pocket[] {
+export function findPockets(lying: readonly Lying[], { pieceMeshes, foldLinesOf, thicknessMm, closures }: Pick<LyingParams, 'pieceMeshes' | 'foldLinesOf'> & {
+  thicknessMm: number
+  /** Pieces that snap or buckle onto something. A flap that closes is no place to keep things. */
+  closures?: ReadonlySet<string>
+}): Pocket[] {
   const meshById = new Map(pieceMeshes.map((mesh) => [mesh.pieceId, mesh]))
-  return lying.flatMap((entry) => {
-    const others = lying.filter((other) => other !== entry && other.ontoPieceId === entry.ontoPieceId && other.side === entry.side)
-    return pocketOf(entry, others.flatMap(({ walls }) => walls), meshById, foldLinesOf(entry.ontoPieceId)) ?? []
+  const beside = (entry: Lying) => lying.filter((other) => other !== entry && other.ontoPieceId === entry.ontoPieceId && other.side === entry.side)
+  const read = (entry: Lying, held: Held = 'sewn') =>
+    pocketOf(entry, beside(entry).flatMap(({ walls }) => walls), meshById, foldLinesOf(entry.ontoPieceId), thicknessMm, held)
+  const pockets = new Map(lying.map((entry): [Lying, Pocket | null] => [entry, read(entry)]))
+  /**
+   * A flap sewn down at its far end only holds nothing. But a note tucked under it stays when its
+   * other end goes under a piece that hangs free, with nothing sewn where the note comes in.
+   */
+  const sizeOf = ({ pieceId }: Lying) => areaOf(meshById.get(pieceId)!.outer)
+  const tuckedInto = new Set<Pocket>()
+  const gapsOf = (entry: Lying) => {
+    const gap = closures?.has(entry.pieceId) ? null : read(entry, 'side')
+    return gap && gap.widthMm >= LEAST_GAP_MM && gap.mouthMm[0] >= LEAST_GAP_MM ? [{ ...gap, isGap: true as const }] : []
+  }
+  const found = lying.flatMap((entry) => {
+    const pocket = pockets.get(entry)
+    if (pocket) return [pocket]
+    const larger = beside(entry).filter((other) => sizeOf(other) > sizeOf(entry))
+    const tuck = larger.length > 0 ? read(entry, 'end') : null
+    if (!tuck) return gapsOf(entry)
+    // One that opens the other way takes the far end of the note, and is the same place to put it.
+    const free = larger.filter((other) => { const own = pockets.get(other); return !own || dot(own.out, tuck.out) < -0.9 })
+    const middle = { x: tuck.floor.x + tuck.out.x * tuck.mouthMm[1] * 0.5, y: tuck.floor.y + tuck.out.y * tuck.mouthMm[1] * 0.5 }
+    const passesUnder = free.flatMap((other) => {
+      const met = crossingsOf(middle, tuck.out, meshById.get(other.pieceId)!.outer.map(other.onto)).map((reach) => reach + tuck.mouthMm[1] * 0.5)
+      const [fromMm, toMm] = [met[0], Math.min(met[met.length - 1], tuck.blockedMm)]
+      return met.length >= 2 && fromMm > tuck.mouthMm[1] && toMm - fromMm > LEAST_TUCKED_MM ? [{ pieceId: other.pieceId, fromMm, toMm }] : []
+    })
+    if (passesUnder.length === 0) return gapsOf(entry)
+    for (const other of free) {
+      const own = pockets.get(other)
+      if (own && passesUnder.some(({ pieceId }) => pieceId === other.pieceId)) tuckedInto.add(own)
+    }
+    return [{ ...tuck, passesUnder }]
   })
+  return found.filter((pocket) => !tuckedInto.has(pocket))
+}
+
+/** Smaller than this it is a strap or a tab, and nothing goes behind it. */
+const LEAST_GAP_MM = 30
+
+/** Less than this under a piece does not keep a note there. */
+const LEAST_TUCKED_MM = 20
+
+/** Every place a ray goes through an outline, nearest first. */
+function crossingsOf(from: Point, way: Point, outline: readonly Point[]) {
+  return outline.map((point, index) => meets(from, way, [point, outline[(index + 1) % outline.length]])).filter((reach) => reach < Infinity).sort((a, b) => a - b)
 }
 
 function areaOf(polygon: readonly Point[]) {
@@ -181,13 +241,18 @@ function areaOf(polygon: readonly Point[]) {
   }, 0)) / 2
 }
 
-function pocketOf(entry: Lying, otherWalls: Wall[], meshById: ReadonlyMap<string, PieceMeshData>, folds: readonly FoldLine[]): Pocket | null {
-  const { walls } = entry
+/** How it is held: on two or three sides, by one end that curls round, or along one side. */
+type Held = 'sewn' | 'end' | 'side'
+
+function pocketOf(entry: Lying, otherWalls: Wall[], meshById: ReadonlyMap<string, PieceMeshData>, folds: readonly FoldLine[], thicknessMm: number, held: Held): Pocket | null {
+  const { walls: sewn } = entry
+  // An edge that is folded under shuts the pocket as stitches do, but holds nothing down.
+  const turned = (meshById.get(entry.pieceId)!.turned?.edges ?? []).map((edge) => ({ edge, points: [edge.start, edge.end].map(entry.onto), insetMm: thicknessMm / 2 }))
   const cover = meshById.get(entry.pieceId)!.outer.map(entry.onto)
   const behind = meshById.get(entry.ontoPieceId)!.outer
   // The pocket is squared up with its longest straight stitch line.
   let longest = { length: 0, way: { x: 1, y: 0 } }
-  for (const { points } of walls) {
+  for (const { points } of [...sewn, ...turned]) {
     for (let index = 1; index < points.length; index += 1) {
       const length = apart(points[index - 1], points[index])
       if (length > longest.length + 1e-6) longest = { length, way: { x: (points[index].x - points[index - 1].x) / length, y: (points[index].y - points[index - 1].y) / length } }
@@ -203,18 +268,27 @@ function pocketOf(entry: Lying, otherWalls: Wall[], meshById: ReadonlyMap<string
   const inFrame = (s: number, v: number): Point => ({ x: ways[0].x * s + ways[1].x * v, y: ways[0].y * s + ways[1].y * v })
   const share = ([low, high]: readonly [number, number], at: number) => low + (high - low) * at
   const middle = inFrame(share(alongRange, 0.5), share(sideRange, 0.5))
+  // What is sewn at one end only is looked at there.
+  const sewnRange = (axis: Point, whole: readonly [number, number]) => (held === 'end' && sewn.length > 0 ? range(sewn.flatMap(({ points }) => points), axis) : whole)
+  const [alongSewn, sideSewn] = [sewnRange(ways[0], alongRange), sewnRange(ways[1], sideRange)]
   /** A side is shut when most of the ways out of it meet a stitch line. */
-  const shut = ways.map((direction, index) => [0.3, 0.5, 0.7].filter((at) => {
-    const from = index % 2 === 0 ? inFrame(share(alongRange, 0.5), share(sideRange, at)) : inFrame(share(alongRange, at), share(sideRange, 0.5))
-    return walls.some(({ points }) => meets(from, direction, points) < Infinity)
-  }).length >= 2)
-  const open = [0, 1, 2, 3].filter((index) => !shut[index])
-  if (open.length === 0 || open.length > 2 || (open.length === 2 && (open[1] - open[0]) !== 2)) return null
+  const openIn = (by: readonly Wall[]) => [0, 1, 2, 3].filter((index) => [0.3, 0.5, 0.7].filter((at) => {
+    const from = index % 2 === 0 ? inFrame(share(alongRange, 0.5), share(sideSewn, at)) : inFrame(share(alongSewn, at), share(sideRange, 0.5))
+    return by.some(({ points }) => meets(from, ways[index], points) < Infinity)
+  }).length < 2)
+  // The deepest turned edges first. One that would shut the last way in is a hem.
+  const walls: Wall[] = [...sewn]
+  for (const edge of [...turned].sort((a, b) => b.edge.depthMm - a.edge.depthMm)) if (openIn([...walls, edge]).length > 0) walls.push(edge)
+  const open = openIn(walls)
+  const isAcross = open.length === 2 && open[1] - open[0] === 2
+  if (held === 'side' ? open.length < 2 || open.length > 3 || isAcross : open.length === 0 || open.length > 2 || (open.length === 2 && !isAcross)) return null
 
+  const sewnAlong = (index: number) => { const [low, high] = range(sewn.flatMap(({ points }) => points), ways[(index + 1) % 4]); return high - low }
   const beyond = (direction: Point) => meets(middle, direction, looped(behind))
-  const mouth = open.length === 1 || beyond(ways[open[0]]) <= beyond(ways[open[1]]) ? open[0] : open[1]
+  // What is sewn along one side opens away from that, or from the first of two that meet: the longest.
+  const mouth = held === 'side' ? ([0, 1, 2, 3].filter((index) => !open.includes(index)).sort((a, b) => sewnAlong(b) - sewnAlong(a))[0] + 2) % 4 : open.length === 1 || beyond(ways[open[0]]) <= beyond(ways[open[1]]) ? open[0] : open[1]
   const [out, across] = [ways[mouth], ways[(mouth + 1) % 4]]
-  const slidesThrough = open.length === 2
+  const slidesThrough = held !== 'side' && open.length === 2
   const middleU = dot(middle, out)
 
   // Where the leather of the pocket stops, seen from five places across it.
@@ -228,7 +302,7 @@ function pocketOf(entry: Lying, otherWalls: Wall[], meshById: ReadonlyMap<string
   const mouthTop = Math.max(...mouthAt)
 
   const centre = dot(middle, across)
-  let [left, right] = [-Infinity, Infinity]
+  let [left, right] = held === 'side' ? wide : [-Infinity, Infinity]
   const low: Array<[number, number]> = []
   for (const { points, insetMm } of walls) {
     for (let index = 1; index < points.length; index += 1) {
@@ -281,7 +355,7 @@ function pocketOf(entry: Lying, otherWalls: Wall[], meshById: ReadonlyMap<string
     creasesMm: folds.map(({ start: a, end: b }) => start + firstOf([a, b])).filter((reach) => reach < Infinity).sort((a, b) => a - b),
     slidesThrough, backMm,
     riseMm: (acrossMm) => (low.length > 0 ? Math.max(0, highest(acrossMm) - floorU) : 0),
-    walls,
+    walls: sewn, turnedMm: turned.length > 0 ? thicknessMm : 0,
   }
 }
 
@@ -304,7 +378,7 @@ export type ItemFit = {
   /** It bends over this many creases. */
   overCreases: number
   /** What is in the way when it does not fit, and by how much. */
-  blockedBy?: 'width' | 'spine' | 'stitches' | 'fold' | 'depth'
+  blockedBy?: 'width' | 'spine' | 'stitches' | 'fold' | 'depth' | 'loose'
   overMm?: number
 }
 
@@ -325,13 +399,16 @@ export function fitItem(pocket: Pocket, item: PocketItem, stackMm = item.thickne
     const crease = item.soft ? Infinity : pocket.creasesMm.find((reach) => reach > 1) ?? Infinity
     const fromFloorMm = pocket.riseMm(acrossMm) - Math.min(pocket.backMm, Math.max(0, alongMm - pocket.leatherMm))
     const top = alongMm + fromFloorMm
-    const showsMm = Math.max(0, top - pocket.mouthMm[1])
+    const under = (pocket.passesUnder ?? []).reduce((sum, { fromMm: from, toMm: to }) => sum + Math.max(0, Math.min(top, to) - from), 0)
+    const showsMm = Math.max(0, top - pocket.mouthMm[1] - under)
     const over = [
       { by: isSpine ? 'spine' as const : 'width' as const, mm: PLAY_MM - sideRoomMm },
       { by: 'stitches' as const, mm: top - pocket.blockedMm },
       { by: 'fold' as const, mm: top - crease },
-      // Held by less than half its length it falls out.
+      // Held by less than half its length it falls out. Tucked in at one end, it has to reach what holds the other.
       { by: 'depth' as const, mm: showsMm - alongMm / 2 },
+      { by: 'loose' as const, mm: pocket.isGap && item.round ? 1 : 0 },
+      { by: 'depth' as const, mm: pocket.passesUnder ? LEAST_TUCKED_MM - under : 0 },
     ].filter(({ mm }) => mm > 1e-6).sort((a, b) => b.mm - a.mm)
     return {
       itemId: item.id, fits: over.length === 0, layers, acrossMm, alongMm, fromFloorMm, sideRoomMm, showsMm,

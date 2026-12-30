@@ -10,8 +10,9 @@ import { placedOn, stretchPiece, type LiesOn, type Stretched, type Placing, type
 import { pieceContents } from '../ops/piece-swing'
 import { foldLinesForPiece } from '../three/assembled-fold-regions'
 import { buildPieceMeshes } from '../three/piece-mesh'
+import { buildFinishedMeshes, joinedShapes } from '../three/turned-mesh'
 import { turningFolds } from '../three/piece-pose'
-import { POCKET_ITEMS, pocketItem, type MoneyGroup, type PocketItem } from './pocket-items'
+import { moneyOf, pocketItem, type MoneyId, type PocketItem } from './pocket-items'
 import { fitItem, PLAY_MM, type Pocket } from './pockets'
 import type { Room } from './room'
 import { whatFits, type WhatFits } from './what-fits'
@@ -27,10 +28,10 @@ const MOST_ROUNDS = 8
 
 export function whatFitsIn(document: StretchDocument, { thicknessMm, placements, contents }: ResizeSettings): WhatFits {
   const { patternPieces, shapes, lineTypes, stitchHoles, foldLines, seamConnections, faceJoins, hardwareMarkers } = document
-  const pieceMeshes = buildPieceMeshes(patternPieces, resolvePatternPieceChains(shapes, lineTypes).byShapeId)
+  const pieceMeshes = buildFinishedMeshes(patternPieces, resolvePatternPieceChains(shapes, lineTypes).byShapeId, foldLines)
   return whatFits({
     patternPieces, pieceMeshes, shapes, stitchHoles, foldLines, piecePlacements3d: placements, seamConnections, faceJoins, thicknessMm, contents,
-    resolvedJoins: resolveFaceJoins(faceJoins, { patternPieces, shapes, hardwareMarkers, stitchHoles, outlines: new Map(pieceMeshes.map((mesh) => [mesh.pieceId, mesh.outer])) }),
+    resolvedJoins: resolveFaceJoins(faceJoins, { patternPieces, shapes, hardwareMarkers, stitchHoles, ...joinedShapes(pieceMeshes) }),
   })
 }
 
@@ -62,6 +63,7 @@ export function widenToClose(document: StretchDocument, settings: ResizeSettings
 
   for (let round = 0; round < MOST_ROUNDS; round += 1) {
     const { closing, lying } = whatFitsIn(next, settings)
+    if (closing.inTheWay.length > 0) return { ok: false, reason: `${closing.inTheWay[0].itemLabel} sticks out of ${closing.inTheWay[0].pocketName}, and a wider strip does not help with that` }
     if (closing.verdict !== 'flat') {
       // The tightest first. Widening an inner strip can fill an outer one, so all is looked at again after each.
       const [{ spine, between }] = closing.rooms
@@ -95,10 +97,9 @@ function acrossFold(fold: FoldLine, towards: FoldLine): Point {
   return dot({ x: towards.start.x - fold.start.x, y: towards.start.y - fold.start.y }, way) >= 0 ? way : { x: -way.x, y: -way.y }
 }
 
-const notesOf = (group: MoneyGroup) => POCKET_ITEMS.filter((item) => item.group === group && item.soft)
 /** The notes of a country can differ in size. A wallet has to take the widest and the tallest. */
-export function largestNote(group: MoneyGroup): PocketItem {
-  const notes = notesOf(group)
+export function largestNote(money: MoneyId): PocketItem {
+  const { notes } = moneyOf(money)!
   const [longMm, shortMm] = [Math.max(...notes.map((note) => note.longMm)), Math.max(...notes.map((note) => note.shortMm))]
   return { ...notes.reduce((best, note) => (note.longMm * note.shortMm > best.longMm * best.shortMm ? note : best)), longMm, shortMm }
 }
@@ -140,7 +141,7 @@ export type MoneySize = {
  * note as there was. Panels that lie over the one with the notes change with it, so
  * that edges and fastenings still meet. The width stays where cards already set it.
  */
-export function sizeForMoney(document: StretchDocument, from: MoneyGroup, to: MoneyGroup, settings: ResizeSettings): MoneySize | ResizeFailure {
+export function sizeForMoney(document: StretchDocument, from: MoneyId, to: MoneyId, settings: ResizeSettings): MoneySize | ResizeFailure {
   const [was, is] = [largestNote(from), largestNote(to)]
   const before = whatFitsIn(document, settings)
   const pocket = notePocket(before.pockets, was, settings.contents)
@@ -194,11 +195,11 @@ export function sizeForMoney(document: StretchDocument, from: MoneyGroup, to: Mo
 }
 
 /** The note or coin of another country that takes the place of this one. */
-function sameIn(itemId: string, from: MoneyGroup, to: MoneyGroup): string {
+function sameIn(itemId: string, from: MoneyId, to: MoneyId): string {
   const item = pocketItem(itemId)
-  if (!item || item.group !== from) return itemId
+  if (!item || item.group !== (from.startsWith('note:') ? 'listed' : from)) return itemId
   if (item.soft) return largestNote(to).id
-  return POCKET_ITEMS.filter((entry) => entry.group === to && entry.round).sort((a, b) => Math.abs(a.longMm - item.longMm) - Math.abs(b.longMm - item.longMm))[0]?.id ?? itemId
+  return moneyOf(to)!.coins.sort((a, b) => Math.abs(a.longMm - item.longMm) - Math.abs(b.longMm - item.longMm))[0]?.id ?? itemId
 }
 
 /** How far apart the halves of each fastening are when all is folded shut: in all, and square to the leather. */

@@ -130,4 +130,19 @@ describe('leather that rolls round its folds', () => {
     for (let s = 0; s < 198; s += 0.25) length += Math.hypot(shape.at(s + 0.25).x - shape.at(s).x, shape.at(s + 0.25).y - shape.at(s).y)
     expect(length).toBeCloseTo(198, 1)
   })
+
+  it('stops before a card that sticks out of its end goes through the spine', () => {
+    const plain: RollStrip = { ...billfold(1.2), fasteners: [], isOverfull: true }
+    expect(rollStrip({ ...plain, isOverfull: false }).reach()).toBe(1)
+    expect(rollStrip(plain).reach()).toBe(1)
+    const past = (mm: number) => rollStrip({ ...trifold(0.5), fasteners: [], isOverfull: true, bars: [{ from: 160, to: 198 + mm, heights: [1.2, 2] }] })
+    // Once the panel is shut its end points at the flap. A card out of it stops that, the sooner the further it reaches.
+    const [some, far] = [past(12), past(62)]
+    expect(past(0.5).reach()).toBe(1)
+    expect(some.reach()).toBeLessThan(0.95)
+    expect(some.reach()).toBeGreaterThan(far.reach())
+    expect(far.reach()).toBeGreaterThanOrEqual(0.5)
+    // From there on it stays as it is.
+    expect(far(1).at(5)).toEqual(far(far.reach()).at(5))
+  })
 })

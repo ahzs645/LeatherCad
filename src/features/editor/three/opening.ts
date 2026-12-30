@@ -10,7 +10,7 @@
 
 import { MathUtils, Matrix4, Vector3 } from 'three'
 import type { FoldInstructionNode, FoldLine, PiecePlacement3D, Point, SeamConnection } from '../cad/cad-types'
-import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
+import { fitFlat, liesMirrored, type ResolvedFaceJoin } from '../assembly/face-join-spots'
 import { resolveConnectionSide, stretchPoint } from '../assembly/seam-geometry'
 import { seamPieceIds } from '../assembly/seam-spans'
 import { regionContains, type AssembledFoldRegion } from './assembled-fold-regions'
@@ -153,6 +153,15 @@ export function findOpening(params: {
         .map((stretch) => nodeAt(stretch.pieceId, nearestRegion(regionsOf.get(stretch.pieceId)!, stretchPoint(stretch, (stretch.t0 + stretch.t1) / 2)))))
     for (const other of held.slice(1)) links.push([held[0], other])
   }
+  /**
+   * The part these places of a piece are over. A lining goes across several, and what is
+   * sewn to it belongs to the one it lies on there.
+   */
+  const partUnder = (pieceId: string, points: readonly Point[], depth = 0): number => {
+    const carrying = laid.has(pieceId) && depth < 8 ? joins.find((join) => holds.has(join) && join.pieceId === pieceId && join.spots.length > 1) : undefined
+    if (!carrying) return nodeAt(pieceId, mostHeld(regionsOf.get(pieceId)!, points))
+    return partUnder(carrying.ontoPieceId, points.map(fitFlat(carrying.spots, liesMirrored(carrying)).onto), depth + 1)
+  }
   const undone: Array<{ id: string; ends: [number, number] }> = []
   const sewnOn = new Set<string>()
   for (const join of joins) {
@@ -160,7 +169,7 @@ export function findOpening(params: {
       nodeAt(join.pieceId, mostHeld(regionsOf.get(join.pieceId)!, join.spots.map(({ at }) => at))),
       nodeAt(join.ontoPieceId, mostHeld(regionsOf.get(join.ontoPieceId)!, join.spots.map(({ on }) => on))),
     ]
-    if (!holds.has(join)) undone.push({ id: join.id, ends })
+    if (!holds.has(join)) undone.push({ id: join.id, ends: [partUnder(join.pieceId, join.spots.map(({ at }) => at)), partUnder(join.ontoPieceId, join.spots.map(({ on }) => on))] })
     // A lining sewn down on both sides of a fold bends with it, so its first line says where it belongs.
     else if (join.kind === 'fixing' || !sewnOn.has(join.pieceId)) links.push(ends)
     if (join.kind === 'sewn') sewnOn.add(join.pieceId)
