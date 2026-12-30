@@ -50,6 +50,7 @@
     "convex": "^1.49.0",
     "convex-helpers": "^0.1.133",
     "dexie": "^4.4.2",
+    "document-kit": "file:vendor/document-kit",
     "manifold-3d": "3.5.4",
     "mediabunny": "1.66.8",
     "oidc-client-ts": "^3.5.0",

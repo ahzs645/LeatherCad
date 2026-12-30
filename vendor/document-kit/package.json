@@ -1,0 +1,26 @@
+{
+  "name": "document-kit",
+  "version": "0.1.0-leathercad.1",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": false,
+  "exports": {
+    ".": "./runtime/index.js",
+    "./docx": "./runtime/docx.js",
+    "./layout": "./runtime/layout.js",
+    "./pdf-attachments": "./runtime/pdf-attachments.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "runtime",
+    "LICENSE",
+    "NOTICE-REAMKIT.md",
+    "UPSTREAM.md"
+  ],
+  "dependencies": {
+    "docx": "^9.15.4",
+    "fast-xml-parser": "^5.12.1",
+    "fflate": "^0.8.2"
+  }
+}
