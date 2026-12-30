@@ -466,6 +466,7 @@ export function useEditorScreenController() {
 
   const selectionActions = useSelectionActions({
     dimensionLines,
+    sketchGroups,
     setDimensionLines,
     selectedShapeIdSet,
     selectedHardwareMarkerId,
@@ -1128,6 +1129,9 @@ export function useEditorScreenController() {
     setShapes,
     stitchHoles,
     setStitchHoles,
+    setPatternPieces,
+    setSketchGroups,
+    setSelectedShapeIds,
     selectedShapeIdSet,
     selectedStitchHole,
     activeLayerId,
@@ -1187,6 +1191,7 @@ export function useEditorScreenController() {
     setShowTemplateRepositoryModal,
     setShowLocalProjectsModal,
     setShowPatternToolsModal,
+    setShowWizardModal,
     setShowPrintPreviewModal,
     setShowThreePreview,
   })

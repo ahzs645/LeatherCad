@@ -181,6 +181,8 @@ export type SketchGroup = {
   linkMode?: 'copy' | 'mirror-x' | 'mirror-y'
   linkOffsetX?: number
   linkOffsetY?: number
+  /** Made by a pattern generator from these settings, and can be made again with others. */
+  generator?: { type: string; values: Record<string, number | string | boolean> }
 }
 
 export type FoldDirection = 'mountain' | 'valley'

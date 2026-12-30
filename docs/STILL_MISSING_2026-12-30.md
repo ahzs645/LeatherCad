@@ -21,3 +21,24 @@ Copy, paste, duplicate, mirrored copies and templates take along the dimensions 
 - A loose dimension still prints and exports its last number.
 - Laser files leave dimensions out.
 - Dimensions are exported and printed when they are shown on the drawing.
+
+## Pattern generators with a preview, saved sizes and editing afterwards
+
+**What it does.** Output › Wizards › Wizard; on a phone Options › File › Pattern generators.
+The pattern stands beside its settings and is drawn again a tenth of a second after typing, with its overall size. Pointing at or entering a setting shows the length it sets on the pattern.
+A value that cannot be is marked, with a number that works, and Generate waits until it is changed.
+Each generator comes back with the sizes used last. "Save these sizes…" keeps a named set; Standard brings back the original ones.
+A new pattern is selected and is one group that remembers its generator and sizes. "Edit in generator" (right-click, the option bar, or the generator window while the pattern is selected) replaces it where it now stands, also when it was moved, turned or mirrored, in one undo step.
+When shapes or stitch holes were changed by hand it asks first: replace, keep and add a new one, or go back.
+
+**Where it lives.** `ops/generator-fields.ts` holds one table of settings per generator: label, limits, when it applies, and the rules between settings. Each generator in `ops/wizard-ops.ts` returns, for each setting, the two points it sets.
+`ops/generated-patterns.ts` finds out where a pattern stands and what was changed by hand, by making it again from its saved sizes and comparing. `ops/generated-groups.ts` looks after the group on copying, deleting and changing layer.
+`ops/generator-sizes.ts` keeps the sizes in the browser's local storage. When that refuses, they last until the page closes and the window says so.
+
+**Known limits.**
+- Patterns made before this do not know their generator. Neither does one after Ungroup, a copy of only a part, or a copy moved to another layer.
+- A mirrored copy stays in the group of the pattern it came from. An update leaves it alone, and it cannot be edited by itself.
+- Changing a line type counts as a change by hand.
+- Settings that never changed the pattern are gone from the window (strap Width and Buckle End Width), or hidden while they do nothing.
+- A new pattern is placed at the origin. The preview shows its shape, not where it lands.
+- The saved sizes belong to this browser and are not in the file.

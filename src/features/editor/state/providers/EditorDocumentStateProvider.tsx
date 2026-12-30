@@ -5,6 +5,7 @@ import {
 } from '../../cad/line-types'
 import { DEFAULT_SNAP_SETTINGS, DEFAULT_THREE_PREVIEW_SETTINGS } from '../../editor-constants'
 import type { EditorDocumentState } from '../editor-domain-types'
+import { followGeneratedGroups } from '../../ops/generated-groups'
 import { dimensionTargets, followDimensions } from '../../ops/dimension-links'
 import { protectLockedShapeUpdates, protectLockedStitchUpdates } from '../../ops/shape-access'
 import { useOptionalEditorLayers } from './EditorLayerStateProvider'
@@ -163,6 +164,8 @@ export function editorDocumentReducer(state: EditorDocumentState, action: Proper
   let next = propertyStateReducer(state, action)
   if (action.type === 'shapes' && typeof action.value === 'function') {
     next = { ...next, shapes: protectLockedShapeUpdates(state.shapes, next.shapes, state.sketchGroups, lockedLayers) }
+    const sketchGroups = followGeneratedGroups(next.sketchGroups, state.shapes, next.shapes)
+    if (sketchGroups !== next.sketchGroups) next = { ...next, sketchGroups }
   }
   if (action.type === 'stitchHoles' && typeof action.value === 'function') {
     return { ...next, stitchHoles: protectLockedStitchUpdates(state.stitchHoles, next.stitchHoles, state.shapes, state.sketchGroups, lockedLayers) }

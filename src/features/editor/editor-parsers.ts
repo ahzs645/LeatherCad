@@ -155,6 +155,13 @@ export function parseLayer(value: unknown): Layer | null {
   }
 }
 
+function parseGenerator(value: unknown): SketchGroup['generator'] {
+  const { type, values } = (value ?? {}) as { type?: unknown; values?: unknown }
+  if (typeof type !== 'string' || typeof values !== 'object' || values === null) return undefined
+  const usable = Object.entries(values).filter((entry): entry is [string, number | string | boolean] => ['number', 'string', 'boolean'].includes(typeof entry[1]))
+  return { type, values: Object.fromEntries(usable) }
+}
+
 export function parseSketchGroup(value: unknown): SketchGroup | null {
   if (typeof value !== 'object' || value === null) {
     return null
@@ -186,7 +193,9 @@ export function parseSketchGroup(value: unknown): SketchGroup | null {
       ? candidate.linkMode
       : 'copy'
 
+  const generator = parseGenerator((value as { generator?: unknown }).generator)
   return {
+    ...(generator ? { generator } : {}),
     id: candidate.id,
     name: typeof candidate.name === 'string' && candidate.name.trim().length > 0 ? candidate.name.trim() : 'Sub-Sketch',
     layerId: candidate.layerId,

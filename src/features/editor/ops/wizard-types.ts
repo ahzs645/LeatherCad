@@ -1,4 +1,4 @@
-import type { Shape } from '../cad/cad-types'
+import type { Point, Shape } from '../cad/cad-types'
 
 export type WizardType = 'watch-strap' | 'pass-case' | 'box-joint' | 'jigsaw' | 'dice-cup' | 'cap-pattern'
 
@@ -6,6 +6,8 @@ export type WatchStrapParams = {
   totalLength: number
   watchLength?: number
   wristCircumference?: number
+  /** `totalLength` was typed: the wrist no longer decides it. */
+  lengthTyped?: boolean
   lugInnerWidth?: number
   buckleInnerWidth?: number
   buckleLength?: number
@@ -108,7 +110,19 @@ export type CapPatternParams = {
   lineTypeId: string
 }
 
+export type GeneratorParams = WatchStrapParams | PassCaseParams | BoxJointParams | JigsawParams | DiceCupParams | CapPatternParams
+
+/** The two points one setting controls, to point it out on the pattern. */
+export type GeneratorMeasure = {
+  from: Point
+  to: Point
+  /** Shown instead of the distance, for counts and round edges. */
+  text?: string
+}
+
 export type WizardResult = {
   shapes: Shape[]
   description: string
+  /** By the name of the parameter. A setting that is no length on the pattern is left out. */
+  measures: Record<string, GeneratorMeasure>
 }

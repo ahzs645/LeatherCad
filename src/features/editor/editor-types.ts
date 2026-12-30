@@ -80,6 +80,7 @@ export type MobileFileAction =
   | 'local-projects'
   | 'template-repository'
   | 'pattern-tools'
+  | 'pattern-generators'
   | 'import-tracing'
   | 'import-pattern-pdf'
   | 'print-preview'

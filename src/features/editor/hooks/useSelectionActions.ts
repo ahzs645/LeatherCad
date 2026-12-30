@@ -54,6 +54,7 @@ type UseSelectionActionsParams = {
   seamAllowances: PieceSeamAllowance[]
   pieceNotches: PieceNotch[]
   dimensionLines: DimensionLine[]
+  sketchGroups?: SketchGroup[]
   activeLayerId: string | null
   /** Layers that are only looked at: Select all leaves them out. */
   ignoredLayerIds?: ReadonlySet<string>
@@ -102,6 +103,7 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
     seamAllowances,
     pieceNotches,
     dimensionLines,
+    sketchGroups,
     activeLayerId,
   ignoredLayerIds,
     customRotationPivot,
@@ -184,6 +186,7 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
         pieceNotches,
         selectedShapeIdSet,
         dimensionLines,
+        sketchGroups,
       ),
     [
       shapes,
@@ -196,6 +199,7 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
       pieceNotches,
       selectedShapeIdSet,
       dimensionLines,
+      sketchGroups,
     ],
   )
 
@@ -342,6 +346,7 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
     (payload: ClipboardPayload, offset: { x: number; y: number }) => {
       const pasted = pasteClipboardPayload(payload, offset, activeLayerId)
       setShapes((previous) => [...previous, ...pasted.shapes])
+      if (pasted.sketchGroups.length > 0) setSketchGroups((previous) => [...previous, ...pasted.sketchGroups])
       setStitchHoles((previous) => normalizeStitchHoleSequences([...previous, ...pasted.stitchHoles]))
       setPatternPieces((previous) => [...previous, ...pasted.patternPieces])
       setPieceGrainlines((previous) => [...previous, ...pasted.pieceGrainlines])
@@ -365,6 +370,7 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
       setSeamAllowances,
       setPieceNotches,
       setDimensionLines,
+      setSketchGroups,
       setSelectedShapeIds,
       setSelectedStitchHoleId,
     ],

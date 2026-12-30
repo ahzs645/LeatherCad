@@ -1,679 +1,351 @@
-import { useRef, useState } from 'react'
-import type {
-  WizardType,
-  WatchStrapParams,
-  PassCaseParams,
-  BoxJointParams,
-  JigsawParams,
-  DiceCupParams,
-  CapPatternParams,
-} from '../ops/wizard-ops'
-import { fitWatchStrapLength } from '../ops/watch-strap-fit'
+import { useEffect, useId, useRef, useState } from 'react'
+import { useGeneratedPattern } from '../hooks/useGeneratedPattern'
+import { useModalDialogFocus } from '../hooks/useModalDialogFocus'
+import { useTranslate } from '../hooks/useTranslate'
+import type { GeneratedPattern } from '../ops/generated-patterns'
+import {
+  cleanValues,
+  generatePattern,
+  generatorOf,
+  generatorParams,
+  generatorProblems,
+  GENERATORS,
+  shownFields,
+  standardValues,
+  type Generator,
+  type GeneratorField,
+  type GeneratorProblem,
+  type GeneratorValues,
+} from '../ops/generator-fields'
+import { editGeneratedGroup } from '../ops/generator-session'
+import { deleteSizes, getGeneratorSizes, rememberSizes, saveSizes, useGeneratorSizes } from '../ops/generator-sizes'
+import type { GeneratorParams, WizardResult, WizardType } from '../ops/wizard-types'
+import { GeneratorPreview } from './GeneratorPreview'
 
-type WizardTab = {
-  type: WizardType
-  label: string
-}
-
-const WIZARD_TABS: WizardTab[] = [
-  { type: 'watch-strap', label: 'Watch Strap' },
-  { type: 'pass-case', label: 'Pass Case' },
-  { type: 'box-joint', label: 'Box Joint' },
-  { type: 'jigsaw', label: 'Jigsaw' },
-  { type: 'dice-cup', label: 'Dice Cup' },
-  { type: 'cap-pattern', label: 'Cap Pattern' },
-]
+const PREVIEW_WAIT_MS = 100
 
 type WizardModalProps = {
   open: boolean
   onClose: () => void
-  onGenerate: (
-    type: WizardType,
-    params:
-      | WatchStrapParams
-      | PassCaseParams
-      | BoxJointParams
-      | JigsawParams
-      | DiceCupParams
-      | CapPatternParams,
-  ) => void
+  /** With `replace`, the new shapes take the place of that pattern. */
+  onGenerate: (type: WizardType, params: GeneratorParams, ...replace: [] | [GeneratedPattern]) => void
   defaultLayerId: string
   defaultLineTypeId: string
 }
 
-export function WizardModal({
-  open,
-  onClose,
-  onGenerate,
-  defaultLayerId,
-  defaultLineTypeId,
-}: WizardModalProps) {
-  const [activeType, setActiveType] = useState<WizardType>('watch-strap')
+const lastValues = (generator: Generator) => cleanValues(generator, getGeneratorSizes().last[generator.type])
+
+/** The pattern for these values, a moment after the last keystroke. Keeps the last good one while there is a mistake. */
+function usePreview(generator: Generator, values: GeneratorValues, broken: boolean) {
+  const make = () => ({ type: generator.type, result: generatePattern(generator.type, generatorParams(generator.type, values, '', '')) })
+  const [shown, setShown] = useState<{ type: WizardType; result: WizardResult } | null>(() => (broken ? null : make()))
+  const first = useRef(true)
+  useEffect(() => {
+    if (first.current) {
+      first.current = false
+      return undefined
+    }
+    if (broken) return undefined
+    const timer = setTimeout(() => setShown(make()), PREVIEW_WAIT_MS)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `make` is these values.
+  }, [generator, values, broken])
+  return shown?.type === generator.type ? shown.result : null
+}
+
+export function WizardModal({ open, ...rest }: WizardModalProps) {
+  return open ? <GeneratorWindow {...rest} /> : null
+}
+
+function GeneratorWindow({ onClose, onGenerate, defaultLayerId, defaultLineTypeId }: Omit<WizardModalProps, 'open'>) {
+  const t = useTranslate()
+  const titleId = useId()
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const { edited, locked, selected } = useGeneratedPattern()
+  const [generator, setGenerator] = useState(() => edited?.generator ?? generatorOf(getGeneratorSizes().type ?? '') ?? GENERATORS[0])
+  const [values, setValues] = useState(() => edited?.values ?? lastValues(generator))
+  // What stands in a field while it is being typed: "", "5." and the like are not values yet.
+  const [typing, setTyping] = useState<{ key: string; text: string } | null>(null)
+  const [focused, setFocused] = useState<string | null>(null)
+  const [hovered, setHovered] = useState<string | null>(null)
+  const [asking, setAsking] = useState(false)
+  const [newName, setNewName] = useState<string | null>(null)
   const [isGenerating, setIsGenerating] = useState(false)
   const isGeneratingRef = useRef(false)
 
-  // Watch Strap
-  // null follows the wrist fit; a typed Total Length holds until the fit inputs change.
-  const [strapLengthOverride, setStrapLengthOverride] = useState<number | null>(null)
-  const [watchLength, setWatchLength] = useState(44)
-  const [wristCircumference, setWristCircumference] = useState(170)
-  const [lugInnerWidth, setLugInnerWidth] = useState(22)
-  const [buckleInnerWidth, setBuckleInnerWidth] = useState(20)
-  const [buckleLength, setBuckleLength] = useState(18)
-  const [strapWidth, setStrapWidth] = useState(22)
-  const [buckleEndWidth, setBuckleEndWidth] = useState(20)
-  const [taperLength, setTaperLength] = useState(40)
-  const [holeCount, setHoleCount] = useState(7)
-  const [holeSpacing, setHoleSpacing] = useState(5)
-  const [holeStartOffset, setHoleStartOffset] = useState(60)
-  const [holeDiameter, setHoleDiameter] = useState(2)
-  const [tipShape, setTipShape] = useState<'pointed' | 'round' | 'square'>('pointed')
-  const [keeperWidth, setKeeperWidth] = useState(8)
+  const problems = generatorProblems(generator, values)
+  const fields = shownFields(generator, values)
+  const result = usePreview(generator, values, problems.length > 0)
+  const pointed = fields.find((field) => field.key === (hovered ?? focused))
+  const decided = pointed?.kind === 'number' && pointed.decides ? pointed.decides : null
 
-  // Pass Case
-  const [cardWidth, setCardWidth] = useState(86)
-  const [cardHeight, setCardHeight] = useState(54)
-  const [sourcePassWidth, setSourcePassWidth] = useState(100)
-  const [sourcePassHeight, setSourcePassHeight] = useState(70)
-  const [passCompactSourceMode, setPassCompactSourceMode] = useState(false)
-  const [passStitchPitch, setPassStitchPitch] = useState(4)
-  const [passStitchSpace, setPassStitchSpace] = useState(5)
-  const [margin, setMargin] = useState(5)
-  const [cornerRadius, setCornerRadius] = useState(3)
-  const [flapHeight, setFlapHeight] = useState(30)
-  const [pocketCount, setPocketCount] = useState(2)
+  /** Sizes of a pattern being edited belong to that pattern, not to the next new one. */
+  const remember = () => {
+    if (!edited && problems.length === 0) rememberSizes(generator.type, values)
+  }
+  const close = () => {
+    remember()
+    editGeneratedGroup(null)
+    onClose()
+  }
+  useModalDialogFocus({
+    dialogRef,
+    open: true,
+    // Escape leaves the name being typed first, then the window.
+    onClose: () => (newName === null ? close() : setNewName(null)),
+  })
 
-  // Box Joint
-  const [jointLength, setJointLength] = useState(200)
-  const [jointWidth, setJointWidth] = useState(100)
-  const [jointHeight, setJointHeight] = useState(80)
-  const [materialThickness, setMaterialThickness] = useState(3)
-  const [fingerCount, setFingerCount] = useState(5)
-  const [boxMode, setBoxMode] = useState<'closed' | 'open'>('closed')
-  const [pinWidthMm, setPinWidthMm] = useState(12)
-  const [lidMode, setLidMode] = useState<'none' | 'drop-in' | 'sliding'>('none')
-  const [grooveDepth, setGrooveDepth] = useState(1)
-  const [grooveOffset, setGrooveOffset] = useState(4)
-  const [kerfCompensation, setKerfCompensation] = useState(0)
-  const [pinOverhang, setPinOverhang] = useState(0)
-  const [bottomOffset, setBottomOffset] = useState(0)
-  const [sameThickness, setSameThickness] = useState(true)
-  const [frontThickness, setFrontThickness] = useState(3)
-  const [backThickness, setBackThickness] = useState(3)
-  const [leftThickness, setLeftThickness] = useState(3)
-  const [rightThickness, setRightThickness] = useState(3)
-  const [bottomThickness, setBottomThickness] = useState(3)
-  const [lidThickness, setLidThickness] = useState(3)
-
-  // Jigsaw
-  const [columns, setColumns] = useState(4)
-  const [rows, setRows] = useState(3)
-  const [pieceSize, setPieceSize] = useState(40)
-  const [tabDepth, setTabDepth] = useState(10)
-  const [tabWidth, setTabWidth] = useState(15)
-  const [jigsawRandomSeed, setJigsawRandomSeed] = useState(1)
-  const [jigsawRandomizeTabs, setJigsawRandomizeTabs] = useState(false)
-  const [jigsawFlatEdges, setJigsawFlatEdges] = useState(true)
-  const [jigsawFlattenPath, setJigsawFlattenPath] = useState(false)
-
-  // Dice Cup
-  const [topDiameter, setTopDiameter] = useState(70)
-  const [bottomDiameter, setBottomDiameter] = useState(50)
-  const [cupHeight, setCupHeight] = useState(100)
-  const [segments, setSegments] = useState(8)
-  const [includeBottom, setIncludeBottom] = useState(true)
-  const [cupLeatherThickness, setCupLeatherThickness] = useState(0)
-  const [cupCompensationFactor, setCupCompensationFactor] = useState(0.5)
-  const [cupStitchBottomRim, setCupStitchBottomRim] = useState(0)
-  const [cupStitchTopRimOffset, setCupStitchTopRimOffset] = useState(0)
-  const [cupStitchSide, setCupStitchSide] = useState(0)
-  const [cupStitchBottomDisc, setCupStitchBottomDisc] = useState(0)
-  const [cupStitchTopRim, setCupStitchTopRim] = useState(false)
-
-  // Cap Pattern
-  const [capPanelCount, setCapPanelCount] = useState(6)
-  const [capCrownHeightMM, setCapCrownHeightMM] = useState(99)
-  const [capPanelGapMM, setCapPanelGapMM] = useState(10)
-  const [capSeamMM, setCapSeamMM] = useState(5)
-  const [capCrownBulge, setCapCrownBulge] = useState(6)
-  const [capBaseSmile, setCapBaseSmile] = useState(4)
-  const [capBrimDepthMM, setCapBrimDepthMM] = useState(70)
-  const [capBrimWidthMM, setCapBrimWidthMM] = useState(180)
-  const [capBrimBackRiseMM, setCapBrimBackRiseMM] = useState(8)
-
-  if (!open) {
-    return null
+  const show = (next: Generator, nextValues: GeneratorValues) => {
+    setGenerator(next)
+    setValues(nextValues)
+    setTyping(null)
+    setHovered(null)
+    setAsking(false)
+  }
+  const change = (key: string, value: number | string | boolean) => {
+    setAsking(false)
+    setValues((previous) => {
+      const next = { ...previous, [key]: value }
+      return generator.settle?.(next, key) ?? next
+    })
   }
 
-  const strapTotalLength = strapLengthOverride
-    ?? fitWatchStrapLength({ watchLength, wristCircumference, buckleLength, holeStartOffset })
-
-  function handleGenerate() {
-    if (isGeneratingRef.current) {
-      return
-    }
+  const generate = (replace: GeneratedPattern | null) => {
+    if (isGeneratingRef.current || problems.length > 0) return
     isGeneratingRef.current = true
     setIsGenerating(true)
-
-    switch (activeType) {
-      case 'watch-strap':
-        onGenerate('watch-strap', {
-          totalLength: strapTotalLength,
-          watchLength,
-          wristCircumference: strapLengthOverride === null ? wristCircumference : undefined,
-          lugInnerWidth,
-          buckleInnerWidth,
-          buckleLength,
-          width: strapWidth,
-          buckleEndWidth,
-          taperLength,
-          holeCount,
-          holeSpacing,
-          holeStartOffset,
-          holeDiameter,
-          tipShape,
-          keeperWidth,
-          layerId: defaultLayerId,
-          lineTypeId: defaultLineTypeId,
-        })
-        break
-      case 'pass-case':
-        onGenerate('pass-case', {
-          cardWidth,
-          cardHeight,
-          compactSourceMode: passCompactSourceMode,
-          sourceWidth: sourcePassWidth,
-          sourceHeight: sourcePassHeight,
-          stitchPitchMm: passStitchPitch,
-          stitchSpaceMm: passStitchSpace,
-          margin,
-          cornerRadius,
-          flapHeight,
-          pocketCount,
-          layerId: defaultLayerId,
-          lineTypeId: defaultLineTypeId,
-        })
-        break
-      case 'box-joint':
-        onGenerate('box-joint', {
-          length: jointLength,
-          width: jointWidth,
-          height: jointHeight,
-          materialThickness,
-          boxMode,
-          lidMode,
-          pinWidthMm,
-          grooveDepthMm: grooveDepth,
-          grooveOffsetMm: grooveOffset,
-          kerfCompensationMm: kerfCompensation,
-          pinOverhangMm: pinOverhang,
-          bottomOffsetMm: bottomOffset,
-          sameThickness,
-          frontThicknessMm: frontThickness,
-          backThicknessMm: backThickness,
-          leftThicknessMm: leftThickness,
-          rightThicknessMm: rightThickness,
-          bottomThicknessMm: bottomThickness,
-          lidThicknessMm: lidThickness,
-          fingerCount,
-          layerId: defaultLayerId,
-          lineTypeId: defaultLineTypeId,
-        })
-        break
-      case 'jigsaw':
-        onGenerate('jigsaw', {
-          columns,
-          rows,
-          pieceSize,
-          tabDepth,
-          tabWidth,
-          randomSeed: jigsawRandomSeed,
-          randomizeTabs: jigsawRandomizeTabs,
-          flatEdges: jigsawFlatEdges,
-          flattenPath: jigsawFlattenPath,
-          layerId: defaultLayerId,
-          lineTypeId: defaultLineTypeId,
-        })
-        break
-      case 'dice-cup':
-        onGenerate('dice-cup', {
-          topDiameter,
-          bottomDiameter,
-          height: cupHeight,
-          segments,
-          includeBottom,
-          leatherThickness: cupLeatherThickness,
-          compensationFactor: cupCompensationFactor,
-          stitchOffsetBottomRim: cupStitchBottomRim,
-          stitchOffsetTopRim: cupStitchTopRimOffset,
-          stitchOffsetSide: cupStitchSide,
-          stitchOffsetBottomDisc: cupStitchBottomDisc,
-          stitchTopRim: cupStitchTopRim,
-          layerId: defaultLayerId,
-          lineTypeId: defaultLineTypeId,
-        })
-        break
-      case 'cap-pattern':
-        onGenerate('cap-pattern', {
-          panelCount: capPanelCount,
-          crownHeightMM: capCrownHeightMM,
-          panelGapMM: capPanelGapMM,
-          seamMM: capSeamMM,
-          crownBulge: capCrownBulge,
-          baseSmile: capBaseSmile,
-          brimDepthMM: capBrimDepthMM,
-          brimWidthMM: capBrimWidthMM,
-          brimBackRiseMM: capBrimBackRiseMM,
-          layerId: defaultLayerId,
-          lineTypeId: defaultLineTypeId,
-        })
-        break
-    }
+    remember()
+    editGeneratedGroup(null)
+    const params = generatorParams(generator.type, values, defaultLayerId, defaultLineTypeId)
+    if (replace) onGenerate(generator.type, params, replace)
+    else onGenerate(generator.type, params)
   }
+  const amount = (problem: GeneratorProblem) => t(problem.message).replace('{amount}', String(Number((problem.amount ?? 0).toFixed(2))))
 
   return (
-    <div className="modal-overlay" onClick={onClose} aria-label="Bonus Features">
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        <h3>Bonus Features</h3>
-        <p className="hint">
-          Pattern generators for the bonus pack: watch straps, pass cases, boxes, jigsaws, dice cups,
-          and caps. (Letter Stamp is launched separately from the Text ribbon.)
-        </p>
+    <div className="modal-overlay" onClick={close}>
+      <div className="modal-content generator-window" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(event) => event.stopPropagation()}>
+        <h3 id={titleId}>{edited ? `${t('Edit')}: ${t(generator.label)}` : t('Pattern generators')}</h3>
 
-        <div className="button-row">
-          {WIZARD_TABS.map((tab) => (
+        {!edited && (
+          <div className="button-row" role="group" aria-label={t('Generator')}>
+            {GENERATORS.map((entry) => (
+              <button
+                key={entry.type}
+                type="button"
+                className={entry === generator ? 'active' : ''}
+                aria-pressed={entry === generator}
+                onClick={() => {
+                  remember()
+                  show(entry, lastValues(entry))
+                }}
+              >
+                {t(entry.label)}
+              </button>
+            ))}
+          </div>
+        )}
+        {!edited && selected?.generator && (
+          <p className="generator-selected">
+            {t('Selected on the drawing')}: {selected.name}.{' '}
             <button
-              key={tab.type}
-              className={activeType === tab.type ? 'active' : ''}
-              onClick={() => setActiveType(tab.type)}
+              type="button"
+              onClick={() => {
+                const chosen = generatorOf(selected.generator?.type ?? '')
+                if (!chosen) return
+                remember()
+                editGeneratedGroup(selected.id)
+                show(chosen, cleanValues(chosen, selected.generator?.values))
+              }}
             >
-              {tab.label}
+              {t('Edit in generator')}
             </button>
-          ))}
+          </p>
+        )}
+
+        <div className="generator-body">
+          <div className="generator-view">
+            <GeneratorPreview result={result} measure={pointed ? result?.measures[decided ?? pointed.key] : undefined} outdated={problems.length > 0} />
+            <p className="generator-note" data-testid="generator-note">
+              {decided ? `${t(pointed!.label)}: ${t('counts towards')} ${t(generator.fields.find((field) => field.key === decided)!.label)}.` : pointed?.note ? t(pointed.note) : ''}
+            </p>
+          </div>
+
+          <div className="generator-settings">
+            <SavedSizes generator={generator} values={values} broken={problems.length > 0} name={newName} onName={setNewName} onUse={(next) => show(generator, next)} />
+            {generator.type === 'watch-strap' && values.lengthTyped === true && (
+              <div className="button-row">
+                <button type="button" onClick={() => show(generator, generator.settle!(values, 'wristCircumference'))}>{t('Calc Fit')}</button>
+              </div>
+            )}
+            {fields.map((field) => (
+              <Field
+                key={field.key}
+                field={field}
+                value={values[field.key]}
+                text={typing?.key === field.key ? typing.text : null}
+                problem={problems.filter(({ key }) => key === field.key).map(amount)[0]}
+                onType={(text) => {
+                  setTyping({ key: field.key, text })
+                  change(field.key, text.trim() === '' ? Number.NaN : Number(text))
+                }}
+                onChange={(value) => change(field.key, value)}
+                onFocus={() => setFocused(field.key)}
+                onBlur={() => {
+                  setFocused(null)
+                  if (Number.isFinite(values[field.key])) setTyping(null)
+                }}
+                onHover={(over) => setHovered(over ? field.key : null)}
+              />
+            ))}
+            {generator.type === 'jigsaw' && values.randomizeTabs === true && (
+              <div className="button-row">
+                <button type="button" onClick={() => change('randomSeed', Math.max(1, Math.floor(Math.random() * 2147483647)))}>{t('Random')}</button>
+              </div>
+            )}
+          </div>
         </div>
 
-        {activeType === 'watch-strap' && (
-          <>
+        {asking && edited?.changed && (
+          <div className="generator-question" role="alert" data-testid="generator-question">
+            <p>
+              {t('This pattern was changed by hand after it was made. Replacing it loses those changes.')}
+              {edited.changed.shapes > 0 && ` ${t('Shapes that differ')}: ${edited.changed.shapes}.`}
+              {edited.changed.stitchHoles > 0 && ` ${t('Stitch holes on it')}: ${edited.changed.stitchHoles}.`}
+            </p>
             <div className="button-row">
-              <button
-                type="button"
-                onClick={() => setStrapLengthOverride(null)}
-              >
-                Calc Fit
-              </button>
+              <button type="button" onClick={() => generate(edited)}>{t('Replace it')}</button>
+              <button type="button" onClick={() => generate(null)}>{t('Keep it and add a new one')}</button>
+              <button type="button" onClick={() => setAsking(false)}>{t('Back')}</button>
             </div>
-            <label className="field-row">
-              <span>Total Length (mm)</span>
-              <input type="number" min={50} step={1} value={strapTotalLength} onChange={(e) => setStrapLengthOverride(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Watch Length (mm)</span>
-              <input type="number" min={0} step={1} value={watchLength} onChange={(e) => { setWatchLength(Number(e.target.value)); setStrapLengthOverride(null) }} />
-            </label>
-            <label className="field-row">
-              <span>Wrist Circumference (mm)</span>
-              <input type="number" min={80} step={1} value={wristCircumference} onChange={(e) => { setWristCircumference(Number(e.target.value)); setStrapLengthOverride(null) }} />
-            </label>
-            <label className="field-row">
-              <span>Lug Inner Width (mm)</span>
-              <input type="number" min={5} step={1} value={lugInnerWidth} onChange={(e) => setLugInnerWidth(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Buckle Inner Width (mm)</span>
-              <input type="number" min={5} step={1} value={buckleInnerWidth} onChange={(e) => setBuckleInnerWidth(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Buckle Length (mm)</span>
-              <input type="number" min={0} step={1} value={buckleLength} onChange={(e) => { setBuckleLength(Number(e.target.value)); setStrapLengthOverride(null) }} />
-            </label>
-            <label className="field-row">
-              <span>Width (mm)</span>
-              <input type="number" min={5} step={1} value={strapWidth} onChange={(e) => setStrapWidth(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Buckle End Width (mm)</span>
-              <input type="number" min={5} step={1} value={buckleEndWidth} onChange={(e) => setBuckleEndWidth(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Taper Length (mm)</span>
-              <input type="number" min={0} step={1} value={taperLength} onChange={(e) => setTaperLength(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Hole Count</span>
-              <input type="number" min={1} max={20} step={1} value={holeCount} onChange={(e) => setHoleCount(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Hole Spacing (mm)</span>
-              <input type="number" min={1} step={0.5} value={holeSpacing} onChange={(e) => setHoleSpacing(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Hole Start Offset (mm)</span>
-              <input type="number" min={0} step={1} value={holeStartOffset} onChange={(e) => setHoleStartOffset(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Hole Diameter (mm)</span>
-              <input type="number" min={0.5} max={10} step={0.5} value={holeDiameter} onChange={(e) => setHoleDiameter(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Tip Shape</span>
-              <select value={tipShape} onChange={(e) => setTipShape(e.target.value as 'pointed' | 'round' | 'square')}>
-                <option value="pointed">Pointed</option>
-                <option value="round">Rounded</option>
-                <option value="square">Square</option>
-              </select>
-            </label>
-            <label className="field-row">
-              <span>Keeper Width (mm)</span>
-              <input type="number" min={3} max={30} step={1} value={keeperWidth} onChange={(e) => setKeeperWidth(Number(e.target.value))} />
-            </label>
-          </>
-        )}
-
-        {activeType === 'pass-case' && (
-          <>
-            <label className="field-row">
-              <span>Card Width (mm)</span>
-              <input type="number" min={10} step={1} value={cardWidth} onChange={(e) => setCardWidth(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Card Height (mm)</span>
-              <input type="number" min={10} step={1} value={cardHeight} onChange={(e) => setCardHeight(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Source Width (mm)</span>
-              <input type="number" min={10} step={1} value={sourcePassWidth} onChange={(e) => setSourcePassWidth(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Source Height (mm)</span>
-              <input type="number" min={10} step={1} value={sourcePassHeight} onChange={(e) => setSourcePassHeight(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Stitch Pitch (mm)</span>
-              <input type="number" min={0.2} max={100} step={0.1} value={passStitchPitch} onChange={(e) => setPassStitchPitch(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Stitch Space (mm)</span>
-              <input type="number" min={0} step={0.5} value={passStitchSpace} onChange={(e) => setPassStitchSpace(Number(e.target.value))} />
-            </label>
-            <label className="layer-toggle-item">
-              <input type="checkbox" checked={passCompactSourceMode} onChange={(e) => setPassCompactSourceMode(e.target.checked)} />
-              <span>Compact source width/height mode</span>
-            </label>
-            <label className="field-row">
-              <span>Margin (mm)</span>
-              <input type="number" min={0} max={20} step={0.5} value={margin} onChange={(e) => setMargin(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Corner Radius (mm)</span>
-              <input type="number" min={0} max={20} step={0.5} value={cornerRadius} onChange={(e) => setCornerRadius(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Flap Height (mm)</span>
-              <input type="number" min={0} step={1} value={flapHeight} onChange={(e) => setFlapHeight(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Pocket Count</span>
-              <input type="number" min={1} max={6} step={1} value={pocketCount} onChange={(e) => setPocketCount(Number(e.target.value))} />
-            </label>
-          </>
-        )}
-
-        {activeType === 'box-joint' && (
-          <>
-            <label className="field-row">
-              <span>Length (mm)</span>
-              <input type="number" min={10} step={1} value={jointLength} onChange={(e) => setJointLength(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Width (mm)</span>
-              <input type="number" min={10} step={1} value={jointWidth} onChange={(e) => setJointWidth(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Height (mm)</span>
-              <input type="number" min={10} step={1} value={jointHeight} onChange={(e) => setJointHeight(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Material Thickness (mm)</span>
-              <input type="number" min={0.5} max={10} step={0.5} value={materialThickness} onChange={(e) => setMaterialThickness(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Box Mode</span>
-              <select value={boxMode} onChange={(e) => setBoxMode(e.target.value as 'closed' | 'open')}>
-                <option value="closed">Closed</option>
-                <option value="open">Open</option>
-              </select>
-            </label>
-            <label className="field-row">
-              <span>Pin Width (mm)</span>
-              <input type="number" min={1} step={0.5} value={pinWidthMm} onChange={(e) => setPinWidthMm(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Finger Count</span>
-              <input type="number" min={2} max={20} step={1} value={fingerCount} onChange={(e) => setFingerCount(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Lid Mode</span>
-              <select value={lidMode} onChange={(e) => setLidMode(e.target.value as 'none' | 'drop-in' | 'sliding')}>
-                <option value="none">None</option>
-                <option value="drop-in">Drop-in</option>
-                <option value="sliding">Sliding</option>
-              </select>
-            </label>
-            <label className="field-row">
-              <span>Groove Depth (mm)</span>
-              <input type="number" min={0} step={0.1} value={grooveDepth} onChange={(e) => setGrooveDepth(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Groove Offset (mm)</span>
-              <input type="number" min={0} step={0.5} value={grooveOffset} onChange={(e) => setGrooveOffset(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Kerf Compensation (mm)</span>
-              <input type="number" step={0.05} value={kerfCompensation} onChange={(e) => setKerfCompensation(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Pin Overhang (mm)</span>
-              <input type="number" min={0} step={0.5} value={pinOverhang} onChange={(e) => setPinOverhang(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Bottom Offset (mm)</span>
-              <input type="number" step={0.5} value={bottomOffset} onChange={(e) => setBottomOffset(Number(e.target.value))} />
-            </label>
-            <label className="layer-toggle-item">
-              <input type="checkbox" checked={sameThickness} onChange={(e) => setSameThickness(e.target.checked)} />
-              <span>Use same thickness</span>
-            </label>
-            {!sameThickness && (
-              <>
-                <label className="field-row">
-                  <span>Front Thickness (mm)</span>
-                  <input type="number" min={0.1} step={0.1} value={frontThickness} onChange={(e) => setFrontThickness(Number(e.target.value))} />
-                </label>
-                <label className="field-row">
-                  <span>Back Thickness (mm)</span>
-                  <input type="number" min={0.1} step={0.1} value={backThickness} onChange={(e) => setBackThickness(Number(e.target.value))} />
-                </label>
-                <label className="field-row">
-                  <span>Left Thickness (mm)</span>
-                  <input type="number" min={0.1} step={0.1} value={leftThickness} onChange={(e) => setLeftThickness(Number(e.target.value))} />
-                </label>
-                <label className="field-row">
-                  <span>Right Thickness (mm)</span>
-                  <input type="number" min={0.1} step={0.1} value={rightThickness} onChange={(e) => setRightThickness(Number(e.target.value))} />
-                </label>
-                <label className="field-row">
-                  <span>Bottom Thickness (mm)</span>
-                  <input type="number" min={0.1} step={0.1} value={bottomThickness} onChange={(e) => setBottomThickness(Number(e.target.value))} />
-                </label>
-                <label className="field-row">
-                  <span>Lid Thickness (mm)</span>
-                  <input type="number" min={0.1} step={0.1} value={lidThickness} onChange={(e) => setLidThickness(Number(e.target.value))} />
-                </label>
-              </>
-            )}
-          </>
-        )}
-
-        {activeType === 'jigsaw' && (
-          <>
-            <label className="field-row">
-              <span>Columns</span>
-              <input type="number" min={2} max={20} step={1} value={columns} onChange={(e) => setColumns(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Rows</span>
-              <input type="number" min={2} max={20} step={1} value={rows} onChange={(e) => setRows(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Piece Size (mm)</span>
-              <input type="number" min={10} step={1} value={pieceSize} onChange={(e) => setPieceSize(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Tab Depth (mm)</span>
-              <input type="number" min={1} max={30} step={1} value={tabDepth} onChange={(e) => setTabDepth(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Tab Width (mm)</span>
-              <input type="number" min={1} max={30} step={1} value={tabWidth} onChange={(e) => setTabWidth(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Random Seed</span>
-              <input type="number" min={1} step={1} value={jigsawRandomSeed} onChange={(e) => setJigsawRandomSeed(Number(e.target.value))} />
-            </label>
-            <div className="button-row">
-              <button
-                type="button"
-                onClick={() => setJigsawRandomSeed(Math.max(1, Math.floor(Math.random() * 2147483647)))}
-              >
-                Random
-              </button>
-            </div>
-            <label className="layer-toggle-item">
-              <input type="checkbox" checked={jigsawRandomizeTabs} onChange={(e) => setJigsawRandomizeTabs(e.target.checked)} />
-              <span>Randomize tabs</span>
-            </label>
-            <label className="layer-toggle-item">
-              <input type="checkbox" checked={jigsawFlatEdges} onChange={(e) => setJigsawFlatEdges(e.target.checked)} />
-              <span>Flat outer edges</span>
-            </label>
-            <label className="layer-toggle-item">
-              <input type="checkbox" checked={jigsawFlattenPath} onChange={(e) => setJigsawFlattenPath(e.target.checked)} />
-              <span>Flatten generated path</span>
-            </label>
-          </>
-        )}
-
-        {activeType === 'dice-cup' && (
-          <>
-            <label className="field-row">
-              <span>Top Diameter (mm)</span>
-              <input type="number" min={10} step={1} value={topDiameter} onChange={(e) => setTopDiameter(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Bottom Diameter (mm)</span>
-              <input type="number" min={10} step={1} value={bottomDiameter} onChange={(e) => setBottomDiameter(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Height (mm)</span>
-              <input type="number" min={10} step={1} value={cupHeight} onChange={(e) => setCupHeight(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Segments</span>
-              <input type="number" min={3} max={24} step={1} value={segments} onChange={(e) => setSegments(Number(e.target.value))} />
-            </label>
-            <label className="layer-toggle-item">
-              <input
-                type="checkbox"
-                checked={includeBottom}
-                onChange={(e) => setIncludeBottom(e.target.checked)}
-              />
-              <span>Include bottom piece</span>
-            </label>
-            <label className="field-row">
-              <span>Leather Thickness (mm)</span>
-              <input type="number" min={0} step={0.5} value={cupLeatherThickness} onChange={(e) => setCupLeatherThickness(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Compensation Factor</span>
-              <input type="number" min={0} max={1} step={0.05} value={cupCompensationFactor} onChange={(e) => setCupCompensationFactor(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Stitch Offset — Bottom Rim (mm)</span>
-              <input type="number" min={0} step={0.5} value={cupStitchBottomRim} onChange={(e) => setCupStitchBottomRim(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Stitch Offset — Side Edges (mm)</span>
-              <input type="number" min={0} step={0.5} value={cupStitchSide} onChange={(e) => setCupStitchSide(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Stitch Offset — Bottom Disc (mm)</span>
-              <input type="number" min={0} step={0.5} value={cupStitchBottomDisc} onChange={(e) => setCupStitchBottomDisc(Number(e.target.value))} />
-            </label>
-            <label className="layer-toggle-item">
-              <input
-                type="checkbox"
-                checked={cupStitchTopRim}
-                onChange={(e) => setCupStitchTopRim(e.target.checked)}
-              />
-              <span>Stitch top rim</span>
-            </label>
-            {cupStitchTopRim && (
-              <label className="field-row">
-                <span>Stitch Offset — Top Rim (mm)</span>
-                <input type="number" min={0} step={0.5} value={cupStitchTopRimOffset} onChange={(e) => setCupStitchTopRimOffset(Number(e.target.value))} />
-              </label>
-            )}
-          </>
-        )}
-
-        {activeType === 'cap-pattern' && (
-          <>
-            <label className="field-row">
-              <span>Crown Panels</span>
-              <input type="number" min={1} max={12} step={1} value={capPanelCount} onChange={(e) => setCapPanelCount(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Crown Height (mm)</span>
-              <input type="number" min={20} step={5} value={capCrownHeightMM} onChange={(e) => setCapCrownHeightMM(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Panel Gap (mm)</span>
-              <input type="number" min={0} step={1} value={capPanelGapMM} onChange={(e) => setCapPanelGapMM(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Brim Width (mm)</span>
-              <input type="number" min={60} step={5} value={capBrimWidthMM} onChange={(e) => setCapBrimWidthMM(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Brim Depth (mm)</span>
-              <input type="number" min={20} step={5} value={capBrimDepthMM} onChange={(e) => setCapBrimDepthMM(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Brim Back Rise (mm)</span>
-              <input type="number" min={0} step={1} value={capBrimBackRiseMM} onChange={(e) => setCapBrimBackRiseMM(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Crown Bulge (mm)</span>
-              <input type="number" min={0} step={1} value={capCrownBulge} onChange={(e) => setCapCrownBulge(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Base Smile (mm)</span>
-              <input type="number" min={0} step={1} value={capBaseSmile} onChange={(e) => setCapBaseSmile(Number(e.target.value))} />
-            </label>
-            <label className="field-row">
-              <span>Seam Allowance (mm)</span>
-              <input type="number" min={0} step={1} value={capSeamMM} onChange={(e) => setCapSeamMM(Number(e.target.value))} />
-            </label>
-          </>
+          </div>
         )}
 
         <div className="modal-actions">
-          <button onClick={onClose}>Cancel</button>
-          <button onClick={handleGenerate} disabled={isGenerating}>
-            {isGenerating ? 'Generating…' : 'Generate'}
+          {problems.length > 0 && <span className="generator-stop">{t('Change the marked values first.')}</span>}
+          {locked && <span className="generator-stop">{t('This pattern is locked. Unlock it to replace it.')}</span>}
+          <button type="button" onClick={close}>{t('Cancel')}</button>
+          <button
+            type="button"
+            className="primary"
+            data-testid="generator-create"
+            disabled={isGenerating || problems.length > 0 || locked || asking}
+            onClick={() => (edited?.changed ? setAsking(true) : generate(edited))}
+          >
+            {isGenerating ? t('Generating…') : edited ? t('Update pattern') : t('Generate')}
           </button>
         </div>
       </div>
+    </div>
+  )
+}
+
+type FieldProps = {
+  field: GeneratorField
+  value: number | string | boolean
+  text: string | null
+  problem?: string
+  onType: (text: string) => void
+  onChange: (value: string | boolean) => void
+  onFocus: () => void
+  onBlur: () => void
+  onHover: (over: boolean) => void
+}
+
+function Field({ field, value, text, problem, onType, onChange, onFocus, onBlur, onHover }: FieldProps) {
+  const t = useTranslate()
+  const problemId = useId()
+  const watch = { onFocus, onBlur, onPointerEnter: () => onHover(true), onPointerLeave: () => onHover(false) }
+  if (field.kind === 'toggle') {
+    return (
+      <label className="layer-toggle-item" {...watch}>
+        <input type="checkbox" checked={value === true} onChange={(event) => onChange(event.target.checked)} />
+        <span>{t(field.label)}</span>
+      </label>
+    )
+  }
+  if (field.kind === 'choice') {
+    return (
+      <label className="field-row" {...watch}>
+        <span>{t(field.label)}</span>
+        <select value={String(value)} onChange={(event) => onChange(event.target.value)}>
+          {field.options.map(([option, label]) => <option key={option} value={option}>{t(label)}</option>)}
+        </select>
+      </label>
+    )
+  }
+  return (
+    <label className={`field-row${problem ? ' has-problem' : ''}`} {...watch}>
+      <span>{t(field.label)}{field.unit ? ` (${field.unit})` : ''}</span>
+      <input
+        type="number"
+        min={field.min}
+        max={field.max}
+        step={field.step}
+        value={text ?? (Number.isFinite(value) ? String(value) : '')}
+        aria-invalid={problem ? true : undefined}
+        aria-describedby={problem ? problemId : undefined}
+        data-testid={`generator-${field.key}`}
+        onChange={(event) => onType(event.target.value)}
+      />
+      {problem && <small id={problemId} className="generator-problem">{problem}</small>}
+    </label>
+  )
+}
+
+/** Named sets of values, next to the standard one. */
+function SavedSizes({ generator, values, broken, name, onName, onUse }: {
+  generator: Generator
+  values: GeneratorValues
+  broken: boolean
+  /** The name being typed for a new set, or null. */
+  name: string | null
+  onName: (name: string | null) => void
+  onUse: (values: GeneratorValues) => void
+}) {
+  const t = useTranslate()
+  const { sets, lasting } = useGeneratorSizes()
+  const saved = sets[generator.type] ?? []
+  const now = JSON.stringify(values)
+  const standard = standardValues(generator)
+  const trimmed = name?.trim() ?? ''
+  const save = () => {
+    if (trimmed === '' || broken) return
+    saveSizes(generator.type, trimmed, values)
+    onName(null)
+  }
+  return (
+    <div className="generator-sizes" role="group" aria-label={t('Saved sizes')}>
+      <button type="button" className={now === JSON.stringify(standard) ? 'active' : ''} onClick={() => onUse(standard)}>{t('Standard')}</button>
+      {saved.map((set) => {
+        const own = cleanValues(generator, set.values)
+        return (
+          <span key={set.name} className="generator-size-set">
+            <button type="button" className={now === JSON.stringify(own) ? 'active' : ''} onClick={() => onUse(own)}>{set.name}</button>
+            <button type="button" aria-label={`${t('Delete')} ${set.name}`} title={`${t('Delete')} ${set.name}`} onClick={() => deleteSizes(generator.type, set.name)}>×</button>
+          </span>
+        )
+      })}
+      {name === null ? (
+        <button type="button" disabled={broken} onClick={() => onName('')}>{t('Save these sizes…')}</button>
+      ) : (
+        <span className="generator-size-name">
+          <input
+            // The person just asked to name the set.
+            autoFocus
+            value={name}
+            maxLength={40}
+            placeholder={t('Name')}
+            aria-label={t('Name for these sizes')}
+            onChange={(event) => onName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') save()
+            }}
+          />
+          <button type="button" disabled={trimmed === '' || broken} onClick={save}>{saved.some((set) => set.name === trimmed) ? t('Replace') : t('Save')}</button>
+        </span>
+      )}
+      {!lasting && <small>{t('This browser does not keep them. They are gone when the page closes.')}</small>}
     </div>
   )
 }

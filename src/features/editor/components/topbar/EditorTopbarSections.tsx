@@ -740,6 +740,7 @@ export function FileSection({
               <option value="local-projects">{t('Local Projects')}</option>
               <option value="template-repository">{t('Template Repository')}</option>
               <option value="pattern-tools">{t('Pattern Tools')}</option>
+              <option value="pattern-generators">{t('Pattern generators')}</option>
             </optgroup>
             <optgroup label={t('Edit')}>
               <option value="undo">{t('Undo')}</option>

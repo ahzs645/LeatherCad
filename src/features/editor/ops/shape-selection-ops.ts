@@ -8,10 +8,12 @@ import type {
   PieceNotch,
   PieceSeamAllowance,
   Shape,
+  SketchGroup,
   StitchHole,
 } from '../cad/cad-types'
-import { parseDimensionLine } from '../editor-parsers'
+import { parseDimensionLine, parseSketchGroup } from '../editor-parsers'
 import { copyDimensions, measuresOnly } from './dimension-links'
+import { copyGenerated, pasteGenerated } from './generated-groups'
 import { clonePatternPieceSelection } from './pattern-piece-ops'
 import { isNativeCurve, nativeCurveBounds, nativeCurveEndpoints, transformNativeCurve } from '../cad/native-curve-ops'
 
@@ -26,6 +28,8 @@ export type ClipboardPayload = {
   pieceNotches: PieceNotch[]
   /** Absent in what an older version put on the clipboard. */
   dimensionLines?: DimensionLine[]
+  /** Groups of the generated patterns that were copied whole. */
+  generatedGroups?: SketchGroup[]
 }
 
 type ClipboardEnvelope = {
@@ -84,10 +88,12 @@ export function copySelectionToClipboard(
   pieceNotches: PieceNotch[],
   selectedShapeIds: Set<string>,
   dimensionLines: DimensionLine[] = [],
+  sketchGroups: SketchGroup[] = [],
 ): ClipboardPayload {
+  const generated = copyGenerated(shapes, selectedShapeIds, sketchGroups)
   const selectedPieces = patternPieces.filter((piece) => selectedShapeIds.has(piece.boundaryShapeId))
   return {
-    shapes: shapes.filter((shape) => selectedShapeIds.has(shape.id)).map(cloneShape),
+    shapes: generated.shapes.map(cloneShape),
     stitchHoles: stitchHoles
       .filter((stitchHole) => selectedShapeIds.has(stitchHole.shapeId))
       .map((stitchHole) => ({
@@ -104,6 +110,7 @@ export function copySelectionToClipboard(
     seamAllowances: seamAllowances.filter((entry) => selectedPieces.some((piece) => piece.id === entry.pieceId)),
     pieceNotches: pieceNotches.filter((entry) => selectedPieces.some((piece) => piece.id === entry.pieceId)),
     dimensionLines: dimensionLines.filter((dim) => measuresOnly(dim, selectedShapeIds)),
+    generatedGroups: generated.groups,
   }
 }
 
@@ -139,6 +146,7 @@ export function parseClipboardPayload(raw: string): ClipboardPayload | null {
       seamAllowances: Array.isArray(parsed.payload.seamAllowances) ? parsed.payload.seamAllowances : [],
       pieceNotches: Array.isArray(parsed.payload.pieceNotches) ? parsed.payload.pieceNotches : [],
       dimensionLines: Array.isArray(parsed.payload.dimensionLines) ? parsed.payload.dimensionLines.map(parseDimensionLine).filter((dim) => dim !== null) : [],
+      generatedGroups: Array.isArray(parsed.payload.generatedGroups) ? parsed.payload.generatedGroups.map(parseSketchGroup).filter((group) => group !== null) : [],
     }
   } catch {
     return null
@@ -196,10 +204,11 @@ export function pasteClipboardPayload(
   seamAllowances: PieceSeamAllowance[]
   pieceNotches: PieceNotch[]
   dimensionLines: DimensionLine[]
+  sketchGroups: SketchGroup[]
   shapeIds: string[]
 } {
   const idMap = new Map<string, string>()
-  const nextShapes = payload.shapes.map((shape) => {
+  const { shapes: nextShapes, groups: sketchGroups } = pasteGenerated(payload.shapes.map((shape) => {
     const cloned = shiftShape(cloneShape(shape), offset.x, offset.y)
     const nextId = uid()
     idMap.set(shape.id, nextId)
@@ -208,7 +217,7 @@ export function pasteClipboardPayload(
       id: nextId,
       layerId: fallbackLayerId ?? cloned.layerId,
     }
-  })
+  }), payload.generatedGroups ?? [])
 
   const nextHoles = payload.stitchHoles
     .map((hole) => {
@@ -247,6 +256,7 @@ export function pasteClipboardPayload(
     seamAllowances: piecePayload.seamAllowances,
     pieceNotches: piecePayload.pieceNotches,
     dimensionLines: copyDimensions(payload.dimensionLines ?? [], idMap, { place: (point) => ({ x: point.x + offset.x, y: point.y + offset.y }), layerId: fallbackLayerId }),
+    sketchGroups,
     shapeIds: nextShapes.map((shape) => shape.id),
   }
 }
