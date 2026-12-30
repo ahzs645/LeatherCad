@@ -472,6 +472,36 @@ function hingeBandEndpoint(foldLine: FoldLine, panel: SolvedFoldPanel, point: { 
   }
 }
 
+/** How near a corner has to be to a fold line to be one the fold cut, in millimetres. */
+const ON_FOLD_TOLERANCE_MM = 0.01
+
+/**
+ * The stretch of a fold line both of its panels reach. A crease is often drawn
+ * past the cut edges to be sure of crossing them, and there is no leather there.
+ */
+function foldOnLeather({ start, end }: FoldLine, panels: SolvedFoldPanel[]) {
+  const length = Math.hypot(end.x - start.x, end.y - start.y)
+  if (length < 1e-6) {
+    return [start, end]
+  }
+  const along = { x: (end.x - start.x) / length, y: (end.y - start.y) / length }
+  let from = 0
+  let to = length
+  for (const { polygon } of panels) {
+    const reached = polygon
+      .map(({ x, y }) => ({ x: x - start.x, y: y - start.y }))
+      .filter(({ x, y }) => Math.abs(x * along.y - y * along.x) <= ON_FOLD_TOLERANCE_MM)
+      .map(({ x, y }) => x * along.x + y * along.y)
+    if (reached.length >= 2) {
+      from = Math.max(from, Math.min(...reached))
+      to = Math.min(to, Math.max(...reached))
+    }
+  }
+  return from < to
+    ? [from, to].map((at) => ({ x: start.x + along.x * at, y: start.y + along.y * at }))
+    : [start, end]
+}
+
 function addHingeBendSurfaces(
   group: Group,
   result: FinalProductSolveResult,
@@ -487,7 +517,7 @@ function addHingeBendSurfaces(
     }
 
     const widthMm = leatherFoldWidthMm(hinge.foldLine, thicknessMm)
-    const { start, end } = hinge.foldLine
+    const [start, end] = foldOnLeather(hinge.foldLine, [fromPanel, toPanel])
     const [flatA, flatB] = [start, end].map((point) => hingeBandEndpoint(hinge.foldLine, fromPanel, point, widthMm))
     const [flatD, flatC] = [start, end].map((point) => hingeBandEndpoint(hinge.foldLine, toPanel, point, widthMm))
     const fromStart = projectSolvedPointForPreview(fromPanel, flatA, transform)
