@@ -1,5 +1,6 @@
 import type { PatternPiece, PieceEdgeRef, PieceEdgeSpan, SeamConnection } from '../cad/cad-types'
 import {
+  OUTLINE_JOIN_TOLERANCE_MM,
   edgeRangeForShape,
   shapeIdForEdgeIndex,
   type OutlineChain,
@@ -76,16 +77,33 @@ export function remapSeamConnection(
   }
 }
 
-/** Full length in mm of the edge under each span, for showing seam ends as distances. */
-export function spanLengthsMm(
+export type SeamSideMeasure = {
+  /** Full length in mm of the edge under each span. */
+  lengthsMm: number[]
+  /** The spans are listed against the outline, so the seam starts at the far end of its first edge. */
+  againstOutline: boolean
+}
+
+/** What showing a seam's ends as distances needs to know about its edges. */
+export function measureSeamSides(
   connection: SeamConnection,
   chainFor: (pieceId: string) => OutlineChain | null,
-): Record<SeamSide, number[]> {
+): Record<SeamSide, SeamSideMeasure> {
+  const rangeOf = (span: PieceEdgeSpan, chain: OutlineChain) =>
+    (span.boundaryShapeId && edgeRangeForShape(chain, span.boundaryShapeId)) ||
+    { firstEdgeIndex: span.edgeIndex, lastEdgeIndex: span.edgeIndex }
+  const listedAgainst = (spans: PieceEdgeSpan[]) => {
+    const [first, second] = spans
+    const chain = second && first.pieceId === second.pieceId ? chainFor(first.pieceId) : null
+    if (!chain) return first.reversed === true
+    const start = chain.polygon[rangeOf(first, chain).firstEdgeIndex]
+    const end = chain.polygon[(rangeOf(second, chain).lastEdgeIndex + 1) % chain.polygon.length]
+    return Boolean(start && end) && Math.hypot(end.x - start.x, end.y - start.y) < OUTLINE_JOIN_TOLERANCE_MM
+  }
   const lengths = (side: SeamSide) => resolveSeamSpans(connection, side).map((span) => {
     const chain = chainFor(span.pieceId)
     if (!chain) return 0
-    const range = (span.boundaryShapeId && edgeRangeForShape(chain, span.boundaryShapeId)) ||
-      { firstEdgeIndex: span.edgeIndex, lastEdgeIndex: span.edgeIndex }
+    const range = rangeOf(span, chain)
     let total = 0
     for (let index = range.firstEdgeIndex; index <= range.lastEdgeIndex; index += 1) {
       const start = chain.polygon[index % chain.polygon.length]
@@ -94,7 +112,8 @@ export function spanLengthsMm(
     }
     return total
   })
-  return { from: lengths('from'), to: lengths('to') }
+  const measure = (side: SeamSide) => ({ lengthsMm: lengths(side), againstOutline: listedAgainst(resolveSeamSpans(connection, side)) })
+  return { from: measure('from'), to: measure('to') }
 }
 
 /** Every piece a seam touches, in from-then-to order, without duplicates. */

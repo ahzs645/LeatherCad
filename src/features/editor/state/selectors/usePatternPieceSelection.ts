@@ -4,7 +4,7 @@ import { clamp, getBounds } from '../../cad/cad-geometry'
 import {
   getPatternPieceChain,
 } from '../../ops/pattern-piece-ops'
-import { spanLengthsMm } from '../../assembly/seam-spans'
+import { measureSeamSides } from '../../assembly/seam-spans'
 
 type UsePatternPieceSelectionParams = {
   isPieceInspectorOpen: boolean
@@ -108,7 +108,7 @@ export function usePatternPieceSelection({
               return {
                 connection,
                 counterpartPieceName: patternPiecesById[counterpartId]?.name ?? 'Unknown piece',
-                sideLengthsMm: spanLengthsMm(connection, (pieceId) => {
+                sides: measureSeamSides(connection, (pieceId) => {
                   const piece = patternPiecesById[pieceId]
                   return piece ? getPatternPieceChain(piece, patternPieceChains.byShapeId) : null
                 }),

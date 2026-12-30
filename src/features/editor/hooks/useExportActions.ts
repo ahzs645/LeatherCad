@@ -34,6 +34,8 @@ type UseExportActionsParams = {
   exportUnit: DisplayUnit
 }
 
+const FOLD_EXPORT_TYPE: LineType = { id: 'fold-export', name: 'Fold', role: 'fold', style: 'dashed', color: '#dc2626', visible: true }
+
 export function useExportActions(params: UseExportActionsParams) {
   const documentSession = useRef(params.documentSessionKey)
   useLayoutEffect(() => { documentSession.current = params.documentSessionKey }, [params.documentSessionKey])
@@ -149,6 +151,14 @@ export function useExportActions(params: UseExportActionsParams) {
         !shouldIgnoreLineTypeInPrint(lineTypesById[shape.lineTypeId]) &&
         (!exportOnlyVisibleLineTypes || (lineTypesById[shape.lineTypeId]?.visible ?? true)),
     )
+
+  /** Folds as dashed red lines for the formats that only take shapes. SVG writes its own. */
+  const getExportableFoldShapes = (): Shape[] =>
+    exportRoleFilters.fold
+      ? foldLines.map((fold) => ({
+          id: `fold-export-${fold.id}`, type: 'line', layerId: shapes[0]?.layerId ?? 'layer-1', lineTypeId: FOLD_EXPORT_TYPE.id, start: fold.start, end: fold.end,
+        }))
+      : []
 
   const escapeXml = (value: string) =>
     value.replace(/[<>&"]/g, (char) => {
@@ -354,7 +364,7 @@ export function useExportActions(params: UseExportActionsParams) {
 
   const handleExportDxf = () => {
     const startedSession = documentSession.current
-    const exportShapes = [...getExportableShapes(), ...getExportableAnnotationShapes()]
+    const exportShapes = [...getExportableShapes(), ...getExportableFoldShapes(), ...getExportableAnnotationShapes()]
     const exportStitchHoles = getExportableStitchHoles()
     if (exportShapes.length === 0 && exportStitchHoles.length === 0) {
       setStatus('No shapes matched the current export filters')
@@ -371,8 +381,8 @@ export function useExportActions(params: UseExportActionsParams) {
           version: dxfVersion,
           unit: exportUnit,
           forceSolidLineStyle: exportForceSolidStrokes,
-          lineTypeStyles: lineTypeStylesById,
-          layers: params.layers, lineTypes, curveToleranceMm: 0.02,
+          lineTypeStyles: { ...lineTypeStylesById, [FOLD_EXPORT_TYPE.id]: FOLD_EXPORT_TYPE.style },
+          layers: params.layers, lineTypes: [...lineTypes, FOLD_EXPORT_TYPE], curveToleranceMm: 0.02,
         })
         const download = () => {
           if (documentSession.current !== startedSession) return
@@ -392,7 +402,7 @@ export function useExportActions(params: UseExportActionsParams) {
   }
 
   const handleExportPdf = () => {
-    const exportShapes = [...getExportableShapes(), ...getExportableAnnotationShapes()]
+    const exportShapes = [...getExportableShapes(), ...getExportableFoldShapes(), ...getExportableAnnotationShapes()]
     const exportStitchHoles = getExportableStitchHoles()
     if (exportShapes.length === 0 && exportStitchHoles.length === 0) {
       setStatus('No shapes matched the current export filters')
@@ -406,11 +416,11 @@ export function useExportActions(params: UseExportActionsParams) {
           stitchHoleRenderMode: exportStitchHoleRenderMode,
           stitchDotRadiusMm: exportStitchDotRadiusMm,
           forceSolidLineStyle: exportForceSolidStrokes,
-          lineTypeStyles: lineTypeStylesById,
+          lineTypeStyles: { ...lineTypeStylesById, [FOLD_EXPORT_TYPE.id]: FOLD_EXPORT_TYPE.style },
           lineTypeStrokeWidthsMm: Object.fromEntries(
             lineTypes.map((lineType) => [lineType.id, resolveLineTypeStrokeWidthMm(lineType)]),
           ),
-          lineTypeColors: Object.fromEntries(lineTypes.map((lineType) => [lineType.id, lineType.color])),
+          lineTypeColors: Object.fromEntries([...lineTypes, FOLD_EXPORT_TYPE].map((lineType) => [lineType.id, lineType.color])),
         })
 
         downloadFile('leathercraft-export.pdf', pdf, 'application/pdf')

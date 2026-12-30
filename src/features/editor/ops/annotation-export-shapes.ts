@@ -92,7 +92,7 @@ export function buildAnnotationExportShapes(params: BuildAnnotationExportShapesP
       const fontSizeMm = Math.max(4, label.fontSizeMm ?? 6)
       const rotationDeg = label.rotationDeg ?? 0
       const radians = (rotationDeg * Math.PI) / 180
-      const approxHalfWidth = Math.max(fontSizeMm, label.text.length * fontSizeMm * 0.3) / 2
+      const approxHalfWidth = Math.max(fontSizeMm, label.text.length * fontSizeMm * 0.5) / 2
       const dx = Math.cos(radians) * approxHalfWidth
       const dy = Math.sin(radians) * approxHalfWidth
       return {

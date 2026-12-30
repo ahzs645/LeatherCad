@@ -1,10 +1,10 @@
-import { sampleShapePoints } from '../cad/cad-geometry'
-import type { ArcShape, BezierShape, CubicShape, EllipseShape, Layer, LineType, LineTypeStyle, Point, Shape, StitchHole } from '../cad/cad-types'
+import type { ArcShape, BezierShape, CubicShape, EllipseShape, Layer, LineType, LineTypeStyle, Point, Shape, StitchHole, TextShape } from '../cad/cad-types'
 import { transformNativeCurve } from '../cad/native-curve-ops'
 import { completeModernDxf } from './dxf/dxf-export-structure'
 import { escapeDxfText } from './dxf/dxf-text'
 import { MAX_IMPORT_GEOMETRY } from './import-budget'
 import { flattenManufacturingShape } from './manufacturing/manufacturing-curves'
+import { textRuns } from '../ops/text-shape-ops'
 import { createStitchHolePrimitive, type StitchHoleRenderMode } from '../ops/stitch-hole-render'
 
 function assertDxfExportBudget(count: number): void {
@@ -13,6 +13,8 @@ function assertDxfExportBudget(count: number): void {
 
 type DxfVersion = 'r12' | 'r14' | 'r2004'
 const TAU = Math.PI * 2
+/** DXF sizes text by its capitals, the drawing by the whole letter. */
+const CAP_HEIGHT_RATIO = 0.72
 type DxfExportOptions = {
   layers?: Layer[]
   lineTypes?: LineType[]
@@ -127,7 +129,7 @@ function toSegments(shape: Shape, options: Required<Pick<DxfExportOptions, 'flip
   typesById?: Record<string, LineType>
   curveToleranceMm?: number
 }) {
-  const sampled = shape.type === 'text' ? sampleShapePoints(shape, 72) : flattenManufacturingShape(shape, options.curveToleranceMm ?? 0.02)
+  const sampled = flattenManufacturingShape(shape, options.curveToleranceMm ?? 0.02)
   return pointsToSegments(sampled, buildShapeSegmentMeta(shape, options), options)
 }
 
@@ -537,11 +539,16 @@ export function buildDxfFromShapes(shapes: Shape[], options: DxfExportOptions = 
   const arcs: ArcEntity[] = []
   const splines: SplineEntity[] = []
   const ellipses: Array<{ shape: EllipseShape; meta: ReturnType<typeof buildShapeSegmentMeta> }> = []
+  const texts: TextShape[] = []
   const shapeSegments: Segment[] = []
   const useNativeCurves = version !== 'r12'
 
   for (const shape of shapes) {
     assertDxfExportBudget(shapeSegments.length + circles.length + arcs.length + splines.length + ellipses.length)
+    if (shape.type === 'text') {
+      texts.push(shape)
+      continue
+    }
     if (useNativeCurves && shape.type === 'arc') {
       const meta = buildShapeSegmentMeta(shape, shapeOptions)
       const arc = arcShapeToArcEntity(shape, { flipY, unit }, meta)
@@ -566,11 +573,12 @@ export function buildDxfFromShapes(shapes: Shape[], options: DxfExportOptions = 
   }
   assertDxfExportBudget(shapeSegments.length + circles.length + arcs.length + splines.length + ellipses.length + stitchHolePrimitives.reduce((sum, entry) => sum + entry.segments.length, 0))
 
+  const textMeta = texts.map((shape) => buildShapeSegmentMeta(shape, shapeOptions))
   const segments = [
     ...shapeSegments,
     ...stitchHolePrimitives.flatMap((entry) => entry.segments),
   ]
-  const usedLineTypes = new Set<Segment['lineTypeName']>([...segments, ...arcs, ...splines, ...ellipses.map(entry => entry.meta)].map(entity => entity.lineTypeName))
+  const usedLineTypes = new Set<Segment['lineTypeName']>([...segments, ...arcs, ...splines, ...ellipses.map(entry => entry.meta), ...textMeta].map(entity => entity.lineTypeName))
   usedLineTypes.add('CONTINUOUS')
   const versionCode = version === 'r2004' ? 'AC1018' : version === 'r14' ? 'AC1014' : 'AC1009'
   const insertUnitsCode = unit === 'in' ? '1' : '4'
@@ -657,8 +665,17 @@ export function buildDxfFromShapes(shapes: Shape[], options: DxfExportOptions = 
     body.push(...encodeCircleEntity(circle, version))
   }
 
+  texts.forEach((shape, index) => {
+    const scale = unit === 'in' ? 1 / 25.4 : 1
+    for (const run of textRuns(shape)) {
+      body.push('0', 'TEXT', '8', textMeta[index].layerName, ...encodeAppearance(textMeta[index], version),
+        '10', (run.x * scale).toFixed(6), '20', (run.y * (flipY ? -scale : scale)).toFixed(6), '30', '0.0',
+        '40', (shape.fontSizeMm * CAP_HEIGHT_RATIO * scale).toFixed(6), '1', run.text, '50', (flipY ? -run.rotationDeg : run.rotationDeg).toFixed(6))
+    }
+  })
+
   body.push('0', 'ENDSEC', '0', 'EOF')
-  for (let index = 0; index < body.length; index += 2) if (['2', '3', '6', '7', '8'].includes(body[index])) body[index + 1] = escapeDxfText(body[index + 1])
+  for (let index = 0; index < body.length; index += 2) if (['1', '2', '3', '6', '7', '8'].includes(body[index])) body[index + 1] = escapeDxfText(body[index + 1])
   const warnings: string[] = []
   if (version === 'r2004') {
     const rounded = new Map<number, number>()
@@ -670,7 +687,7 @@ export function buildDxfFromShapes(shapes: Shape[], options: DxfExportOptions = 
   }
   if (version !== 'r2004' && options.lineTypes?.length) warnings.push('R12/R14 use indexed colors and cannot preserve lineweight metadata; choose R2004 for RGB colors and lineweights.')
   if (shapes.some(shape => shape.locked || shape.groupId || (shape.opacity !== undefined && shape.opacity !== 1))) warnings.push('DXF does not retain per-shape locks, opacity or sketch group relationships; use Document JSON for a complete backup.')
-  if (shapes.some(shape => shape.type === 'text')) warnings.push('Text is exported as sampled annotation geometry, not editable DXF TEXT or font outlines.')
+  if (shapes.some(shape => shape.type === 'text')) warnings.push('Text is exported as DXF TEXT in whatever font the reader has, so its width can differ.')
   if (version === 'r12' && shapes.some(shape => shape.type !== 'line' && shape.type !== 'text')) warnings.push(`R12 curves are converted to line segments with a ${curveToleranceMm} mm tolerance.`)
   return {
     content: (version === 'r12' ? body : completeModernDxf(body)).join('\n') + '\n',

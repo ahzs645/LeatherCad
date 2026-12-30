@@ -123,6 +123,15 @@ export function buildTextGlyphPlacements(shape: TextShape): TextGlyphPlacement[]
   return placements
 }
 
+/** The text as strings set on straight baselines: one for plain text, one a letter for an arch or ring. */
+export function textRuns(shape: TextShape): Array<{ text: string; x: number; y: number; rotationDeg: number }> {
+  const normalized = normalizeTextShape(shape)
+  if (normalized.transform === 'none') {
+    return [{ text: normalized.text, x: normalized.start.x, y: normalized.start.y, rotationDeg: textBaselineAngleDeg(normalized) }]
+  }
+  return buildTextGlyphPlacements(normalized).map(({ char, ...place }) => ({ text: char, ...place }))
+}
+
 function rotatePoint(origin: Point, point: Point, angleDeg: number) {
   const radians = toRadians(angleDeg)
   const cos = Math.cos(radians)

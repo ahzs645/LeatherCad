@@ -41,15 +41,16 @@ export function completeModernDxf(body: string[]): string[] {
       output.push('0', record.type, '5', allocate(), '330', tables[table as keyof typeof tables], '100', 'AcDbSymbolTableRecord', '100', record.type === 'LAYER' ? 'AcDbLayerTableRecord' : 'AcDbLinetypeTableRecord', ...record.pairs)
       continue
     }
-    if (section === 'ENTITIES' && ['LINE', 'ARC', 'CIRCLE', 'SPLINE', 'ELLIPSE'].includes(record.type)) {
+    if (section === 'ENTITIES' && ['LINE', 'ARC', 'CIRCLE', 'SPLINE', 'ELLIPSE', 'TEXT'].includes(record.type)) {
       const geometryCode = record.type === 'SPLINE' ? '70' : '10'
       const start = record.pairs.findIndex((value, index) => index % 2 === 0 && value === geometryCode)
-      output.push('0', record.type, '5', allocate(), '330', model, '100', 'AcDbEntity', ...record.pairs.slice(0, start), '100', `AcDb${record.type === 'ARC' || record.type === 'CIRCLE' ? 'Circle' : record.type === 'LINE' ? 'Line' : record.type === 'SPLINE' ? 'Spline' : 'Ellipse'}`)
+      output.push('0', record.type, '5', allocate(), '330', model, '100', 'AcDbEntity', ...record.pairs.slice(0, start), '100', `AcDb${record.type === 'ARC' || record.type === 'CIRCLE' ? 'Circle' : record.type === 'LINE' ? 'Line' : record.type === 'SPLINE' ? 'Spline' : record.type === 'TEXT' ? 'Text' : 'Ellipse'}`)
       const geometry = record.pairs.slice(start)
       if (record.type === 'ARC') {
         const angles = geometry.findIndex((value, index) => index % 2 === 0 && value === '50')
         output.push(...geometry.slice(0, angles), '100', 'AcDbArc', ...geometry.slice(angles))
       } else output.push(...geometry)
+      if (record.type === 'TEXT') output.push('100', 'AcDbText')
       continue
     }
     output.push('0', record.type, ...record.pairs)

@@ -4,8 +4,9 @@ import { cleanupRender, renderForTest } from '../../../test/render'
 import { EditorStateProviders } from '../state/providers/EditorStateProviders'
 import { useExportActions } from './useExportActions'
 import { downloadFile } from '../editor-utils'
+import type { AnnotationLabel } from '../editor-types'
 import type { DocumentTransferReview } from '../components/DocumentTransferReviewModal'
-import type { LineShape, LineType, StitchHole } from '../cad/cad-types'
+import type { FoldLine, LineShape, LineType, StitchHole } from '../cad/cad-types'
 
 vi.mock('../editor-utils', async importOriginal => ({ ...await importOriginal<typeof import('../editor-utils')>(), downloadFile: vi.fn() }))
 let rendered: ReturnType<typeof renderForTest> | null = null
@@ -47,6 +48,35 @@ describe('DXF loss review', () => {
     act(() => api.changeSession(1))
     act(() => previous?.onApply())
     expect(downloadFile).not.toHaveBeenCalled()
+  })
+})
+
+describe('folds and labels in DXF and PDF', () => {
+  const fold = { id: 'f', name: 'Fold', start: { x: 10, y: 0 }, end: { x: 10, y: 10 }, angleDeg: 0, maxAngleDeg: 180 } as FoldLine
+  const label = { id: 'l', pieceId: 'p', text: 'Card slot', point: { x: 10, y: 5 }, rotationDeg: 0, fontSizeMm: 2 } as AnnotationLabel
+  const run = async (name: 'handleExportDxf' | 'handleExportPdf') => {
+    const api = setup({ foldLines: [fold], showAnnotations: true, annotationLabels: [label] })
+    act(() => api.getActions()[name]())
+    if (name === 'handleExportDxf') {
+      await vi.waitFor(() => expect(api.getReview()).toBeDefined())
+      act(() => api.getReview()?.onApply())
+    }
+    await vi.waitFor(() => expect(downloadFile).toHaveBeenCalled())
+    return vi.mocked(downloadFile).mock.lastCall?.[1] as string
+  }
+
+  it('writes the fold as a dashed line and the label as text, not a line across the leather', async () => {
+    const dxf = await run('handleExportDxf')
+    expect(dxf.match(/\nLINE\n/g)).toHaveLength(2)
+    expect(dxf).toContain('DASHED')
+    expect(dxf).toMatch(/\nTEXT\n[\s\S]*\n1\nCard slot\n/)
+  })
+
+  it('does the same in PDF', async () => {
+    const pdf = await run('handleExportPdf')
+    expect(pdf).toContain('(Card slot) Tj')
+    expect(pdf.match(/^S$/gm)).toHaveLength(2)
+    expect(pdf).toContain('0.863 0.149 0.149 RG')
   })
 })
 

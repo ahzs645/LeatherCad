@@ -2,11 +2,15 @@ import { isNativeCurve, nativeCurveBounds, nativeCurveToEditable } from '../cad/
 import type { CubicShape } from '../cad/cad-types'
 import { sampleShapePoints } from '../cad/cad-geometry'
 import type { LineTypeStyle, Shape, StitchHole } from '../cad/cad-types'
+import { textRuns } from '../ops/text-shape-ops'
 import { createStitchHolePrimitive, type StitchHoleRenderMode } from '../ops/stitch-hole-render'
 
 const MM_TO_PT = 72 / 25.4
 const DEFAULT_MARGIN_MM = 10
 const DEFAULT_LINE_WIDTH_PT = 0.8
+/** Mean letter width over size: in Helvetica, and in the estimate text is sampled with. */
+const HELVETICA_WIDTH_RATIO = 0.5
+const TEXT_ESTIMATE_RATIO = 0.62
 
 type PdfExportOptions = {
   marginMm?: number
@@ -28,6 +32,7 @@ type StrokeSegment = {
   style: LineTypeStyle
   lineWidthPt: number
   fill?: boolean
+  text?: { runs: ReturnType<typeof textRuns>; sizeMm: number }
 }
 
 function clampMin(value: number, minimum: number) {
@@ -55,6 +60,15 @@ function hexToRgbUnit(hex: string) {
   const green = Number.parseInt(safe.slice(3, 5), 16) / 255
   const blue = Number.parseInt(safe.slice(5, 7), 16) / 255
   return { red, green, blue }
+}
+
+/** Latin text as a PDF string; the built-in font has no other letters. */
+function pdfString(text: string) {
+  return [...text].map((char) => {
+    const code = char.charCodeAt(0)
+    if (code < 32 || code > 255 || char.length > 1) return '?'
+    return code > 126 || '\\()'.includes(char) ? `\\${code.toString(8).padStart(3, '0')}` : char
+  }).join('')
 }
 
 function dashPattern(style: LineTypeStyle) {
@@ -121,11 +135,19 @@ function buildSegments(
     if (sampled.length < 2) {
       continue
     }
+    if (shape.type === 'text' && shape.transform === 'none') {
+      // Only the page size reads these; the letters are set as text.
+      const [start, end] = [sampled[0], sampled[sampled.length - 1]]
+      const share = HELVETICA_WIDTH_RATIO / TEXT_ESTIMATE_RATIO
+      sampled[sampled.length - 1] = { x: start.x + (end.x - start.x) * share, y: start.y + (end.y - start.y) * share }
+      sampled.splice(1, sampled.length - 2)
+    }
 
     const style = options.forceSolidLineStyle ? 'solid' : options.lineTypeStyles[shape.lineTypeId] ?? 'solid'
     segments.push({
       points: sampled,
       cubic: shape.type === 'cubic' ? shape : undefined,
+      text: shape.type === 'text' ? { runs: textRuns(shape), sizeMm: shape.fontSizeMm } : undefined,
       opacity: shape.opacity ?? 1,
       colorHex: normalizeHex(options.lineTypeColors[shape.lineTypeId]),
       style,
@@ -199,7 +221,7 @@ function buildBounds(segments: StrokeSegment[]) {
 }
 
 function makePdf(stream: string, pageWidthPt: number, pageHeightPt: number, opacities: number[] = []) {
-  const resources = opacities.length ? `/ExtGState << ${opacities.map((opacity, index) => `/Opacity${index} << /Type /ExtGState /CA ${toFixedPdf(opacity)} /ca ${toFixedPdf(opacity)} >>`).join(' ')} >>` : ''
+  const resources = `/Font << /Text << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> >> ${opacities.length ? `/ExtGState << ${opacities.map((opacity, index) => `/Opacity${index} << /Type /ExtGState /CA ${toFixedPdf(opacity)} /ca ${toFixedPdf(opacity)} >>`).join(' ')} >>` : ''}`
   const objects = [
     '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
     '2 0 obj\n<< /Type /Pages /Count 1 /Kids [3 0 R] >>\nendobj\n',
@@ -298,7 +320,7 @@ export function buildPdfFromShapes(shapes: Shape[], options: PdfExportOptions = 
       commands.push(colorCommand)
       activeColor = colorCommand
     }
-    if (segment.fill) {
+    if (segment.fill || segment.text) {
       const fillColorCommand = `${toFixedPdf(red)} ${toFixedPdf(green)} ${toFixedPdf(blue)} rg`
       if (fillColorCommand !== activeFillColor) {
         commands.push(fillColorCommand)
@@ -306,6 +328,15 @@ export function buildPdfFromShapes(shapes: Shape[], options: PdfExportOptions = 
       }
     }
 
+    if (segment.text) {
+      for (const run of segment.text.runs) {
+        const at = toPdfPoint(run)
+        const angle = (-run.rotationDeg * Math.PI) / 180
+        const [cos, sin] = [Math.cos(angle), Math.sin(angle)].map(toFixedPdf)
+        commands.push(`BT /Text ${toFixedPdf(segment.text.sizeMm * MM_TO_PT)} Tf ${cos} ${sin} ${toFixedPdf(-Math.sin(angle))} ${cos} ${toFixedPdf(at.x)} ${toFixedPdf(at.y)} Tm (${pdfString(run.text)}) Tj ET`)
+      }
+      continue
+    }
     if (segment.cubic) {
       const [start, c1, c2, end] = [segment.cubic.start, segment.cubic.control1, segment.cubic.control2, segment.cubic.end].map(toPdfPoint)
       commands.push(`${toFixedPdf(start.x)} ${toFixedPdf(start.y)} m`, `${toFixedPdf(c1.x)} ${toFixedPdf(c1.y)} ${toFixedPdf(c2.x)} ${toFixedPdf(c2.y)} ${toFixedPdf(end.x)} ${toFixedPdf(end.y)} c`, 'S')

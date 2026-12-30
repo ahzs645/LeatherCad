@@ -11,10 +11,10 @@ describe('SeamConnectionEditor', () => {
   let rendered: ReturnType<typeof renderForTest> | null = null
   afterEach(() => { cleanupRender(rendered); rendered = null })
 
-  const show = (connection: SeamConnection, lengths: { from: number[]; to: number[] }) => {
+  const show = (connection: SeamConnection, lengths: { from: number[]; to: number[] }, againstOutline = false) => {
     const update = vi.fn()
     rendered = renderForTest(createElement(SeamConnectionEditor, {
-      piece, connection, counterpartPieceName: 'Other', index: 0, sideLengthsMm: lengths,
+      piece, connection, counterpartPieceName: 'Other', index: 0, sides: { from: { lengthsMm: lengths.from, againstOutline }, to: { lengthsMm: lengths.to, againstOutline: false } },
       onUpdateSeamConnection: update, onDeleteSeamConnection: () => {},
     }))
     return { update, inputs: [...rendered.container.querySelectorAll<HTMLInputElement>('.pattern-toggle-grid input')] }
@@ -45,7 +45,7 @@ describe('SeamConnectionEditor', () => {
   it('counts from the corner that was clicked, on an edge picked against the outline', () => {
     const picked = { ...span('p', 'left'), reversed: true }
     const connection: SeamConnection = { id: 's', kind: 'sewn', reversed: false, from: picked, to: span('q', 'side'), fromSpan: picked, toSpan: span('q', 'side') }
-    const { update, inputs } = show(connection, { from: [70], to: [41] })
+    const { update, inputs } = show(connection, { from: [70], to: [41] }, true)
     changeValue(inputs[0], '28')
     const patch = update.mock.calls.at(-1)![1] as SeamConnection
     expect(patch.fromSpan).toMatchObject({ t0: 0 })

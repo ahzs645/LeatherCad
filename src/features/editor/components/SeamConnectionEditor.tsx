@@ -1,9 +1,6 @@
 import type { PatternPiece, PieceEdgeSpan, SeamConnection } from '../cad/cad-types'
-import { resolveSeamSpans, withMirroredSingleRefs, type SeamSide } from '../assembly/seam-spans'
+import { resolveSeamSpans, withMirroredSingleRefs, type SeamSide, type SeamSideMeasure } from '../assembly/seam-spans'
 import { LengthInput } from './LengthInput'
-
-/** Length in mm of each edge on the two sides of a seam, in span order. */
-export type SeamSideLengths = Record<SeamSide, number[]>
 
 function parseNumber(value: string, fallback: number) {
   const parsed = Number(value)
@@ -14,17 +11,17 @@ function clamp01(value: number) {
   return Math.max(0, Math.min(1, value))
 }
 
-/** Where a span starts and stops counted from the corner that was clicked; the stored values follow the outline. */
-const spanEnd = (span: PieceEdgeSpan, end: 'start' | 'stop') => (span.reversed ? 1 - span[end === 'start' ? 't1' : 't0'] : span[end === 'start' ? 't0' : 't1'])
-const withSpanEnd = (span: PieceEdgeSpan, end: 'start' | 'stop', value: number): PieceEdgeSpan =>
-  span.reversed ? { ...span, [end === 'start' ? 't1' : 't0']: 1 - clamp01(value) } : { ...span, [end === 'start' ? 't0' : 't1']: clamp01(value) }
+/** Where a span starts and stops along the seam; the stored values follow the outline, which can run the other way. */
+const spanEnd = (span: PieceEdgeSpan, end: 'start' | 'stop', against: boolean) => (against ? 1 - span[end === 'start' ? 't1' : 't0'] : span[end === 'start' ? 't0' : 't1'])
+const withSpanEnd = (span: PieceEdgeSpan, end: 'start' | 'stop', value: number, against: boolean): PieceEdgeSpan =>
+  against ? { ...span, [end === 'start' ? 't1' : 't0']: 1 - clamp01(value) } : { ...span, [end === 'start' ? 't0' : 't1']: clamp01(value) }
 
 export function SeamConnectionEditor({
   piece,
   connection,
   counterpartPieceName,
   index,
-  sideLengthsMm,
+  sides: measures,
   onUpdateSeamConnection,
   onDeleteSeamConnection,
 }: {
@@ -32,7 +29,7 @@ export function SeamConnectionEditor({
   connection: SeamConnection
   counterpartPieceName: string
   index: number
-  sideLengthsMm?: SeamSideLengths
+  sides?: Record<SeamSide, SeamSideMeasure>
   onUpdateSeamConnection: (connectionId: string, patch: Partial<SeamConnection>) => void
   onDeleteSeamConnection: (connectionId: string) => void
 }) {
@@ -41,6 +38,8 @@ export function SeamConnectionEditor({
   // A piece sewn to itself has no other piece to open, so both sides are listed.
   const sides = (['from', 'to'] as const).filter((side) => connection[side].pieceId === piece.id)
 
+  const runsAgainst = (side: SeamSide) => measures?.[side].againstOutline ?? resolveSeamSpans(connection, side)[0].reversed === true
+
   /** Moves where the seam starts (on its first edge) or stops (on its last). */
   const setEnd = (side: SeamSide, end: 'start' | 'stop', value: number) => {
     const spans: Record<SeamSide, PieceEdgeSpan[]> = {
@@ -48,7 +47,7 @@ export function SeamConnectionEditor({
       to: resolveSeamSpans(connection, 'to'),
     }
     const at = end === 'start' ? 0 : spans[side].length - 1
-    spans[side] = spans[side].map((span, index) => (index === at ? withSpanEnd(span, end, value) : span))
+    spans[side] = spans[side].map((span, index) => (index === at ? withSpanEnd(span, end, value, runsAgainst(side)) : span))
     const next = withMirroredSingleRefs(connection, spans.from, spans.to)
     onUpdateSeamConnection(connection.id, {
       from: next.from, to: next.to, fromSpan: next.fromSpan, toSpan: next.toSpan, fromSpans: next.fromSpans, toSpans: next.toSpans,
@@ -109,7 +108,7 @@ export function SeamConnectionEditor({
         return (
           <div className="pattern-toggle-grid" key={side}>
             {([['start', 'starts at', spans[0], 0], ['stop', 'ends at', spans[spans.length - 1], spans.length - 1]] as const).map(([end, name, span, index]) => {
-              const length = sideLengthsMm?.[side][index] ?? 0
+              const length = measures?.[side].lengthsMm[index] ?? 0
               return (
                 <label className="layer-field" key={end}>
                   <span>{length > 0 ? `${label}${name} (mm of ${length.toFixed(1)})` : `${label}${name} (0 to 1)`}</span>
@@ -117,7 +116,7 @@ export function SeamConnectionEditor({
                     unit="mm"
                     minMm={0}
                     maxMm={length || 1}
-                    valueMm={spanEnd(span, end) * (length || 1)}
+                    valueMm={spanEnd(span, end, runsAgainst(side)) * (length || 1)}
                     onChangeMm={(value) => Number.isFinite(value) && setEnd(side, end, value / (length || 1))}
                   />
                 </label>
@@ -126,7 +125,7 @@ export function SeamConnectionEditor({
           </div>
         )
       })}
-      <p className="hint">Measured along the edge from the end you clicked when making the seam.</p>
+      <p className="hint">Measured along the seam, from the end of the edge you clicked first.</p>
       <label className="layer-toggle-item">
         <input
           type="checkbox"
