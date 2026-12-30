@@ -1,3 +1,4 @@
+import { FaceJoinList } from '../FaceJoinBar'
 import { LanguageSelector } from '../LanguageSelector'
 import { useTranslate } from '../../hooks/useTranslate'
 import { useState } from 'react'
@@ -142,6 +143,8 @@ export function MobilePiecesSection({
           ))}
         </ul>
       )}
+
+      <FaceJoinList />
     </div>
   )
 }

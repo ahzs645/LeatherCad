@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FoldLine, Layer, PatternPiece, SeamConnection } from '../cad/cad-types'
+import type { FoldLine, HardwareMarker, Layer, PatternPiece, SeamConnection } from '../cad/cad-types'
 import type { PieceMeshData } from '../three/piece-mesh'
 import { buildPieceMeshes } from '../three/piece-mesh'
 import { SEAMED_PATTERN_PRESETS } from '../data/seamed-sample-patterns'
@@ -8,12 +8,13 @@ import { buildAssemblyDiagnostics } from './assembly-diagnostics'
 import { assemblyFixEdit } from './assembly-fixes'
 
 const { doc } = SEAMED_PATTERN_PRESETS.find((entry) => entry.id === 'card-case')!
-type State = { seams: SeamConnection[]; folds: FoldLine[]; pieces: PatternPiece[]; layers: Layer[]; meshes: PieceMeshData[] }
+type State = { seams: SeamConnection[]; folds: FoldLine[]; pieces: PatternPiece[]; layers: Layer[]; hardware: HardwareMarker[]; meshes: PieceMeshData[] }
 const start: State = {
   seams: doc.seamConnections ?? [],
   folds: [],
   pieces: doc.patternPieces ?? [],
   layers: doc.layers,
+  hardware: [],
   meshes: buildPieceMeshes(doc.patternPieces ?? [], resolvePatternPieceChains(doc.objects, doc.lineTypes).byShapeId),
 }
 const diagnose = (state: State) => buildAssemblyDiagnostics({

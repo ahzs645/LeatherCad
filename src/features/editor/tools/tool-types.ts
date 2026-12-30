@@ -1,5 +1,6 @@
 import type {
   DimensionLine,
+  FaceJoin,
   FoldLine,
   HardwareMarker,
   Layer,
@@ -58,6 +59,8 @@ export type ToolRuntime = {
   stitchHoles: StitchHole[]
   pieceNotches: PieceNotch[]
   seamConnections: SeamConnection[]
+  hardwareMarkers?: HardwareMarker[]
+  faceJoins?: FaceJoin[]
   dimensionDefaults: DimensionDefaults
   dimensionLineTypeId?: string | null
   setDraftPoints: (updater: Point[] | ((previous: Point[]) => Point[])) => void
@@ -72,6 +75,9 @@ export type ToolRuntime = {
   setSelectedStitchHoleId: (value: string | null) => void
   setPieceNotches: (updater: PieceNotch[] | ((previous: PieceNotch[]) => PieceNotch[])) => void
   setSeamConnections: (updater: SeamConnection[] | ((previous: SeamConnection[]) => SeamConnection[])) => void
+  setFaceJoins?: (updater: (previous: FaceJoin[]) => FaceJoin[]) => void
+  /** Seams and face joins are picked by one id. */
+  setSelectedSeamId?: (value: string | null) => void
   setHardwareMarkers: (updater: HardwareMarker[] | ((previous: HardwareMarker[]) => HardwareMarker[])) => void
   setSelectedHardwareMarkerId: (value: string | null) => void
   setDimensionLines: (updater: DimensionLine[] | ((previous: DimensionLine[]) => DimensionLine[])) => void

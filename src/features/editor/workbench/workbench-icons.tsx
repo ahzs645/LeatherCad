@@ -159,6 +159,13 @@ function renderIcon(name: WorkbenchIconName) {
           <path {...STROKE_PROPS} d="M5 12.5c2.2-4.25 4.4-4.25 6.6 0s4.4 4.25 7.4 0" />
         </>
       )
+    case 'face-fixing':
+      return (
+        <>
+          <path {...STROKE_PROPS} d="M3.5 11h13M7.5 14.5h13" />
+          <path {...STROKE_PROPS} d="M8.5 7.75a3.5 3 0 0 1 7 0zM12 8v9.5M9 18.25h6" />
+        </>
+      )
     case 'nest':
       return (
         <>

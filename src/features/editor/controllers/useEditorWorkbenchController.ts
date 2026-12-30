@@ -1,5 +1,6 @@
 import { updateDrawingCheck } from '../ops/drawing-check-store'
 import { useEffect, useMemo } from 'react'
+import { useFaceJoinActions } from '../hooks/useFaceJoinActions'
 import { useEditorToolActions } from '../state/providers/EditorToolStateProvider'
 import type {
   AvatarSpec,
@@ -264,6 +265,7 @@ export function useEditorWorkbenchController({
   const selectedSeamId = useEditorSelectionSelector((state) => state.selectedSeamId)
   const { setSelectedSeamId } = useEditorSelectionActions()
   const { setActiveTool } = useEditorToolActions()
+  const { listed, select: selectFaceJoin, find: findFaceJoins } = useFaceJoinActions()
 
   const browserNodes = useDocumentBrowserModel({
     patternPieces,
@@ -272,6 +274,7 @@ export function useEditorWorkbenchController({
     pieceNotches,
     piecePlacementLabels,
     seamConnections,
+    faceJoins: listed.map(({ join }) => join),
     selectedPieceIds,
     selectedSeamId,
     layers,
@@ -353,6 +356,9 @@ export function useEditorWorkbenchController({
     switch (commandId) {
       case 'tool-cubic': setActiveTool('cubic'); break
       case 'tool-ellipse': setActiveTool('ellipse'); break
+      case 'tool-face-fixing': setActiveTool('face-fixing'); break
+      case 'tool-face-sew': setActiveTool('face-sew'); break
+      case 'find-face-joins': findFaceJoins(); break
       case 'fit-view':
         handleFitView()
         break
@@ -625,6 +631,10 @@ export function useEditorWorkbenchController({
         const seamId = parts.length > 2 ? parts[2] : parts[1]
         const seam = seamConnections.find((entry) => entry.id === seamId)
         if (!seam) {
+          if (listed.some(({ join }) => join.id === seamId)) {
+            setActiveTool('pan')
+            selectFaceJoin(seamId)
+          }
           return
         }
         const boundaryShapeIds = Array.from(

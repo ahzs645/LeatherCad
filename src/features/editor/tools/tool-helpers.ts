@@ -20,7 +20,7 @@ function hasCoarsePointer() {
  * screen-space constant, widened for touch: a fingertip covers roughly 9mm of
  * glass, so a mouse-sized target is not reachable with a thumb.
  */
-export function edgePickOptions(runtime: ToolRuntime): EdgePickOptions {
+export function edgePickOptions(runtime: Pick<ToolRuntime, 'viewportScale'>): EdgePickOptions & { pickRadiusPx: number } {
   const preferences = getInterfacePreferences()
   return {
     viewportScale: runtime.viewportScale,

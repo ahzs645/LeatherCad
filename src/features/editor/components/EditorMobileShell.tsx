@@ -2,6 +2,7 @@ import type { ComponentProps, RefObject } from 'react'
 import { useOptionalEditorToolState } from '../state/providers/EditorToolStateProvider'
 import { EditCommandBar } from './EditCommandBar'
 import { EditorCanvasPane } from './EditorCanvasPane'
+import { MobileFaceJoinBar } from './FaceJoinBar'
 import { ErrorBoundary } from './ErrorBoundary'
 import { EditorPreviewPane } from './EditorPreviewPane'
 import { EditorStatusBar } from './EditorStatusBar'
@@ -30,7 +31,8 @@ export function EditorMobileShell({
   precisionPanelProps,
   statusBarProps,
 }: EditorMobileShellProps) {
-  const commandMode = useOptionalEditorToolState()?.cadCommandMode
+  const toolState = useOptionalEditorToolState()
+  const commandMode = toolState?.cadCommandMode
   return (
     <>
       <EditorTopbar {...topbarProps} />
@@ -50,6 +52,7 @@ export function EditorMobileShell({
                 onRunCommand={precisionPanelProps.onRunCommand}
               />
             )}
+            {!commandMode && <MobileFaceJoinBar tool={toolState?.tool} onRunCommand={precisionPanelProps.onRunCommand} />}
             <EditorCanvasPane {...canvasPaneProps} hideCanvasPane={hideCanvasPane} />
             {commandMode === 'leather' && <MobileLeatherSheet selectedShapeIdSet={canvasPaneProps.selectedShapeIdSet} onFitView={canvasPaneProps.onFitView} />}
           </ErrorBoundary>

@@ -44,6 +44,8 @@ import { resolveGridStep } from '../ops/reference-grid'
 import type { EditorToolState } from '../state/editor-domain-types'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 import { useDrawingCheckRunner } from '../hooks/useDrawingCheckRunner'
+import { FaceJoinLayer } from './canvas/FaceJoinLayer'
+import { useFaceJoinDraft } from '../ops/face-join-draft'
 import { DrawingCheckBar, DrawingCheckMarkers } from './canvas/DrawingCheck'
 import { HoveredShapeOutline, ShapeOutline } from './canvas/HoveredShapeOutline'
 import { LinkedPointMarker } from './canvas/LinkedPointMarker'
@@ -289,6 +291,8 @@ export function EditorCanvasPane({
     return () => window.removeEventListener(CANVAS_VIEW_EVENT, onView)
   }, [onFitView, onResetView])
   useDrawingCheckRunner(visibleShapes)
+  // The hint says what to click next, which follows what has been picked.
+  useFaceJoinDraft()
   const snapSettings = useOptionalEditorDocumentApi()?.state.snapSettings
   const { canvasRef: gridCanvasRef } = useCanvasGrid({ viewport, gridStepMm: snapSettings?.enabled && snapSettings.grid ? snapSettings.gridStep : 0, displayUnit, showGrid, gridBackgroundMode })
   const shapeStrokeOpacity = sketchWorkspaceMode === 'assembly' ? 0.85 : 1
@@ -628,6 +632,8 @@ export function EditorCanvasPane({
             viewportScale={viewport.scale}
             onHardwarePointerDown={onHardwarePointerDown}
           />
+
+          <FaceJoinLayer shapes={visibleShapes} markers={renderableHardwareMarkers} viewportScale={viewport.scale} pickable={activeTool === 'pan' && !cadCommandMode} />
 
           {commandPreviewHoles.length > 0 && (
             <g className="stitch-hole-preview" data-testid="stitch-hole-preview" pointerEvents="none">

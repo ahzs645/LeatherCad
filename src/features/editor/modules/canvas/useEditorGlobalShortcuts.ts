@@ -2,6 +2,8 @@ import type { Dispatch, SetStateAction } from 'react'
 import type { Point, Shape, Tool, Viewport } from '../../cad/cad-types'
 import { transformNativeCurve } from '../../cad/native-curve-ops'
 import { useEditorGlobalBindings } from '../../hooks/useEditorGlobalBindings'
+import { useOptionalEditorDocumentApi } from '../../state/providers/EditorDocumentStateProvider'
+import { useOptionalEditorSelection } from '../../state/providers/EditorSelectionStateProvider'
 import { useEditorUIActions, useEditorUISelector } from '../../state/providers/EditorUIStateProvider'
 
 type UseEditorGlobalShortcutsParams = {
@@ -63,6 +65,9 @@ export function useEditorGlobalShortcuts({
 }: UseEditorGlobalShortcutsParams) {
   const { setDisplayUnit, setShowOptionsModal } = useEditorUIActions()
   const displayUnit = useEditorUISelector((state) => state.displayUnit)
+  const selection = useOptionalEditorSelection()
+  const faceJoins = useOptionalEditorDocumentApi()?.state.faceJoins
+  const pickedJoin = faceJoins?.some((join) => join.id === selection?.state.selectedSeamId) ?? false
   useEditorGlobalBindings({
     handleSelectTool: setActiveTool,
     handleToggleDisplayUnit: () => {
@@ -71,7 +76,7 @@ export function useEditorGlobalShortcuts({
       setStatus(`Display unit: ${next === 'mm' ? 'millimetres' : 'inches'}`)
     },
     handleOpenOptions: () => setShowOptionsModal(true),
-    hasSelection: selectedShapeIdSet.size > 0,
+    hasSelection: selectedShapeIdSet.size > 0 || pickedJoin,
     handleDeleteSelection,
     handleUndo,
     handleRedo,
@@ -84,6 +89,7 @@ export function useEditorGlobalShortcuts({
       setSelectedShapeIds([])
       setSelectedStitchHoleId(null)
       setSelectedHardwareMarkerId(null)
+      selection?.actions.setSelectedSeamId(null)
     },
     handleToggleCanvasRuler: () => {
       setShowCanvasRuler((previous) => !previous)

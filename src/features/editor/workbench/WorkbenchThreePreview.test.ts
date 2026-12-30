@@ -57,6 +57,7 @@ function createPreviewHarness({
         threePreviewSettings.mode === 'assembled' || threePreviewSettings.mode === 'avatar',
       finalProductSolveResult: null,
       seamConnections: [],
+    faceJoins: [],
       foldLines: [
         {
           id: 'fold-1',

@@ -26,8 +26,11 @@ import { trimEdit, trimStitchHoles } from '../ops/trim-edit'
 import { getInterfacePreferences, useInterfacePreferences } from '../ops/interface-preferences'
 import { dragThresholdPx, pickNearestShape, pickRadiusPx, setHoveredShapeId, shapeMatchesBox } from '../ops/shape-picking'
 import { computeMandalaIntersectionCandidates, snapPointToContext } from '../ops/pattern-ops'
+import { fixingSpot } from '../tools/face-join-tools'
 import { SEAM_TOOLS } from '../tools/tool-session'
 import type { ToolRuntime } from '../tools/tool-types'
+import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
+import { useOptionalEditorSelection } from '../state/providers/EditorSelectionStateProvider'
 import { useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
 import { useEditorToolActions, useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
 import { useEditorUIActions, useEditorUISelector } from '../state/providers/EditorUIStateProvider'
@@ -200,6 +203,8 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     }),
   )
   const { setStatus } = useEditorUIActions()
+  const documentApi = useOptionalEditorDocumentApi()
+  const selectSeam = useOptionalEditorSelection()?.actions.setSelectedSeamId
   const displayUnit = useEditorUISelector((state) => state.displayUnit)
   const {
     setActiveTool,
@@ -300,6 +305,8 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     setSelectedStitchHoleId,
     setSelectedHardwareMarkerId,
     setStatus,
+    faceJoins: documentApi?.state.faceJoins,
+    selectSeam,
   })
 
   /** Shows what the pointer can snap to, and enlarges the spot when it rests there. */
@@ -377,6 +384,10 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       stitchHoles,
       pieceNotches,
       seamConnections,
+      hardwareMarkers,
+      faceJoins: documentApi?.state.faceJoins,
+      setFaceJoins: documentApi?.actions.setFaceJoins,
+      setSelectedSeamId: selectSeam,
       dimensionDefaults,
       setDraftPoints,
       clearDraft,
@@ -413,8 +424,12 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   const snapForTool = (point: Point, keys: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
     // A seam takes the edge under the pointer. Snapping to a corner first picked
     // whichever edge happened to share it.
-    if (SEAM_TOOLS.includes(tool)) return { point, reason: null }
+    if (SEAM_TOOLS.includes(tool) || tool === 'face-sew') return { point, reason: null }
     const snap = keys.ctrlKey || keys.metaKey ? { point, reason: null } : getSnappedPoint(point)
+    if (tool === 'face-fixing') {
+      const spot = fixingSpot(point, snap.point, createToolRuntime())
+      return spot === snap.point ? snap : { point: spot, reason: null }
+    }
     if (keys.shiftKey) {
       const straight = constrainToShift(tool, draftPoints, snap.point)
       const sized = constrainToArmed(tool, draftPoints, straight)

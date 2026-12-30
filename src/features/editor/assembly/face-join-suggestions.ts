@@ -1,11 +1,11 @@
 /**
- * Face joins a drawing already implies: a piece whose every stitch hole has a
- * partner on a larger piece was punched to be sewn onto it.
+ * Face joins a drawing already implies: a piece with stitch lines whose every
+ * hole has a partner on a larger piece was punched to be sewn onto it.
  */
 
 import { pointInPolygon } from '@atelier/geometry'
 import type { FaceJoin, FaceLine, FaceSewing, LineType, PatternPiece, Point, SeamConnection, Shape, StitchHole } from '../cad/cad-types'
-import { faceLinePoints, polylineLengthMm } from './face-join-spots'
+import { faceLinePoints, polylineLengthMm, shareAlong } from './face-join-spots'
 
 /** Two holes this near each other take one stitch. */
 const SAME_HOLE_MM = 0.3
@@ -21,6 +21,8 @@ type Laying = {
   mirrored: boolean
   /** How far out of line with its place the piece was drawn: people draw parts beside where they go. */
   aside: number
+  /** The laid lines whose every hole has a partner. */
+  lineIds: ReadonlySet<string>
 }
 
 const apart = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -39,9 +41,13 @@ export function suggestFaceJoins(document: {
   const pieces = patternPieces.flatMap((piece) => {
     const outline = outlines.get(piece.id)
     if (!outline) return []
-    const holes = stitchHoles.filter(({ point }) => pointInPolygon(point, outline))
-    const lines = shapes.filter((shape) => stitched.has(shape.lineTypeId) && holes.some(({ shapeId }) => shapeId === shape.id))
-    return [{ id: piece.id, holes: holes.map(({ point }) => point), lines, area: areaOf(outline) }]
+    const lines = shapes.flatMap((shape) => {
+      const holes = stitched.has(shape.lineTypeId)
+        ? stitchHoles.filter(({ shapeId, point }) => shapeId === shape.id && pointInPolygon(point, outline)).map(({ point }) => point)
+        : []
+      return holes.length > 0 ? [{ id: shape.id, shape, holes }] : []
+    })
+    return [{ id: piece.id, holes: lines.flatMap(({ holes }) => holes), lines, area: areaOf(outline) }]
   })
   const linked = (a: string, b: string) =>
     faceJoins.some(({ pieceId, ontoPieceId }) => (pieceId === a && ontoPieceId === b) || (pieceId === b && ontoPieceId === a)) ||
@@ -51,13 +57,14 @@ export function suggestFaceJoins(document: {
   return pieces.flatMap((piece, index) => {
     if (piece.holes.length < FEWEST_HOLES || sewnAlready.has(piece.id)) return []
     const under = pieces
-      .filter((other, at) => other !== piece && other.holes.length >= piece.holes.length && !linked(piece.id, other.id) &&
+      .filter((other, at) => other !== piece && other.holes.length >= FEWEST_HOLES && !linked(piece.id, other.id) &&
         (other.area > piece.area + 1 || (Math.abs(other.area - piece.area) <= 1 && at < index)))
       .sort((a, b) => b.area - a.area)
     for (const other of under) {
-      const laying = layHoles(piece.holes, other.holes)
+      const laying = layHoles(piece.lines, other.holes)
       if (!laying) continue
-      const ontoLines = linesUnder(piece.lines, other.lines, laying)
+      const lines = piece.lines.filter(({ id }) => laying.lineIds.has(id))
+      const ontoLines = linesUnder(lines.map(({ shape }) => shape), other.lines.map(({ shape }) => shape), laying)
       if (ontoLines.length === 0) continue
       return [{
         kind: 'sewn' as const,
@@ -66,7 +73,7 @@ export function suggestFaceJoins(document: {
         side: 'front' as const,
         ...(laying.mirrored ? { faceDown: true } : {}),
         ...(Math.abs(laying.angle) > Math.PI * 0.75 ? { turned: true } : {}),
-        lines: piece.lines.map(({ id }) => ({ shapeId: id })),
+        lines: lines.map(({ id }) => ({ shapeId: id })),
         ontoLines,
       }]
     }
@@ -79,12 +86,14 @@ const areaOf = (loop: readonly Point[]) => Math.abs(loop.reduce((sum, a, index) 
   return sum + a.x * b.y - b.x * a.y
 }, 0)) / 2
 
-/** Lay every hole of one set on a hole of the other: as drawn if it can be, turned and moved out of line as little as it can. */
-function layHoles(holes: readonly Point[], others: readonly Point[]): Laying | null {
-  const a = holes[0]
-  const b = holes.reduce((far, hole) => (apart(hole, a) > apart(far, a) ? hole : far), a)
-  const reach = apart(a, b)
-  if (reach < 1) return null
+/**
+ * Lay as many stitch lines as will go on the holes of the other piece: as drawn if
+ * that does as well, turned and moved out of line as little as it can.
+ *
+ * A line with no partner is left alone. It may be there for its looks, or to hold
+ * something else.
+ */
+function layHoles(lines: ReadonlyArray<{ id: string; holes: Point[] }>, others: readonly Point[]): Laying | null {
   const cells = new Map<string, Point[]>()
   const key = (x: number, y: number) => `${x},${y}`
   for (const hole of others) {
@@ -100,30 +109,49 @@ function layHoles(holes: readonly Point[], others: readonly Point[]): Laying | n
     }
     return false
   }
+  const total = lines.reduce((sum, { holes }) => sum + holes.length, 0)
+  let best: (Laying & { count: number }) | null = null
   for (const mirrored of [false, true]) {
     const flip = mirrored ? -1 : 1
-    let best: Laying | null = null
-    for (const to of others) {
-      for (const far of others) {
-        if (Math.abs(apart(to, far) - reach) > SAME_HOLE_MM) continue
-        const turn = Math.atan2(far.y - to.y, far.x - to.x) - Math.atan2(b.y - a.y, (b.x - a.x) * flip)
-        const angle = Math.atan2(Math.sin(turn), Math.cos(turn))
-        const aside = Math.min(Math.abs(to.x - a.x), Math.abs(to.y - a.y))
-        if (best) {
-          const more = Math.abs(angle) - Math.abs(best.angle)
-          if (more > 1e-3 || (more > -1e-3 && aside >= best.aside - 1e-3)) continue
+    for (const { holes } of lines) {
+      if (holes.length < 2) continue
+      const a = holes[0]
+      const b = holes.reduce((far, hole) => (apart(hole, a) > apart(far, a) ? hole : far), a)
+      const reach = apart(a, b)
+      if (reach < 1) continue
+      for (const to of others) {
+        for (const far of others) {
+          if (Math.abs(apart(to, far) - reach) > SAME_HOLE_MM) continue
+          const turn = Math.atan2(far.y - to.y, far.x - to.x) - Math.atan2(b.y - a.y, (b.x - a.x) * flip)
+          const angle = Math.atan2(Math.sin(turn), Math.cos(turn))
+          const [c, s] = [Math.cos(angle), Math.sin(angle)]
+          const onto = (point: Point) => {
+            const [x, y] = [(point.x - a.x) * flip, point.y - a.y]
+            return { x: to.x + x * c - y * s, y: to.y + x * s + y * c }
+          }
+          const met = lines.filter((line) => line.holes.every((hole) => hasPartner(onto(hole))))
+          const count = met.reduce((sum, line) => sum + line.holes.length, 0)
+          if (count < FEWEST_HOLES || (count < total && !speaksForItself(met.flatMap((line) => line.holes), total))) continue
+          const aside = Math.min(Math.abs(to.x - a.x), Math.abs(to.y - a.y))
+          if (best) {
+            if (count < best.count || (count === best.count && mirrored && !best.mirrored)) continue
+            const more = Math.abs(angle) - Math.abs(best.angle)
+            if (count === best.count && (more > 1e-3 || (more > -1e-3 && aside >= best.aside - 1e-3))) continue
+          }
+          best = { onto, angle, mirrored, aside, count, lineIds: new Set(met.map(({ id }) => id)) }
         }
-        const [c, s] = [Math.cos(angle), Math.sin(angle)]
-        const onto = (point: Point) => {
-          const [x, y] = [(point.x - a.x) * flip, point.y - a.y]
-          return { x: to.x + x * c - y * s, y: to.y + x * s + y * c }
-        }
-        if (holes.every((hole) => hasPartner(onto(hole)))) best = { onto, angle, mirrored, aside }
       }
     }
-    if (best) return best
   }
-  return null
+  return best
+}
+
+/** Part of the holes meeting is no accident when it is a good part, and not all in one straight row. */
+function speaksForItself(holes: readonly Point[], total: number) {
+  if (holes.length < 8 || holes.length < total * 0.4) return false
+  const [a] = holes
+  const b = holes.reduce((far, hole) => (apart(hole, a) > apart(far, a) ? hole : far), a)
+  return holes.some((hole) => Math.abs((b.x - a.x) * (hole.y - a.y) - (b.y - a.y) * (hole.x - a.x)) > apart(a, b))
 }
 
 /** The part of each line on the larger piece that the laid lines run along. */
@@ -152,24 +180,10 @@ function linesUnder(lines: readonly Shape[], others: readonly Shape[], { onto }:
     if (covered.length < (to - from) * steps * 0.8) return []
     if (from <= 0.01 && to >= 0.99) return [{ shapeId: shape.id }]
     // Sampled so far. The ends are where the laid lines end.
-    const ends = [0, 1, ...laid.flatMap((run) => [run[0], run[run.length - 1]].map((end) => shareAlong(points, length, end)))]
+    const ends = [0, 1, ...laid.flatMap((run) => [run[0], run[run.length - 1]].map((end) => shareAlong(points, end)))]
     const nearest = (share: number) => ends.reduce((a, b) => (Math.abs(b - share) < Math.abs(a - share) ? b : a))
     return [{ shapeId: shape.id, from: nearest(from), to: nearest(to) }]
   })
-}
-
-/** How far along a line its nearest place to a point is, 0 to 1. */
-function shareAlong(points: readonly Point[], length: number, point: Point) {
-  let [best, least, walked] = [0, Infinity, 0]
-  for (let index = 1; index < points.length; index += 1) {
-    const [a, b] = [points[index - 1], points[index]]
-    const span = apart(a, b)
-    const t = span > 0 ? Math.min(1, Math.max(0, ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / span ** 2)) : 0
-    const off = Math.hypot(point.x - a.x - (b.x - a.x) * t, point.y - a.y - (b.y - a.y) * t)
-    if (off < least) [best, least] = [(walked + span * t) / length, off]
-    walked += span
-  }
-  return best
 }
 
 function distanceToRun(run: readonly Point[], point: Point) {

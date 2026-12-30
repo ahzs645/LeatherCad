@@ -3,6 +3,7 @@ import { constructionToolDefinitions } from './construction-tools'
 import { drawingToolDefinitions } from './drawing-tools'
 import { patternPieceToolDefinitions } from './pattern-piece-tools'
 import { stitchHardwareToolDefinitions } from './stitch-hardware-tools'
+import { faceJoinToolDefinitions } from './face-join-tools'
 import type { ToolDefinition } from './tool-types'
 
 const panToolDefinition: ToolDefinition = {
@@ -25,6 +26,8 @@ export const toolRegistry: Record<Tool, ToolDefinition> = {
   hardware: stitchHardwareToolDefinitions.hardware,
   seam: stitchHardwareToolDefinitions.seam,
   'seam-multi': stitchHardwareToolDefinitions['seam-multi'],
+  'face-fixing': faceJoinToolDefinitions['face-fixing'],
+  'face-sew': faceJoinToolDefinitions['face-sew'],
   'piece-notch': patternPieceToolDefinitions['piece-notch'],
   text: drawingToolDefinitions.text,
   freehand: drawingToolDefinitions.freehand,

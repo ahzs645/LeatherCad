@@ -22,6 +22,7 @@ export type AssemblyDiagnosticEntityKind =
   | 'shape'
   | 'notch'
   | 'hardware'
+  | 'faceJoin'
 
 export type AssemblyDiagnostic = {
   id: string
@@ -45,6 +46,7 @@ export type AssemblyDiagnostic = {
       | 'increase-fold-radius'
       | 'mark-on-fold'
       | 'delete-duplicate-seam'
+      | 'match-hole-size'
     label: string
     confidence: number
   }>

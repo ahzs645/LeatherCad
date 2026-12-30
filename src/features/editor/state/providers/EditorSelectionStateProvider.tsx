@@ -77,3 +77,10 @@ export function useEditorSelectionStateApi(): EditorSelectionStateApi {
     [state, actions],
   )
 }
+
+/** Selection inside the editor providers, otherwise null (standalone UI and tests). */
+export function useOptionalEditorSelection() {
+  const state = useContext(EditorSelectionStateContext)
+  const actions = useContext(EditorSelectionActionsContext)
+  return state && actions ? { state, actions } : null
+}

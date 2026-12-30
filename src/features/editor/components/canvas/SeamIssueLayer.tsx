@@ -74,12 +74,13 @@ function SeamIssueCard({ issues, at, onClose }: {
   at: { left: number; top: number }
   onClose: () => void
 }) {
-  const { setFoldLines, setPatternPieces, setSeamConnections } = useEditorDocumentActions()
+  const { setFoldLines, setHardwareMarkers, setPatternPieces, setSeamConnections } = useEditorDocumentActions()
   const { setLayers } = useEditorLayerActions()
   const apply = (edit: AssemblyFixEdit) => {
     if (edit.target === 'seams') setSeamConnections(edit.update)
     else if (edit.target === 'folds') setFoldLines(edit.update)
     else if (edit.target === 'pieces') setPatternPieces(edit.update)
+    else if (edit.target === 'hardware') setHardwareMarkers(edit.update)
     else setLayers(edit.update)
     onClose()
   }
