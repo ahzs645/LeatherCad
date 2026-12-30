@@ -300,6 +300,23 @@ export function useExportActions(params: UseExportActionsParams) {
     return `<polygon points="${primitive.points.map((point) => `${round(point.x)},${round(point.y)}`).join(' ')}" stroke="${stroke}" stroke-width="${round(Math.max(0.2, stitchHole.widthMm ?? 0.9))}" fill="none" stroke-linejoin="round" data-type="stitch-hole" />`
   }
 
+  // Outlines only: a filled hole would be engraved instead of cut.
+  const stitchHoleToLaserSvg = (stitchHole: StitchHole) => {
+    const primitive = createStitchHolePrimitive(stitchHole, {
+      mode: exportStitchHoleRenderMode,
+      dotRadiusMm: exportStitchDotRadiusMm,
+    })
+    const attributes = 'stroke="#000000" stroke-width="0.1" fill="none" data-type="stitch-hole"'
+
+    if (primitive.kind === 'circle') {
+      return `<circle cx="${round(primitive.center.x)}" cy="${round(primitive.center.y)}" r="${round(primitive.radiusMm)}" ${attributes} />`
+    }
+    if (primitive.kind === 'segment') {
+      return `<line x1="${round(primitive.start.x)}" y1="${round(primitive.start.y)}" x2="${round(primitive.end.x)}" y2="${round(primitive.end.y)}" ${attributes} />`
+    }
+    return `<polygon points="${primitive.points.map((point) => `${round(point.x)},${round(point.y)}`).join(' ')}" ${attributes} />`
+  }
+
   const handleExportSvg = () => {
     const exportShapes = [...getExportableShapes(), ...getExportableAnnotationShapes()]
     const exportStitchHoles = getExportableStitchHoles()
@@ -432,7 +449,13 @@ export function useExportActions(params: UseExportActionsParams) {
       return
     }
 
-    const bounds = getBounds(exportShapes)
+    const exportShapeIds = new Set(exportShapes.map((shape) => shape.id))
+    const exportStitchHoles = stitchHoles.filter((stitchHole) => {
+      const shape = shapesById[stitchHole.shapeId]
+      return shape && exportShapeIds.has(shape.id) &&
+        (lineTypesById[shape.lineTypeId]?.role === 'stitch' || stitchAlwaysShapeIdSet.has(shape.id))
+    })
+    const bounds = buildExportBounds(exportShapes, exportStitchHoles, false) ?? getBounds(exportShapes)
     const shapeMarkup = exportShapes
       .map((shape) => {
         if (isNativeCurve(shape)) return `<path d="${nativeCurvePath(shape)}" stroke="#000000" stroke-width="0.1" fill="none" />`
@@ -462,9 +485,9 @@ export function useExportActions(params: UseExportActionsParams) {
       })
       .join('\n  ')
 
-    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="${round(bounds.minX)} ${round(bounds.minY)} ${round(bounds.width)} ${round(bounds.height)}">\n  ${shapeMarkup}\n</svg>`
+    const svg = `<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="${round(bounds.minX)} ${round(bounds.minY)} ${round(bounds.width)} ${round(bounds.height)}" width="${round(bounds.width)}mm" height="${round(bounds.height)}mm">\n  ${[shapeMarkup, ...exportStitchHoles.map(stitchHoleToLaserSvg)].join('\n  ')}\n</svg>`
     downloadFile('leathercraft-laser-export.svg', svg, 'image/svg+xml;charset=utf-8')
-    setStatus(`Exported laser SVG (${exportShapes.length} shapes)`)
+    setStatus(`Exported laser SVG (${exportShapes.length} shapes, ${exportStitchHoles.length} stitch holes)`)
   }
 
   return {
