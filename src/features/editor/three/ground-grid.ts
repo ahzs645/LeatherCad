@@ -99,25 +99,27 @@ export class GroundGrid {
   private unit: DisplayUnit = 'mm'
   private ladder: TickLadder = referenceTickLadder(1, 'mm')
 
+  private readonly uniforms = {
+    uZero: { value: new Vector2() },
+    uMmPerWorld: { value: 1 },
+    uTickMm: { value: this.ladder.tickMm },
+    uSmallEvery: { value: this.ladder.smallEvery },
+    uLargeEvery: { value: this.ladder.largeEvery },
+    uMinor: { value: new Vector4() },
+    uSmall: { value: new Vector4() },
+    uMajor: { value: new Vector4() },
+    uAxis: { value: new Vector4() },
+    uCentre: { value: new Vector2() },
+    uReach: { value: 1 },
+  }
+
   constructor() {
     const material = new ShaderMaterial({
       vertexShader: VERTEX_SHADER,
       fragmentShader: FRAGMENT_SHADER,
       transparent: true,
       depthWrite: false,
-      uniforms: {
-        uZero: { value: new Vector2() },
-        uMmPerWorld: { value: 1 },
-        uTickMm: { value: this.ladder.tickMm },
-        uSmallEvery: { value: this.ladder.smallEvery },
-        uLargeEvery: { value: this.ladder.largeEvery },
-        uMinor: { value: new Vector4() },
-        uSmall: { value: new Vector4() },
-        uMajor: { value: new Vector4() },
-        uAxis: { value: new Vector4() },
-        uCentre: { value: new Vector2() },
-        uReach: { value: 1 },
-      },
+      uniforms: this.uniforms,
     })
     this.mesh = new Mesh(new PlaneGeometry(2, 2).rotateX(-Math.PI / 2), material)
     this.mesh.name = 'ground-grid'
@@ -131,7 +133,7 @@ export class GroundGrid {
   setTheme(mode: 'dark' | 'light', background: string) {
     const ground = new Color(background)
     const palette = SURFACE_PALETTES[mode]
-    const { uniforms } = this.mesh.material
+    const { uniforms } = this
     uniforms.uMinor.value.copy(gridLineColor(palette.minor, ground))
     uniforms.uSmall.value.copy(gridLineColor(palette.small, ground))
     uniforms.uMajor.value.copy(gridLineColor(palette.major, ground))
@@ -145,7 +147,7 @@ export class GroundGrid {
   place({ y, zeroX, zeroZ, worldPerMm }: GroundGridPlacement) {
     this.worldPerMm = worldPerMm
     this.mesh.position.y = y
-    const { uniforms } = this.mesh.material
+    const { uniforms } = this
     uniforms.uZero.value.set(zeroX, zeroZ)
     uniforms.uMmPerWorld.value = 1 / worldPerMm
   }
@@ -162,7 +164,7 @@ export class GroundGrid {
     pixelsPerWorld: number
   }): TickLadder {
     this.ladder = referenceTickLadder(view.pixelsPerWorld * this.worldPerMm, this.unit)
-    const { uniforms } = this.mesh.material
+    const { uniforms } = this
     uniforms.uTickMm.value = this.ladder.tickMm
     uniforms.uSmallEvery.value = this.ladder.smallEvery
     uniforms.uLargeEvery.value = this.ladder.largeEvery
