@@ -300,7 +300,7 @@ const sewTool: ToolDefinition = {
     if (draft?.kind !== 'sewn') return null
     return draft.ontoLines.length > 0
       ? 'Click the next line on the other piece, or Finish'
-      : 'Click its other lines, then where they go on the other piece'
+      : 'Click more of its lines, or where they go'
   },
 }
 

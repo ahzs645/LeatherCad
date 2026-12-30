@@ -1015,7 +1015,8 @@
   }
 
   /* The drawing takes whatever the command bar and the leather sheet leave. */
-  .canvas-stage:has(.edit-command-bar) {
+  .canvas-stage:has(.edit-command-bar),
+  .canvas-stage:has(.mobile-face-join-bar) {
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
 
