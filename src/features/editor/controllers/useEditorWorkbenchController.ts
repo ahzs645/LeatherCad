@@ -358,6 +358,7 @@ export function useEditorWorkbenchController({
       case 'tool-dimension': setActiveTool('dimension'); break
       case 'edit-dimensions': setShowDimensionInspectorModal(true); break
       case 'tool-face-fixing': setActiveTool('face-fixing'); break
+      case 'tool-hardware': setActiveTool('hardware'); break
       case 'tool-face-sew': setActiveTool('face-sew'); break
       case 'find-face-joins': findFaceJoins(); break
       case 'fit-view':

@@ -1,10 +1,12 @@
 import { useEffect, useRef } from 'react'
-import type { Point, StitchHole } from '../cad/cad-types'
+import type { HardwareMarker, Point, StitchHole } from '../cad/cad-types'
 import type { Viewport } from '../cad/cad-types'
 import { computeAdaptiveSpacing } from '../ops/grid-spacing'
 import { resolveAdaptiveTextFontSize } from '../components/canvas/canvas-geometry'
 import { createStitchHolePrimitive } from '../ops/stitch-hole-render'
 import type { CanvasRenderEntity } from '../render/canvas-render-model'
+import { hardwareLabel, hardwareShapes, isPart } from '../ops/hardware-parts'
+import { sampleShapePoints } from '../cad/cad-geometry'
 
 /**
  * Parallel canvas-based rendering engine. Opt-in via `?engine=v2` URL param or
@@ -163,10 +165,27 @@ function drawStitchHole(ctx: CanvasRenderingContext2D, project: ScreenProjector,
   ctx.restore()
 }
 
+/** What a clasp cuts, and the outline of its metal, a magnet or a trim. */
+function drawHardwareOutlines(ctx: CanvasRenderingContext2D, project: ScreenProjector, marker: HardwareMarker) {
+  const { cuts, marks } = hardwareShapes(marker, { cut: '', mark: '' })
+  ctx.lineWidth = 1.2
+  for (const [shapes, color, dash] of [[marks, '#94a3b8', [4, 3]], [cuts, '#e11d48', []]] as const) {
+    ctx.strokeStyle = color
+    ctx.setLineDash([...dash])
+    for (const shape of shapes) {
+      ctx.beginPath()
+      sampleShapePoints(shape, 24).map(project).forEach((point, index) => (index === 0 ? ctx.moveTo(point.x, point.y) : ctx.lineTo(point.x, point.y)))
+      ctx.stroke()
+    }
+  }
+  ctx.setLineDash([])
+}
+
 function drawHardwareMarker(ctx: CanvasRenderingContext2D, project: ScreenProjector, scale: number, marker: Extract<CanvasRenderEntity, { kind: 'hardware-marker' }>['payload']) {
   if (!isFinitePoint(marker.point)) return
   const point = project(marker.point)
   ctx.save()
+  if (isPart(marker.kind)) drawHardwareOutlines(ctx, project, marker)
   ctx.fillStyle = 'rgba(250, 204, 21, 0.12)'
   ctx.strokeStyle = '#facc15'
   ctx.lineWidth = 1.2
@@ -185,7 +204,7 @@ function drawHardwareMarker(ctx: CanvasRenderingContext2D, project: ScreenProjec
     ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)'
     ctx.lineWidth = 2
     ctx.font = '600 11px sans-serif'
-    const text = `${marker.label} (${marker.holeDiameterMm.toFixed(1)}mm)`
+    const text = hardwareLabel(marker)
     ctx.strokeText(text, point.x + 5, point.y - 5)
     ctx.fillText(text, point.x + 5, point.y - 5)
   }

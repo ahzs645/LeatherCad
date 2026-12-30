@@ -1,3 +1,4 @@
+import type { PlacedHardware } from '../assembly/hardware-checks'
 import type { Group, Material, MeshStandardMaterial } from 'three'
 import type {
   FoldLine,
@@ -96,6 +97,8 @@ export type RebuildAssembledModelParams = CommonRebuildParams & {
   releasedJoinIds?: readonly string[]
   /** Bills, cards and coins in the pockets. */
   filled?: FilledPockets | null
+  /** Clasps, magnets and trim, with the piece each is on. */
+  hardware?: readonly PlacedHardware[]
   laidLeather?: LaidLeather
   assembledGroup: Group
   finalProductGroup: Group

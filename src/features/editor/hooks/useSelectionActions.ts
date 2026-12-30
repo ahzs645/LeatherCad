@@ -136,6 +136,7 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
   const documentApi = useOptionalEditorDocumentApi()
   const faceJoins = documentApi?.state.faceJoins
   const hardwareMarkers = documentApi?.state.hardwareMarkers
+  const lineTypes = documentApi?.state.lineTypes
   const setFaceJoins = documentApi?.actions.setFaceJoins
   const selection = useOptionalEditorSelection()
   const pickedJoinId = faceJoins?.find((join) => join.id === selection?.state.selectedSeamId)?.id
@@ -199,7 +200,8 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
         dimensionLines,
         sketchGroups,
       ),
-      ...joinsOnPieces(getSelectedBoundaryPieceIds(selectedShapeIdSet, patternPieces), faceJoins ?? [], hardwareMarkers ?? []),
+      ...joinsOnPieces(getSelectedBoundaryPieceIds(selectedShapeIdSet, patternPieces), faceJoins ?? [],
+        { patternPieces, shapes, hardwareMarkers: hardwareMarkers ?? [], lineTypes: lineTypes ?? [] }),
     }),
     [
       shapes,
@@ -213,6 +215,7 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
       selectedShapeIdSet,
       faceJoins,
       hardwareMarkers,
+      lineTypes,
       dimensionLines,
       sketchGroups,
     ],

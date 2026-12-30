@@ -104,8 +104,8 @@ test('a join is picked by its letter, put on the back and deleted', async ({ pag
 })
 
 test.describe('on a phone', () => {
-  const { defaultBrowserType: _browser, ...phone } = devices['iPhone 13']
-  test.use(phone)
+  const { viewport, userAgent, deviceScaleFactor, isMobile, hasTouch } = devices['iPhone 13']
+  test.use({ viewport, userAgent, deviceScaleFactor, isMobile, hasTouch })
 
   test('the same pocket is sewn with taps and listed with the pieces', async ({ page }) => {
     await open(page)

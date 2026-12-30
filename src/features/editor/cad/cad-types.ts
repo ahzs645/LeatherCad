@@ -693,7 +693,13 @@ export type LegacySeamAllowance = {
   offsetMm: number
 }
 
-export type HardwareKind = 'snap' | 'rivet' | 'buckle' | 'custom'
+export type HardwareKind = 'snap' | 'rivet' | 'buckle' | 'custom' | 'clasp' | 'magnet' | 'trim'
+
+/**
+ * Which half of a clasp or a pair of magnets this is: the one on the flap or the one
+ * it closes on. A lining only gets the cuts of the flap's half, and no metal.
+ */
+export type HardwareHalf = 'flap' | 'body' | 'lining'
 
 export type HardwareMarker = {
   id: string
@@ -709,6 +715,19 @@ export type HardwareMarker = {
   spacingMm: number
   notes?: string
   visible: boolean
+  /** The rest is only on clasps, magnets and trim. */
+  half?: HardwareHalf
+  /** Of the plate or bar; the diameter of a magnet. */
+  lengthMm?: number
+  widthMm?: number
+  /** Of the metal, or of the magnet. */
+  thicknessMm?: number
+  /** How much leather the post of a clasp goes through. */
+  reachMm?: number
+  /** Clockwise on the page, from lying along the page. */
+  rotationDeg?: number
+  /** The face of its piece a magnet is let into, or a trim lies on. */
+  face?: PieceFace
 }
 
 export type SnapSettings = {

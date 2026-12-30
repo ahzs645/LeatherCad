@@ -1,5 +1,4 @@
 import type { HardwareMarker, PieceEdgeSpan, SeamConnection } from '../cad/cad-types'
-import { HARDWARE_PRESETS } from '../editor-constants'
 import { shapeIdForEdgeIndex, shapeParameterForEdge } from '../ops/outline-detection'
 import {
   findNearestPatternPieceEdge,
@@ -17,8 +16,9 @@ import {
   type SeamPick,
   type SeamToolKind,
 } from './seam-tool-state'
-import { clamp, edgePickOptions, pickToolPoint, uid } from './tool-helpers'
+import { edgePickOptions, pickToolPoint, uid } from './tool-helpers'
 import type { ToolDefinition, ToolRuntime } from './tool-types'
+import { freshMarker } from './fresh-marker'
 
 function spanFromPick(pick: SeamPick): PieceEdgeSpan {
   return {
@@ -217,25 +217,7 @@ export const stitchHardwareToolDefinitions = {
         return
       }
 
-      const preset = runtime.hardwarePreset === 'custom' ? null : HARDWARE_PRESETS[runtime.hardwarePreset]
-      const marker: HardwareMarker = {
-        id: uid(),
-        layerId: runtime.activeLayerId,
-        groupId: runtime.activeSketchGroup?.id,
-        point,
-        kind: runtime.hardwarePreset,
-        label: runtime.hardwarePreset === 'custom' ? 'Hardware' : preset?.label ?? 'Hardware',
-        holeDiameterMm:
-          runtime.hardwarePreset === 'custom'
-            ? clamp(runtime.customHardwareDiameterMm || 4, 0.1, 120)
-            : (preset?.holeDiameterMm ?? 4),
-        spacingMm:
-          runtime.hardwarePreset === 'custom'
-            ? clamp(runtime.customHardwareSpacingMm || 0, 0, 300)
-            : (preset?.spacingMm ?? 0),
-        notes: '',
-        visible: true,
-      }
+      const marker: HardwareMarker = { ...freshMarker(runtime, point, runtime.activeLayerId), groupId: runtime.activeSketchGroup?.id }
       runtime.setHardwareMarkers((previous) => [...previous, marker])
       runtime.setSelectedHardwareMarkerId(marker.id)
       pickToolPoint(runtime, point)

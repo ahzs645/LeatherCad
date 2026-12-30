@@ -198,3 +198,88 @@ one pixel is then worth. The work is in a worker, so the dialog stays usable mea
 - Dashed lines are bridged only when *Bridge gaps up to* is set, and become one plain line.
 - HEIC photos open only where the browser itself can read them.
 - The dialog is translated into Japanese; other languages show it in English.
+
+## Joining a piece to the face of another
+
+**What it does.** Piece → Join faces → *Rivet* fixes a spot of one piece to a spot of another with a
+rivet, snap, buckle, clasp or pair of magnets: click the piece that goes on top, then the matching
+spot. *Sew onto* sews its lines to lines drawn on the other piece: click them, then where they go, in
+the same order. *By holes* finds pieces whose stitch holes lie hole on hole with those of a larger
+one. A phone has the same tools in its tool list. Each join has a letter on both pieces and a row in
+the list; pick it to choose the face it lies on, *Face down*, an angle, or to delete it.
+
+In 3D the joined pieces are laid on each other, layer on layer. A strap held at both ends bends to
+reach. The view says how many joins are closed and which stays open by how much. Pins in the drawing
+name what does not agree: hole sizes, line lengths, stitch counts, a face that is not the one that
+meets, or a closure that comes down beside its other half. Where a pin can put it right it has a button.
+
+**Where it lives.** `assembly/face-join-*.ts` (what the joins mean, and what is wrong with them),
+`three/face-join-placement.ts` and `three/joined-models.ts` (laying and drawing), `tools/face-join-tools.ts`,
+`ops/face-join-*.ts`, `components/FaceJoinBar.tsx`. Bending a strip and fitting two sets of points are
+in Atelier, `packages/geometry`: `bendRibbon`, `rigidFit`.
+
+**Why a list of its own.** A document has `faceJoins` beside `seamConnections`. A seam is two stretches of
+outline of the same length; its corners, creases, sewing order and stress all rest on that. A rivet
+in the middle of a panel has no edge, so it would have been an exception in each of those places. Files
+without `faceJoins` open as before, and seam numbers do not change. The join names both markers, not
+one its mate, because one marker can hold more than one piece and the side and angle belong to the pair.
+
+**Known limits.**
+
+- Leather has no weight here: straps arch, they do not hang.
+- A strap with folds or a second layer on it is moved stiffly.
+- *By holes* cannot know which face is meant. It takes the front; pick the join to change it.
+- Fold and Final Product mode do not show joins.
+- A lining sewn on by an edge seam is not counted as a layer.
+- Joined pieces show sharp creases. A fold of more than 135° is drawn by the fold solver, as before.
+
+## Clasps, magnets and metal trim
+
+**What it does.** Three more kinds of hardware. *Turn-lock clasp* and *Hidden magnets* are placed with the
+Rivet tool: the piece clicked first gets the window plate or the flap's magnet, the other the post or
+the second magnet, in the same size. The Hardware tool (Piece → Join faces → *Hardware*, or H) places one
+half alone, and *Metal trim*: a bar that lies along the edge it is put down near. Half, size, rotation
+and the leather a post goes through are set in the bar above the drawing, in the inspector, and in the
+bar on a phone. Changing the size, kind or half of one side changes the other too, in one undo step.
+
+- *Drawing and exports.* The window, the four slits for the plate's prongs and the two for the post's are
+  cuts, in SVG, cutter SVG, DXF, PDF and print. The outline of the plate, the base, a magnet and a trim
+  are marks. Holes of rivets and snaps are now printed as well; before, print left all hardware out.
+- *3D.* The plate has its window and the leather is open under it, so the post is seen through it. The knob
+  stands across the window when the flap is down and along it when it is opened with the slider. Magnets
+  are discs let into the leather, or hidden between two layers. A trim follows the leather it is on.
+- *Checks.* The bar says how thick the flap is at the clasp beside what the post goes through, and how much
+  leather lies between two magnets. Pins say when the post is too short; when there is more than 3 mm
+  between magnets; when the halves differ in kind or size or are the same half; when metal reaches past
+  an edge or over a fold; when the post stands across its window (*Turn it to …°*); and when another piece
+  covers the clasp and needs the window too (*Cut it in …*). For magnets there is a line about cards with
+  a magnetic stripe. No holding force is given: it depends on the magnet that is bought.
+
+**Sizes, and where they come from.** Looked up on 2026-12-30.
+
+| Part | Sizes offered | Source |
+| --- | --- | --- |
+| Turn lock, oval plate | 28 × 16 and 33 × 18 mm | rmleathersupply.com, product page |
+| | 38 × 22 mm | maclaceleather.com.au and a walmart.com listing, seen only in search results |
+| Its window | half the plate's length, 12/22 of its width | the last of these gives 19 × 12 mm inside |
+| Leather a post goes through | 2.5 mm | a tandyleather.com listing for a round turn lock, seen only in search results |
+| Magnets | 10, 12, 14 and 18 × 2 mm | 14 mm at buckleguy.com and 12 × 3 mm at themagnetbaron.com, seen only in search results; 10 and 18 mm, and 2 mm thick, have no source |
+
+Shops do not print where the prongs are, so **the slits are a guess in proportion to the plate.** Lay the
+part that was bought on the leather before cutting them. Every size can be typed.
+
+**Where it lives.** `ops/hardware-parts.ts` has the sizes and outlines that the drawing, the exports and 3D all
+use; `assembly/hardware-checks.ts` the checks; `three/hardware-models.ts` the metal; `components/HardwareFields.tsx`
+the settings. The markers of a file are the same list as before, with optional `half`, `lengthMm`, `widthMm`,
+`thicknessMm`, `reachMm`, `rotationDeg` and `face`, which only these kinds have. A half is a marker and not a
+pair, because each belongs to a piece of its own and moves, copies and is deleted with it. An older
+version of the app opens such a file and shows these markers as snaps with a 0.1 mm hole.
+
+**Known limits.**
+
+- One thickness goes for the whole document, so a flap skived thinner counts as full.
+- Lining is counted when it is joined by a face join, not when an edge seam holds it.
+- A trim is straight. Along an arched edge it is brought in until its ends lie on leather.
+- The rivets or prongs of a trim are not drawn; add rivets for them.
+- Magnets in a closed flap are not seen from outside, only named in the bar.
+- Fold and Final Product mode do not show this metal.

@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { DocFile } from '../cad/cad-types'
+import type { DocFile, HardwareMarker } from '../cad/cad-types'
 import { parseFaceJoin } from '../editor-face-join-parsers'
 import { parseImportedJsonDocument } from '../editor-json-import'
 import { editorDocumentReducer } from '../state/providers/EditorDocumentStateProvider'
 import type { EditorDocumentState } from '../state/editor-domain-types'
 import { insertTemplateDocIntoCurrent } from '../templates/template-repository'
 import { patchPocket, pouchWithTab, trifoldWallet } from '../three/face-join-fixtures'
+import { HARDWARE_PART_DEFAULTS } from './hardware-parts'
 import { joinsOnPieces, renameFaceJoin, updateFaceJoin } from './face-join-ops'
 import { copySelectionToClipboard, parseClipboardPayload, pasteClipboardPayload, serializeClipboardPayload, translateSelection } from './shape-selection-ops'
 
@@ -47,6 +48,31 @@ describe('markers of a face join', () => {
   })
 })
 
+describe('a window or a trim that no join holds', () => {
+  const doc = pouchWithTab()
+  const bar: HardwareMarker = { id: 'bar', layerId: 'layer-1', point: { x: 162, y: 40 }, kind: 'trim', label: 'Trim', holeDiameterMm: 0, spacingMm: 0, visible: true, ...HARDWARE_PART_DEFAULTS.trim, rotationDeg: 30 }
+  const loose: HardwareMarker = { ...doc.hardwareMarkers![0], id: 'loose' }
+  const state = { ...stateOf(doc), faceJoins: [], hardwareMarkers: [bar, loose] }
+  const tab = shapesOf(doc, 'tab')
+
+  it('moves and turns with the piece it is on; a plain hole stays as it always did', () => {
+    const moved = editorDocumentReducer(state, { type: 'shapes', value: (shapes) => translateSelection(shapes, tab, 10, -5) })
+    expect(moved.hardwareMarkers).toEqual([{ ...bar, point: { x: 172, y: 35 } }, loose])
+  })
+
+  it('goes when that piece is deleted', () => {
+    const next = editorDocumentReducer(state, { type: 'patternPieces', value: (pieces) => pieces.filter(({ id }) => id !== 'tab') })
+    expect(next.hardwareMarkers).toEqual([loose])
+    const other = editorDocumentReducer(state, { type: 'patternPieces', value: (pieces) => pieces.filter(({ id }) => id !== 'pouch') })
+    expect(other.hardwareMarkers).toEqual([bar, loose])
+  })
+
+  it('is copied with it', () => {
+    expect(joinsOnPieces(new Set(['tab']), [], state).hardwareMarkers).toEqual([bar])
+    expect(joinsOnPieces(new Set(['pouch']), [], state).hardwareMarkers).toEqual([])
+  })
+})
+
 it('drops a deleted line from a sewn join, and the join with its last one', () => {
   const state = stateOf(patchPocket())
   const without = (...ids: string[]) => editorDocumentReducer(state, { type: 'shapes', value: (shapes) => shapes.filter(({ id }) => !ids.includes(id)) })
@@ -60,7 +86,7 @@ describe('face joins on copies', () => {
     const selected = new Set(pieces.flatMap((piece) => [...shapesOf(doc, piece)]))
     const payload = {
       ...copySelectionToClipboard(doc.objects, [], doc.patternPieces!, [], [], [], [], [], selected),
-      ...joinsOnPieces(new Set(pieces), doc.faceJoins!, doc.hardwareMarkers!),
+      ...joinsOnPieces(new Set(pieces), doc.faceJoins!, { patternPieces: doc.patternPieces!, shapes: doc.objects, hardwareMarkers: doc.hardwareMarkers!, lineTypes: doc.lineTypes }),
     }
     return pasteClipboardPayload(parseClipboardPayload(serializeClipboardPayload(payload))!, { x: 300, y: 0 }, null)
   }

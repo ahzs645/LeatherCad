@@ -63,6 +63,10 @@ export const HARDWARE_PRESETS: Record<Exclude<HardwareKind, 'custom'>, { label: 
   snap: { label: 'Snap', holeDiameterMm: 4, spacingMm: 0 },
   rivet: { label: 'Rivet', holeDiameterMm: 3, spacingMm: 0 },
   buckle: { label: 'Buckle', holeDiameterMm: 5, spacingMm: 18 },
+  // These cut a shape of their own, or nothing. See ops/hardware-parts.
+  clasp: { label: 'Turn-lock clasp', holeDiameterMm: 0, spacingMm: 0 },
+  magnet: { label: 'Hidden magnets', holeDiameterMm: 0, spacingMm: 0 },
+  trim: { label: 'Metal trim', holeDiameterMm: 0, spacingMm: 0 },
 }
 
 export const DEFAULT_EXPORT_ROLE_FILTERS: ExportRoleFilters = {
@@ -91,7 +95,7 @@ export const TOOL_OPTIONS: Array<{ value: Tool; label: string }> = [
   { value: 'hardware', label: 'Hardware' },
   { value: 'seam', label: 'Seam' },
   { value: 'seam-multi', label: 'Seam (Multi-Edge)' },
-  { value: 'face-fixing', label: 'Rivet or snap two pieces' },
+  { value: 'face-fixing', label: 'Rivet, snap or clasp' },
   { value: 'face-sew', label: 'Sew onto a face' },
   { value: 'piece-notch', label: 'Piece Notch' },
   { value: 'text', label: 'Text' },
@@ -117,7 +121,7 @@ export const DESKTOP_TOOL_ICON_ITEMS: Array<{ value: Tool; label: string; iconSr
   { value: 'hardware', label: 'Hardware', iconSrc: `${base}icons/leathercad/hardware.svg` },
   { value: 'seam', label: 'Seam', iconSrc: `${base}icons/leathercad/seam.svg` },
   { value: 'seam-multi', label: 'Seam+', iconSrc: `${base}icons/leathercad/seam-multi.svg` },
-  { value: 'face-fixing', label: 'Rivet or snap two pieces', iconSrc: `${base}icons/leathercad/face-fixing.svg` },
+  { value: 'face-fixing', label: 'Rivet, snap or clasp', iconSrc: `${base}icons/leathercad/face-fixing.svg` },
   { value: 'face-sew', label: 'Sew onto a face', iconSrc: `${base}icons/leathercad/face-sew.svg` },
   { value: 'piece-notch', label: 'Notch', iconSrc: `${base}icons/leathercad/notch.svg` },
   { value: 'text', label: 'Text', iconSrc: `${base}icons/leathercad/text.svg` },

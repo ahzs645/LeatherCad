@@ -10,15 +10,16 @@
 
 import { bendRibbon, meshSheet, rigidFit, type RibbonObstacle, type RibbonPin, type Vec3 } from '@atelier/geometry'
 import { Matrix4, Vector3 } from 'three'
-import type { PieceFace, PiecePlacement3D, Point, SeamConnection } from '../cad/cad-types'
-import { fitFlat, liesMirrored, type FaceSpot, type ResolvedFaceJoin } from '../assembly/face-join-spots'
-import { SEAM_CLOSED_TOLERANCE_MM } from '../assembly/seam-gaps'
+import type { HardwareMarker, PieceFace, PiecePlacement3D, Point, SeamConnection } from '../cad/cad-types'
+import { fitFlat, liesAmong, liesMirrored, type FaceSpot, type ResolvedFaceJoin } from '../assembly/face-join-spots'
+import { SEAM_CLOSED_TOLERANCE_MM, type MeetingFaces } from '../assembly/seam-gaps'
 import { resolveConnectionSide, sampleSide, stretchPoint } from '../assembly/seam-geometry'
 import type { DrawnFolds } from './close-seams'
 import { signedArea } from './crease-inference'
 import type { PieceMeshData } from './piece-mesh-data'
 import { currentFit, posedPiece, poseFromPlacement, turningFolds } from './piece-pose'
 import { outsideFaces } from './seam-join'
+import { partOf } from '../ops/hardware-parts'
 import { matrixOf, movePlacement, shapedPlacement, unplaced } from './shaped-placement'
 
 /** One piece's leather where it stands, in millimetres. Heights are along the front's normal. */
@@ -61,11 +62,12 @@ const ONE_SPOT_MM = 1
 const KEPT_TURN = 0.15
 const MOST_PINS = 24
 const COVER_MM = 0.6
+const LANDED_MM = 0.05
 
 const vec = (vector: Vector3): Vec3 => [vector.x, vector.y, vector.z]
 const outward = (side: PieceFace) => (side === 'front' ? 1 : -1)
 /** The face of the laid piece that touches the other. */
-const touching = (join: Pick<ResolvedFaceJoin, 'faceDown'>): PieceFace => (join.faceDown ? 'front' : 'back')
+export const touching = (join: Pick<ResolvedFaceJoin, 'faceDown'>): PieceFace => (join.faceDown ? 'front' : 'back')
 const nearestTo = (points: readonly Point[], { x, y }: Point) =>
   Math.min(Infinity, ...points.map((point) => Math.hypot(point.x - x, point.y - y)))
 
@@ -386,9 +388,6 @@ function standingBodies(bodies: ReadonlyMap<string, string>, joins: readonly Res
   return new Set(best.values())
 }
 
-/** Leather free for less than this does not bend to a snap. */
-const SHORTEST_BEND_MM = 12
-
 /**
  * Leave out a snap on leather that is held already: it closes onto the piece, it
  * does not carry or bend it. That is so among or beside the stitches, and wherever
@@ -409,17 +408,6 @@ function withoutLoops<T extends { join: ResolvedFaceJoin; pieceId: string }>(tie
   })
 }
 
-/** Inside the hull of the points, or hardly outside it. */
-function liesAmong(point: Point, held: readonly Point[]) {
-  if (held.length < 3) return false
-  for (let step = 0; step < 24; step += 1) {
-    const angle = (step * Math.PI) / 12
-    const [x, y] = [Math.cos(angle), Math.sin(angle)]
-    if (Math.max(...held.map((other) => (other.x - point.x) * x + (other.y - point.y) * y)) < -SHORTEST_BEND_MM) return false
-  }
-  return true
-}
-
 /** Whether a laid piece covers a spot of the piece it lies on. Only one that lies flat there says so. */
 function coveredBy(pairs: FaceSpot[], join: ResolvedFaceJoin, mesh: PieceMeshData, point: Point) {
   if (pairs.length < 2) return false
@@ -429,7 +417,7 @@ function coveredBy(pairs: FaceSpot[], join: ResolvedFaceJoin, mesh: PieceMeshDat
   return contains(mesh.outer, at) || distanceToLoop(mesh.outer, at) < COVER_MM
 }
 
-function contains(loop: readonly Point[], { x, y }: Point) {
+export function contains(loop: readonly Point[], { x, y }: Point) {
   let inside = false
   loop.forEach((a, index) => {
     const b = loop[(index + 1) % loop.length]
@@ -438,7 +426,7 @@ function contains(loop: readonly Point[], { x, y }: Point) {
   return inside
 }
 
-function distanceToLoop(loop: readonly Point[], { x, y }: Point) {
+export function distanceToLoop(loop: readonly Point[], { x, y }: Point) {
   return Math.min(...loop.map((a, index) => {
     const b = loop[(index + 1) % loop.length]
     const [dx, dy] = [b.x - a.x, b.y - a.y]
@@ -558,6 +546,12 @@ export type FaceJoinGap = {
   /** The spots of that place, on each piece. */
   worst: FaceSpot
   closed: boolean
+  /** For a clasp: how its post should be turned on the page for the window to go over it. */
+  postRotationDeg?: number
+  /** The faces that really meet, where the join names others. */
+  meets?: MeetingFaces
+  /** For a closure that misses: where on the page of the other piece it comes down. */
+  landsAt?: Point
 }
 
 /** Measure every join on leather as it stands. The rule for closed is the one seams have. */
@@ -574,6 +568,54 @@ export function measureFaceJoinGaps(params: {
     const gaps = join.spots.map((spot, index) => piece.point(spot.at)
       .distanceTo(onto.point(spot.on, outward(join.side) * thicknessMm * (1 + (layers.get(join.id)?.[index] ?? 0)))))
     const gapMm = Math.max(...gaps)
-    return [{ joinId: join.id, name: join.name, gapMm, worst: join.spots[gaps.indexOf(gapMm)], closed: gapMm <= SEAM_CLOSED_TOLERANCE_MM }]
+    const closed = gapMm <= SEAM_CLOSED_TOLERANCE_MM
+    const [plate, post] = join.markers ?? []
+    const meets = join.kind === 'fixing' ? facesMeeting(piece, onto, join.spots[0], thicknessMm) : null
+    // Named wrongly, the faces are a layer or two out. Named rightly, they close.
+    const misnamed = meets && (meets.side !== join.side || meets.faceDown !== (join.faceDown === true)) &&
+      (closed || (join.opens && landing(piece, onto, join, meets.side, thicknessMm) !== null))
+    const landsAt = join.opens && !closed && !misnamed ? landing(piece, onto, join, join.side, thicknessMm * (1 + (layers.get(join.id)?.[0] ?? 0))) : null
+    return [{
+      joinId: join.id, name: join.name, gapMm, worst: join.spots[gaps.indexOf(gapMm)], closed,
+      ...(landsAt ? { landsAt } : {}),
+      ...(misnamed ? { meets } : {}),
+      ...(plate?.kind === 'clasp' && post?.kind === 'clasp' ? { postRotationDeg: directionAcross(piece, plate, onto, post) } : {}),
+    }]
   })
+}
+
+/** The spot under the first half of a closure, where the other half would meet it. Null when it hangs in the air. */
+function landing(piece: Leather, onto: Leather, join: ResolvedFaceJoin, side: PieceFace, awayMm: number): Point | null {
+  const { at, on } = join.spots[0]
+  const target = piece.point(at)
+  const height = outward(side) * awayMm
+  let spot = on
+  for (let step = 0; step < 6; step += 1) {
+    const off = target.clone().sub(onto.point(spot, height))
+    if (off.length() <= LANDED_MM) return { x: Math.round(spot.x * 100) / 100, y: Math.round(spot.y * 100) / 100 }
+    const along = (dx: number, dy: number) =>
+      off.dot(onto.point({ x: spot.x + dx, y: spot.y + dy }).sub(onto.point({ x: spot.x - dx, y: spot.y - dy })))
+    spot = { x: spot.x + along(0.5, 0), y: spot.y + along(0, 0.5) }
+  }
+  return target.distanceTo(onto.point(spot, height)) <= SEAM_CLOSED_TOLERANCE_MM ? { x: Math.round(spot.x * 100) / 100, y: Math.round(spot.y * 100) / 100 } : null
+}
+
+/** Which face of each piece looks at the other where they lie on each other. Null where that cannot be told. */
+function facesMeeting(piece: Leather, onto: Leather, { at, on }: FaceSpot, thicknessMm: number): MeetingFaces | null {
+  const up = onto.normal(on).normalize()
+  const height = piece.point(at).sub(onto.point(on)).dot(up)
+  const facing = piece.normal(at).normalize().dot(up)
+  if (Math.abs(height) < thicknessMm / 2 || Math.abs(facing) < 0.7) return null
+  const side: PieceFace = height > 0 ? 'front' : 'back'
+  return { side, faceDown: facing * outward(side) < 0 }
+}
+
+/** The direction a part lies in, read off on the page of the piece it closes on. Between 0 and 180. */
+function directionAcross(piece: Leather, plate: HardwareMarker, onto: Leather, post: HardwareMarker) {
+  const step = (leather: Leather, { x, y }: Point, dx: number, dy: number) =>
+    leather.point({ x: x + dx, y: y + dy }).sub(leather.point({ x: x - dx, y: y - dy }))
+  const angle = (partOf(plate).rotationDeg * Math.PI) / 180
+  const along = step(piece, plate.point, Math.cos(angle), Math.sin(angle))
+  const turned = (Math.atan2(along.dot(step(onto, post.point, 0, 1)), along.dot(step(onto, post.point, 1, 0))) * 180) / Math.PI
+  return ((turned % 180) + 180) % 180
 }

@@ -37,6 +37,7 @@ import {
   HARDWARE_PRESETS,
 } from './editor-constants'
 import type { DimensionAnchor, DimensionKind, DimensionLine, PrintArea } from './cad/cad-types'
+import { isPart, parsePart } from './ops/hardware-parts'
 
 export { parseAvatarSpec, parsePiecePlacement3d, parseThreePreviewSettings, sanitizePiecePlacement3d, sanitizeThreePreviewSettings } from './editor-preview-parsers'
 export { parseBackdrop, parseTracingOverlay } from './editor-overlay-parsers'
@@ -534,7 +535,8 @@ export function parseHardwareMarker(value: unknown): HardwareMarker | null {
   }
 
   const kind: HardwareKind =
-    candidate.kind === 'snap' || candidate.kind === 'rivet' || candidate.kind === 'buckle' || candidate.kind === 'custom'
+    candidate.kind === 'snap' || candidate.kind === 'rivet' || candidate.kind === 'buckle' || candidate.kind === 'custom' ||
+    candidate.kind === 'clasp' || candidate.kind === 'magnet' || candidate.kind === 'trim'
       ? candidate.kind
       : 'snap'
 
@@ -554,7 +556,7 @@ export function parseHardwareMarker(value: unknown): HardwareMarker | null {
           : fallbackPreset.label,
     holeDiameterMm:
       typeof candidate.holeDiameterMm === 'number' && Number.isFinite(candidate.holeDiameterMm)
-        ? Math.max(0.1, Math.abs(candidate.holeDiameterMm))
+        ? Math.max(isPart(kind) ? 0 : 0.1, Math.abs(candidate.holeDiameterMm))
         : fallbackPreset.holeDiameterMm,
     spacingMm:
       typeof candidate.spacingMm === 'number' && Number.isFinite(candidate.spacingMm)
@@ -562,6 +564,7 @@ export function parseHardwareMarker(value: unknown): HardwareMarker | null {
         : fallbackPreset.spacingMm,
     notes: typeof candidate.notes === 'string' ? candidate.notes : undefined,
     visible: typeof candidate.visible === 'boolean' ? candidate.visible : true,
+    ...parsePart(candidate, kind),
   }
 }
 

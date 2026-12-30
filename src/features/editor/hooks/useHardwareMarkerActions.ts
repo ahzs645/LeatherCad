@@ -1,6 +1,10 @@
 import { useCallback } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
-import type { HardwareMarker } from '../cad/cad-types'
+import type { FaceJoin, HardwareMarker } from '../cad/cad-types'
+import { updateMarker } from '../ops/hardware-ops'
+import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
+
+const NO_JOINS: FaceJoin[] = []
 
 type UseHardwareMarkerActionsParams = {
   selectedHardwareMarker: HardwareMarker | null
@@ -11,6 +15,8 @@ type UseHardwareMarkerActionsParams = {
 
 export function useHardwareMarkerActions(params: UseHardwareMarkerActionsParams) {
   const { selectedHardwareMarker, setHardwareMarkers, setSelectedHardwareMarkerId, setStatus } = params
+
+  const faceJoins = useOptionalEditorDocumentApi()?.state.faceJoins ?? NO_JOINS
 
   const handleDeleteSelectedHardwareMarker = useCallback(() => {
     if (!selectedHardwareMarker) {
@@ -30,18 +36,9 @@ export function useHardwareMarkerActions(params: UseHardwareMarkerActionsParams)
         return
       }
 
-      setHardwareMarkers((previous) =>
-        previous.map((marker) =>
-          marker.id === selectedHardwareMarker.id
-            ? {
-                ...marker,
-                ...patch,
-              }
-            : marker,
-        ),
-      )
+      setHardwareMarkers((previous) => updateMarker(previous, faceJoins, selectedHardwareMarker.id, patch))
     },
-    [selectedHardwareMarker, setHardwareMarkers],
+    [faceJoins, selectedHardwareMarker, setHardwareMarkers],
   )
 
   return {

@@ -6,6 +6,7 @@ import { useExportActions } from './useExportActions'
 import { downloadFile } from '../editor-utils'
 import type { AnnotationLabel } from '../editor-types'
 import type { DocumentTransferReview } from '../components/DocumentTransferReviewModal'
+import { HARDWARE_PART_DEFAULTS } from '../ops/hardware-parts'
 import type { FoldLine, HardwareMarker, LineShape, LineType, StitchHole } from '../cad/cad-types'
 
 vi.mock('../editor-utils', async importOriginal => ({ ...await importOriginal<typeof import('../editor-utils')>(), downloadFile: vi.fn() }))
@@ -83,6 +84,32 @@ describe('folds and labels in DXF and PDF', () => {
     const layers = [...dxf.slice(dxf.indexOf('ENTITIES')).matchAll(/\n0\n([A-Z]+)\n(?:5\n\S+\n)?(?:100\n\S+\n)*8\n(\S+)/g)].map((match) => `${match[1]} ${match[2]}`)
     expect(layers.sort()).toEqual(['CIRCLE HOLES', 'CIRCLE HOLES', 'LINE CUTS', 'LINE FOLDS', 'TEXT LABELS'])
     for (const name of ['HOLES', 'CUTS', 'FOLDS', 'LABELS']) expect(dxf.slice(0, dxf.indexOf('ENTITIES'))).toContain(`\nLAYER\n2\n${name}\n`)
+  })
+
+  const clasp = { id: 'c', layerId: 'layer', point: { x: 60, y: 40 }, kind: 'clasp', label: 'Clasp', holeDiameterMm: 0, spacingMm: 0, visible: true, ...HARDWARE_PART_DEFAULTS.clasp } as HardwareMarker
+  const layer = { id: 'layer', name: 'Front', visible: true, locked: false }
+
+  it('cuts the window and slits of a clasp, and only marks its plate and a magnet', async () => {
+    const magnet = { ...clasp, id: 'm', kind: 'magnet', ...HARDWARE_PART_DEFAULTS.magnet } as HardwareMarker
+    const api = setup({ shapes: [], hardwareMarkers: [clasp, magnet], layers: [layer] })
+    act(() => api.getActions().handleExportDxf())
+    await vi.waitFor(() => expect(api.getReview() ?? vi.mocked(downloadFile).mock.lastCall).toBeDefined())
+    act(() => api.getReview()?.onApply())
+    const dxf = vi.mocked(downloadFile).mock.lastCall?.[1] as string
+    const layers = [...dxf.slice(dxf.indexOf('ENTITIES')).matchAll(/\n0\n([A-Z]+)\n(?:5\n\S+\n)?(?:100\n\S+\n)*8\n(\S+)/g)].map((match) => `${match[1]} ${match[2]}`)
+    const count = (wanted: string) => layers.filter((entry) => entry === wanted).length
+    expect({ slits: count('LINE HOLES'), windowEnds: count('ARC HOLES'), plate: count('ARC MARKS'), magnet: count('CIRCLE MARKS'), cutMagnet: count('CIRCLE HOLES') })
+      .toEqual({ slits: 6, windowEnds: 2, plate: 2, magnet: 1, cutMagnet: 0 })
+  })
+
+  it('gives the cutter the window as one closed path among the holes', () => {
+    const api = setup({ shapes: [], hardwareMarkers: [{ ...clasp, rotationDeg: 30 }], layers: [layer] })
+    act(() => api.getActions().handleExportLaserSvg())
+    const root = new DOMParser().parseFromString(vi.mocked(downloadFile).mock.lastCall?.[1] as string, 'image/svg+xml')
+    const drawn = (id: string) => [...root.querySelectorAll(`#${id} path, #${id} line`)].map((node) => node.getAttribute('d') ?? 'line')
+    expect(drawn('Holes')).toHaveLength(5)
+    expect(drawn('Holes').filter((path) => /z\s*$/i.test(path))).toHaveLength(1)
+    expect(drawn('Marks')).toHaveLength(1)
   })
 
   it('does the same in PDF', async () => {

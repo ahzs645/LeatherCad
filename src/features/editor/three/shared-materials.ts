@@ -109,6 +109,11 @@ export class SharedMaterials {
     return this.reuse('metal', () => new MeshStandardMaterial({ color: '#c9a45c', roughness: 0.32, metalness: 0.75 }))
   }
 
+  /** What magnets are plated with. */
+  steel() {
+    return this.reuse('steel', () => new MeshStandardMaterial({ color: '#c3c8ce', roughness: 0.28, metalness: 0.8 }))
+  }
+
   /** A cut edge painted a colour of its own. */
   edgePaint(color: ColorRepresentation) {
     return this.reuse(

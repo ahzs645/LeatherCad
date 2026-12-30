@@ -1,6 +1,9 @@
+import { polygonArea } from '@atelier/geometry'
 import { sampleShapePoints, uid } from '../cad/cad-geometry'
 import type { FaceJoin, FaceLine, HardwareMarker, LineType, PatternPiece, PieceFace, Point, Shape } from '../cad/cad-types'
 import { getPatternPieceChain, resolvePatternPieceChains } from './pattern-piece-ops'
+import { isPart, movedMarker } from './hardware-parts'
+import { pointInPolygon } from './outline-detection'
 
 type JoinDocument = {
   patternPieces: PatternPiece[]
@@ -20,6 +23,24 @@ export function pieceOfJoinedMarkers(faceJoins: readonly FaceJoin[]): Map<string
     pieces.set(join.ontoMarkerId, join.ontoPieceId)
   }
   return pieces
+}
+
+/**
+ * Clasps, magnets and trim that no join holds, with the piece each is drawn on. A window
+ * cut in a lining belongs to that piece as much as its outline does.
+ */
+function pieceOfLooseParts(document: JoinDocument & { lineTypes: LineType[] }, joined: ReadonlyMap<string, string>): Map<string, string> {
+  const parts = document.hardwareMarkers.filter((marker) => isPart(marker.kind) && !joined.has(marker.id))
+  if (parts.length === 0) return new Map()
+  const { byShapeId } = resolvePatternPieceChains(document.shapes, document.lineTypes)
+  const outlines = document.patternPieces.flatMap((piece) => {
+    const polygon = getPatternPieceChain(piece, byShapeId)?.polygon
+    return polygon ? [{ id: piece.id, polygon, area: Math.abs(polygonArea(polygon)) }] : []
+  }).sort((a, b) => a.area - b.area)
+  return new Map(parts.flatMap((marker) => {
+    const on = outlines.find(({ polygon }) => pointInPolygon(marker.point, polygon))
+    return on ? [[marker.id, on.id] as const] : []
+  }))
 }
 
 /** Only the joins whose pieces, markers and lines are all there. Returns the same list when nothing was lost. */
@@ -77,11 +98,12 @@ export function copyFaceJoins(
 export function joinsOnPieces(
   pieceIds: ReadonlySet<string>,
   faceJoins: readonly FaceJoin[],
-  hardwareMarkers: readonly HardwareMarker[],
+  document: JoinDocument & { lineTypes: LineType[] },
 ): { hardwareMarkers: HardwareMarker[]; faceJoins: FaceJoin[] } {
-  const pieceByMarker = pieceOfJoinedMarkers(faceJoins)
+  const joined = pieceOfJoinedMarkers(faceJoins)
+  const pieceByMarker = new Map([...joined, ...pieceOfLooseParts(document, joined)])
   return {
-    hardwareMarkers: hardwareMarkers.filter((marker) => pieceIds.has(pieceByMarker.get(marker.id) ?? '')),
+    hardwareMarkers: document.hardwareMarkers.filter((marker) => pieceIds.has(pieceByMarker.get(marker.id) ?? '')),
     faceJoins: faceJoins.filter((join) => pieceIds.has(join.pieceId) && pieceIds.has(join.ontoPieceId)),
   }
 }
@@ -113,9 +135,10 @@ export function followFaceJoins<State extends JoinDocument & { faceJoins: FaceJo
   previous: State,
   next: State,
 ): State {
-  if (previous.faceJoins.length === 0 && next.faceJoins.length === 0) return next
+  if (previous.faceJoins.length === 0 && next.faceJoins.length === 0 && !next.hardwareMarkers.some(({ kind }) => isPart(kind))) return next
   let state = next
   if (previous.shapes !== next.shapes) state = moveJoinedMarkers(previous, state)
+  if (previous.patternPieces !== next.patternPieces) state = dropPartsOfGonePieces(previous, state)
   if (previous.shapes === next.shapes && previous.patternPieces === next.patternPieces
     && previous.hardwareMarkers === next.hardwareMarkers) return state
 
@@ -135,12 +158,26 @@ export function followFaceJoins<State extends JoinDocument & { faceJoins: FaceJo
   }
 }
 
+/** A window or a trim goes with the piece it was on. */
+function dropPartsOfGonePieces<State extends JoinDocument & { faceJoins: FaceJoin[]; lineTypes: LineType[] }>(previous: State, next: State): State {
+  const pieces = new Set(next.patternPieces.map(({ id }) => id))
+  if (previous.patternPieces.every(({ id }) => pieces.has(id))) return next
+  const pieceByPart = pieceOfLooseParts(previous, pieceOfJoinedMarkers(previous.faceJoins))
+  const hardwareMarkers = next.hardwareMarkers.filter(({ id }) => pieces.has(pieceByPart.get(id) ?? '') || !pieceByPart.has(id))
+  return hardwareMarkers.length === next.hardwareMarkers.length ? next : { ...next, hardwareMarkers }
+}
+
 /** Marked points follow a piece that was moved, turned, mirrored or scaled as a whole. */
 function moveJoinedMarkers<State extends JoinDocument & { faceJoins: FaceJoin[]; lineTypes: LineType[] }>(
   previous: State,
   next: State,
 ): State {
   const pieceByMarker = pieceOfJoinedMarkers(next.faceJoins)
+  const untouched = new Set(previous.hardwareMarkers)
+  for (const [id, pieceId] of pieceOfLooseParts(previous, pieceByMarker)) {
+    // One that this edit moved itself is where it should be.
+    if (next.hardwareMarkers.some((marker) => marker.id === id && untouched.has(marker))) pieceByMarker.set(id, pieceId)
+  }
   if (pieceByMarker.size === 0) return next
   const joined = new Set(pieceByMarker.values())
   const pieces = previous.patternPieces.filter((piece) => joined.has(piece.id))
@@ -164,7 +201,7 @@ function moveJoinedMarkers<State extends JoinDocument & { faceJoins: FaceJoin[];
     ...next,
     hardwareMarkers: next.hardwareMarkers.map((marker) => {
       const move = moves.get(pieceByMarker.get(marker.id) ?? '')
-      return move ? { ...marker, point: move(marker.point) } : marker
+      return move ? movedMarker(marker, move) : marker
     }),
   }
 }
