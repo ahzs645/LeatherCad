@@ -427,6 +427,14 @@
   text-align: right;
 }
 
+.tool-option-field input[type='checkbox'] {
+  width: 14px;
+  min-width: 0;
+  height: 14px;
+  min-height: 0;
+  margin: 0;
+}
+
 .tool-option-field.tool-option-wide input {
   width: 180px;
   text-align: left;
@@ -1418,4 +1426,40 @@
   &:hover {
     fill: color-mix(in srgb, var(--cad-accent) 22%, transparent);
   }
+}
+
+/* Pieces joined to the faces of others: one letter on both halves. */
+.face-join-letter {
+  cursor: pointer;
+
+  circle {
+    fill: #0f766e;
+    stroke: #ffffff;
+    stroke-width: 1.25;
+  }
+
+  text {
+    fill: #ffffff;
+    font-weight: 700;
+    user-select: none;
+  }
+
+  &.is-lit circle {
+    fill: #e11d74;
+  }
+}
+
+.face-join-lit {
+  stroke: #e11d74;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+.face-join-link {
+  stroke: #e11d74;
+  opacity: 0.7;
+}
+
+.mobile-face-join-bar {
+  flex-wrap: wrap;
 }

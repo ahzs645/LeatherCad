@@ -1,5 +1,6 @@
 import { MORE_COMMANDS, moreCommandDisabled } from './more-commands'
 import type { Shape, StitchHole, HardwareMarker, PatternPiece } from '../cad/cad-types'
+import { faceJoinLetter, faceJoinName } from '../assembly/face-join-spots'
 import { describeSeamConnection, resolveSeamSpans, seamsInSewOrder } from '../assembly/seam-spans'
 import { buildGroupAccess, MAX_GROUP_DEPTH } from '../ops/shape-access'
 import type {
@@ -67,6 +68,7 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
     pieceNotches,
     piecePlacementLabels,
     seamConnections,
+    faceJoins = [],
     selectedPieceIds,
     selectedSeamId,
     layers,
@@ -180,6 +182,20 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
     }),
   }
 
+  const faceJoinSection: DocumentBrowserNode = {
+    id: 'section-face-joins',
+    kind: 'section',
+    label: 'Face joins',
+    meta: `${faceJoins.length}`,
+    children: faceJoins.map((join, index) => ({
+      id: `seam:${join.id}`,
+      kind: 'seam-connection' as const,
+      label: `${faceJoinLetter(index)}. ${faceJoinName(join, (id) => pieceNameById.get(id) ?? id)}`,
+      meta: join.kind,
+      selected: selectedSeamId === join.id,
+    })),
+  }
+
   const layerChildren = buildLayerChildren(layers, activeLayerId)
   const isFlatLccSemanticLayerStack =
     layers.length > 0 && layers.every((layer) => LCC_SEMANTIC_LAYER_NAMES.has(layer.name))
@@ -249,6 +265,8 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
   return [
     pieceSection,
     seamSection,
+    // Only a pattern that has them: most have not, and the tools are on the Piece tab.
+    ...(faceJoins.length > 0 ? [faceJoinSection] : []),
     layerSection,
     sketchSection,
     tracingSection,
@@ -460,6 +478,15 @@ export function buildRibbonModel(params: {
         items: [
           { id: 'spread', label: 'Spread', icon: 'spread' },
           { id: 'dart', label: 'Darts', icon: 'dart' },
+          ],
+        },
+        {
+        id: 'piece-join',
+        title: 'Join faces',
+        items: [
+          { id: 'tool-face-fixing', label: 'Rivet', icon: 'face-fixing' },
+          { id: 'tool-face-sew', label: 'Sew onto', icon: 'stitch' },
+          { id: 'find-face-joins', label: 'By holes', icon: 'inspect' },
         ],
       },
       {

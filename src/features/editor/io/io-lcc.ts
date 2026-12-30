@@ -724,7 +724,7 @@ export function getLccExportWarnings(doc: DocFile): string[] {
   const warnings: string[] = []
   if (doc.lineTypes.some(type => type.strokeWidthMm !== undefined) || doc.objects.some(shape => shape.strokeWidthOverride !== undefined)) warnings.push('Legacy LCC does not preserve palette/shape stroke widths')
   if (doc.objects.some(shape => shape.locked || (shape.opacity !== undefined && shape.opacity !== 1)) || doc.sketchGroups?.length) warnings.push('Legacy LCC does not retain shape locks/opacity or sketch groups')
-  if (doc.constraints?.length || doc.patternPieces?.length || doc.assemblyConnections?.length || doc.seamConnections?.length || doc.seamAllowances?.length || doc.hardwareMarkers?.length || doc.manufacturing) warnings.push('Project constraints, assembly, hardware and manufacturing settings are not preserved by LCC; use Document JSON for a complete backup')
+  if (doc.constraints?.length || doc.patternPieces?.length || doc.assemblyConnections?.length || doc.seamConnections?.length || doc.seamAllowances?.length || doc.hardwareMarkers?.length || doc.faceJoins?.length || doc.manufacturing) warnings.push('Project constraints, assembly, hardware and manufacturing settings are not preserved by LCC; use Document JSON for a complete backup')
   return warnings
 }
 

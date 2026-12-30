@@ -6,6 +6,7 @@ import type {
   HardwareMarker,
   Layer,
   PatternPiece,
+  PiecePlacement3D,
   PieceInterface,
   SeamConnection,
   Shape,
@@ -14,6 +15,8 @@ import type {
 } from '../cad/cad-types'
 import { buildAssemblyDiagnostics } from '../assembly/assembly-diagnostics'
 import { compileAssemblyConnections, mergeCompiledSeams } from '../assembly/assembly-connection-compiler'
+import { buildFaceGapDiagnostics, buildFaceJoinDiagnostics } from '../assembly/face-join-diagnostics'
+import type { SeamGap } from '../assembly/seam-gaps'
 import { resolveFaceJoins } from '../assembly/face-join-spots'
 import { compileExplicitSeams } from '../assembly/seam-stitch-compiler'
 import { reconcileSeamConnections } from '../assembly/seam-spans'
@@ -31,6 +34,9 @@ export function useThreeAssemblyModel(params: {
   seamConnections: SeamConnection[]
   hardwareMarkers: HardwareMarker[]
   faceJoins: FaceJoin[]
+  /** As measured on the model that is shown. */
+  seamGaps: SeamGap[] | null
+  piecePlacements3d: PiecePlacement3D[]
   stitchHoles: StitchHole[]
   foldLines: FoldLine[]
   /** Outlines as drawn in 3D, small openings bridged, with every opening found. */
@@ -105,7 +111,7 @@ export function useThreeAssemblyModel(params: {
       fallbackThicknessMm: params.threePreviewSettings.thicknessMm,
       layers: params.layersFor3d,
       hardwareMarkers: params.hardwareMarkers,
-    })],
+    }), ...buildFaceJoinDiagnostics(resolvedFaceJoins)],
     [
       effectiveSeamConnections,
       params.foldLines,
@@ -115,13 +121,20 @@ export function useThreeAssemblyModel(params: {
       params.patternPieces,
       params.threePreviewSettings.thicknessMm,
       pieceMeshes,
+      resolvedFaceJoins,
     ],
   )
 
+  // Measured on the model, so kept out of the diagnostics the model is built with.
+  const { seamGaps, piecePlacements3d } = params
+  const gapDiagnostics = useMemo(
+    () => buildFaceGapDiagnostics(resolvedFaceJoins, seamGaps ?? [], new Set(piecePlacements3d.map(({ pieceId }) => pieceId))),
+    [piecePlacements3d, resolvedFaceJoins, seamGaps],
+  )
   useEffect(() => {
-    setAssemblyIssues(assemblyDiagnostics)
+    setAssemblyIssues([...assemblyDiagnostics, ...gapDiagnostics])
     return () => setAssemblyIssues([])
-  }, [assemblyDiagnostics])
+  }, [assemblyDiagnostics, gapDiagnostics])
 
   return {
     pieceMeshes,

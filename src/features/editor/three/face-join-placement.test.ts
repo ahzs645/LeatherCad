@@ -238,3 +238,24 @@ it('holds a piece in place that nothing else reaches, whatever is asked for', ()
   expect(layout.placements).toEqual([])
   expect(measureFaceJoinGaps({ faceJoins: [], layers: layout.layers, thicknessMm: 1.2, leatherOf: layout.leatherOf })).toEqual([])
 })
+
+describe('a snap on a piece that is sewn down', () => {
+  /** The wallet with its snap set in the flap facing instead of through the body. */
+  const snappedByFacing = (foldDeg: number, direction: FoldLine['direction']): DocFile => {
+    const doc = trifoldWallet(foldDeg)
+    const { markers, join } = fixing({ id: 'snap', kind: 'snap', piece: 'facing', at: [191, 214], onto: 'card-pocket', on: [191, 25] })
+    return {
+      ...doc,
+      foldLines: doc.foldLines.map((fold) => ({ ...fold, direction })),
+      hardwareMarkers: markers,
+      faceJoins: [...doc.faceJoins!.filter(({ id }) => id !== 'snap'), join],
+    }
+  }
+
+  it.each(['valley', 'mountain'] as const)('never bends it, folded %s, and says how far off it is', (direction) => {
+    const wallet = closed(snappedByFacing(90, direction))
+    for (const placement of wallet.closure.placements) expect(placement.fit).toBeUndefined()
+    expect(wallet.gapOf('facing seam')).toBeLessThan(0.5)
+    expect(wallet.gapOf('snap') > 10).toBe(direction === 'mountain')
+  })
+})

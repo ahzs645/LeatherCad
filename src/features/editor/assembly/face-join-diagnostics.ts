@@ -1,0 +1,64 @@
+import type { AssemblyDiagnostic } from './assembly-diagnostics'
+import type { ResolvedFaceJoin } from './face-join-spots'
+import type { SeamGap } from './seam-gaps'
+
+const LENGTH_TOLERANCE_MM = 1
+const HOLE_TOLERANCE_MM = 0.05
+
+/** What does not agree between the two halves of a face join, from the drawing alone. */
+export function buildFaceJoinDiagnostics(joins: readonly ResolvedFaceJoin[]): AssemblyDiagnostic[] {
+  return joins.flatMap((join): AssemblyDiagnostic[] => {
+    const { id, name, holeDiametersMm: holes, lengthsMm: lengths, holeCounts: counts } = join
+    const said: Array<Pick<AssemblyDiagnostic, 'code' | 'message' | 'metrics' | 'suggestedFixes'>> = []
+    if (holes && Math.abs(holes[0] - holes[1]) > HOLE_TOLERANCE_MM) {
+      // One post goes through both, so the smaller hole has to be opened up.
+      const holeDiameterMm = Math.max(...holes)
+      said.push({
+        code: 'face_join.hole_size',
+        message: `${name}: the holes are ${holes[0].toFixed(1)} and ${holes[1].toFixed(1)} mm. One fixing goes through both.`,
+        metrics: { holeDiameterMm },
+        suggestedFixes: [{ action: 'match-hole-size', label: `Make both ${holeDiameterMm.toFixed(1)} mm`, confidence: 0.8 }],
+      })
+    }
+    if (lengths && Math.abs(lengths[0] - lengths[1]) > LENGTH_TOLERANCE_MM) {
+      said.push({
+        code: 'face_join.length',
+        message: `${name}: the lines are ${lengths[0].toFixed(1)} and ${lengths[1].toFixed(1)} mm long. They should be the same.`,
+      })
+    }
+    if (counts && counts[0] !== counts[1] && counts[0] > 0 && counts[1] > 0) {
+      said.push({
+        code: 'face_join.hole_count',
+        message: `${name}: ${counts[0]} stitch holes meet ${counts[1]}. Each stitch goes through both, so the counts should be the same.`,
+      })
+    }
+    return said.map((entry) => ({ ...pinned(join), id: `${entry.code}:${id}`, severity: 'warning', gate: 'assembly-preflight', blocking: false, ...entry }))
+  })
+}
+
+/** Joins that stay open although their piece has been laid. Loose pieces are not wrong yet. */
+export function buildFaceGapDiagnostics(
+  joins: readonly ResolvedFaceJoin[],
+  gaps: readonly SeamGap[],
+  placedPieceIds: ReadonlySet<string>,
+): AssemblyDiagnostic[] {
+  return joins.flatMap((join): AssemblyDiagnostic[] => {
+    const gap = gaps.find(({ seamId, onFace }) => onFace && seamId === join.id)
+    if (!gap || gap.closed || !placedPieceIds.has(join.pieceId) || !placedPieceIds.has(join.ontoPieceId)) return []
+    return [{
+      ...pinned(join),
+      id: `face_join.gap:${join.id}`,
+      code: 'face_join.gap',
+      severity: 'warning',
+      gate: 'assembly-preflight',
+      blocking: false,
+      message: `${join.name}: ${join.kind === 'fixing' ? 'the two spots stay' : 'the lines stay up to'} ${gap.gapMm.toFixed(1)} mm further apart in 3D than the leather is thick.`,
+      metrics: { gapMm: gap.gapMm },
+    }]
+  })
+}
+
+function pinned({ id, name, spots, markerIds }: ResolvedFaceJoin): Pick<AssemblyDiagnostic, 'entityRefs' | 'locations'> {
+  const middle = spots[Math.floor(spots.length / 2)]
+  return { entityRefs: [{ kind: 'faceJoin', id, label: name }, ...(markerIds ?? []).map((marker) => ({ kind: 'hardware' as const, id: marker }))], locations: [middle.at, middle.on] }
+}

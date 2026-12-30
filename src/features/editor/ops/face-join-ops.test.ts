@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { DocFile } from '../cad/cad-types'
+import { parseFaceJoin } from '../editor-face-join-parsers'
 import { parseImportedJsonDocument } from '../editor-json-import'
 import { editorDocumentReducer } from '../state/providers/EditorDocumentStateProvider'
 import type { EditorDocumentState } from '../state/editor-domain-types'
 import { insertTemplateDocIntoCurrent } from '../templates/template-repository'
 import { patchPocket, pouchWithTab, trifoldWallet } from '../three/face-join-fixtures'
-import { joinsOnPieces, renameFaceJoin } from './face-join-ops'
+import { joinsOnPieces, renameFaceJoin, updateFaceJoin } from './face-join-ops'
 import { copySelectionToClipboard, parseClipboardPayload, pasteClipboardPayload, serializeClipboardPayload, translateSelection } from './shape-selection-ops'
 
 const stateOf = (doc: DocFile) => ({
@@ -103,4 +104,32 @@ it('survives saving and opening, and drops what makes no sense', () => {
   expect(open([null, 7, { ...sewn, lines: [] }, { ...sewn, pieceId: 'gone' }, { ...fixed, markerId: 'gone' }, { ...fixed, kind: 'glued' }]).faceJoins).toEqual([])
   // A file from before there were any.
   expect(parseImportedJsonDocument(JSON.stringify({ ...doc, faceJoins: undefined })).doc.faceJoins).toEqual([])
+})
+
+describe('changing how a join lies', () => {
+  const joins = pouchWithTab().faceJoins!
+  const [first, second, snap] = joins
+
+  it('turns every join between the same two pieces to the other side', () => {
+    const opposite = { ...second, pieceId: second.ontoPieceId, ontoPieceId: second.pieceId, side: 'back' as const }
+    expect(updateFaceJoin([first, opposite, snap], first.id, { side: 'back' }).map(({ side }) => side)).toEqual(['back', 'front', 'back'])
+    expect(updateFaceJoin([first, opposite], first.id, { faceDown: true }).map(({ side, faceDown }) => [side, faceDown]))
+      .toEqual([['front', true], ['front', true]])
+  })
+
+  it('sets and clears an angle on that join alone', () => {
+    const turned = updateFaceJoin(joins, snap.id, { turnDeg: 30 })
+    expect(turned.map((join) => join.kind === 'fixing' && join.turnDeg)).toEqual([undefined, undefined, 30])
+    expect(updateFaceJoin(turned, snap.id, { turnDeg: null })).toEqual(joins)
+  })
+})
+
+it('reads part of a line from either end', () => {
+  const line = (span: object) => {
+    const join = parseFaceJoin({ id: 'j', kind: 'sewn', pieceId: 'a', ontoPieceId: 'b', side: 'back', lines: [{ shapeId: 's', ...span }], ontoLines: [{ shapeId: 't' }] })
+    return join?.kind === 'sewn' ? join.lines[0] : null
+  }
+  expect(line({ from: 0.2 })).toEqual({ shapeId: 's', from: 0.2, to: 1 })
+  expect(line({ to: 0.8 })).toEqual({ shapeId: 's', from: 0, to: 0.8 })
+  expect(line({ from: 0.8, to: 0.2 })).toEqual({ shapeId: 's' })
 })

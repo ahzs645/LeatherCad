@@ -32,6 +32,7 @@ export type ResolvedFaceJoin = {
   lengthsMm?: [number, number]
   holeCounts?: [number, number]
   holeDiametersMm?: [number, number]
+  markerIds?: [string, string]
 }
 
 export type FaceJoinDocument = {
@@ -73,6 +74,21 @@ export function pointAlong(points: readonly Point[], distance: number): Point {
     left -= length
   }
   return points[0]
+}
+
+/** How far along a line its nearest place to a point is, 0 to 1. */
+export function shareAlong(points: readonly Point[], point: Point) {
+  const length = Math.max(polylineLengthMm(points), 1e-9)
+  let [best, least, walked] = [0, Infinity, 0]
+  for (let index = 1; index < points.length; index += 1) {
+    const [a, b] = [points[index - 1], points[index]]
+    const span = apart(a, b)
+    const t = span > 0 ? Math.min(1, Math.max(0, ((point.x - a.x) * (b.x - a.x) + (point.y - a.y) * (b.y - a.y)) / span ** 2)) : 0
+    const off = Math.hypot(point.x - a.x - (b.x - a.x) * t, point.y - a.y - (b.y - a.y) * t)
+    if (off < least) [best, least] = [(walked + span * t) / length, off]
+    walked += span
+  }
+  return best
 }
 
 /** The part of a drawn shape a face line names. */
@@ -265,6 +281,14 @@ function setIn(spots: FaceSpot[], outline: Point[], angle: number, mirrored: boo
   })
 }
 
+export const faceJoinName = (join: FaceJoin, nameOf: (pieceId: string) => string) =>
+  join.name ?? (join.pieceId === join.ontoPieceId ? nameOf(join.pieceId) : `${nameOf(join.pieceId)} on ${nameOf(join.ontoPieceId)}`)
+
+/** What a join is called on the drawing and in every list: A to Z, then AA. */
+export function faceJoinLetter(index: number): string {
+  return (index >= 26 ? faceJoinLetter(Math.floor(index / 26) - 1) : '') + String.fromCharCode(65 + (index % 26))
+}
+
 /** Null when a piece, a marker or a line of it is gone. */
 export function resolveFaceJoin(join: FaceJoin, document: FaceJoinDocument): ResolvedFaceJoin | null {
   const nameOf = (id: string) => document.patternPieces.find((piece) => piece.id === id)?.name
@@ -272,7 +296,7 @@ export function resolveFaceJoin(join: FaceJoin, document: FaceJoinDocument): Res
   if (name === undefined || ontoName === undefined) return null
   const base = {
     id: join.id,
-    name: join.name ?? (join.pieceId === join.ontoPieceId ? name : `${name} on ${ontoName}`),
+    name: faceJoinName(join, (id) => (id === join.pieceId ? name : ontoName)),
     kind: join.kind,
     pieceId: join.pieceId,
     ontoPieceId: join.ontoPieceId,
@@ -288,6 +312,7 @@ export function resolveFaceJoin(join: FaceJoin, document: FaceJoinDocument): Res
       opens: [marker.kind, onto.kind].some((kind) => kind === 'snap' || kind === 'buckle'),
       spots: [{ at: marker.point, on: onto.point }],
       holeDiametersMm: [marker.holeDiameterMm, onto.holeDiameterMm],
+      markerIds: [marker.id, onto.id],
     }
   }
   const shapeById = new Map(document.shapes.map((shape) => [shape.id, shape]))
@@ -307,7 +332,7 @@ export function resolveFaceJoin(join: FaceJoin, document: FaceJoinDocument): Res
 function holesOn(lines: FaceLine[], { stitchHoles = [] }: FaceJoinDocument, shapeById: ReadonlyMap<string, Shape>): number {
   return lines.reduce((sum, line) => {
     const holes = stitchHoles.filter((hole) => hole.shapeId === line.shapeId)
-    if (line.from === undefined) return sum + holes.length
+    if (line.from === undefined && line.to === undefined) return sum + holes.length
     const points = faceLinePoints(line, shapeById)
     return sum + holes.filter(({ point }) => points.some((from, index) => {
       const to = points[index + 1]
@@ -320,5 +345,9 @@ function holesOn(lines: FaceLine[], { stitchHoles = [] }: FaceJoinDocument, shap
 }
 
 export function resolveFaceJoins(faceJoins: readonly FaceJoin[], document: FaceJoinDocument): ResolvedFaceJoin[] {
-  return faceJoins.flatMap((join) => resolveFaceJoin(join, document) ?? [])
+  return faceJoins.flatMap((join, index) => {
+    const resolved = resolveFaceJoin(join, document)
+    // Eight rivets through two straps would else all read the same.
+    return resolved ? [{ ...resolved, name: `${faceJoinLetter(index)} · ${resolved.name}` }] : []
+  })
 }

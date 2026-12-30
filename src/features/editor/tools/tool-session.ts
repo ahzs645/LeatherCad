@@ -1,4 +1,5 @@
 import type { Point, Tool } from '../cad/cad-types'
+import { setFaceJoinDraft } from '../ops/face-join-draft'
 import { EMPTY_SEAM_TOOL_STATE, type SeamToolState } from './seam-tool-state'
 
 /** @deprecated Kept for callers written against the single-edge seam tool. */
@@ -52,5 +53,6 @@ export class DefaultEditorToolSession implements EditorToolSession {
     if (!nextTool || !SEAM_TOOLS.includes(nextTool)) {
       this.seamToolState = EMPTY_SEAM_TOOL_STATE
     }
+    setFaceJoinDraft(null)
   }
 }

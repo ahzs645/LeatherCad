@@ -1,4 +1,4 @@
-import type { FoldLine, Layer, PatternPiece, SeamConnection } from '../cad/cad-types'
+import type { FoldLine, HardwareMarker, Layer, PatternPiece, SeamConnection } from '../cad/cad-types'
 import type { AssemblyDiagnostic } from './assembly-diagnostics'
 
 export type AssemblyFixAction = NonNullable<AssemblyDiagnostic['suggestedFixes']>[number]['action']
@@ -11,6 +11,7 @@ export type AssemblyFixEdit =
   | { target: 'folds'; update: Update<FoldLine> }
   | { target: 'pieces'; update: Update<PatternPiece> }
   | { target: 'layers'; update: Update<Layer> }
+  | { target: 'hardware'; update: Update<HardwareMarker> }
 
 /** What applying a suggested fix does, or null for one that needs the maker's own hand. */
 export function assemblyFixEdit(diagnostic: AssemblyDiagnostic, action: AssemblyFixAction): AssemblyFixEdit | null {
@@ -36,6 +37,12 @@ export function assemblyFixEdit(diagnostic: AssemblyDiagnostic, action: Assembly
     }
     case 'mark-on-fold':
       return { target: 'pieces', update: change<PatternPiece>(idsOf('piece'), { onFold: true }) }
+    case 'match-hole-size': {
+      const holeDiameterMm = diagnostic.metrics?.holeDiameterMm
+      return typeof holeDiameterMm === 'number'
+        ? { target: 'hardware', update: change<HardwareMarker>(idsOf('hardware'), { holeDiameterMm }) }
+        : null
+    }
     case 'assign-layer-order':
       return { target: 'layers', update: numberedLayers }
     default:

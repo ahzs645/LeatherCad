@@ -184,7 +184,7 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
       const otherId = join.pieceId === pieceId ? join.ontoPieceId : join.pieceId
       return pieceId && standing.has(bodies.get(otherId)!) ? [{ join, pieceId }] : []
     })
-    const binding = withoutLoops(ties)
+    const binding = withoutLoops(ties, meshById)
     const held = binding.flatMap(({ join, pieceId }) => heldBy(join, pieceId))
     if (held.length === 0) return
     const motion = members.length === 1 && bendsFreely(members[0].pieceId)
@@ -374,23 +374,36 @@ function standingBodies(bodies: ReadonlyMap<string, string>, joins: readonly Res
   return new Set(best.values())
 }
 
-/** Leave out a snap in the middle of what is already held: it closes onto the piece, it does not carry it. */
-function withoutLoops<T extends { join: ResolvedFaceJoin; pieceId: string }>(ties: T[]): T[] {
+/** Leather free for less than this does not bend to a snap. */
+const SHORTEST_BEND_MM = 12
+
+/**
+ * Leave out a snap on leather that is held already: it closes onto the piece, it
+ * does not carry or bend it. That is so among or beside the stitches, and wherever
+ * a piece that is sewn down has the other one behind it.
+ */
+function withoutLoops<T extends { join: ResolvedFaceJoin; pieceId: string }>(ties: T[], meshById: ReadonlyMap<string, PieceMeshData>): T[] {
   return ties.filter(({ join, pieceId }) => {
     if (!join.opens) return true
-    const mine = (entry: ResolvedFaceJoin) => entry.spots.map(seenFrom(entry, pieceId).mine)
-    const held = ties.flatMap((tie) => (tie.pieceId === pieceId && !tie.join.opens ? mine(tie.join) : []))
-    return !mine(join).every((point) => liesWithin(point, held))
+    const snap = seenFrom(join, pieceId)
+    const fast = ties.filter((tie) => tie.pieceId === pieceId && !tie.join.opens)
+    const held = fast.flatMap((tie) => tie.join.spots.map(seenFrom(tie.join, pieceId).mine))
+    return !join.spots.map(snap.mine).every((point) => liesAmong(point, held) || fast.some((tie) => {
+      const seen = seenFrom(tie.join, pieceId)
+      if (tie.join.kind !== 'sewn' || seen.otherId === snap.otherId) return false
+      const { onto, off } = fitFlat(tie.join.spots.map((spot) => ({ at: seen.mine(spot), on: seen.theirs(spot) })), liesMirrored(tie.join))
+      return off <= 1 && contains(meshById.get(seen.otherId)!.outer, onto(point))
+    }))
   })
 }
 
-/** Inside the hull of the points, with some to spare on every side. */
-function liesWithin(point: Point, held: readonly Point[]) {
+/** Inside the hull of the points, or hardly outside it. */
+function liesAmong(point: Point, held: readonly Point[]) {
   if (held.length < 3) return false
   for (let step = 0; step < 24; step += 1) {
     const angle = (step * Math.PI) / 12
     const [x, y] = [Math.cos(angle), Math.sin(angle)]
-    if (Math.max(...held.map((other) => (other.x - point.x) * x + (other.y - point.y) * y)) < 5) return false
+    if (Math.max(...held.map((other) => (other.x - point.x) * x + (other.y - point.y) * y)) < -SHORTEST_BEND_MM) return false
   }
   return true
 }

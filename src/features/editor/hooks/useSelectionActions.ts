@@ -41,6 +41,7 @@ import { measuresOnly } from '../ops/dimension-links'
 import { normalizeStitchHoleSequences } from '../ops/stitch-hole-ops'
 import { joinsOnPieces } from '../ops/face-join-ops'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
+import { useOptionalEditorSelection } from '../state/providers/EditorSelectionStateProvider'
 
 const SYSTEM_CLIPBOARD_STORAGE_KEY = 'leathercraft-system-clipboard-v1'
 
@@ -136,6 +137,9 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
   const faceJoins = documentApi?.state.faceJoins
   const hardwareMarkers = documentApi?.state.hardwareMarkers
   const setFaceJoins = documentApi?.actions.setFaceJoins
+  const selection = useOptionalEditorSelection()
+  const pickedJoinId = faceJoins?.find((join) => join.id === selection?.state.selectedSeamId)?.id
+  const pickSeam = selection?.actions.setSelectedSeamId
 
   const writeClipboard = useCallback(async (payload: ClipboardPayload) => {
     const serialized = serializeClipboardPayload(payload)
@@ -233,6 +237,12 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
         setStatus('Deleted selected hardware marker')
         return
       }
+      if (pickedJoinId) {
+        setFaceJoins?.((previous) => previous.filter((join) => join.id !== pickedJoinId))
+        pickSeam?.(null)
+        setStatus('Deleted the face join. The holes stay.')
+        return
+      }
       setStatus('No selected shapes to delete')
       return
     }
@@ -286,6 +296,9 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
     setConstraints,
     setSelectedShapeIds,
     setSelectedStitchHoleId,
+    pickedJoinId,
+    pickSeam,
+    setFaceJoins,
   ])
 
   const handleCutSelection = useCallback(() => {

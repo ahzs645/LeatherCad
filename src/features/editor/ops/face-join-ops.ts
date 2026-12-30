@@ -1,5 +1,5 @@
 import { sampleShapePoints, uid } from '../cad/cad-geometry'
-import type { FaceJoin, FaceLine, HardwareMarker, LineType, PatternPiece, Point, Shape } from '../cad/cad-types'
+import type { FaceJoin, FaceLine, HardwareMarker, LineType, PatternPiece, PieceFace, Point, Shape } from '../cad/cad-types'
 import { getPatternPieceChain, resolvePatternPieceChains } from './pattern-piece-ops'
 
 type JoinDocument = {
@@ -201,4 +201,27 @@ function similarityBetween(from: Point[], to: Point[]): ((point: Point) => Point
     })) return move
   }
   return null
+}
+
+export type FaceJoinPatch = { side?: PieceFace; faceDown?: boolean; turnDeg?: number | null; turned?: boolean }
+
+/**
+ * Change how a join lies. Two pieces can only lie on each other one way, so a
+ * change of side goes for every join between the same two.
+ */
+export function updateFaceJoin(faceJoins: readonly FaceJoin[], id: string, patch: FaceJoinPatch): FaceJoin[] {
+  const target = faceJoins.find((join) => join.id === id)
+  if (!target) return [...faceJoins]
+  const [side, faceDown] = [patch.side ?? target.side, patch.faceDown ?? target.faceDown === true]
+  return faceJoins.map((join): FaceJoin => {
+    const alike = join.pieceId === target.pieceId && join.ontoPieceId === target.ontoPieceId
+    const opposite = join.pieceId === target.ontoPieceId && join.ontoPieceId === target.pieceId && target.pieceId !== target.ontoPieceId
+    if (!alike && !opposite) return join
+    // Seen from the other piece, a piece lying the same way up is on the other side.
+    const seen: PieceFace = opposite && !faceDown ? (side === 'front' ? 'back' : 'front') : side
+    const next = { ...join, side: seen, faceDown: faceDown || undefined }
+    if (join.id !== id) return next
+    if (next.kind === 'fixing') return patch.turnDeg === undefined ? next : { ...next, turnDeg: patch.turnDeg ?? undefined }
+    return patch.turned === undefined ? next : { ...next, turned: patch.turned || undefined }
+  })
 }

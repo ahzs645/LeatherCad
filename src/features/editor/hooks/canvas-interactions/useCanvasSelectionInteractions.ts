@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
-import type { HardwareMarker, StitchHole } from '../../cad/cad-types'
+import type { FaceJoin, HardwareMarker, StitchHole } from '../../cad/cad-types'
+import { faceJoinMarkerIds } from '../../ops/face-join-ops'
 
 type UseCanvasSelectionInteractionsParams = {
   tool: string
@@ -12,6 +13,8 @@ type UseCanvasSelectionInteractionsParams = {
   setSelectedStitchHoleId: Dispatch<SetStateAction<string | null>>
   setSelectedHardwareMarkerId: Dispatch<SetStateAction<string | null>>
   setStatus: (status: string) => void
+  faceJoins?: FaceJoin[]
+  selectSeam?: (id: string | null) => void
 }
 
 export function useCanvasSelectionInteractions({
@@ -24,6 +27,8 @@ export function useCanvasSelectionInteractions({
   setSelectedStitchHoleId,
   setSelectedHardwareMarkerId,
   setStatus,
+  faceJoins = [],
+  selectSeam,
 }: UseCanvasSelectionInteractionsParams) {
   const handleStitchHolePointerDown = (event: ReactPointerEvent<SVGElement>, stitchHoleId: string) => {
     if (tool !== 'pan') {
@@ -65,6 +70,8 @@ export function useCanvasSelectionInteractions({
     setSelectedStitchHoleId(null)
     const nextId = selectedHardwareMarkerId === markerId ? null : markerId
     setSelectedHardwareMarkerId(nextId)
+    // A marker that holds two pieces together shows what it holds.
+    selectSeam?.((nextId && faceJoins.find((join) => faceJoinMarkerIds(join).includes(nextId))?.id) || null)
     setStatus(nextId ? `Hardware marker selected: ${marker.label}` : 'Hardware marker selection cleared')
   }
 

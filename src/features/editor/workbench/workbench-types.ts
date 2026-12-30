@@ -1,4 +1,5 @@
 import type {
+  FaceJoin,
   AvatarSpec,
   Layer,
   PatternPiece,
@@ -75,6 +76,7 @@ export type WorkbenchIconName =
   | 'save'
   | 'scale'
   | 'seam'
+  | 'face-fixing'
   | 'settings'
   | 'simulator'
   | 'snap'
@@ -200,6 +202,7 @@ export type DocumentBrowserModelParams = {
   pieceNotches: PieceNotch[]
   piecePlacementLabels: PiecePlacementLabel[]
   seamConnections: SeamConnection[]
+  faceJoins?: FaceJoin[]
   selectedPieceIds: string[]
   selectedSeamId: string | null
   layers: Layer[]

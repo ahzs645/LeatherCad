@@ -4,6 +4,7 @@ import { useOptionalEditorToolState } from '../state/providers/EditorToolStatePr
 import { DimensionToolOptions } from './DimensionToolOptions'
 import { EditCommandBar } from './EditCommandBar'
 import { EditorCanvasPane } from './EditorCanvasPane'
+import { MobileFaceJoinBar } from './FaceJoinBar'
 import { ErrorBoundary } from './ErrorBoundary'
 import { EditorPreviewPane } from './EditorPreviewPane'
 import { EditorStatusBar } from './EditorStatusBar'
@@ -59,6 +60,7 @@ export function EditorMobileShell({
                 <DimensionToolOptions displayUnit={canvasPaneProps.displayUnit} />
               </div>
             )}
+            {!commandMode && <MobileFaceJoinBar tool={toolState?.tool} onRunCommand={precisionPanelProps.onRunCommand} />}
             <EditorCanvasPane {...canvasPaneProps} hideCanvasPane={hideCanvasPane} />
             {commandMode === 'leather' && <MobileLeatherSheet selectedShapeIdSet={canvasPaneProps.selectedShapeIdSet} onFitView={canvasPaneProps.onFitView} />}
           </ErrorBoundary>

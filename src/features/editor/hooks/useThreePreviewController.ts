@@ -237,6 +237,8 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     seamConnections,
     hardwareMarkers,
     faceJoins,
+    seamGaps,
+    piecePlacements3d,
     stitchHoles,
     foldLines,
     outlines,
@@ -576,6 +578,10 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   const handleSelectSeam = (seamId: string) => {
     const seam = effectiveSeamConnections.find((entry) => entry.id === seamId)
     if (!seam) {
+      if (faceJoins.some((join) => join.id === seamId)) {
+        setSelectedShapeIds([])
+        setSelectedSeamId(seamId)
+      }
       return
     }
     const joined = seamPieceIds(seam)

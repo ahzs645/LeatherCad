@@ -15,6 +15,8 @@ import { buildArmedCommand, type Armed } from '../ops/tool-option-commands'
 import { DimensionToolOptions } from './DimensionToolOptions'
 import { EditCommandBar } from './EditCommandBar'
 import { ExpressionField } from './ExpressionField'
+import { FaceJoinToolFields, SelectedFaceJoinFields } from './FaceJoinBar'
+import { useFaceJoinActions } from '../hooks/useFaceJoinActions'
 import { HOLE_SHAPES } from '../ops/stitch-run'
 import { StitchIronSelect } from './StitchRunFields'
 import { TOOL_ACTION_ICONS } from './tool-action-icons'
@@ -52,6 +54,7 @@ export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, 
     stitchHoleDefaults: state.stitchHoleDefaults,
   }))
   const toolActions = useEditorToolActions()
+  const faceJoinPicked = useFaceJoinActions().selected !== null
   const ui = useEditorUISelector((state) => ({
     lineToolConstraint: state.lineToolConstraint,
     relativeAngleStepDeg: state.relativeAngleStepDeg,
@@ -247,6 +250,10 @@ export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, 
         saveEditorPreferences({ notchAngleDeg: value })
       }} />
     </Group>
+  } else if (tool === 'face-fixing' || tool === 'face-sew') {
+    body = <FaceJoinToolFields kind={tool === 'face-sew' ? 'sewn' : 'fixing'} onRunCommand={(command) => setLastResult(onRunCommand(command))} />
+  } else if (tool === 'pan' && faceJoinPicked) {
+    body = <SelectedFaceJoinFields />
   } else if (tool === 'pan' && selectionCount > 0) {
     const actions = (buildSelectionActions?.() ?? []).filter((action) => action.bar)
     body = <>

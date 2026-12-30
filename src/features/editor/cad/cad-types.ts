@@ -13,6 +13,8 @@ export type Tool =
   | 'hardware'
   | 'seam'
   | 'seam-multi'
+  | 'face-fixing'
+  | 'face-sew'
   | 'piece-notch'
   | 'text'
   | 'freehand'

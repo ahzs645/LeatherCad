@@ -7,7 +7,9 @@ const lineList = (value: unknown): FaceLine[] => (Array.isArray(value) ? value a
   if (typeof entry !== 'object' || entry === null) return []
   const { shapeId, from, to } = entry as Record<string, unknown>
   if (!isId(shapeId)) return []
-  return [{ shapeId, ...(isShare(from) && isShare(to) && from < to ? { from, to } : {}) }]
+  // One end alone is enough: the other is then the end of the line.
+  const [start, end] = [isShare(from) ? from : 0, isShare(to) ? to : 1]
+  return [{ shapeId, ...(start < end && (start > 0 || end < 1) ? { from: start, to: end } : {}) }]
 })
 
 export function parseFaceJoin(value: unknown): FaceJoin | null {

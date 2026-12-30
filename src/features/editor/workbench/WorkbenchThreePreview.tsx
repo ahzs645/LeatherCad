@@ -64,6 +64,15 @@ const drawFoldsLabel = (count: number) => `Add ${count} fold line${count === 1 ?
 /** Whether the seams really meet, measured on the model, and the way to shut them. */
 function SeamClosure({ controller, interactive }: { controller: WorkbenchThreePreviewController; interactive: boolean }) {
   const { seamGaps, displayUnit, seamClosureNote, handleCloseSeams, isClosingSeams, undrawnFoldCount, handleDrawSuggestedFolds, openClose } = controller
+  const { faceJoins, threePreviewSettings, onSetThreePreviewSettings } = controller
+  if (interactive && threePreviewSettings.mode === 'fold' && faceJoins.length > 0) {
+    // Fold mode bends each piece where it was drawn, so nothing is seen of the joins there.
+    return (
+      <div className="workbench-three-seams">
+        <button type="button" onClick={() => onSetThreePreviewSettings((previous) => ({ ...previous, mode: 'assembled' }))}>Show the pieces joined</button>
+      </div>
+    )
+  }
   if (!seamGaps?.length) {
     return null
   }
