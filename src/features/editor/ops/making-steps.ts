@@ -375,7 +375,7 @@ function roundCurve({ start, control1, control2, end }: Extract<Shape, { type: '
   const circle = circleThrough(start, at(0.5), end)
   if (!circle || [0.15, 0.3, 0.7, 0.85].some((t) => Math.abs(distance(circle.center, at(t)) - circle.radius) > circle.radius * 0.01)) return null
   // They are never written quite to the round millimetre they were drawn with.
-  return { ...circle, radius: Math.abs(circle.radius - Math.round(circle.radius * 2) / 2) < 0.06 ? Math.round(circle.radius * 2) / 2 : circle.radius }
+  return { ...circle, radius: Math.abs(circle.radius - Math.round(circle.radius * 2) / 2) < 0.1 ? Math.round(circle.radius * 2) / 2 : circle.radius }
 }
 
 function circleThrough(a: Point, b: Point, c: Point) {

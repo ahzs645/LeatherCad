@@ -176,13 +176,13 @@ describe('clearSpot', () => {
   const opening = [{ x: 20, y: 20 }, { x: 40, y: 20 }, { x: 40, y: 40 }, { x: 20, y: 40 }]
 
   it('puts a number on the leather, not in the opening in its middle', () => {
-    const { point, room } = clearSpot(plate, { openings: [opening] })!
+    const { point, room } = clearSpot(plate, { openings: [opening] })
     expect(point.x > 20 && point.x < 40 && point.y > 20 && point.y < 40).toBe(false)
     expect(room).toBeGreaterThan(8)
   })
 
   it('stays in the middle with nothing in the way', () => {
-    expect(clearSpot(plate, {})!.point).toEqual({ x: 30, y: 30 })
+    expect(clearSpot(plate, {}).point).toEqual({ x: 30, y: 30 })
   })
 })
 
