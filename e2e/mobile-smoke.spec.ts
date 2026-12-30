@@ -257,4 +257,11 @@ test('a finished wallet opens, closes and is filled on the phone', async ({ page
   await expect(slider).toBeVisible()
   await slider.fill('0')
   await expect(page.getByRole('group', { name: 'Open and close' }).locator('output')).toHaveText('Open')
+  await page.getByRole('button', { name: 'Show Controls', exact: true }).click()
+  await page.locator('.what-fits > summary').click()
+  await page.getByRole('button', { name: 'Put in one US bill, Divider' }).click()
+  await expect(page.locator('.what-fits').getByRole('status')).toContainText('Closes flat')
+  // The panel is no wider than the screen.
+  const box = (await page.locator('.what-fits').boundingBox())!
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize()!.width)
 })

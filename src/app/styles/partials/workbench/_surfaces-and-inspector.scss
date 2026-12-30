@@ -508,6 +508,10 @@
   input {
     width: 40px;
     text-align: center;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    background: var(--surface-input);
+    color: inherit;
     appearance: textfield;
   }
 
