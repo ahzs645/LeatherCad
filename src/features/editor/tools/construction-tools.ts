@@ -7,6 +7,9 @@ import {
   DEFAULT_FOLD_STIFFNESS,
   DEFAULT_FOLD_THICKNESS_MM,
 } from '../ops/fold-line-ops'
+import { measuredText } from '../ops/dimension-drawing'
+import { dimensionHint, getDimensionTool, pendingDimension, setDimensionTool } from '../ops/dimension-tool'
+import { parseVector } from './tool-command-utils'
 import type { ToolDefinition } from './tool-types'
 import { MIN_SHAPE_DISTANCE, distance, pickToolPoint, uid } from './tool-helpers'
 
@@ -50,44 +53,61 @@ export const constructionToolDefinitions = {
     },
   },
   dimension: {
+    getHint: dimensionHint,
     onPointerDown(point, runtime) {
-      if (runtime.draftPoints.length === 0) {
-        runtime.setDraftPoints([point])
+      const { draftPoints } = runtime
+      const tool = getDimensionTool()
+      if (draftPoints.length === 0) {
+        const round = tool.hover
+        setDimensionTool({ round, hover: null })
+        runtime.setDraftPoints(round ? [round.center, round.rim] : [point])
         pickToolPoint(runtime, point)
-        runtime.setStatus('Dimension: pick second point')
+        runtime.setStatus(round ? `Dimension: click where the ${round.kind === 'diameter' ? 'diameter' : 'radius'} goes` : 'Dimension: click the second point')
+        return
+      }
+      if (draftPoints.length === 1) {
+        if (distance(draftPoints[0], point) < 0.01) {
+          runtime.setStatus('Dimension: that is the first point again. Click another point to measure to')
+          return
+        }
+        runtime.setDraftPoints([draftPoints[0], point])
+        pickToolPoint(runtime, point)
+        runtime.setStatus('Dimension: click where the line goes')
         return
       }
 
-      const start = runtime.draftPoints[0]
-      if (distance(start, point) < MIN_SHAPE_DISTANCE) {
-        runtime.setStatus('Dimension ignored: points overlap')
-        runtime.clearDraft()
+      const pending = pendingDimension({
+        draftPoints,
+        pointer: point,
+        tool,
+        targets: runtime.dimensionTargets ?? Object.values(runtime.shapesById),
+        defaults: runtime.dimensionDefaults,
+        layerId: runtime.activeLayerId,
+        lineTypeId: runtime.dimensionLineTypeId ?? runtime.activeLineTypeId,
+      })
+      if (!pending.ok) {
+        runtime.setStatus(pending.message)
         return
       }
-
-      const lengthMm = distance(start, point)
-      const defaults = runtime.dimensionDefaults
-      runtime.setDimensionLines((previous) => [
-        ...previous,
-        {
-          id: uid(),
-          start: { x: start.x, y: start.y },
-          end: { x: point.x, y: point.y },
-          offsetMm: 6,
-          text: `${lengthMm.toFixed(Math.min(6, Math.max(0, defaults.precision)))}mm`,
-          fontSizeMm: defaults.fontSizeMm,
-          precision: defaults.precision,
-          arrowOnly: defaults.arrowOnly,
-          singleLine: defaults.singleLine,
-          textInside: defaults.textInside,
-          textReverse: defaults.textReverse,
-          layerId: runtime.activeLayerId,
-          lineTypeId: runtime.dimensionLineTypeId ?? runtime.activeLineTypeId,
-        },
-      ])
-      pickToolPoint(runtime, point)
+      const dimension = { id: uid(), ...pending.dimension }
+      runtime.setDimensionLines((previous) => [...previous, dimension])
+      runtime.showDimensions?.()
+      setDimensionTool({ round: null })
       runtime.clearDraft()
-      runtime.setStatus(`Dimension placed (${lengthMm.toFixed(1)}mm)`)
+      runtime.setStatus(`Dimension placed: ${measuredText(dimension, runtime.displayUnit ?? 'mm')}${pending.note ? `. ${pending.note}` : ''}`)
+    },
+    onCommand(command, { runtime, referencePoint }) {
+      // With both points set, a bare number is the gap to the line.
+      const gap = Number(command)
+      if (runtime.draftPoints.length >= 2 && Number.isFinite(gap) && gap >= 0) {
+        setDimensionTool({ gapMm: gap })
+        return `Dimension: ${gap} mm from what it measures. Click the side it goes on`
+      }
+      const parsed = parseVector(referencePoint, command)
+      if (!parsed.ok) return parsed.message
+      setDimensionTool({ hover: null })
+      this.onPointerDown?.(parsed.point, runtime)
+      return 'Point accepted'
     },
   },
 } satisfies Partial<Record<string, ToolDefinition>>

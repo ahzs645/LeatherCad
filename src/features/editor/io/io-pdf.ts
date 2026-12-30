@@ -64,7 +64,8 @@ function hexToRgbUnit(hex: string) {
 
 /** Latin text as a PDF string; the built-in font has no other letters. */
 function pdfString(text: string) {
-  return [...text].map((char) => {
+  // The built-in font has no diameter sign; the letter Ø is the usual stand-in.
+  return [...text.replaceAll('⌀', 'Ø')].map((char) => {
     const code = char.charCodeAt(0)
     if (code < 32 || code > 255 || char.length > 1) return '?'
     return code > 126 || '\\()'.includes(char) ? `\\${code.toString(8).padStart(3, '0')}` : char

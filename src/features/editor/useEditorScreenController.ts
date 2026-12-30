@@ -455,6 +455,7 @@ export function useEditorScreenController() {
   const previewElement = useCombinedDraftAndSnapElement({
     activeLineTypeStrokeColor,
     activeLineTypeDasharray,
+    viewportScale: viewport.scale,
   })
 
   const historyActions = useHistoryActions({
@@ -830,6 +831,9 @@ export function useEditorScreenController() {
     setSelectedHardwareMarkerId,
     setFoldLines,
     setDimensionLines,
+    dimensionLines,
+    showDimensions,
+    setShowDimensions,
     setSelectedShapeIds,
     setActiveLineTypeId,
     setStatus,

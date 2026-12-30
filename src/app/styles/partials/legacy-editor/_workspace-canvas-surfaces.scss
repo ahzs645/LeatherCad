@@ -621,6 +621,38 @@
   pointer-events: none;
 }
 
+.dimension-arrow {
+  fill: #d97706;
+  pointer-events: none;
+}
+
+/* What it measured is gone. */
+.dimension-loose {
+  .dimension-extension-line,
+  .dimension-measure-line {
+    stroke: #64748b;
+    stroke-dasharray: 3 3;
+  }
+
+  .dimension-label,
+  .dimension-arrow {
+    fill: #64748b;
+  }
+}
+
+.dimension-status {
+  margin: 10px 0;
+  font-size: 13px;
+
+  p {
+    margin: 0 0 8px;
+  }
+}
+
+.dimension-preview {
+  opacity: 0.75;
+}
+
 .xy-ruler-axis {
   stroke: rgba(14, 165, 233, 0.75);
   stroke-width: 0.8;

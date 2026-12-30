@@ -52,8 +52,8 @@ const initialEditorPanelState: EditorPanelState = {
   customHardwareDiameterMm: 4,
   customHardwareSpacingMm: 0,
   dimensionDefaults: {
-    fontSizeMm: 5,
-    precision: 1,
+    fontSizeMm: 3,
+    precision: 2,
     arrowOnly: false,
     singleLine: false,
     textInside: true,

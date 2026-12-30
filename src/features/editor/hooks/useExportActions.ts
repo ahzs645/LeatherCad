@@ -6,9 +6,11 @@ import { lineTypeStrokeDasharray, resolveLineTypeStrokeWidthMm, shouldIgnoreLine
 import type { FoldLine, Layer, LineType, PatternPiece, Shape, SketchGroup, StitchHole } from '../cad/cad-types'
 import { downloadFile } from '../editor-utils'
 import { buildAnnotationExportShapes } from '../ops/annotation-export-shapes'
+import { dimensionShapes } from '../ops/dimension-drawing'
 import { createStitchHolePrimitive } from '../ops/stitch-hole-render'
 import { buildTextGlyphPlacements, normalizeTextShape, textBaselineAngleDeg } from '../ops/text-shape-ops'
 import { MM_PER_INCH, type DisplayUnit } from '../ops/unit-ops'
+import { useEditorDocumentSelector } from '../state/providers/EditorDocumentStateProvider'
 import { useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
 import { useEditorUIActions, useEditorUISelector } from '../state/providers/EditorUIStateProvider'
 
@@ -77,7 +79,9 @@ export function useExportActions(params: UseExportActionsParams) {
     dxfVersion: state.dxfVersion,
   }))
   const { setStatus } = useEditorUIActions()
-  const { exportIncludeText, exportIncludeTemplateMetadata } = useEditorUISelector((state) => ({
+  const { dimensionLines, showDimensions } = useEditorDocumentSelector((state) => ({ dimensionLines: state.dimensionLines, showDimensions: state.showDimensions }))
+  const { displayUnit, exportIncludeText, exportIncludeTemplateMetadata } = useEditorUISelector((state) => ({
+    displayUnit: state.displayUnit,
     exportIncludeText: state.exportIncludeText,
     exportIncludeTemplateMetadata: state.exportIncludeTemplateMetadata,
   }))
@@ -132,8 +136,15 @@ export function useExportActions(params: UseExportActionsParams) {
 
   const annotationLineTypeId = lineTypes.find((lineType) => lineType.role === 'mark')?.id ?? lineTypes[0]?.id ?? 'annotation'
 
+  // Left out of the laser file: a machine would burn the numbers into the leather.
   const getExportableAnnotationShapes = () =>
-    buildAnnotationExportShapes({
+    [...(showDimensions ? dimensionShapes({
+      dimensions: dimensionLines,
+      unit: displayUnit,
+      onlyShapeIds: exportOnlySelectedShapes ? selectedShapeIdSet : null,
+      lineTypesById,
+      markLineTypeId: annotationLineTypeId,
+    }) : []), ...buildAnnotationExportShapes({
       showAnnotations,
       onlySelected: exportOnlySelectedShapes,
       selectedShapeIdSet,
@@ -144,7 +155,7 @@ export function useExportActions(params: UseExportActionsParams) {
       piecePlacementGuides,
       fallbackLayerId: Array.from(visibleLayerIdSet)[0] ?? shapes[0]?.layerId ?? 'layer-1',
       annotationLineTypeId,
-    }).filter(
+    })].filter(
       (shape) =>
         visibleLayerIdSet.has(shape.layerId) &&
         exportRoleFilters[lineTypesById[shape.lineTypeId]?.role ?? 'mark'] &&
@@ -271,7 +282,7 @@ export function useExportActions(params: UseExportActionsParams) {
     const textShape = normalizeTextShape(shape)
     const fontFamily = textShape.fontFamily.replace(/"/g, '&quot;')
     const content = textShape.text.replace(/[<>&]/g, (char) => (char === '<' ? '&lt;' : char === '>' ? '&gt;' : '&amp;'))
-    const fontSize = Math.max(4, round(textShape.fontSizeMm))
+    const fontSize = round(textShape.fontSizeMm)
 
     if (textShape.transform === 'none') {
       const angle = round(textBaselineAngleDeg(textShape))

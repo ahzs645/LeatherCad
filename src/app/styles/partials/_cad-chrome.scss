@@ -973,7 +973,13 @@
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
 
-  .canvas-stage:has(.edit-command-bar) .canvas-tool-hint,
+  .dimension-tool-bar .tool-option-group {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    border-left: 0;
+  }
+
+  .canvas-stage:has(.edit-command-bar:not(.dimension-tool-bar)) .canvas-tool-hint,
   .canvas-stage:has(.mobile-leather-body) :is(.canvas-touch-pad, .canvas-view-controls, .legend-stack) {
     display: none;
   }

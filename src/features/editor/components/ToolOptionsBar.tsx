@@ -12,6 +12,7 @@ import type { ContextMenuItem } from './CanvasContextMenu'
 import { constrainToArmed, setArmedSizes, useArmedSizes } from '../ops/armed-sizes'
 import { updateInterfacePreferences, useInterfacePreferences } from '../ops/interface-preferences'
 import { buildArmedCommand, type Armed } from '../ops/tool-option-commands'
+import { DimensionToolOptions } from './DimensionToolOptions'
 import { EditCommandBar } from './EditCommandBar'
 import { ExpressionField } from './ExpressionField'
 import { HOLE_SHAPES } from '../ops/stitch-run'
@@ -158,6 +159,8 @@ export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, 
     body = <Group>{sizeField('radius', 'Radius', 'tool-option-radius')}</Group>
   } else if (tool === 'ellipse') {
     body = <Group>{sizeField('radiusX', 'Radius X', 'tool-option-radius-x')}{sizeField('radiusY', 'Radius Y', 'tool-option-radius-y')}</Group>
+  } else if (tool === 'dimension') {
+    body = <DimensionToolOptions displayUnit={displayUnit} />
   } else if (tool === 'arc') {
     body = <Group>
       <label className="tool-option-field">

@@ -17,6 +17,9 @@ import type {
   Viewport,
 } from '../cad/cad-types'
 import { resolveExtendPreview } from '../ops/geometry/line-editing'
+import { dimensionTargets } from '../ops/dimension-links'
+import { dimensionNumberAt, shownDimensions } from '../ops/dimension-drawing'
+import { aimDimension, setDimensionTool } from '../ops/dimension-tool'
 import { constrainToArmed, constrainToShift, drawsByDragging } from '../ops/armed-sizes'
 import { applyEditResult, applyStitchEdit, connectedRunIds, cornerEdit, editableShapes, offsetEdit, stitchEdit, type EditResult, type StitchEditResult } from '../ops/edit-commands'
 import { aimAt, aimScale, isMagnified, keepLevel, stopAiming, useMagnified } from '../ops/aiming'
@@ -92,6 +95,9 @@ export type UseCanvasInteractionsParams = {
   setSelectedHardwareMarkerId: Dispatch<SetStateAction<string | null>>
   setFoldLines: Dispatch<SetStateAction<FoldLine[]>>
   setDimensionLines: Dispatch<SetStateAction<DimensionLine[]>>
+  dimensionLines?: DimensionLine[]
+  showDimensions?: boolean
+  setShowDimensions?: Dispatch<SetStateAction<boolean>>
   setSelectedShapeIds: Dispatch<SetStateAction<string[]>>
   ensureActiveLayerWritable: () => boolean
   ensureActiveLineTypeWritable: () => boolean
@@ -157,6 +163,9 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     setSelectedHardwareMarkerId,
     setFoldLines,
     setDimensionLines,
+    dimensionLines = [],
+    showDimensions = false,
+    setShowDimensions,
     setSelectedShapeIds,
     ensureActiveLayerWritable,
     ensureActiveLineTypeWritable,
@@ -199,7 +208,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       dimensionDefaults: state.dimensionDefaults,
     }),
   )
-  const { setStatus } = useEditorUIActions()
+  const { setStatus, setShowDimensionInspectorModal } = useEditorUIActions()
   const displayUnit = useEditorUISelector((state) => state.displayUnit)
   const {
     setActiveTool,
@@ -353,6 +362,9 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       lastLineAngleRad,
       tangentCircleMode,
       dimensionLineTypeId,
+      dimensionTargets: tool === 'dimension' ? dimensionTargets(snapShapes, foldLines, visibleHardwareMarkers) : undefined,
+      showDimensions: () => setShowDimensions?.(true),
+      displayUnit,
       arcDrawMode,
       arcRadiusMm,
       arcHalfMoonRatio,
@@ -415,6 +427,9 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     // whichever edge happened to share it.
     if (SEAM_TOOLS.includes(tool)) return { point, reason: null }
     const snap = keys.ctrlKey || keys.metaKey ? { point, reason: null } : getSnappedPoint(point)
+    if (tool === 'dimension') {
+      return aimDimension({ pointer: point, snap, draftPoints, shapes: snapShapes, scale: aimScale(viewport.scale), square: keys.shiftKey, free: keys.ctrlKey || keys.metaKey })
+    }
     if (keys.shiftKey) {
       const straight = constrainToShift(tool, draftPoints, snap.point)
       const sized = constrainToArmed(tool, draftPoints, straight)
@@ -452,7 +467,8 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   }
 
   const updateAngleGuides = (point: Point | null) => {
-    if (!point || (markedSnapPoints.length === 0 && draftPoints.length === 0)) {
+    const placing = tool === 'dimension' && draftPoints.length >= 2
+    if (!point || placing || (markedSnapPoints.length === 0 && draftPoints.length === 0)) {
       setAngleGuideLines([])
       return
     }
@@ -900,10 +916,16 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   useEffect(() => resnapRef.current(), [magnified])
   useEffect(() => stopAiming, [tool, draftPoints.length])
 
-  /** Double-clicking a line selects everything joined to it. */
+  /** Double-clicking a line selects everything joined to it; the number of a dimension opens it. */
   const handleDoubleClick = (event: ReactMouseEvent<SVGSVGElement>) => {
     if (tool !== 'pan' || cadCommandMode) return
     const point = toWorldPoint(event.clientX, event.clientY)
+    const dimension = point && showDimensions && dimensionNumberAt(shownDimensions(dimensionLines, layers), point, displayUnit, viewport.scale)
+    if (dimension) {
+      setDimensionTool({ editing: dimension.id })
+      setShowDimensionInspectorModal(true)
+      return
+    }
     const picked = point && nearestShape(point, 'mouse')?.shape
     if (!picked) return
     const run = connectedRunIds(displayShapes, picked)

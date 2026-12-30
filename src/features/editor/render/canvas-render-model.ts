@@ -8,7 +8,7 @@ import type { OutlineChain } from '../ops/outline-detection'
 import { drawDimension, type DimensionDrawing } from '../ops/dimension-drawing'
 import { dimensionTargets, followDimensions, measuresOnly } from '../ops/dimension-links'
 import { formatDisplayDistance, type DisplayUnit } from '../ops/unit-ops'
-import { type Bounds, boundsIntersect, lineBounds, pointInBounds, shapeBounds, withPreviewApplied } from '../components/canvas/canvas-geometry'
+import { type Bounds, boundsIntersect, lineBounds, pointInBounds, shapeBounds, resolveAdaptiveTextFontSize, withPreviewApplied } from '../components/canvas/canvas-geometry'
 
 export type CanvasRenderGroup = 'base' | 'guide' | 'detail' | 'annotation' | 'preview' | 'overlay'
 
@@ -423,7 +423,7 @@ function buildPreviewShapeIdSet(interactionPreview: CanvasInteractionPreview | n
 
 /** Dimensions of a shape being dragged move with its preview. */
 function dimensionsDuringEdit(dims: DimensionLine[], shapes: Shape[], previews: Shape[], foldLines: FoldLine[], markers: HardwareMarker[]): DimensionLine[] {
-  if (previews.length === 0 || !dims.some((dim) => dim.kind)) return dims
+  if (previews.length === 0 || !dims.some((dim) => dim.startAnchor || dim.endAnchor)) return dims
   const before = dimensionTargets(shapes, foldLines, markers)
   const previewById = new Map(previews.map((shape) => [shape.id, shape]))
   const ids = new Set(before.map((target) => target.id))
@@ -580,6 +580,7 @@ function buildDimensionLineEntities(
   dimensionLines: DimensionLine[],
   showDimensions: boolean,
   displayUnit: DisplayUnit,
+  viewportScale: number,
   viewBounds: Bounds,
   detailPadding: number,
 ) {
@@ -589,7 +590,7 @@ function buildDimensionLineEntities(
 
   return dimensionLines
     .map((dim, order): Extract<CanvasRenderEntity, { kind: 'dimension-line' }> | null => {
-      const payload = drawDimension(dim, displayUnit)
+      const payload = drawDimension(dim, displayUnit, (size) => resolveAdaptiveTextFontSize(size, viewportScale))
       if (!payload) return null
       return {
         ...makeEntity(
@@ -962,7 +963,7 @@ export function buildCanvasRenderModel({
     .filter((entry) => pointInBounds(entry.payload.point, viewBounds, detailPadding))
   const seamGuideEntities = buildSeamGuideEntities(seamGuides, showAnnotations, viewportScale, viewBounds, detailPadding)
   const annotationLabelEntities = buildAnnotationLabelEntities(annotationLabels, viewportScale, viewBounds, detailPadding)
-  const dimensionLineEntities = buildDimensionLineEntities(dimensionsDuringEdit(dimensionLines, visibleShapes, previewShapes, foldLines, visibleHardwareMarkers), showDimensions, displayUnit, viewBounds, detailPadding)
+  const dimensionLineEntities = buildDimensionLineEntities(dimensionsDuringEdit(dimensionLines, visibleShapes, previewShapes, foldLines, visibleHardwareMarkers), showDimensions, displayUnit, viewportScale, viewBounds, detailPadding)
   const dimensionLabelEntities = buildGeneratedDimensionLabelEntities(
     editableShapeEntities.map((entry) => entry.shape),
     selectedShapeIdSet,

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { DimensionLine, LineShape, Point, Shape } from '../cad/cad-types'
 import { trimEdit } from './trim-edit'
 import { anchorsAt, copyDimensions, dimensionTargets, followDimensions, linkEnds } from './dimension-links'
-import { mapShapePoints } from './shape-selection-ops'
+import { copySelectionToClipboard, mapShapePoints, parseClipboardPayload, pasteClipboardPayload, serializeClipboardPayload } from './shape-selection-ops'
+import { parseImportedJsonDocument } from '../editor-json-import'
+import type { EditorDocumentState } from '../state/editor-domain-types'
+import { editorDocumentReducer } from '../state/providers/EditorDocumentStateProvider'
 
 const style = { layerId: 'l', lineTypeId: 'c' }
 const line = (id: string, x1: number, y1: number, x2: number, y2: number): LineShape => ({ id, type: 'line', ...style, start: { x: x1, y: y1 }, end: { x: x2, y: y2 } })
@@ -124,7 +127,46 @@ describe('dimensions that follow the drawing', () => {
   })
 
   it('can hold on to fold lines and hardware', () => {
-    const targets = dimensionTargets([], [{ id: 'f', name: '', start: { x: 0, y: 0 }, end: { x: 50, y: 0 }, angleDeg: 0, maxAngleDeg: 180 } as never], [{ id: 'h', point: { x: 50, y: 30 } } as never])
+    const targets = dimensionTargets([], [{ id: 'f', name: '', start: { x: 0, y: 0 }, end: { x: 50, y: 0 }, angleDeg: 0, maxAngleDeg: 180 }], [{ id: 'h', point: { x: 50, y: 30 } } as never])
     expect(linkEnds({ x: 50, y: 0 }, { x: 50, y: 30 }, targets)).toEqual({ startAnchor: { shapeId: 'f', at: 'along', t: 1 }, endAnchor: { shapeId: 'h', at: 'center' } })
+  })
+})
+
+describe('dimensions in a document', () => {
+  const doc = (shapes: Shape[], dims: DimensionLine[]) => JSON.stringify({
+    layers: [{ id: 'l', name: 'L', visible: true, locked: false }], activeLayerId: 'l',
+    lineTypes: [{ id: 'c', name: 'Cut', role: 'cut', style: 'solid', color: '#000000', visible: true }], activeLineTypeId: 'c',
+    objects: shapes, foldLines: [], dimensionLines: dims,
+  })
+
+  it('keeps the links when a file gives its shapes new ids', () => {
+    const a = line('a', 0, 0, 100, 0)
+    const { doc: opened } = parseImportedJsonDocument(doc([a], [between(a.start, a.end, [a])]))
+    expect(opened.objects[0].id).not.toBe('a')
+    expect(opened.dimensionLines?.[0]).toMatchObject({ kind: 'aligned', startAnchor: { shapeId: opened.objects[0].id, t: 0 }, endAnchor: { shapeId: opened.objects[0].id, t: 1 } })
+  })
+
+  it('opens a dimension of an older file as it was', () => {
+    const old: DimensionLine = { id: 'o', start: { x: 0, y: 0 }, end: { x: 50, y: 0 }, offsetMm: 6, text: '50.0mm', ...style }
+    const [opened] = parseImportedJsonDocument(doc([line('a', 0, 0, 50, 0)], [old])).doc.dimensionLines ?? []
+    expect(JSON.parse(JSON.stringify(opened))).toEqual(old)
+  })
+
+  it('follows through the document reducer, whatever changes the shapes', () => {
+    const a = line('a', 0, 0, 100, 0)
+    let state = editorDocumentReducer({ shapes: [], foldLines: [], hardwareMarkers: [], dimensionLines: [], sketchGroups: [] } as unknown as EditorDocumentState, { type: 'shapes', value: [a] })
+    state = editorDocumentReducer(state, { type: 'dimensionLines', value: [between(a.start, a.end, [a])] })
+    state = editorDocumentReducer(state, { type: 'shapes', value: (shapes) => shapes.map((shape) => ({ ...shape, end: { x: 60, y: 0 } }) as Shape) })
+    expect(state.dimensionLines[0].end).toEqual({ x: 60, y: 0 })
+    const settled = editorDocumentReducer(state, { type: 'shapes', value: [...state.shapes] })
+    expect(settled.dimensionLines).toBe(state.dimensionLines)
+  })
+
+  it('goes along when its shape is copied and pasted', () => {
+    const a = line('a', 0, 0, 100, 0)
+    const payload = copySelectionToClipboard([a], [], [], [], [], [], [], [], new Set(['a']), [between(a.start, a.end, [a])])
+    const pasted = pasteClipboardPayload(parseClipboardPayload(serializeClipboardPayload(payload))!, { x: 10, y: 10 }, null)
+    expect(pasted.dimensionLines).toHaveLength(1)
+    expect(pasted.dimensionLines[0]).toMatchObject({ start: { x: 10, y: 10 }, startAnchor: { shapeId: pasted.shapes[0].id } })
   })
 })

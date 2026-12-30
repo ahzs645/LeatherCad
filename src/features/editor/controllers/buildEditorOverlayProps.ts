@@ -9,6 +9,8 @@ import type { PieceInspectorModalProps } from '../components/PieceInspectorModal
 import type { ProjectMemoModalProps } from '../components/ProjectMemoModal'
 import { saveAutoSaveEnabled } from '../ops/autosave'
 import { saveBoxStitchHelperSettings, type BoxStitchHelperSettings } from '../ops/box-stitch-settings'
+import type { DimensionTarget } from '../ops/dimension-links'
+import type { DisplayUnit } from '../ops/unit-ops'
 import { saveEditorPreferences } from '../ops/editor-prefs'
 import {
   addFontToList,
@@ -187,6 +189,8 @@ export type BuildEditorOverlayPropsParams = {
   showDimensionInspectorModal: boolean
   setShowDimensionInspectorModal: Dispatch<SetStateAction<boolean>>
   dimensionLines: import('../cad/cad-types').DimensionLine[]
+  getDimensionTargets: () => DimensionTarget[]
+  displayUnit: DisplayUnit
   setDimensionLines: Dispatch<SetStateAction<import('../cad/cad-types').DimensionLine[]>>
   shapes: Shape[]; selectedShapeIdSet: Set<string>; setShapes: Dispatch<SetStateAction<Shape[]>>
   showProjectMemoModal: boolean; setShowProjectMemoModal: Dispatch<SetStateAction<boolean>>; projectMemo: string; setProjectMemo: Dispatch<SetStateAction<string>>
@@ -366,6 +370,8 @@ export function buildEditorOverlayProps({
   showDimensionInspectorModal,
   setShowDimensionInspectorModal,
   dimensionLines,
+  getDimensionTargets,
+  displayUnit,
   setDimensionLines,
   shapes,
   selectedShapeIdSet,
@@ -862,6 +868,8 @@ export function buildEditorOverlayProps({
       dimensionInspectorModalProps: {
         open: showDimensionInspectorModal,
         dimensions: dimensionLines,
+        displayUnit,
+        targets: showDimensionInspectorModal ? getDimensionTargets() : [],
         onClose: () => setShowDimensionInspectorModal(false),
         onUpdateDimension: (id: string, patch: Partial<import('../cad/cad-types').DimensionLine>) => {
           setDimensionLines((previous) =>

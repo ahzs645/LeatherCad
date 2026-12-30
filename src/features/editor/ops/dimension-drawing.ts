@@ -70,9 +70,10 @@ function readableDeg(dx: number, dy: number) {
   return deg > 90 - 1e-6 ? deg - 180 : deg <= -90 - 1e-6 ? deg + 180 : deg
 }
 
-export function drawDimension(dim: DimensionLine, unit: DisplayUnit): DimensionDrawing | null {
+/** `shownSizeMm` is the size the screen shows small text at, so that the line leaves room for it. */
+export function drawDimension(dim: DimensionLine, unit: DisplayUnit, shownSizeMm: (sizeMm: number) => number = (size) => size): DimensionDrawing | null {
   if (measuredMm(dim) < 0.01) return null
-  return dim.kind ? drawLinked(dim, dim.kind, unit) : drawPlain(dim, unit)
+  return dim.kind ? drawLinked(dim, dim.kind, unit, shownSizeMm(dim.fontSizeMm ?? 3)) : drawPlain(dim, unit)
 }
 
 /** Dimensions from older files: the look they were saved with. */
@@ -117,16 +118,18 @@ function drawPlain(dim: DimensionLine, unit: DisplayUnit): DimensionDrawing {
   }
 }
 
-function drawLinked(dim: DimensionLine, kind: NonNullable<DimensionLine['kind']>, unit: DisplayUnit): DimensionDrawing {
+function drawLinked(dim: DimensionLine, kind: NonNullable<DimensionLine['kind']>, unit: DisplayUnit, size: number): DimensionDrawing {
   const { start, end, offsetMm } = dim
   const round = kind === 'diameter' || kind === 'radius'
   const length = Math.hypot(end.x - start.x, end.y - start.y) || 1
   const normal = kind === 'horizontal' ? { x: 0, y: 1 } : kind === 'vertical' ? { x: 1, y: 0 } : { x: -(end.y - start.y) / length, y: (end.x - start.x) / length }
   const text = dimensionText(dim, unit)
-  const size = dim.fontSizeMm ?? 3
   const width = dimensionTextWidthMm(text, size)
 
-  const beyond = round ? Math.max(0, offsetMm) : 0
+  const room = width + size * 0.6
+  // A number too long for a small circle stands outside it.
+  const crowded = length <= room + ARROW_MM * 2
+  const beyond = round && (offsetMm > 0 || crowded) ? Math.max(offsetMm, DEFAULT_DIMENSION_GAP_MM) : 0
   const measureStart = round ? start : kind === 'horizontal' ? { x: start.x, y: start.y + offsetMm } : kind === 'vertical' ? { x: start.x + offsetMm, y: start.y } : { x: start.x + normal.x * offsetMm, y: start.y + normal.y * offsetMm }
   const measureEnd = round ? end : kind === 'horizontal' ? { x: end.x, y: start.y + offsetMm } : kind === 'vertical' ? { x: start.x + offsetMm, y: end.y } : { x: end.x + normal.x * offsetMm, y: end.y + normal.y * offsetMm }
   const span = Math.hypot(measureEnd.x - measureStart.x, measureEnd.y - measureStart.y) || 1
@@ -137,7 +140,6 @@ function drawLinked(dim: DimensionLine, kind: NonNullable<DimensionLine['kind']>
   const outward = offsetMm < 0 ? -1 : 1
 
   const showsText = dim.arrowOnly !== true
-  const room = width + size * 0.6
   const fits = span > room + ARROW_MM * 2
   const inLine = showsText && dim.textInside !== false && dim.singleLine !== true && fits && beyond === 0
   let point = middle
@@ -178,6 +180,23 @@ function drawLinked(dim: DimensionLine, kind: NonNullable<DimensionLine['kind']>
 export function shownDimensions(dims: DimensionLine[], layers: ReadonlyArray<Pick<Layer, 'id' | 'visible'>>): DimensionLine[] {
   const hidden = new Set(layers.filter((layer) => !layer.visible).map((layer) => layer.id))
   return hidden.size === 0 ? dims : dims.filter((dim) => !hidden.has(dim.layerId))
+}
+
+/** The dimension whose number is at `point`. */
+export function dimensionNumberAt(dims: DimensionLine[], point: Point, unit: DisplayUnit, scale: number): DimensionLine | null {
+  // Small numbers are shown larger on screen, about 11 px high.
+  const shown = (size: number) => Math.max(size, 11 / scale)
+  return [...dims].reverse().find((dim) => {
+    const label = drawDimension(dim, unit, shown)?.label
+    if (!label) return false
+    const turn = (-label.rotationDeg * Math.PI) / 180
+    const dx = point.x - label.point.x
+    const dy = point.y - label.point.y
+    const x = dx * Math.cos(turn) - dy * Math.sin(turn)
+    const y = dx * Math.sin(turn) + dy * Math.cos(turn)
+    const width = dimensionTextWidthMm(label.text, shown(label.fontSizeMm))
+    return Math.abs(label.center ? x : x - width / 2) <= width / 2 + 2 / scale && Math.abs(y) <= shown(label.fontSizeMm) * 0.75
+  }) ?? null
 }
 
 type DimensionShapeOptions = {
