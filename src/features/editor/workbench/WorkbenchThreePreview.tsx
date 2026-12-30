@@ -73,7 +73,7 @@ const drawFoldsLabel = (count: number) => `Add ${count} fold line${count === 1 ?
 
 /** Whether the seams really meet, measured on the model, and the way to shut them. */
 function SeamClosure({ controller, interactive }: { controller: WorkbenchThreePreviewController; interactive: boolean }) {
-  const { seamGaps, displayUnit, seamClosureNote, handleCloseSeams, isClosingSeams, undrawnFoldCount, handleDrawSuggestedFolds, openClose, making } = controller
+  const { seamGaps, isMeasuringSeams, displayUnit, seamClosureNote, handleCloseSeams, isClosingSeams, undrawnFoldCount, handleDrawSuggestedFolds, openClose, making } = controller
   const { faceJoins, threePreviewSettings, onSetThreePreviewSettings } = controller
   const isOpened = useIsOpened(openClose)
   // Part of the way through there is nothing to close yet.
@@ -84,6 +84,14 @@ function SeamClosure({ controller, interactive }: { controller: WorkbenchThreePr
       <div className="workbench-three-seams">
         <button type="button" onClick={() => onSetThreePreviewSettings((previous) => ({ ...previous, mode: 'assembled' }))}>Show the pieces joined</button>
       </div>
+    )
+  }
+  if (isMeasuringSeams) {
+    return (
+      <>
+        <div className="workbench-three-seams"><span className="seam-gap-measuring">Measuring the seams…</span></div>
+        {interactive && seamClosureNote && <p className="workbench-three-seam-note" role="status">{seamClosureNote}</p>}
+      </>
     )
   }
   if (!seamGaps?.length) {

@@ -263,6 +263,21 @@ describe('createFoldDrapeStore', () => {
     store.dispose()
   })
 
+  it('says while it settles, and when nothing more is coming', async () => {
+    const solver = deferredSolver()
+    let gaveUp = 0
+    const store = createFoldDrapeStore({ solver: solver.solver, onGaveUp: () => { gaveUp += 1 } })
+    expect(store.isSettling()).toBe(false)
+    store.resolve(request(90))
+    expect(store.isSettling()).toBe(true)
+    await solver.land(solveHere(90))
+    expect(store.isSettling()).toBe(false)
+    store.resolve(request(120))
+    await solver.fail(new Error('worker went away'))
+    expect([store.isSettling(), gaveUp]).toEqual([false, 1])
+    store.dispose()
+  })
+
   it('remembers a piece that cannot drape at all', async () => {
     const solver = deferredSolver()
     const store = createFoldDrapeStore({ solver: solver.solver })

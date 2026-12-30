@@ -52,6 +52,8 @@ export type FoldDrapeStore = {
    * to its analytic fold.
    */
   resolve(request: FoldDrapeRequest): FoldDrapeResult | null
+  /** Whether what is drawn is still about to change, so that nothing measured on it is final. */
+  isSettling(): boolean
   dispose(): void
 }
 
@@ -153,9 +155,11 @@ export function createFoldDrapeStore(
     solver?: FoldDrapeSolver | null
     /** Called when a deferred solve lands and the view is now out of date. */
     onSettled?: () => void
+    /** Called when a solve failed and nothing else is running: what is drawn is all there will be. */
+    onGaveUp?: () => void
   } = {},
 ): FoldDrapeStore {
-  const { solver, onSettled } = options
+  const { solver, onSettled, onGaveUp } = options
   /** Finished solves by full key. A cached null is a piece that cannot drape. */
   const solved = new Map<string, FoldDrapeResult | null>()
   /** The newest settled drape per mesh: the warm start, and the stale frame. */
@@ -239,12 +243,14 @@ export function createFoldDrapeStore(
             // rebuild asks again, and until then the previous drape stands.
             if (inFlight.get(request.pieceId) === key) {
               inFlight.delete(request.pieceId)
+              if (!disposed && inFlight.size === 0) onGaveUp?.()
             }
           })
       }
       // Whatever this piece last settled at, one scrub step behind.
       return latest.get(geometryKey) ?? null
     },
+    isSettling: () => inFlight.size > 0,
     dispose() {
       disposed = true
       solver?.dispose()

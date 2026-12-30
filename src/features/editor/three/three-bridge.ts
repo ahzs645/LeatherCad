@@ -53,7 +53,7 @@ import { unplaced } from './shaped-placement'
 import { finalPanelAt, finalPanelPoint, outlineAt, pathSegments, selectionAt, selectionPaths } from './leather-selection'
 import { LINKED_POINT_COLOR } from '../ops/linked-pointer'
 import type { TickLadder } from '../ops/reference-grid'
-import { createFoldDrapeStore } from './fold-drape-store'
+import { createFoldDrapeStore, type FoldDrapeStore } from './fold-drape-store'
 import { createFoldDrapeWorkerSolver } from './fold-drape-worker-solver'
 import { renderCoupledLeatherTrial } from './coupled-leather-preview'
 import {
@@ -73,7 +73,7 @@ import type {
 export type { OutlinePolygon, ThreeBridgeDocument, ThreeBridgePresentationState, ThreeMaterialState } from './three-bridge-types'
 
 /** Leather on the move is drawn folded, not draped: a drape lags behind the hand. */
-const NO_DRAPE = { resolve: () => null, dispose: () => {} }
+const NO_DRAPE: FoldDrapeStore = { resolve: () => null, isSettling: () => false, dispose: () => {} }
 
 /**
  * Settings a timeline scrubber drives. These change on every frame of a drag, so
@@ -200,6 +200,7 @@ export class ThreeBridge {
   private readonly foldDrape = createFoldDrapeStore({
     solver: createFoldDrapeWorkerSolver(),
     onSettled: () => this.redrawSettledDrape(),
+    onGaveUp: () => this.reportGaps(),
   })
   private disposed = false
   private filming = false
@@ -333,8 +334,8 @@ export class ThreeBridge {
     listener?.(this.runtimeManager.gridLadder)
   }
 
-  /** Told how far open each seam is whenever the assembly is drawn, or null outside it. */
-  onSeamGapsChange: ((gaps: SeamGap[] | null) => void) | null = null
+  /** Told how far open each seam is whenever the assembly is drawn, or null outside it and while the folds still settle. */
+  onSeamGapsChange: ((gaps: SeamGap[] | null, isSettling: boolean) => void) | null = null
 
   /** Told how far the finished piece closes with what is in it, whenever it is built: 1 for all the way, null where only folds say. */
   onReachChange: ((reach: number | null) => void) | null = null
@@ -343,10 +344,16 @@ export class ThreeBridge {
     this.buildModeModel()
     this.placeGround()
     this.markSelection()
-    // What is not sewn yet is not wrong.
-    if (!this.step) this.onSeamGapsChange?.(this.rolled ? this.exactGaps : this.measureSeamGaps())
+    this.reportGaps()
     // Last, because the model may be moved to where it stops right away.
     this.onReachChange?.(this.rolled ? reachOf(this.rolled) : null)
+  }
+
+  private reportGaps() {
+    // What is not sewn yet is not wrong.
+    if (this.step || !this.onSeamGapsChange) return
+    const isSettling = this.assembledPieces.size > 0 && this.seamConnections.length + this.faceJoins.length > 0 && this.foldDrape.isSettling()
+    this.onSeamGapsChange(isSettling ? null : this.rolled ? this.exactGaps : this.measureSeamGaps(), isSettling)
   }
 
   /** Outline what is selected in the document on the leather it belongs to. */

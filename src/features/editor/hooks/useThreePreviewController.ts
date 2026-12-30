@@ -172,6 +172,8 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   const [displayUnit] = useOptionalDisplayUnit()
   const leatherImageFills = useOptionalEditorDocumentApi()?.state.leatherImageFills ?? NO_FILLS
   const [measuredGaps, setSeamGaps] = useState<SeamGap[] | null>(null)
+  /** The folds are still finding their shape, so how far apart the seams are is not known yet. */
+  const [isMeasuringSeams, setIsMeasuringSeams] = useState(false)
   const [gridLadder, setGridLadder] = useState<TickLadder | null>(null)
 
   const [textureForm, setTextureForm] = useState<TextureSource>(() => threeTextureSource ?? DEFAULT_TEXTURE_FORM)
@@ -521,7 +523,10 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
         const bridge = new ThreeBridge(canvasRef.current)
         bridge.onGridLadderChange = setGridLadder
         // Swinging a flap measures every seam again and finds them as they were.
-        bridge.onSeamGapsChange = (gaps) => setSeamGaps((previous) => (sameGaps(previous, gaps) ? previous : gaps))
+        bridge.onSeamGapsChange = (gaps, isSettling) => {
+          setIsMeasuringSeams(isSettling)
+          setSeamGaps((previous) => (sameGaps(previous, gaps) ? previous : gaps))
+        }
         bridge.onReachChange = setRolledReach
         activeBridge = bridge
         bridgeRef.current = bridge
@@ -1094,6 +1099,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     onUpdateFoldLine: updateFoldLine,
     turnedFoldIds,
     seamGaps,
+    isMeasuringSeams,
     beginSliderGesture,
   }
 }
