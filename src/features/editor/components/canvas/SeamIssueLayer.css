@@ -1,0 +1,33 @@
+/* A small panel on the drawing: the sizes of panels, not of windows. */
+.app-shell .seam-issue-card {
+  gap: 12px;
+  padding: 12px;
+  border-radius: var(--panel-radius);
+  background: var(--surface-modal);
+  color: var(--app-text);
+  font-size: var(--ctl-font);
+  line-height: 1.4;
+  box-shadow: var(--cad-shadow);
+
+  p {
+    margin: 0;
+  }
+
+  .button-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+  }
+
+  .button-row:empty {
+    display: none;
+  }
+
+  button {
+    min-height: var(--ctl-h);
+    padding: 0 var(--ctl-pad-x);
+    border-radius: var(--ctl-radius);
+    font-size: var(--ctl-font);
+  }
+}

@@ -1,0 +1,9 @@
+/* The frame of a window, but standing beside what it is about; the page stays usable. */
+.app-shell .window.screen-tour-card {
+  position: fixed;
+  z-index: 1201;
+  width: 340px;
+  max-width: calc(100vw - 24px);
+  border-color: var(--cad-accent);
+  box-shadow: var(--cad-shadow);
+}

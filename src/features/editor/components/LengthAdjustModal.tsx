@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ModalWindow } from './ModalWindow'
 
 export type LengthAdjustMode = 'none' | 'length' | 'ratio'
 
@@ -42,12 +43,18 @@ export function LengthAdjustModal({
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose} aria-label="Length adjust">
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        <h3>Adjust Length</h3>
-        <p>Current length: {currentLengthMm.toFixed(2)} mm</p>
-
-        <label className="layer-toggle-item">
+    <ModalWindow
+      title="Adjust length"
+      subtitle={`Current length: ${currentLengthMm.toFixed(2)} mm`}
+      size="s"
+      onClose={onClose}
+      footer={<>
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" className="button-primary" onClick={apply}>Apply</button>
+      </>}
+    >
+      <div className="window-section">
+        <label className="check-row">
           <input
             type="radio"
             name="length-adjust-mode"
@@ -56,18 +63,28 @@ export function LengthAdjustModal({
           />
           <span>No adjustment</span>
         </label>
-
-        <label className="layer-toggle-item">
+        <label className="check-row">
           <input
             type="radio"
             name="length-adjust-mode"
             checked={mode === 'length'}
             onChange={() => setMode('length')}
           />
-          <span>Use length (mm)</span>
+          <span>Use length</span>
         </label>
+        <label className="check-row">
+          <input
+            type="radio"
+            name="length-adjust-mode"
+            checked={mode === 'ratio'}
+            onChange={() => setMode('ratio')}
+          />
+          <span>Use ratio</span>
+        </label>
+      </div>
+      <div className="window-section">
         <label className="field-row">
-          <span>Target length</span>
+          <span>Target length (mm)</span>
           <input
             type="number"
             min={0.01}
@@ -77,18 +94,8 @@ export function LengthAdjustModal({
             onChange={(e) => setLengthMm(e.target.value)}
           />
         </label>
-
-        <label className="layer-toggle-item">
-          <input
-            type="radio"
-            name="length-adjust-mode"
-            checked={mode === 'ratio'}
-            onChange={() => setMode('ratio')}
-          />
-          <span>Use ratio (%)</span>
-        </label>
         <label className="field-row">
-          <span>Scale percent</span>
+          <span>Scale (%)</span>
           <input
             type="number"
             min={0.01}
@@ -98,12 +105,7 @@ export function LengthAdjustModal({
             onChange={(e) => setRatioPercent(e.target.value)}
           />
         </label>
-
-        <div className="modal-actions">
-          <button onClick={onClose}>Cancel</button>
-          <button onClick={apply}>Apply</button>
-        </div>
       </div>
-    </div>
+    </ModalWindow>
   )
 }

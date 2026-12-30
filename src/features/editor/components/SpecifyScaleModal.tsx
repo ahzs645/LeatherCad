@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { ModalWindow } from './ModalWindow'
 
 type SpecifyScaleModalProps = {
   open: boolean
@@ -11,6 +12,7 @@ export function SpecifyScaleModal({ open, axis, onClose, onApply }: SpecifyScale
   const [percentX, setPercentX] = useState('100')
   const [percentY, setPercentY] = useState('100')
   const [uniform, setUniform] = useState(axis === 'both')
+  const firstRef = useRef<HTMLInputElement>(null)
 
   if (!open) {
     return null
@@ -40,16 +42,23 @@ export function SpecifyScaleModal({ open, axis, onClose, onApply }: SpecifyScale
 
   const title =
     axis === 'vertical'
-      ? 'Specify Vertical Scale Ratio'
+      ? 'Specify vertical scale'
       : axis === 'horizontal'
-        ? 'Specify Horizontal Scale Ratio'
-        : 'Specify Scale Ratio'
+        ? 'Specify horizontal scale'
+        : 'Specify scale'
 
   return (
-    <div className="modal-overlay" onClick={onClose} aria-label={title}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        <h3>{title}</h3>
-
+    <ModalWindow
+      title={title}
+      size="s"
+      onClose={onClose}
+      initialFocusRef={firstRef}
+      footer={<>
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" className="button-primary" onClick={apply}>Scale</button>
+      </>}
+    >
+      <div className="window-section">
         {axis === 'both' ? (
           <>
             <label className="field-row">
@@ -59,7 +68,7 @@ export function SpecifyScaleModal({ open, axis, onClose, onApply }: SpecifyScale
                 min={0.01}
                 step={1}
                 value={percentX}
-                autoFocus
+                ref={firstRef}
                 onChange={(e) => {
                   setPercentX(e.target.value)
                   if (uniform) {
@@ -79,7 +88,7 @@ export function SpecifyScaleModal({ open, axis, onClose, onApply }: SpecifyScale
                 onChange={(e) => setPercentY(e.target.value)}
               />
             </label>
-            <label className="layer-toggle-item">
+            <label className="check-row">
               <input
                 type="checkbox"
                 checked={uniform}
@@ -101,7 +110,7 @@ export function SpecifyScaleModal({ open, axis, onClose, onApply }: SpecifyScale
               min={0.01}
               step={1}
               value={percentY}
-              autoFocus
+              ref={firstRef}
               onChange={(e) => setPercentY(e.target.value)}
             />
           </label>
@@ -113,17 +122,12 @@ export function SpecifyScaleModal({ open, axis, onClose, onApply }: SpecifyScale
               min={0.01}
               step={1}
               value={percentX}
-              autoFocus
+              ref={firstRef}
               onChange={(e) => setPercentX(e.target.value)}
             />
           </label>
         )}
-
-        <div className="modal-actions">
-          <button onClick={onClose}>Cancel</button>
-          <button onClick={apply}>Scale</button>
-        </div>
       </div>
-    </div>
+    </ModalWindow>
   )
 }

@@ -270,6 +270,42 @@
       color: var(--text-muted);
       font-size: 12px;
     }
+
+    /* What a length field works out, or refuses, stands under it. */
+    > :is(.numeric-expression-preview, .numeric-dialog-error) {
+      grid-column: 1 / -1;
+      justify-self: end;
+      font-size: 12px;
+    }
+
+    > .numeric-dialog-error {
+      color: var(--cad-danger);
+    }
+  }
+
+  /* One of a few: tabs, or this way or that. */
+  .segmented {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 2px;
+    border: 1px solid var(--cad-field-border);
+    border-radius: calc(var(--ctl-radius) + 2px);
+    background: var(--cad-field-bg);
+
+    button {
+      flex: 1 1 auto;
+      height: calc(var(--window-ctl-h) - 6px);
+      min-height: 0;
+      padding: 0 10px;
+      border-color: transparent;
+      background: transparent;
+    }
+
+    button.active {
+      background: var(--accent-bg);
+      color: var(--accent-text);
+    }
   }
 
   /* A label over its field, for columns and long values. */
@@ -331,6 +367,15 @@
 
     .check-row {
       min-height: 44px;
+    }
+
+    /* Their height already keeps them apart. */
+    .window-section > .check-row + .check-row {
+      margin-top: calc(-1 * var(--gap));
+    }
+
+    .segmented button {
+      height: 44px;
     }
   }
 }

@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useGeneratedPattern } from '../hooks/useGeneratedPattern'
-import { useModalDialogFocus } from '../hooks/useModalDialogFocus'
 import { useTranslate } from '../hooks/useTranslate'
 import type { GeneratedPattern } from '../ops/generated-patterns'
 import {
@@ -21,6 +20,7 @@ import { editGeneratedGroup } from '../ops/generator-session'
 import { deleteSizes, getGeneratorSizes, rememberSizes, saveSizes, useGeneratorSizes } from '../ops/generator-sizes'
 import type { GeneratorParams, WizardResult, WizardType } from '../ops/wizard-types'
 import { GeneratorPreview } from './GeneratorPreview'
+import { ModalWindow } from './ModalWindow'
 
 const PREVIEW_WAIT_MS = 100
 
@@ -59,8 +59,6 @@ export function WizardModal({ open, ...rest }: WizardModalProps) {
 
 function GeneratorWindow({ onClose, onGenerate, defaultLayerId, defaultLineTypeId }: Omit<WizardModalProps, 'open'>) {
   const t = useTranslate()
-  const titleId = useId()
-  const dialogRef = useRef<HTMLDivElement>(null)
   const { edited, locked, selected } = useGeneratedPattern()
   const [generator, setGenerator] = useState(() => edited?.generator ?? generatorOf(getGeneratorSizes().type ?? '') ?? GENERATORS[0])
   const [values, setValues] = useState(() => edited?.values ?? lastValues(generator))
@@ -69,7 +67,6 @@ function GeneratorWindow({ onClose, onGenerate, defaultLayerId, defaultLineTypeI
   const [focused, setFocused] = useState<string | null>(null)
   const [hovered, setHovered] = useState<string | null>(null)
   const [asking, setAsking] = useState(false)
-  const [newName, setNewName] = useState<string | null>(null)
   const [isGenerating, setIsGenerating] = useState(false)
   const isGeneratingRef = useRef(false)
 
@@ -88,12 +85,6 @@ function GeneratorWindow({ onClose, onGenerate, defaultLayerId, defaultLineTypeI
     editGeneratedGroup(null)
     onClose()
   }
-  useModalDialogFocus({
-    dialogRef,
-    open: true,
-    // Escape leaves the name being typed first, then the window.
-    onClose: () => (newName === null ? close() : setNewName(null)),
-  })
 
   const show = (next: Generator, nextValues: GeneratorValues) => {
     setGenerator(next)
@@ -123,59 +114,80 @@ function GeneratorWindow({ onClose, onGenerate, defaultLayerId, defaultLineTypeI
   const amount = (problem: GeneratorProblem) => t(problem.message).replace('{amount}', String(Number((problem.amount ?? 0).toFixed(2))))
 
   return (
-    <div className="modal-overlay" onClick={close}>
-      <div className="modal-content generator-window" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(event) => event.stopPropagation()}>
-        <h3 id={titleId}>{edited ? `${t('Edit')}: ${t(generator.label)}` : t('Pattern generators')}</h3>
-
-        {!edited && (
-          <div className="button-row" role="group" aria-label={t('Generator')}>
-            {GENERATORS.map((entry) => (
-              <button
-                key={entry.type}
-                type="button"
-                className={entry === generator ? 'active' : ''}
-                aria-pressed={entry === generator}
-                onClick={() => {
-                  remember()
-                  show(entry, lastValues(entry))
-                }}
-              >
-                {t(entry.label)}
-              </button>
-            ))}
-          </div>
-        )}
-        {!edited && selected?.generator && (
-          <p className="generator-selected">
-            {t('Selected on the drawing')}: {selected.name}.{' '}
+    <ModalWindow
+      title={edited ? `${t('Edit')}: ${t(generator.label)}` : t('Pattern generators')}
+      size="l"
+      className="generator-window"
+      onClose={close}
+      footerStart={(problems.length > 0 || locked) && (
+        <span className="generator-stop">
+          {problems.length > 0 && t('Change the marked values first.')}{' '}
+          {locked && t('This pattern is locked. Unlock it to replace it.')}
+        </span>
+      )}
+      footer={<>
+        <button type="button" onClick={close}>{t('Cancel')}</button>
+        <button
+          type="button"
+          className="button-primary"
+          data-testid="generator-create"
+          disabled={isGenerating || problems.length > 0 || locked || asking}
+          onClick={() => (edited?.changed ? setAsking(true) : generate(edited))}
+        >
+          {isGenerating ? t('Generating…') : edited ? t('Update pattern') : t('Generate')}
+        </button>
+      </>}
+    >
+      {!edited && (
+        <div className="segmented" role="group" aria-label={t('Generator')}>
+          {GENERATORS.map((entry) => (
             <button
+              key={entry.type}
               type="button"
+              className={entry === generator ? 'active' : ''}
+              aria-pressed={entry === generator}
               onClick={() => {
-                const chosen = generatorOf(selected.generator?.type ?? '')
-                if (!chosen) return
                 remember()
-                editGeneratedGroup(selected.id)
-                show(chosen, cleanValues(chosen, selected.generator?.values))
+                show(entry, lastValues(entry))
               }}
             >
-              {t('Edit in generator')}
+              {t(entry.label)}
             </button>
+          ))}
+        </div>
+      )}
+      {!edited && selected?.generator && (
+        <div className="button-row">
+          <span>{t('Selected on the drawing')}: {selected.name}.</span>
+          <button
+            type="button"
+            onClick={() => {
+              const chosen = generatorOf(selected.generator?.type ?? '')
+              if (!chosen) return
+              remember()
+              editGeneratedGroup(selected.id)
+              show(chosen, cleanValues(chosen, selected.generator?.values))
+            }}
+          >
+            {t('Edit in generator')}
+          </button>
+        </div>
+      )}
+
+      <div className="generator-body">
+        <div className="generator-view">
+          <GeneratorPreview result={result} measure={pointed ? result?.measures[decided ?? pointed.key] : undefined} outdated={problems.length > 0} />
+          <p className="generator-note" data-testid="generator-note">
+            {decided ? `${t(pointed!.label)}: ${t('counts towards')} ${t(generator.fields.find((field) => field.key === decided)!.label)}.` : pointed?.note ? t(pointed.note) : ''}
           </p>
-        )}
+        </div>
 
-        <div className="generator-body">
-          <div className="generator-view">
-            <GeneratorPreview result={result} measure={pointed ? result?.measures[decided ?? pointed.key] : undefined} outdated={problems.length > 0} />
-            <p className="generator-note" data-testid="generator-note">
-              {decided ? `${t(pointed!.label)}: ${t('counts towards')} ${t(generator.fields.find((field) => field.key === decided)!.label)}.` : pointed?.note ? t(pointed.note) : ''}
-            </p>
-          </div>
-
-          <div className="generator-settings">
-            <SavedSizes generator={generator} values={values} broken={problems.length > 0} name={newName} onName={setNewName} onUse={(next) => show(generator, next)} />
+        <div className="generator-settings">
+          <SavedSizes generator={generator} values={values} broken={problems.length > 0} onUse={(next) => show(generator, next)} />
+          <div className="window-section">
             {generator.type === 'watch-strap' && values.lengthTyped === true && (
               <div className="button-row">
-                <button type="button" onClick={() => show(generator, generator.settle!(values, 'wristCircumference'))}>{t('Calc Fit')}</button>
+                <button type="button" onClick={() => show(generator, generator.settle!(values, 'wristCircumference'))}>{t('Calculate fit')}</button>
               </div>
             )}
             {fields.map((field) => (
@@ -205,38 +217,23 @@ function GeneratorWindow({ onClose, onGenerate, defaultLayerId, defaultLineTypeI
             )}
           </div>
         </div>
-
-        {asking && edited?.changed && (
-          <div className="generator-question" role="alert" data-testid="generator-question">
-            <p>
-              {t('This pattern was changed by hand after it was made. Replacing it loses those changes.')}
-              {edited.changed.shapes > 0 && ` ${t('Shapes that differ')}: ${edited.changed.shapes}.`}
-              {edited.changed.stitchHoles > 0 && ` ${t('Stitch holes on it')}: ${edited.changed.stitchHoles}.`}
-            </p>
-            <div className="button-row">
-              <button type="button" onClick={() => generate(edited)}>{t('Replace it')}</button>
-              <button type="button" onClick={() => generate(null)}>{t('Keep it and add a new one')}</button>
-              <button type="button" onClick={() => setAsking(false)}>{t('Back')}</button>
-            </div>
-          </div>
-        )}
-
-        <div className="modal-actions">
-          {problems.length > 0 && <span className="generator-stop">{t('Change the marked values first.')}</span>}
-          {locked && <span className="generator-stop">{t('This pattern is locked. Unlock it to replace it.')}</span>}
-          <button type="button" onClick={close}>{t('Cancel')}</button>
-          <button
-            type="button"
-            className="primary"
-            data-testid="generator-create"
-            disabled={isGenerating || problems.length > 0 || locked || asking}
-            onClick={() => (edited?.changed ? setAsking(true) : generate(edited))}
-          >
-            {isGenerating ? t('Generating…') : edited ? t('Update pattern') : t('Generate')}
-          </button>
-        </div>
       </div>
-    </div>
+
+      {asking && edited?.changed && (
+        <div className="window-notice is-problem window-section" role="alert" data-testid="generator-question">
+          <p>
+            {t('This pattern was changed by hand after it was made. Replacing it loses those changes.')}
+            {edited.changed.shapes > 0 && ` ${t('Shapes that differ')}: ${edited.changed.shapes}.`}
+            {edited.changed.stitchHoles > 0 && ` ${t('Stitch holes on it')}: ${edited.changed.stitchHoles}.`}
+          </p>
+          <div className="button-row">
+            <button type="button" onClick={() => generate(edited)}>{t('Replace it')}</button>
+            <button type="button" onClick={() => generate(null)}>{t('Keep it and add a new one')}</button>
+            <button type="button" onClick={() => setAsking(false)}>{t('Back')}</button>
+          </div>
+        </div>
+      )}
+    </ModalWindow>
   )
 }
 
@@ -258,7 +255,7 @@ function Field({ field, value, text, problem, onType, onChange, onFocus, onBlur,
   const watch = { onFocus, onBlur, onPointerEnter: () => onHover(true), onPointerLeave: () => onHover(false) }
   if (field.kind === 'toggle') {
     return (
-      <label className="layer-toggle-item" {...watch}>
+      <label className="check-row" {...watch}>
         <input type="checkbox" checked={value === true} onChange={(event) => onChange(event.target.checked)} />
         <span>{t(field.label)}</span>
       </label>
@@ -294,17 +291,29 @@ function Field({ field, value, text, problem, onType, onChange, onFocus, onBlur,
 }
 
 /** Named sets of values, next to the standard one. */
-function SavedSizes({ generator, values, broken, name, onName, onUse }: {
+function SavedSizes({ generator, values, broken, onUse }: {
   generator: Generator
   values: GeneratorValues
   broken: boolean
-  /** The name being typed for a new set, or null. */
-  name: string | null
-  onName: (name: string | null) => void
   onUse: (values: GeneratorValues) => void
 }) {
   const t = useTranslate()
   const { sets, lasting } = useGeneratorSizes()
+  /** The name being typed for a new set, or null. */
+  const [name, setName] = useState<string | null>(null)
+  const naming = name !== null
+  useEffect(() => {
+    if (!naming) return undefined
+    // Escape leaves the name first; the window, which listens on the document, closes on the next one.
+    const leave = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      setName(null)
+    }
+    window.addEventListener('keydown', leave, true)
+    return () => window.removeEventListener('keydown', leave, true)
+  }, [naming])
   const saved = sets[generator.type] ?? []
   const now = JSON.stringify(values)
   const standard = standardValues(generator)
@@ -312,10 +321,10 @@ function SavedSizes({ generator, values, broken, name, onName, onUse }: {
   const save = () => {
     if (trimmed === '' || broken) return
     saveSizes(generator.type, trimmed, values)
-    onName(null)
+    setName(null)
   }
   return (
-    <div className="generator-sizes" role="group" aria-label={t('Saved sizes')}>
+    <div className="button-row" role="group" aria-label={t('Saved sizes')}>
       <button type="button" className={now === JSON.stringify(standard) ? 'active' : ''} onClick={() => onUse(standard)}>{t('Standard')}</button>
       {saved.map((set) => {
         const own = cleanValues(generator, set.values)
@@ -327,7 +336,7 @@ function SavedSizes({ generator, values, broken, name, onName, onUse }: {
         )
       })}
       {name === null ? (
-        <button type="button" disabled={broken} onClick={() => onName('')}>{t('Save these sizes…')}</button>
+        <button type="button" disabled={broken} onClick={() => setName('')}>{t('Save these sizes…')}</button>
       ) : (
         <span className="generator-size-name">
           <input
@@ -337,7 +346,7 @@ function SavedSizes({ generator, values, broken, name, onName, onUse }: {
             maxLength={40}
             placeholder={t('Name')}
             aria-label={t('Name for these sizes')}
-            onChange={(event) => onName(event.target.value)}
+            onChange={(event) => setName(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Enter') save()
             }}

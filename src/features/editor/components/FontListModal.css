@@ -1,0 +1,31 @@
+.app-shell .window .font-list-add {
+  display: flex;
+  gap: var(--gap);
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+}
+
+.app-shell .window .font-list {
+  display: grid;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap);
+    padding: var(--gap) 0;
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  /* The font shows itself; its buttons keep the type of the window. */
+  li > span {
+    flex: 1 1 140px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}

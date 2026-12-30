@@ -1,0 +1,17 @@
+.app-shell .window .mandala-segments {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* As wide as "36", so the slider does not move while it is dragged. */
+  > span {
+    min-width: 2ch;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+}

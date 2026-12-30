@@ -1,9 +1,9 @@
 import { useRef, useState } from 'react'
 import { useTranslate } from '../hooks/useTranslate'
-import { useModalDialogFocus } from '../hooks/useModalDialogFocus'
 import { useOptionalDisplayUnit } from '../state/providers/EditorUIStateProvider'
 import { formatDisplayDistance } from '../ops/unit-ops'
 import { LengthInput } from './LengthInput'
+import { ModalWindow } from './ModalWindow'
 
 type ChangeShapeSizeModalProps = {
   open: boolean
@@ -27,8 +27,7 @@ export function ChangeShapeSizeModal(props: ChangeShapeSizeModalProps) {
   const { open, onClose, onApply, currentWidth, currentHeight } = props
   const t = useTranslate()
   const [unit] = useOptionalDisplayUnit()
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useModalDialogFocus({ dialogRef, open, onClose })
+  const firstField = useRef<HTMLInputElement | null>(null)
   const [width, setWidth] = useState(currentWidth)
   const [height, setHeight] = useState(currentHeight)
   const [lockAspectRatio, setLockAspectRatio] = useState(false)
@@ -62,27 +61,31 @@ export function ChangeShapeSizeModal(props: ChangeShapeSizeModalProps) {
   function angle(label: string, value: number, update: (degrees: number) => void) {
     return <label className="field-row"><span>{t(label)} ({t('deg')})</span><input type="number" step="0.1" value={Number.isFinite(value) ? value : ''} onChange={event => update(event.target.value === '' ? Number.NaN : Number(event.target.value))} /></label>
   }
-  return <div className="modal-overlay" onClick={onClose}>
-    <div className="modal-content" role="dialog" aria-modal="true" aria-labelledby="change-size-title" tabIndex={-1} ref={dialogRef} onClick={event => event.stopPropagation()}>
-      <h3 id="change-size-title">{t('Change Shape Size')}</h3>
-      <p>{t('Current size')}: {formatDisplayDistance(currentWidth, unit)} × {formatDisplayDistance(currentHeight, unit)}</p>
-      <p>{t('Apply Size scales the selection. Geometry controls change the selected line, arc or text curve. Internal geometry stays in millimetres.')}</p>
+  return <ModalWindow
+    title={t('Change shape size')} onClose={onClose} initialFocusRef={firstField}
+    subtitle={`${t('Current size')}: ${formatDisplayDistance(currentWidth, unit)} × ${formatDisplayDistance(currentHeight, unit)}`}
+    footer={<>
+      <button type="button" onClick={onClose}>{t('Cancel')}</button>
+      <button type="button" className="button-primary" disabled={!validSize} onClick={() => { if (validSize) onApply(width, height, lockAspectRatio) }}>{t('Apply size')}</button>
+    </>}
+  >
+    <p className="hint">{t('Apply size scales the selection. Geometry controls change the selected line, arc or text curve. Internal geometry stays in millimetres.')}</p>
+    <div className="window-section" ref={(section) => { firstField.current = section?.querySelector('input') ?? null }}>
       {distance('Width', width, changeWidth, showLine ? 0 : 0.001)}{distance('Height', height, changeHeight, showLine ? 0 : 0.001)}
-      <label className="layer-toggle-item"><input type="checkbox" checked={lockAspectRatio} onChange={event => setLockAspectRatio(event.target.checked)} /><span>{t('Lock aspect ratio')}</span></label>
-      {!validSize && <p role="alert">{t('Width and height must be finite positive lengths.')}</p>}
-      {showLine && <section><h4>{t('Line Geometry')}</h4>{distance('Line length', lineLength, setLineLength)}{angle('Line angle', lineAngle, setLineAngle)}
-        {!validLine && <p role="alert">{t('Enter a positive length and a finite angle.')}</p>}
-        <button type="button" disabled={!validLine} onClick={() => { if (validLine) props.onApplyLineGeometry?.(lineLength, lineAngle) }}>{t('Apply Line')}</button>
-      </section>}
-      {showArc && <section><h4>{t('Arc Geometry')}</h4>{distance('Arc radius', arcRadius, setArcRadius)}{angle('Arc angle', arcSweep, setArcSweep)}
-        {!validArc && <p role="alert">{t('Enter a positive radius and a nonzero sweep smaller than 360 degrees.')}</p>}
-        <button type="button" disabled={!validArc} onClick={() => { if (validArc) props.onApplyArcGeometry?.(arcRadius, arcSweep) }}>{t('Apply Arc')}</button>
-      </section>}
-      {showText && <section><h4>{t('Text Curve')}</h4>{distance('Text radius', textRadius, setTextRadius)}{angle('Text sweep', textSweep, setTextSweep)}{distance('Tracking', tracking, setTracking, -20)}
-        {!validText && <p role="alert">{t('Enter a positive radius, finite sweep and tracking between -20 and 100 mm.')}</p>}
-        <button type="button" disabled={!validText} onClick={() => { if (validText) props.onApplyTextGeometry?.(textRadius, textSweep, tracking) }}>{t('Apply Text')}</button>
-      </section>}
-      <div className="modal-actions"><button type="button" onClick={onClose}>{t('Cancel')}</button><button type="button" disabled={!validSize} onClick={() => { if (validSize) onApply(width, height, lockAspectRatio) }}>{t('Apply Size')}</button></div>
+      <label className="check-row"><input type="checkbox" checked={lockAspectRatio} onChange={event => setLockAspectRatio(event.target.checked)} /><span>{t('Lock aspect ratio')}</span></label>
+      {!validSize && <p role="alert" className="window-notice is-problem">{t('Width and height must be finite positive lengths.')}</p>}
     </div>
-  </div>
+    {showLine && <section className="window-section"><h3>{t('Line geometry')}</h3>{distance('Line length', lineLength, setLineLength)}{angle('Line angle', lineAngle, setLineAngle)}
+      {!validLine && <p role="alert" className="window-notice is-problem">{t('Enter a positive length and a finite angle.')}</p>}
+      <div className="button-row"><button type="button" disabled={!validLine} onClick={() => { if (validLine) props.onApplyLineGeometry?.(lineLength, lineAngle) }}>{t('Apply line')}</button></div>
+    </section>}
+    {showArc && <section className="window-section"><h3>{t('Arc geometry')}</h3>{distance('Arc radius', arcRadius, setArcRadius)}{angle('Arc angle', arcSweep, setArcSweep)}
+      {!validArc && <p role="alert" className="window-notice is-problem">{t('Enter a positive radius and a nonzero sweep smaller than 360 degrees.')}</p>}
+      <div className="button-row"><button type="button" disabled={!validArc} onClick={() => { if (validArc) props.onApplyArcGeometry?.(arcRadius, arcSweep) }}>{t('Apply arc')}</button></div>
+    </section>}
+    {showText && <section className="window-section"><h3>{t('Text curve')}</h3>{distance('Text radius', textRadius, setTextRadius)}{angle('Text sweep', textSweep, setTextSweep)}{distance('Tracking', tracking, setTracking, -20)}
+      {!validText && <p role="alert" className="window-notice is-problem">{t('Enter a positive radius, finite sweep and tracking between -20 and 100 mm.')}</p>}
+      <div className="button-row"><button type="button" disabled={!validText} onClick={() => { if (validText) props.onApplyTextGeometry?.(textRadius, textSweep, tracking) }}>{t('Apply text')}</button></div>
+    </section>}
+  </ModalWindow>
 }

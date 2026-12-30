@@ -99,7 +99,7 @@ export const JAPANESE_SPECIALIST: TranslationMap = {
   'Relative angle to last line (snaps to N° steps)': '直前の線に対する相対角度（指定角度ごとにスナップ）',
   s: '秒', 'Use CAD Y-up coordinates (recommended)': 'CAD の Y 軸上向き座標を使用（推奨）',
   'Variable pitch (solver fits start → end)': '可変ピッチ（始点から終点までの間隔を自動調整）',
-  'Apply Size scales the selection. Geometry controls change the selected line, arc or text curve. Internal geometry stays in millimetres.': '「サイズを適用」で選択範囲を拡大・縮小します。形状の設定では、選択した直線・円弧・文字の曲線を変更します。内部の形状データはミリメートルで保持します。',
+  'Apply size scales the selection. Geometry controls change the selected line, arc or text curve. Internal geometry stays in millimetres.': '「寸法を適用」で選択範囲を拡大・縮小します。形状の設定では、選択した直線・円弧・文字の曲線を変更します。内部の形状データはミリメートルで保持します。',
   'Axis angle (°)': '軸の角度 (°)', 'Center X': '中心 X', 'Center Y': '中心 Y',
   'Circle template': '円のテンプレート', deg: '度', 'Division lines': '分割線',
   'Enter a positive radius, finite sweep and tracking between -20 and 100 mm.': '正の半径、有効な角度範囲、-20～100 mm の字間を入力してください。',

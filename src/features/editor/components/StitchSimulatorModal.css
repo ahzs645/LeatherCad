@@ -1,0 +1,10 @@
+/* The colour itself, and its code to type or copy. */
+.app-shell .window .thread-color {
+  display: flex;
+  gap: var(--gap);
+
+  input[type='text'] {
+    flex: 1;
+    min-width: 0;
+  }
+}

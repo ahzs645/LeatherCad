@@ -69,7 +69,7 @@ describe('WizardModal', () => {
       const field = (label: string) =>
         Array.from(rendered.container.querySelectorAll('label')).find((entry) => entry.textContent?.includes(label))!.querySelector('input')!
       edit(field)
-      const shown = field('Total Length').value
+      const shown = field('Total length').value
       click(getByText(rendered.container, 'button', 'Generate'))
       const length = generateWatchStrap(onGenerate.mock.calls[0][1] as WatchStrapParams).description.match(/([\d.]+)mm total/)?.[1]
       cleanupRender(rendered)
@@ -80,8 +80,8 @@ describe('WizardModal', () => {
 
     expect(generate(() => undefined)).toBe('168')
     expect(generate((field) => changeValue(field('Wrist'), '140'))).toBe('138')
-    expect(generate((field) => changeValue(field('Total Length'), '190'))).toBe('190')
-    expect(generate((field) => { changeValue(field('Total Length'), '190'); changeValue(field('Wrist'), '200') })).toBe('198')
+    expect(generate((field) => changeValue(field('Total length'), '190'))).toBe('190')
+    expect(generate((field) => { changeValue(field('Total length'), '190'); changeValue(field('Wrist'), '200') })).toBe('198')
   })
 
   const openWindow = (onGenerate = vi.fn()) => {
@@ -129,7 +129,7 @@ describe('WizardModal', () => {
 
   it('comes back with the last sizes, and with a saved set', () => {
     const first = openWindow()
-    click(getByText(first.container, 'button', 'Dice Cup'))
+    click(getByText(first.container, 'button', 'Dice cup'))
     changeValue(first.field('height'), '120')
     click(getByText(first.container, 'button', 'Save these sizes…'))
     changeValue(first.container.querySelector<HTMLInputElement>('.generator-size-name input'), 'Tall')

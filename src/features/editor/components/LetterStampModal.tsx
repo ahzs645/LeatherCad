@@ -9,6 +9,7 @@ import {
   serializeLetterStampFontSets,
   type LetterStampFontSet,
 } from '../ops/letter-stamp-fontsets'
+import { ModalWindow } from './ModalWindow'
 
 type LetterStampModalProps = {
   open: boolean
@@ -179,22 +180,29 @@ export function LetterStampModal({
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose} aria-label="Letter Stamp">
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        <h3>Letter Stamp</h3>
-
-        <label className="field-row">
+    <ModalWindow
+      title="Letter stamp"
+      onClose={onClose}
+      footer={<>
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" className="button-primary" onClick={handleGenerate}>Generate</button>
+      </>}
+    >
+      <div className="window-section">
+        <label className="field-stack">
           <span>Text</span>
-          <textarea
-            rows={3}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            style={{ resize: 'vertical' }}
-          />
+          <textarea rows={3} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
+        <div className="button-row">
+          <button type="button" onClick={handleMakePlaceholder}>Fill in A–Z and 0–9</button>
+          <button type="button" onClick={handleCalc}>Count stamps</button>
+          {calcSummary && <span className="hint">{calcSummary}</span>}
+        </div>
+      </div>
 
+      <div className="window-section">
         <label className="field-row">
-          <span>Stamp Size (mm)</span>
+          <span>Stamp size (mm)</span>
           <input
             type="number"
             min={4}
@@ -204,7 +212,6 @@ export function LetterStampModal({
             onChange={(e) => setStampSizeMm(Number(e.target.value))}
           />
         </label>
-
         <label className="field-row">
           <span>Spacing (mm)</span>
           <input
@@ -216,9 +223,8 @@ export function LetterStampModal({
             onChange={(e) => setSpacingMm(Number(e.target.value))}
           />
         </label>
-
         <label className="field-row">
-          <span>Line Spacing (mm)</span>
+          <span>Line spacing (mm)</span>
           <input
             type="number"
             min={0}
@@ -228,7 +234,6 @@ export function LetterStampModal({
             onChange={(e) => setLineSpacingMm(Number(e.target.value))}
           />
         </label>
-
         <label className="field-row">
           <span>Alignment</span>
           <select value={alignment} onChange={(e) => setAlignment(e.target.value as 'left' | 'center' | 'right')}>
@@ -237,9 +242,8 @@ export function LetterStampModal({
             <option value="right">Right</option>
           </select>
         </label>
-
         <label className="field-row">
-          <span>Baseline Angle (deg)</span>
+          <span>Baseline angle (deg)</span>
           <input
             type="number"
             min={0}
@@ -249,20 +253,17 @@ export function LetterStampModal({
             onChange={(e) => setBaselineAngleDeg(Number(e.target.value))}
           />
         </label>
-
         <label className="field-row">
-          <span>Font Family</span>
-          <input
-            type="text"
-            value={fontFamily}
-            onChange={(e) => setFontFamily(e.target.value)}
-          />
+          <span>Font family</span>
+          <input type="text" value={fontFamily} onChange={(e) => setFontFamily(e.target.value)} />
         </label>
+      </div>
 
+      <div className="window-section">
         <label className="field-row">
-          <span>Font Set</span>
+          <span>Font set</span>
           <select value={selectedFontSetId} onChange={(e) => handleApplyFontSet(e.target.value)}>
-            <option value="">Unsaved settings</option>
+            <option value="">Not saved</option>
             {fontSets.map((fontSet) => (
               <option key={fontSet.id} value={fontSet.id}>
                 {fontSet.name}
@@ -270,36 +271,23 @@ export function LetterStampModal({
             ))}
           </select>
         </label>
-
         <div className="button-row">
-          <button onClick={handleSaveFontSetChanges}>{selectedFontSetId ? 'Save Changes' : 'Save Font Set'}</button>
-          <button onClick={handleSaveFontSet}>Save As</button>
-          <button onClick={handleRenameFontSet} disabled={!selectedFontSetId}>
-            Rename
-          </button>
-          <button onClick={handleDeleteFontSet} disabled={!selectedFontSetId}>
-            Delete Font Set
-          </button>
-          <button onClick={handleEditFont}>Edit Font</button>
-          <button onClick={() => importInputRef.current?.click()}>Import</button>
-          <button onClick={handleExportFontSets} disabled={fontSets.length === 0}>Export</button>
-          <button onClick={handleMakePlaceholder}>Placeholder</button>
-          <button onClick={handleCalc}>Calc</button>
+          <button type="button" onClick={handleSaveFontSetChanges}>{selectedFontSetId ? 'Save changes' : 'Save font set'}</button>
+          <button type="button" onClick={handleSaveFontSet}>Save as</button>
+          <button type="button" onClick={handleRenameFontSet} disabled={!selectedFontSetId}>Rename</button>
+          <button type="button" onClick={handleEditFont}>Edit font</button>
+          <button type="button" onClick={() => importInputRef.current?.click()}>Import</button>
+          <button type="button" onClick={handleExportFontSets} disabled={fontSets.length === 0}>Export</button>
+          <button type="button" className="button-danger" onClick={handleDeleteFontSet} disabled={!selectedFontSetId}>Delete font set</button>
           <input
             ref={importInputRef}
             type="file"
             accept=".json,application/json"
-            style={{ display: 'none' }}
+            hidden
             onChange={(event) => void handleImportFontSets(event.target.files?.[0] ?? null)}
           />
         </div>
-        {calcSummary && <p className="hint">{calcSummary}</p>}
-
-        <div className="modal-actions">
-          <button onClick={onClose}>Cancel</button>
-          <button onClick={handleGenerate}>Generate</button>
-        </div>
       </div>
-    </div>
+    </ModalWindow>
   )
 }

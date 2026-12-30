@@ -3,6 +3,7 @@ import type { AssemblyDiagnostic } from '../../assembly/assembly-diagnostics'
 import type { Viewport } from '../../cad/cad-types'
 import { useAssemblyIssues } from '../../ops/assembly-issues'
 import { AssemblyFixButtons } from '../AssemblyFixButtons'
+import './SeamIssueLayer.css'
 
 type Pin = { key: string; x: number; y: number; issues: AssemblyDiagnostic[] }
 
@@ -92,7 +93,7 @@ function SeamIssueCard({ issues, at, onClose }: {
       {issues.map((issue) => (
         <div key={issue.id}>
           <p>{issue.message}</p>
-          <AssemblyFixButtons issue={issue} onApplied={onClose} />
+          <div className="button-row"><AssemblyFixButtons issue={issue} onApplied={onClose} /></div>
         </div>
       ))}
     </div>

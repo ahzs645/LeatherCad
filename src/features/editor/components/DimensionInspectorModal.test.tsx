@@ -33,7 +33,7 @@ describe('DimensionInspectorModal', () => {
         onUpdateDimension: () => {},
       }),
     )
-    expect(rendered.container.querySelector('.modal-overlay')).toBeNull()
+    expect(rendered.container.querySelector('[role="dialog"]')).toBeNull()
   })
 
   it('renders an empty-state message when there are no dimensions', () => {

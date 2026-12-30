@@ -59,10 +59,10 @@ describe('interface options', () => {
     const width = rendered.container.querySelector('input')!
     expect(width.value).toBe('1')
     changeValue(width, '2')
-    click([...rendered.container.querySelectorAll('button')].find(button => button.textContent === 'Apply Size')!)
+    click([...rendered.container.querySelectorAll('button')].find(button => button.textContent === 'Apply size')!)
     expect(apply).toHaveBeenCalledExactlyOnceWith(50.8, 50.8, false)
     changeValue(width, '')
-    expect([...rendered.container.querySelectorAll('button')].find(button => button.textContent === 'Apply Size')?.disabled).toBe(true)
+    expect([...rendered.container.querySelectorAll('button')].find(button => button.textContent === 'Apply size')?.disabled).toBe(true)
     expect(rendered.container.querySelector('[role=alert]')).not.toBeNull()
   })
   it('names the legacy size dialog, closes on Escape and restores the launcher', async () => {
@@ -70,7 +70,7 @@ describe('interface options', () => {
     const close = vi.fn()
     rendered = renderForTest(createElement(ChangeShapeSizeModal, { open: true, onClose: close, onApply() {}, currentWidth: 10, currentHeight: 10 }))
     const dialog = rendered.container.querySelector('[role=dialog]')!
-    expect(dialog.getAttribute('aria-labelledby')).toBe('change-size-title')
+    expect(document.getElementById(dialog.getAttribute('aria-labelledby')!)?.textContent).toBe('Change shape size')
     expect(dialog.contains(document.activeElement)).toBe(true)
     await act(() => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })))
     expect(close).toHaveBeenCalledOnce()
@@ -83,7 +83,7 @@ describe('interface options', () => {
     const apply = vi.fn()
     rendered = renderForTest(createElement(ChangeShapeSizeModal, { open: true, onClose() {}, onApply: apply, currentWidth: 20, currentHeight: 0, selectedLineLengthMm: 20, selectedLineAngleDeg: 0, onApplyLineGeometry() {} }))
     changeValue(rendered.container.querySelector('input'), '40')
-    const button = [...rendered.container.querySelectorAll('button')].find(button => button.textContent === 'Apply Size')!
+    const button = [...rendered.container.querySelectorAll('button')].find(button => button.textContent === 'Apply size')!
     expect(button.disabled).toBe(false)
     click(button)
     expect(apply).toHaveBeenCalledExactlyOnceWith(40, 0, false)

@@ -1,28 +1,53 @@
 /* Pattern generators: the settings beside the pattern they make. */
-.modal-content.generator-window {
-  /* Only the settings scroll, so the pattern and the buttons stay in sight. */
-  display: flex;
-  flex-direction: column;
-  width: min(980px, 100%);
+.app-shell .window.generator-window {
   height: min(88dvh, 760px);
-  max-height: none;
-  overflow: hidden;
 
-  > h3 {
-    margin: 0;
+  /* Only the settings scroll, so the pattern and the buttons stay in sight. */
+  .window-body {
+    overflow: hidden;
   }
 
-  > :not(.generator-body) {
-    flex: none;
+  .generator-body {
+    flex: 1 1 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: var(--gap-l);
+    min-height: 0;
   }
-}
 
-.generator-body {
-  flex: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-  gap: 14px;
-  min-height: 0;
+  .generator-settings {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-l);
+    min-height: 0;
+    /* Room for the focus ring and the scroll bar, outside the line of the footer. */
+    margin: 0 calc(-1 * var(--gap)) 0 -2px;
+    padding: 2px var(--gap) 2px 2px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    > * {
+      flex: none;
+    }
+  }
+
+  .field-row {
+    grid-template-columns: minmax(0, 1fr) 110px;
+  }
+
+  .field-row.has-problem input {
+    border-color: var(--cad-danger);
+    outline: 1px solid var(--cad-danger);
+  }
+
+  .generator-problem {
+    grid-column: 1 / -1;
+    color: var(--cad-danger);
+  }
+
+  .generator-stop {
+    color: var(--cad-danger);
+  }
 }
 
 .generator-view {
@@ -39,7 +64,7 @@
   margin: 0;
 
   figcaption {
-    padding: 6px 2px 0;
+    padding-top: 8px;
     font-size: 12px;
     font-variant-numeric: tabular-nums;
   }
@@ -50,7 +75,7 @@
   min-height: 0;
   overflow: hidden;
   border: 1px solid var(--border-color);
-  border-radius: 8px;
+  border-radius: var(--ctl-radius);
   background: var(--surface-input);
 
   svg {
@@ -68,7 +93,7 @@
 }
 
 .generator-measured {
-  stroke: #d97706;
+  stroke: var(--cad-accent);
   stroke-width: 3;
   stroke-linecap: round;
   vector-effect: non-scaling-stroke;
@@ -88,59 +113,9 @@
 
 .generator-note {
   min-height: 2.8em;
-  margin: 4px 2px 0;
-  color: var(--text-muted-strong);
+  color: var(--text-muted);
   font-size: 12px;
   line-height: 1.4;
-}
-
-.generator-settings {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  min-height: 0;
-  padding: 2px 6px 2px 2px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-
-  > * {
-    flex: none;
-  }
-
-  .field-row {
-    grid-template-columns: minmax(0, 1fr) 120px;
-    align-items: center;
-  }
-}
-
-.generator-problem {
-  grid-column: 1 / -1;
-  color: #c2410c;
-  font-size: 12px;
-}
-
-[data-theme='dark'] .generator-problem,
-[data-theme='dark'] .generator-stop {
-  color: #fb923c;
-}
-
-.app-shell .field-row.has-problem input {
-  border-color: #ea580c;
-  outline: 1px solid #ea580c;
-}
-
-.generator-sizes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  align-items: center;
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--border-color);
-  font-size: 12px;
-
-  small {
-    width: 100%;
-  }
 }
 
 .generator-size-set,
@@ -156,60 +131,26 @@
   }
 }
 
+.app-shell .window .generator-size-set > :last-child {
+  padding: 0 8px;
+}
+
 .generator-size-name input {
   width: 150px;
-  padding: 6px 8px;
-  border: 1px solid var(--border-color);
-  border-radius: 6px;
-  color: var(--app-text);
-  background: var(--surface-input);
-}
-
-.generator-selected,
-.generator-question p {
-  margin: 0;
-  font-size: 13px;
-}
-
-.generator-question {
-  display: grid;
-  gap: 8px;
-  padding: 10px;
-  border: 1px solid #ea580c;
-  border-radius: 8px;
-}
-
-.generator-window .modal-actions {
-  align-items: center;
-}
-
-.generator-stop {
-  margin-right: auto;
-  color: #c2410c;
-  font-size: 13px;
 }
 
 @media (max-width: 760px) {
-  .modal-content.generator-window {
-    height: calc(100dvh - 28px);
+  .app-shell .window.generator-window {
+    height: 94dvh;
 
-    /* One row of generators that slides, instead of three. */
-    > .button-row {
-      flex-wrap: nowrap;
-      overflow-x: auto;
-
-      button {
-        flex: none;
-      }
+    .generator-body {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(120px, 34%) minmax(0, 1fr);
     }
   }
 
-  .generator-body {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(150px, 38%) minmax(0, 1fr);
-  }
-
-  .generator-stop {
+  /* What is wrong stands over the buttons, not between them. */
+  .app-shell .window.generator-window .window-footer-start {
     flex: 1 0 100%;
   }
 

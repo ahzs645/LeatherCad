@@ -1,11 +1,20 @@
-import { useRef, useState } from 'react'
-import { useModalDialogFocus } from '../hooks/useModalDialogFocus'
+import { useState, type ReactNode } from 'react'
 import { useTranslate } from '../hooks/useTranslate'
 import { useOptionalDisplayUnit } from '../state/providers/EditorUIStateProvider'
 import { LengthInput } from './LengthInput'
+import { ModalWindow } from './ModalWindow'
 import type { MandalaSettings, GoldenSpiralParams } from '../ops/mandala-ops'
+import './MandalaModal.css'
 
 type MandalaTab = 'radial' | 'spiral' | 'golden' | 'silver' | 'mirror'
+
+const TABS: [MandalaTab, string][] = [
+  ['radial', 'Radial symmetry'],
+  ['spiral', 'Golden spiral'],
+  ['golden', 'Golden ratio'],
+  ['silver', 'White-silver'],
+  ['mirror', 'Mirror item'],
+]
 
 type MandalaModalProps = {
   open: boolean
@@ -46,8 +55,6 @@ export function MandalaModal({
 }: MandalaModalProps) {
   const t = useTranslate()
   const [unit] = useOptionalDisplayUnit()
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useModalDialogFocus({ dialogRef, open, onClose })
   const [activeTab, setActiveTab] = useState<MandalaTab>('radial')
   const [mirrorAxisAngleDeg, setMirrorAxisAngleDeg] = useState(0)
 
@@ -137,288 +144,145 @@ export function MandalaModal({
     }
   }
 
-  return (
-    <div className="modal-overlay" onClick={onClose} aria-label="Mandala and Golden Ratio Tools">
-      <div className="modal-content" role="dialog" aria-modal="true" aria-labelledby="mandala-title" tabIndex={-1} ref={dialogRef} onClick={(e) => e.stopPropagation()}>
-        <h3 id="mandala-title">{t('Mandala / Golden Ratio')}</h3>
-        <p>{t('Lengths use the selected display unit; geometry is stored in millimetres.')} ({unit})</p>
-        {!validCurrent && <p role="alert">{t('Enter finite coordinates and positive lengths. Radial divisions must be 2–360; spiral turns must be 1–30.')}</p>}
+  const length = (label: string, valueMm: number, onChangeMm: (mm: number) => void, minMm?: number) => (
+    <label className="field-row">
+      <span>{t(label)} ({unit})</span>
+      <LengthInput unit={unit} valueMm={valueMm} onChangeMm={onChangeMm} minMm={minMm} />
+    </label>
+  )
+  const number = (label: string, value: number, onChange: (value: number) => void, limits: { min?: number; max?: number } = {}) => (
+    <label className="field-row">
+      <span>{t(label)}</span>
+      <input type="number" step={1} {...limits} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+    </label>
+  )
+  const check = (label: string, checked: boolean, onChange: (checked: boolean) => void) => (
+    <label className="check-row">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <span>{t(label)}</span>
+    </label>
+  )
 
-        <div className="button-row">
-          <button
-            className={activeTab === 'radial' ? 'active' : ''}
-            onClick={() => setActiveTab('radial')}
-          >
-            Radial Symmetry
-          </button>
-          <button
-            className={activeTab === 'spiral' ? 'active' : ''}
-            onClick={() => setActiveTab('spiral')}
-          >
-            Golden Spiral
-          </button>
-          <button
-            className={activeTab === 'golden' ? 'active' : ''}
-            onClick={() => setActiveTab('golden')}
-          >
-            Golden Ratio
-          </button>
-          <button
-            className={activeTab === 'silver' ? 'active' : ''}
-            onClick={() => setActiveTab('silver')}
-          >
-            White-Silver
-          </button>
-          <button
-            className={activeTab === 'mirror' ? 'active' : ''}
-            onClick={() => setActiveTab('mirror')}
-          >
-            Mirror Item
-          </button>
-          {onOpenHelp && <button onClick={onOpenHelp}>{t('Help')}</button>}
-        </div>
-
-        {activeTab === 'radial' && (
-          <>
-            <label className="field-row">
-              <span>{t('Segments')}</span>
-              <input
-                type="range"
-                min={4}
-                max={36}
-                step={1}
-                value={segmentCount}
-                onChange={(e) => setSegmentCount(Number(e.target.value))}
-              />
+  const actions: Record<MandalaTab, () => void> = {
+    radial: handleGenerateRadial,
+    spiral: handleGenerateSpiral,
+    golden: handleGenerateGolden,
+    silver: handleGenerateSilver,
+    mirror: handleApplyMirror,
+  }
+  const guideFields = (
+    <>
+      {length('Center X', goldenCenterX, setGoldenCenterX)}
+      {length('Center Y', goldenCenterY, setGoldenCenterY)}
+      {length('Size', goldenSize, setGoldenSize, 10)}
+    </>
+  )
+  const panels: Record<MandalaTab, ReactNode> = {
+    radial: (
+      <>
+        <div className="window-section">
+          <label className="field-row">
+            <span>{t('Segments')}</span>
+            <span className="mandala-segments">
+              <input type="range" min={4} max={36} step={1} value={segmentCount} onChange={(e) => setSegmentCount(Number(e.target.value))} />
               <span>{segmentCount}</span>
-            </label>
-
+            </span>
+          </label>
+          {length('Center X', radialCenterX, setRadialCenterX)}
+          {length('Center Y', radialCenterY, setRadialCenterY)}
+          {length('Radius', radius, setRadius, 1)}
+          {number('Rotation (°)', rotationDeg, setRotationDeg)}
+          {number('Relative diameter (%)', relativeDiameterPercent, setRelativeDiameterPercent, { min: 1, max: 400 })}
+          <div className="button-row">
+            <button type="button" onClick={applySelectionCenter} disabled={!onUseSelectionAsCenter || selectedShapeCount === 0}>
+              {t('Set center from selection')}
+            </button>
+          </div>
+        </div>
+        <div className="window-section">
+          {check('Mirror alternating segments', mirrorSegments, setMirrorSegments)}
+          {check('Division lines', includeDivisionLines, setIncludeDivisionLines)}
+          {check('Circle template', includeCircleTemplate, setIncludeCircleTemplate)}
+          {includeCircleTemplate ? (
             <label className="field-row">
-              <span>{t('Center X')}</span>
-              <LengthInput unit={unit} valueMm={radialCenterX} onChangeMm={setRadialCenterX} />
-            </label>
-
-            <label className="field-row">
-              <span>{t('Center Y')}</span>
-              <LengthInput unit={unit} valueMm={radialCenterY} onChangeMm={setRadialCenterY} />
-            </label>
-
-            <label className="field-row">
-              <span>{t('Radius')} ({unit})</span>
-              <LengthInput unit={unit} valueMm={radius} onChangeMm={setRadius} minMm={1} />
-            </label>
-
-            <label className="field-row">
-              <span>{t('Rotation (°)')}</span>
+              <span>{t('Template name')}</span>
               <input
-                type="number"
-                step={1}
-                value={rotationDeg}
-                onChange={(e) => setRotationDeg(Number(e.target.value))}
+                type="text"
+                value={circleTemplateName}
+                onChange={(event) => onChangeCircleTemplateName?.(event.target.value)}
               />
             </label>
-
-            <label className="field-row">
-              <span>{t('Relative diameter (%)')}</span>
-              <input
-                type="number"
-                min={1}
-                max={400}
-                step={1}
-                value={relativeDiameterPercent}
-                onChange={(e) => setRelativeDiameterPercent(Number(e.target.value))}
-              />
-            </label>
-
-            <label className="layer-toggle-item">
-              <input
-                type="checkbox"
-                checked={mirrorSegments}
-                onChange={(e) => setMirrorSegments(e.target.checked)}
-              />
-              <span>{t('Mirror alternating segments')}</span>
-            </label>
-
-            <label className="layer-toggle-item">
-              <input
-                type="checkbox"
-                checked={includeCircleTemplate}
-                onChange={(e) => setIncludeCircleTemplate(e.target.checked)}
-              />
-              <span>{t('Circle template')}</span>
-            </label>
-            {includeCircleTemplate ? (
-              <label className="field-row">
-                <span>{t('Template name')}</span>
-                <input
-                  type="text"
-                  value={circleTemplateName}
-                  onChange={(event) => onChangeCircleTemplateName?.(event.target.value)}
-                />
-              </label>
-            ) : null}
-
-            <label className="layer-toggle-item">
-              <input
-                type="checkbox"
-                checked={includeDivisionLines}
-                onChange={(e) => setIncludeDivisionLines(e.target.checked)}
-              />
-              <span>{t('Division lines')}</span>
-            </label>
-
-            <label className="layer-toggle-item">
-              <input
-                type="checkbox"
-                checked={noIntersectionCalc}
-                onChange={(e) => setNoIntersectionCalc(e.target.checked)}
-              />
-              <span>{t('No intersection calculation')}</span>
-            </label>
-
-            <div className="button-row">
-              <button onClick={applySelectionCenter} disabled={!onUseSelectionAsCenter || selectedShapeCount === 0}>
-                Set Center From Selection
-              </button>
-              <button onClick={onGenerateIntersections} disabled={noIntersectionCalc || !onGenerateIntersections}>
-                Calc Intersections
-              </button>
-              <button onClick={onClearIntersections} disabled={!onClearIntersections}>
-                Clear Intersections
-              </button>
-            </div>
-
-            <div className="modal-actions">
-              <button onClick={onClose}>{t('Cancel')}</button>
-              <button disabled={!validRadial} onClick={handleGenerateRadial}>{t('Generate')}</button>
-            </div>
-          </>
-        )}
-
-        {activeTab === 'spiral' && (
-          <>
-            <label className="field-row">
-              <span>{t('Center X')}</span>
-              <LengthInput unit={unit} valueMm={spiralCenterX} onChangeMm={setSpiralCenterX} />
-            </label>
-
-            <label className="field-row">
-              <span>{t('Center Y')}</span>
-              <LengthInput unit={unit} valueMm={spiralCenterY} onChangeMm={setSpiralCenterY} />
-            </label>
-
-            <label className="field-row">
-              <span>{t('Start Radius')} ({unit})</span>
-              <LengthInput unit={unit} valueMm={startRadius} onChangeMm={setStartRadius} minMm={1} />
-            </label>
-
-            <label className="field-row">
-              <span>{t('Turns')}</span>
-              <input
-                type="number"
-                min={1}
-                max={8}
-                step={1}
-                value={turns}
-                onChange={(e) => setTurns(Number(e.target.value))}
-              />
-            </label>
-
-            <div className="modal-actions">
-              <button onClick={onClose}>{t('Cancel')}</button>
-              <button disabled={!validSpiral} onClick={handleGenerateSpiral}>{t('Generate')}</button>
-            </div>
-          </>
-        )}
-
-        {activeTab === 'golden' && (
-          <>
-            <label className="field-row">
-              <span>{t('Center X')}</span>
-              <LengthInput unit={unit} valueMm={goldenCenterX} onChangeMm={setGoldenCenterX} />
-            </label>
-
-            <label className="field-row">
-              <span>{t('Center Y')}</span>
-              <LengthInput unit={unit} valueMm={goldenCenterY} onChangeMm={setGoldenCenterY} />
-            </label>
-
-            <label className="field-row">
-              <span>{t('Size')} ({unit})</span>
-              <LengthInput unit={unit} valueMm={goldenSize} onChangeMm={setGoldenSize} minMm={10} />
-            </label>
-
-            <div className="modal-actions">
-              <button onClick={onClose}>{t('Cancel')}</button>
-              <button disabled={!validGuides} onClick={handleGenerateGolden}>{t('Generate')}</button>
-            </div>
-          </>
-        )}
-
-        {activeTab === 'mirror' && (
-          <>
-            <p>
-              Mirror the selected shapes across an axis through the rotation pivot
-              (or selection center if no pivot is set). Axis angle 0° is horizontal,
-              90° is vertical, 45° mirrors diagonally — useful for mirroring across a
-              mandala spoke.
-            </p>
-            <p>
-              {selectedShapeCount} selected shape{selectedShapeCount === 1 ? '' : 's'}
-            </p>
-            <label className="field-row">
-              <span>{t('Axis angle (°)')}</span>
-              <input
-                type="number"
-                step={1}
-                value={mirrorAxisAngleDeg}
-                onChange={(e) => setMirrorAxisAngleDeg(Number(e.target.value))}
-              />
-            </label>
-            <div className="button-row">
-              <button onClick={() => setMirrorAxisAngleDeg(0)}>0°</button>
-              <button onClick={() => setMirrorAxisAngleDeg(45)}>45°</button>
-              <button onClick={() => setMirrorAxisAngleDeg(90)}>90°</button>
-              <button onClick={() => setMirrorAxisAngleDeg(135)}>135°</button>
-            </div>
-            <div className="modal-actions">
-              <button onClick={onClose}>{t('Cancel')}</button>
-              <button
-                onClick={handleApplyMirror}
-                disabled={!validMirror || selectedShapeCount === 0 || !onMirrorSelectionAcrossAxis}
-              >
-                Mirror
-              </button>
-            </div>
-          </>
-        )}
-
-        {activeTab === 'silver' && (
-          <>
-            <p>
-              White-silver ratio guides (1:√2). Uses the same center and size fields as the
-              golden-ratio tab.
-            </p>
-            <label className="field-row">
-              <span>{t('Center X')}</span>
-              <LengthInput unit={unit} valueMm={goldenCenterX} onChangeMm={setGoldenCenterX} />
-            </label>
-            <label className="field-row">
-              <span>{t('Center Y')}</span>
-              <LengthInput unit={unit} valueMm={goldenCenterY} onChangeMm={setGoldenCenterY} />
-            </label>
-            <label className="field-row">
-              <span>{t('Size')} ({unit})</span>
-              <LengthInput unit={unit} valueMm={goldenSize} onChangeMm={setGoldenSize} minMm={10} />
-            </label>
-            <div className="modal-actions">
-              <button onClick={onClose}>{t('Cancel')}</button>
-              <button disabled={!validGuides} onClick={handleGenerateSilver}>{t('Generate')}</button>
-            </div>
-          </>
-        )}
-
+          ) : null}
+        </div>
+        <div className="window-section">
+          {check('No intersection calculation', noIntersectionCalc, setNoIntersectionCalc)}
+          <div className="button-row">
+            <button type="button" onClick={onGenerateIntersections} disabled={noIntersectionCalc || !onGenerateIntersections}>
+              {t('Calculate intersections')}
+            </button>
+            <button type="button" onClick={onClearIntersections} disabled={!onClearIntersections}>
+              {t('Clear intersections')}
+            </button>
+          </div>
+        </div>
+      </>
+    ),
+    spiral: (
+      <div className="window-section">
+        {length('Center X', spiralCenterX, setSpiralCenterX)}
+        {length('Center Y', spiralCenterY, setSpiralCenterY)}
+        {length('Start radius', startRadius, setStartRadius, 1)}
+        {number('Turns', turns, setTurns, { min: 1, max: 8 })}
       </div>
-    </div>
+    ),
+    golden: <div className="window-section">{guideFields}</div>,
+    silver: (
+      <div className="window-section">
+        <p className="hint">{t('White-silver ratio guides (1:√2). Uses the same center and size fields as the golden-ratio tab.')}</p>
+        {guideFields}
+      </div>
+    ),
+    mirror: (
+      <div className="window-section">
+        <p className="hint">{t('Mirror the selected shapes across an axis through the rotation pivot (or selection center if no pivot is set). Axis angle 0° is horizontal, 90° is vertical, 45° mirrors diagonally — useful for mirroring across a mandala spoke.')}</p>
+        <p>{t('Selected shapes:')} <strong>{selectedShapeCount}</strong></p>
+        {number('Axis angle (°)', mirrorAxisAngleDeg, setMirrorAxisAngleDeg)}
+        <div className="button-row">
+          {[0, 45, 90, 135].map((angle) => (
+            <button key={angle} type="button" onClick={() => setMirrorAxisAngleDeg(angle)}>{angle}°</button>
+          ))}
+        </div>
+      </div>
+    ),
+  }
+
+  return (
+    <ModalWindow
+      title={t('Mandala / golden ratio')}
+      onClose={onClose}
+      headerExtra={onOpenHelp && <button type="button" onClick={onOpenHelp}>{t('Help')}</button>}
+      footer={<>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        <button
+          type="button"
+          className="button-primary"
+          disabled={!validCurrent || (activeTab === 'mirror' && (selectedShapeCount === 0 || !onMirrorSelectionAcrossAxis))}
+          onClick={actions[activeTab]}
+        >
+          {t(activeTab === 'mirror' ? 'Mirror' : 'Generate')}
+        </button>
+      </>}
+    >
+      <div className="segmented" role="group" aria-label={t('Kind of pattern')}>
+        {TABS.map(([tab, label]) => (
+          <button key={tab} type="button" className={activeTab === tab ? 'active' : ''} aria-pressed={activeTab === tab} onClick={() => setActiveTab(tab)}>
+            {t(label)}
+          </button>
+        ))}
+      </div>
+      {!validCurrent && <p role="alert" className="window-notice is-problem">{t('Enter finite coordinates and positive lengths. Radial divisions must be 2–360; spiral turns must be 1–30.')}</p>}
+      {panels[activeTab]}
+      {activeTab !== 'mirror' && <p className="hint">{t('Lengths use the selected display unit; geometry is stored in millimetres.')}</p>}
+    </ModalWindow>
   )
 }

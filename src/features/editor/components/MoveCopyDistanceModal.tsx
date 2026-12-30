@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ModalWindow } from './ModalWindow'
 
 export type MoveCopyDistanceMode = 'move' | 'copy'
 
@@ -40,23 +41,26 @@ export function MoveCopyDistanceModal({
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose} aria-label="Move or Copy by Distance">
-      <div className="modal-content" onClick={(event) => event.stopPropagation()}>
-        <h3>{operation === 'copy' ? 'Copy by Distance' : 'Move by Distance'}</h3>
-
-        <p>
-          {selectedShapeCount} selected shape{selectedShapeCount === 1 ? '' : 's'}
-        </p>
-
-        <div className="view-mode-toggle" role="tablist" aria-label="Move or copy operation">
-          <button className={operation === 'move' ? 'active' : ''} onClick={() => setOperation('move')}>
-            Move
-          </button>
-          <button className={operation === 'copy' ? 'active' : ''} onClick={() => setOperation('copy')}>
-            Copy
-          </button>
-        </div>
-
+    <ModalWindow
+      title={operation === 'copy' ? 'Copy by distance' : 'Move by distance'}
+      subtitle={`${selectedShapeCount} selected shape${selectedShapeCount === 1 ? '' : 's'}`}
+      size="s"
+      onClose={onClose}
+      footerStart={<button type="button" onClick={handleReset}>Reset</button>}
+      footer={<>
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" className="button-primary" onClick={handleApply} disabled={!canApply}>Apply</button>
+      </>}
+    >
+      <div className="segmented" role="group" aria-label="Move or copy operation">
+        <button type="button" className={operation === 'move' ? 'active' : ''} aria-pressed={operation === 'move'} onClick={() => setOperation('move')}>
+          Move
+        </button>
+        <button type="button" className={operation === 'copy' ? 'active' : ''} aria-pressed={operation === 'copy'} onClick={() => setOperation('copy')}>
+          Copy
+        </button>
+      </div>
+      <div className="window-section">
         <label className="field-row">
           <span>X distance (mm)</span>
           <input
@@ -66,7 +70,6 @@ export function MoveCopyDistanceModal({
             onChange={(event) => setDx(Number(event.target.value))}
           />
         </label>
-
         <label className="field-row">
           <span>Y distance (mm)</span>
           <input
@@ -76,15 +79,7 @@ export function MoveCopyDistanceModal({
             onChange={(event) => setDy(Number(event.target.value))}
           />
         </label>
-
-        <div className="modal-actions">
-          <button onClick={handleReset}>Reset</button>
-          <button onClick={onClose}>Cancel</button>
-          <button onClick={handleApply} disabled={!canApply}>
-            Apply
-          </button>
-        </div>
       </div>
-    </div>
+    </ModalWindow>
   )
 }

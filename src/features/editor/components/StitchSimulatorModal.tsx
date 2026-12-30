@@ -1,6 +1,8 @@
 import { useTranslate } from '../hooks/useTranslate'
 import { useState } from 'react'
 import type { StitchType, StitchSimulatorSettings } from '../ops/stitch-simulator-ops'
+import { ModalWindow } from './ModalWindow'
+import './StitchSimulatorModal.css'
 
 type StitchSimulatorModalProps = {
   open: boolean
@@ -14,9 +16,9 @@ type StitchSimulatorModalProps = {
 }
 
 const STITCH_TYPES: { value: StitchType; label: string }[] = [
-  { value: 'saddle', label: 'Saddle Stitch' },
-  { value: 'running', label: 'Running Stitch' },
-  { value: 'cross', label: 'Cross Stitch' },
+  { value: 'saddle', label: 'Saddle stitch' },
+  { value: 'running', label: 'Running stitch' },
+  { value: 'cross', label: 'Cross stitch' },
   { value: 'backstitch', label: 'Backstitch' },
 ]
 
@@ -37,192 +39,134 @@ export function StitchSimulatorModal({
     return null
   }
 
+  const change = (patch: Partial<StitchSimulatorSettings>) => setDraftSettings((previous) => ({ ...previous, ...patch }))
+
   function handleApply() {
     onApply(draftSettings)
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose} aria-label={t('Stitch Simulator')}>
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        <h3>{t('Stitch Simulator')}</h3>
-
-        <p>
-          {t('Stitch holes:')} <strong>{stitchHoleCount}</strong>
-          {threadLength !== null && (
-            <> {t('| Estimated thread length:')} <strong>{threadLength.toFixed(1)} {t('mm')}</strong></>
-          )}
-        </p>
-        <p>
-          {t('Selected hole:')} <strong>{selectedHoleLabel ?? 'None'}</strong>
-          {' '}{t('| Active stitch end:')} <strong>{terminalHoleLabel ?? 'Path end'}</strong>
-        </p>
+    <ModalWindow
+      title={t('Stitch simulator')}
+      onClose={onClose}
+      footer={<>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        <button type="button" className="button-primary" onClick={handleApply}>{t('Apply')}</button>
+      </>}
+    >
+      <div className="window-section">
+        <p className="field-row"><span>{t('Stitch holes')}</span> <strong>{stitchHoleCount}</strong></p>
+        {threadLength !== null && (
+          <p className="field-row"><span>{t('Estimated thread length')}</span> <strong>{threadLength.toFixed(1)} {t('mm')}</strong></p>
+        )}
+        <p className="field-row"><span>{t('Selected hole')}</span> <strong>{selectedHoleLabel ?? t('None')}</strong></p>
+        <p className="field-row"><span>{t('Active stitch end')}</span> <strong>{terminalHoleLabel ?? t('Path end')}</strong></p>
         <p className="hint">{t('Use the stitch-hole inspector to set or clear the terminal stitch hole.')}</p>
+      </div>
 
+      <div className="window-section">
         <label className="field-row">
-          <span>{t('Stitch Type')}</span>
+          <span>{t('Stitch type')}</span>
           <select
             value={draftSettings.stitchType}
-            onChange={(e) =>
-              setDraftSettings((previous) => ({
-                ...previous,
-                stitchType: e.target.value as StitchType,
-              }))
-            }
+            onChange={(e) => change({ stitchType: e.target.value as StitchType })}
           >
             {STITCH_TYPES.map((st) => (
               <option key={st.value} value={st.value}>{t(st.label)}</option>
             ))}
           </select>
         </label>
-
         <label className="field-row">
-          <span>{t('Thread Color')}</span>
-          <input
-            type="color"
-            value={draftSettings.threadColor}
-            onChange={(e) =>
-              setDraftSettings((previous) => ({
-                ...previous,
-                threadColor: e.target.value,
-              }))
-            }
-          />
-          <input
-            type="text"
-            value={draftSettings.threadColor}
-            onChange={(e) =>
-              setDraftSettings((previous) => ({
-                ...previous,
-                threadColor: e.target.value,
-              }))
-            }
-            placeholder={t('#000000')}
-            style={{ width: 96 }}
-            aria-label={t('Thread color (hex)')}
-          />
-        </label>
-
-        {draftSettings.stitchType === 'saddle' && (
-          <label className="field-row">
-            <span>{t('Second Thread Color')}</span>
+          <span>{t('Thread color')}</span>
+          <span className="thread-color">
             <input
               type="color"
-              value={draftSettings.secondThreadColor}
-              onChange={(e) =>
-                setDraftSettings((previous) => ({
-                  ...previous,
-                  secondThreadColor: e.target.value,
-                }))
-              }
+              value={draftSettings.threadColor}
+              onChange={(e) => change({ threadColor: e.target.value })}
             />
             <input
               type="text"
-              value={draftSettings.secondThreadColor}
-              onChange={(e) =>
-                setDraftSettings((previous) => ({
-                  ...previous,
-                  secondThreadColor: e.target.value,
-                }))
-              }
+              value={draftSettings.threadColor}
+              onChange={(e) => change({ threadColor: e.target.value })}
               placeholder={t('#000000')}
-              style={{ width: 96 }}
-              aria-label={t('Second thread color (hex)')}
+              aria-label={t('Thread color (hex)')}
             />
+          </span>
+        </label>
+        {draftSettings.stitchType === 'saddle' && (
+          <label className="field-row">
+            <span>{t('Second thread color')}</span>
+            <span className="thread-color">
+              <input
+                type="color"
+                value={draftSettings.secondThreadColor}
+                onChange={(e) => change({ secondThreadColor: e.target.value })}
+              />
+              <input
+                type="text"
+                value={draftSettings.secondThreadColor}
+                onChange={(e) => change({ secondThreadColor: e.target.value })}
+                placeholder={t('#000000')}
+                aria-label={t('Second thread color (hex)')}
+              />
+            </span>
           </label>
         )}
-
         <label className="field-row">
-          <span>{t('Thread Width (mm)')}</span>
+          <span>{t('Thread width (mm)')}</span>
           <input
             type="number"
             min={0.3}
             max={2.0}
             step={0.1}
             value={draftSettings.threadWidthMm}
-            onChange={(e) =>
-              setDraftSettings((previous) => ({
-                ...previous,
-                threadWidthMm: Number(e.target.value),
-              }))
-            }
+            onChange={(e) => change({ threadWidthMm: Number(e.target.value) })}
           />
         </label>
+      </div>
 
-        <label className="layer-toggle-item">
+      <div className="window-section">
+        <label className="check-row">
           <input
             type="checkbox"
             checked={draftSettings.showSimulatorPattern}
-            onChange={(e) =>
-              setDraftSettings((previous) => ({
-                ...previous,
-                showSimulatorPattern: e.target.checked,
-              }))
-            }
+            onChange={(e) => change({ showSimulatorPattern: e.target.checked })}
           />
           <span>{t('Show stitch pattern')}</span>
         </label>
-
-        <label className="layer-toggle-item">
+        <label className="check-row">
           <input
             type="checkbox"
             checked={draftSettings.showBackStitches}
-            onChange={(e) =>
-              setDraftSettings((previous) => ({
-                ...previous,
-                showBackStitches: e.target.checked,
-              }))
-            }
+            onChange={(e) => change({ showBackStitches: e.target.checked })}
           />
           <span>{t('Show back stitches')}</span>
         </label>
-
-        <label className="layer-toggle-item">
+        <label className="check-row">
           <input
             type="checkbox"
             checked={draftSettings.showEvenStitches}
-            onChange={(e) =>
-              setDraftSettings((previous) => ({
-                ...previous,
-                showEvenStitches: e.target.checked,
-              }))
-            }
+            onChange={(e) => change({ showEvenStitches: e.target.checked })}
           />
           <span>{t('Show even stitches')}</span>
         </label>
-
-        <label className="layer-toggle-item">
+        <label className="check-row">
           <input
             type="checkbox"
             checked={draftSettings.showOddStitches}
-            onChange={(e) =>
-              setDraftSettings((previous) => ({
-                ...previous,
-                showOddStitches: e.target.checked,
-              }))
-            }
+            onChange={(e) => change({ showOddStitches: e.target.checked })}
           />
           <span>{t('Show odd stitches')}</span>
         </label>
-
-        <label className="layer-toggle-item">
+        <label className="check-row">
           <input
             type="checkbox"
             checked={draftSettings.showDirectionArrows}
-            onChange={(e) =>
-              setDraftSettings((previous) => ({
-                ...previous,
-                showDirectionArrows: e.target.checked,
-              }))
-            }
+            onChange={(e) => change({ showDirectionArrows: e.target.checked })}
           />
           <span>{t('Show direction arrows')}</span>
         </label>
-
-        <div className="modal-actions">
-          <button onClick={onClose}>{t('Cancel')}</button>
-          <button onClick={handleApply}>{t('Apply')}</button>
-        </div>
       </div>
-    </div>
+    </ModalWindow>
   )
 }

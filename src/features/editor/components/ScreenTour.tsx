@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useState } from 'react'
 import { useTranslate } from '../hooks/useTranslate'
 import { getInterfacePreferences, updateInterfacePreferences } from '../ops/interface-preferences'
+import './ScreenTour.css'
 
 export const SHOW_TOUR_EVENT = 'leathercad:show-tour'
 
@@ -17,6 +18,11 @@ const STEPS: TourStep[] = [
   { title: 'Command line', target: '.precision-strip', text: 'Type commands such as rect, offset 3 or coordinates (x,y and @dx,dy). Press Escape to step back: shape → Select → clear selection → previous tool.' },
   { title: 'You are ready', text: 'Open this tour again from Options › Input devices and tools › Show the screen tour.' },
 ]
+
+const CARD_WIDTH = 340
+/** As high as the longest text makes it. */
+const CARD_HEIGHT = 260
+const EDGE = 12
 
 function isAutomated() {
   if (typeof navigator !== 'undefined' && navigator.webdriver) return true
@@ -86,15 +92,19 @@ export function ScreenTour() {
   const last = step === STEPS.length - 1
   const cardStyle = (() => {
     if (!rect) return { left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }
-    const width = 340
-    const below = rect.bottom + 12
-    const top = below + 180 < window.innerHeight ? below : Math.max(12, rect.top - 192)
-    const left = Math.min(Math.max(12, rect.left), window.innerWidth - width - 12)
     // Large targets (the drawing area) get the card inside their top-left corner.
     if (rect.height > window.innerHeight * 0.5 && rect.width > window.innerWidth * 0.4) {
       return { left: rect.left + 40, top: rect.top + 70 }
     }
-    return { left, top }
+    const within = (left: number) => Math.min(Math.max(EDGE, left), window.innerWidth - CARD_WIDTH - EDGE)
+    // Tall ones (the rail, the docks) have no room under or above them, so it stands beside them.
+    if (rect.height > window.innerHeight * 0.5) {
+      const right = rect.right + EDGE
+      return { left: within(right + CARD_WIDTH < window.innerWidth ? right : rect.left - CARD_WIDTH - EDGE), top: Math.max(EDGE, rect.top) }
+    }
+    const below = rect.bottom + EDGE
+    if (below + CARD_HEIGHT < window.innerHeight) return { left: within(rect.left), top: below }
+    return { left: within(rect.left), bottom: window.innerHeight - rect.top + EDGE }
   })()
 
   return (
@@ -106,16 +116,19 @@ export function ScreenTour() {
           style={{ left: rect.left - 4, top: rect.top - 4, width: rect.width + 8, height: rect.height + 8 }}
         />
       )}
-      <div className="screen-tour-card" role="dialog" aria-modal="false" aria-labelledby={titleId} data-testid="screen-tour" style={cardStyle}>
-        <div className="screen-tour-progress">{step + 1} / {STEPS.length}</div>
-        <h3 id={titleId}>{t(current.title)}</h3>
-        <p>{t(current.text)}</p>
-        <div className="screen-tour-actions">
-          <button type="button" onClick={close}>{t(last ? 'Done' : 'Close tour')}</button>
-          <span />
+      <div className="window screen-tour-card" role="dialog" aria-modal="false" aria-labelledby={titleId} data-testid="screen-tour" style={cardStyle}>
+        <header className="window-header">
+          <div className="window-title"><h2 id={titleId}>{t(current.title)}</h2></div>
+          <button type="button" className="window-close" aria-label={t('Close tour')} title={t('Close tour')} onClick={close}><span aria-hidden="true">×</span></button>
+        </header>
+        <div className="window-body"><p>{t(current.text)}</p></div>
+        <footer className="window-footer">
+          <div className="window-footer-start">{step + 1} / {STEPS.length}</div>
           {step > 0 && <button type="button" onClick={() => setStep(step - 1)}>{t('Back')}</button>}
-          {!last && <button type="button" className="primary" onClick={() => setStep(step + 1)}>{t('Next')}</button>}
-        </div>
+          {last
+            ? <button type="button" className="button-primary" onClick={close}>{t('Done')}</button>
+            : <button type="button" className="button-primary" onClick={() => setStep(step + 1)}>{t('Next')}</button>}
+        </footer>
       </div>
     </>
   )

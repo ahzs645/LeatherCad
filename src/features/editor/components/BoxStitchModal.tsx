@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { BoxStitchParams } from '../ops/box-stitch-ops'
+import { ModalWindow } from './ModalWindow'
 
 type BoxStitchModalProps = {
   open: boolean
@@ -41,16 +42,20 @@ export function BoxStitchModal({
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose} aria-label="Box Stitch Pattern">
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        <h3>Box Stitch Pattern</h3>
-
-        <p>
-          Generate stitch guide lines and holes for a box construction. The pattern creates
-          four stitch lines offset from each edge of the bottom panel, with evenly spaced
-          stitch holes along each line.
-        </p>
-
+    <ModalWindow
+      title="Box stitch pattern"
+      onClose={onClose}
+      footer={<>
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" className="button-primary" onClick={handleGenerate}>Generate</button>
+      </>}
+    >
+      <p className="hint">
+        Generate stitch guide lines and holes for a box construction. The pattern creates
+        four stitch lines offset from each edge of the bottom panel, with evenly spaced
+        stitch holes along each line.
+      </p>
+      <div className="window-section">
         <label className="field-row">
           <span>Width (mm)</span>
           <input
@@ -61,7 +66,6 @@ export function BoxStitchModal({
             onChange={(e) => setWidth(Number(e.target.value))}
           />
         </label>
-
         <label className="field-row">
           <span>Depth (mm)</span>
           <input
@@ -72,7 +76,6 @@ export function BoxStitchModal({
             onChange={(e) => setDepth(Number(e.target.value))}
           />
         </label>
-
         <label className="field-row">
           <span>Height (mm)</span>
           <input
@@ -83,9 +86,8 @@ export function BoxStitchModal({
             onChange={(e) => setHeight(Number(e.target.value))}
           />
         </label>
-
         <label className="field-row">
-          <span>Stitch Pitch (mm)</span>
+          <span>Stitch pitch (mm)</span>
           <input
             type="number"
             min={1}
@@ -95,9 +97,8 @@ export function BoxStitchModal({
             onChange={(e) => setStitchPitchMm(Number(e.target.value))}
           />
         </label>
-
         <label className="field-row">
-          <span>Corner Margin (mm)</span>
+          <span>Corner margin (mm)</span>
           <input
             type="number"
             min={0}
@@ -107,9 +108,8 @@ export function BoxStitchModal({
             onChange={(e) => setCornerMarginMm(Number(e.target.value))}
           />
         </label>
-
         <label className="field-row">
-          <span>Material Thickness (mm)</span>
+          <span>Material thickness (mm)</span>
           <input
             type="number"
             min={0.5}
@@ -119,12 +119,7 @@ export function BoxStitchModal({
             onChange={(e) => setMaterialThicknessMm(Number(e.target.value))}
           />
         </label>
-
-        <div className="modal-actions">
-          <button onClick={onClose}>Cancel</button>
-          <button onClick={handleGenerate}>Generate</button>
-        </div>
       </div>
-    </div>
+    </ModalWindow>
   )
 }

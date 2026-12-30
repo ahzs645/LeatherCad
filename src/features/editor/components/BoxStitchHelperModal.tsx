@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { BoxStitchHelperSettings } from '../ops/box-stitch-settings'
+import { ModalWindow } from './ModalWindow'
 
 type BoxStitchHelperModalProps = {
   open: boolean
@@ -23,20 +24,25 @@ export function BoxStitchHelperModal({
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose} aria-label="Box Stitch Helper">
-      <div className="modal-content" onClick={(event) => event.stopPropagation()}>
-        <h3>Box Stitch Helper</h3>
-        <p>
-          Selected shapes: <strong>{selectedShapeCount}</strong>
-        </p>
-        <p>
-          Project stitch guides and stitch holes from the current selection. If the selection includes extracted
-          box stitch sources, the helper uses only those marked paths. Search distance controls edge pairing, and
-          stretch compensation expands or contracts paired overlap ranges for rounded or stretched constructions.
-        </p>
-
+    <ModalWindow
+      title="Box stitch helper"
+      subtitle={`Selected shapes: ${selectedShapeCount}`}
+      onClose={onClose}
+      footer={<>
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" className="button-primary" onClick={() => onApply(draftSettings)} disabled={selectedShapeCount === 0}>
+          Create stitch path
+        </button>
+      </>}
+    >
+      <p className="hint">
+        Project stitch guides and stitch holes from the current selection. If the selection includes extracted
+        box stitch sources, the helper uses only those marked paths. Search distance controls edge pairing, and
+        stretch compensation expands or contracts paired overlap ranges for rounded or stretched constructions.
+      </p>
+      <div className="window-section">
         <label className="field-row">
-          <span>Search Distance (mm)</span>
+          <span>Search distance (mm)</span>
           <input
             type="number"
             min={0.1}
@@ -51,9 +57,8 @@ export function BoxStitchHelperModal({
             }
           />
         </label>
-
         <label className="field-row">
-          <span>Stretch Compensation (%)</span>
+          <span>Stretch compensation (%)</span>
           <input
             type="number"
             min={25}
@@ -68,14 +73,7 @@ export function BoxStitchHelperModal({
             }
           />
         </label>
-
-        <div className="modal-actions">
-          <button onClick={onClose}>Cancel</button>
-          <button onClick={() => onApply(draftSettings)} disabled={selectedShapeCount === 0}>
-            Create Stitch Path
-          </button>
-        </div>
       </div>
-    </div>
+    </ModalWindow>
   )
 }
