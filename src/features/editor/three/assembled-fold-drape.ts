@@ -23,6 +23,7 @@
  */
 
 import { SurfaceMap, triangulate } from '@atelier/geometry'
+import { facingUp } from './assembled-piece-bend'
 import {
   buildClothConstraints,
   createAnchorConstraint,
@@ -1085,8 +1086,7 @@ export function solveFoldDrapeData(params: FoldDrapeParams): FoldDrapeData | nul
     restPositions[index * 2] = point.x
     restPositions[index * 2 + 1] = point.y
   })
-  // Wind so the flat mesh's normals point up: the triangulator's winding is
-  // counter-clockwise in document xy, which embeds facing down.
+  // One winding for the whole sheet; which face that puts up is settled on the way out.
   const triangles: number[] = []
   for (let index = 0; index < mesh.triangles.length; index += 3) {
     triangles.push(mesh.triangles[index], mesh.triangles[index + 2], mesh.triangles[index + 1])
@@ -1255,11 +1255,13 @@ export function solveFoldDrapeData(params: FoldDrapeParams): FoldDrapeData | nul
     positions[index * 3 + 2] = pz
   }
 
+  // The normals point up from the flat sheet, out of the leather's front.
+  const outward = facingUp(restPositions, triangles)
   const normals = new Float32Array(clothCount * 3)
-  for (let index = 0; index < triangles.length; index += 3) {
-    const a = triangles[index] * 3
-    const b = triangles[index + 1] * 3
-    const c = triangles[index + 2] * 3
+  for (let index = 0; index < outward.length; index += 3) {
+    const a = outward[index] * 3
+    const b = outward[index + 1] * 3
+    const c = outward[index + 2] * 3
     const abx = positions[b] - positions[a]
     const aby = positions[b + 1] - positions[a + 1]
     const abz = positions[b + 2] - positions[a + 2]
@@ -1309,7 +1311,7 @@ export function solveFoldDrapeData(params: FoldDrapeParams): FoldDrapeData | nul
   return {
     positions,
     restPositions,
-    triangles,
+    triangles: outward,
     normals,
     boundaryLoops,
     thicknessScale: skiveProfile(creases, restPositions),

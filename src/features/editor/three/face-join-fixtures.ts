@@ -165,7 +165,7 @@ export function patchPocket(): DocFile {
 export function pouchWithTab(tabLength = 90): DocFile {
   return document('Pouch with a tab', 1.5, {
     outlines: [rectangle('pouch', 'Pouch', 0, 0, 120, 200), rectangle('tab', 'Tab', 150, 0, 24, tabLength)],
-    folds: [fold('bottom', [0, 100], [120, 100], 180, 'mountain')],
+    folds: [fold('bottom', [0, 100], [120, 100], 180, 'valley')],
     fixings: [
       fixing({ id: 'tab-1', piece: 'tab', at: [162, 8], onto: 'pouch', on: [60, 172] }),
       fixing({ id: 'tab-2', piece: 'tab', at: [162, 20], onto: 'pouch', on: [60, 184] }),
@@ -180,7 +180,7 @@ export function pouchWithSewnTab(): DocFile {
   const pouch = outline('pouch', 'Pouch', [[0, 0], [120, 0], [120, 200], [72, 200], [48, 200], [0, 200]])
   return document('Pouch with a sewn tab', 1.5, {
     outlines: [pouch, tab],
-    folds: [fold('bottom', [0, 100], [120, 100], 180, 'mountain')],
+    folds: [fold('bottom', [0, 100], [120, 100], 180, 'valley')],
     seams: [edgeSeam('tab end', ['tab', 'tab-0'], ['pouch', 'pouch-3'], true)],
     fixings: [fixing({ id: 'snap', kind: 'snap', piece: 'tab', at: [162, 60], onto: 'pouch', on: [60, 28] })],
   })

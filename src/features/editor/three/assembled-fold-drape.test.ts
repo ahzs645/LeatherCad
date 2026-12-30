@@ -194,6 +194,13 @@ describe('solveFoldDrape', () => {
     expect(mountain.mapPoint({ x: 20, y: 2 }).y).toBeGreaterThan(5)
   })
 
+  it('faces its front up where it lies flat, whichever way round the outline was drawn', () => {
+    for (const outer of [SQUARE, [...SQUARE].reverse()]) {
+      const result = solveFoldDrape({ outer, holes: [], folds: [fold({ angleDeg: 90 })], thicknessMm: 2 })!
+      expect(result.mapNormal({ x: 20, y: 36 }).y).toBeGreaterThan(0.95)
+    }
+  })
+
   it('keeps the staying half where it lay', () => {
     const result = solve()
     for (const point of [

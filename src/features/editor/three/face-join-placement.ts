@@ -261,14 +261,26 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
     if (pieceId === ontoPieceId || bodies.get(pieceId) !== bodies.get(ontoPieceId) || !bendsFreely(pieceId)) return
     const mesh = meshById.get(pieceId)!
     const sewn = seamPoints(mesh, seamConnections, meshById)
-    if (sewn.length === 0 || !isNarrow(sewn, mesh)) return
+    if (sewn.length === 0 || !isNarrow(sewn.map(({ at }) => at), mesh)) return
     const leather = leatherOf(pieceId)!
     const all = [join, ...settled.filter((other) => other.pieceId === pieceId && !laid.has(other.ontoPieceId))]
     const wanted = all.flatMap((entry) => heldBy(entry, pieceId))
-    if (wanted.every(({ at, to }) => leather.point(at).distanceTo(to) <= RIGID_MM)) return
-    const pins = sewn.map((at): Held => ({ pieceId, at, to: leather.point(at), front: null, likelyFront: leather.normal(at) }))
+    const pins = sewn.map(({ at, otherId, on }): Held =>
+      ({ pieceId, at, to: leather.point(at).add(movedInDrawing(otherId, on)), front: null, likelyFront: leather.normal(at) }))
+    if ([...pins, ...wanted].every(({ at, to }) => leather.point(at).distanceTo(to) <= RIGID_MM)) return
     const shaped = bendOnto(mesh, [...pins, ...wanted], join)
     if (shaped) put(shaped)
+  }
+
+  /**
+   * How far leather is drawn from where its placement puts it. A sharp crease is
+   * drawn round, which carries the edge a tab is sewn to along with it.
+   */
+  function movedInDrawing(pieceId: string, point: Point): Vector3 {
+    const drawn = scene.leatherOf?.(pieceId, placementOf(pieceId))
+    if (!drawn) return new Vector3()
+    const placed = posedPiece(poseFromPlacement(meshById.get(pieceId)!, placementOf(pieceId), drawnFolds?.get(pieceId)))
+    return drawn.point(point).sub(placed.point(point))
   }
 
   /** Bend one piece along itself through the places it is held at. */
@@ -486,14 +498,20 @@ function turnAboutSpot({ held, from, join, onto, was, mesh }: {
   return turn.setPosition(to.clone().sub(from.point(at).applyMatrix4(turn)))
 }
 
-/** Points of a piece along its edge seams. */
-function seamPoints(mesh: PieceMeshData, seamConnections: readonly SeamConnection[], meshById: Map<string, PieceMeshData>): Point[] {
-  return seamConnections.flatMap((seam) => (['from', 'to'] as const).flatMap((name) => {
-    const side = resolveConnectionSide(meshById, seam, name)
-    if (!side) return []
-    return Array.from({ length: 5 }, (_, index) => sampleSide(side.stretches, (side.lengthMm * index) / 4))
-      .flatMap(({ stretch, t }) => (stretch.pieceId === mesh.pieceId ? [stretchPoint(stretch, t)] : []))
-  }))
+/** Points of a piece along its edge seams, each with the point it is sewn to. */
+function seamPoints(mesh: PieceMeshData, seamConnections: readonly SeamConnection[], meshById: Map<string, PieceMeshData>) {
+  return seamConnections.flatMap((seam) => {
+    const [from, to] = (['from', 'to'] as const).map((name) => resolveConnectionSide(meshById, seam, name))
+    if (!from || !to) return []
+    return Array.from({ length: 5 }, (_, index) => index / 4).flatMap((share) => {
+      const [a, b] = [{ side: from, along: share }, { side: to, along: seam.reversed === false ? share : 1 - share }].map(({ side, along }) => {
+        const { stretch, t } = sampleSide(side.stretches, side.lengthMm * along)
+        return { pieceId: stretch.pieceId, point: stretchPoint(stretch, t) }
+      })
+      return [[a, b], [b, a]].flatMap(([mine, other]) =>
+        (mine.pieceId === mesh.pieceId ? [{ at: mine.point, otherId: other.pieceId, on: other.point }] : []))
+    })
+  })
 }
 
 /** Along one line or nearly, beside the size of the piece, so that the piece hinges there. */

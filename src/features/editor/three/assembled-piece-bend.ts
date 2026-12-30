@@ -206,7 +206,7 @@ export function rimsOf(triangles: ArrayLike<number>) {
 }
 
 /** Wind every triangle so that, lying flat, it faces up. Document y runs down the page. */
-function facingUp(rest: ArrayLike<number>, triangles: readonly number[]) {
+export function facingUp(rest: ArrayLike<number>, triangles: readonly number[]) {
   const wound = [...triangles]
   for (let at = 0; at < wound.length; at += 3) {
     const [a, b, c] = wound.slice(at, at + 3)
