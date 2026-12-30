@@ -13,6 +13,8 @@ afterEach(() => {
   lastRender = null
 })
 
+const shut = { closed: 1, isPlaying: false }
+
 function createPreviewHarness({
   interactive = false,
   initialMode = 'fold',
@@ -57,7 +59,11 @@ function createPreviewHarness({
         threePreviewSettings.mode === 'assembled' || threePreviewSettings.mode === 'avatar',
       finalProductSolveResult: null,
       seamConnections: [],
-    faceJoins: [],
+      faceJoins: [],
+      openClose: {
+        opening: null,
+        player: { setClosed: () => undefined, play: () => undefined, stop: () => undefined, position: () => shut, subscribe: () => () => undefined },
+      },
       foldLines: [
         {
           id: 'fold-1',

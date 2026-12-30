@@ -16,6 +16,8 @@ import { DimensionToolOptions } from './DimensionToolOptions'
 import { EditCommandBar } from './EditCommandBar'
 import { ExpressionField } from './ExpressionField'
 import { FaceJoinToolFields, SelectedFaceJoinFields } from './FaceJoinBar'
+import { HardwareToolFields, SelectedHardwareFields } from './HardwareFields'
+import { useSelectedPart } from '../hooks/useSelectedPart'
 import { useFaceJoinActions } from '../hooks/useFaceJoinActions'
 import { HOLE_SHAPES } from '../ops/stitch-run'
 import { StitchIronSelect } from './StitchRunFields'
@@ -55,6 +57,7 @@ export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, 
   }))
   const toolActions = useEditorToolActions()
   const faceJoinPicked = useFaceJoinActions().selected !== null
+  const partPicked = useSelectedPart() !== null
   const ui = useEditorUISelector((state) => ({
     lineToolConstraint: state.lineToolConstraint,
     relativeAngleStepDeg: state.relativeAngleStepDeg,
@@ -252,6 +255,10 @@ export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, 
     </Group>
   } else if (tool === 'face-fixing' || tool === 'face-sew') {
     body = <FaceJoinToolFields kind={tool === 'face-sew' ? 'sewn' : 'fixing'} onRunCommand={(command) => setLastResult(onRunCommand(command))} />
+  } else if (tool === 'hardware') {
+    body = <HardwareToolFields />
+  } else if (tool === 'pan' && partPicked) {
+    body = <SelectedHardwareFields />
   } else if (tool === 'pan' && faceJoinPicked) {
     body = <SelectedFaceJoinFields />
   } else if (tool === 'pan' && selectionCount > 0) {

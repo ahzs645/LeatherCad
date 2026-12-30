@@ -1,3 +1,4 @@
+import type { PlacedHardware } from '../assembly/hardware-checks'
 import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import type {
   AvatarSpec,
@@ -47,6 +48,8 @@ export type ThreeBridgeDocument = {
   stitchPairs?: StitchPair[]
   /** Pieces joined to the faces of others, spot by spot. */
   faceJoins?: ResolvedFaceJoin[]
+  /** Clasps, magnets and trim, with the piece each is on. */
+  hardware?: PlacedHardware[]
   avatars: AvatarSpec[]
 }
 

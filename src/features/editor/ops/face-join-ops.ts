@@ -1,6 +1,7 @@
 import { sampleShapePoints, uid } from '../cad/cad-geometry'
 import type { FaceJoin, FaceLine, HardwareMarker, LineType, PatternPiece, PieceFace, Point, Shape } from '../cad/cad-types'
 import { getPatternPieceChain, resolvePatternPieceChains } from './pattern-piece-ops'
+import { movedMarker } from './hardware-parts'
 
 type JoinDocument = {
   patternPieces: PatternPiece[]
@@ -164,7 +165,7 @@ function moveJoinedMarkers<State extends JoinDocument & { faceJoins: FaceJoin[];
     ...next,
     hardwareMarkers: next.hardwareMarkers.map((marker) => {
       const move = moves.get(pieceByMarker.get(marker.id) ?? '')
-      return move ? { ...marker, point: move(marker.point) } : marker
+      return move ? movedMarker(marker, move) : marker
     }),
   }
 }

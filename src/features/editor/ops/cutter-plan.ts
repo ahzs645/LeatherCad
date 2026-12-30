@@ -23,7 +23,7 @@ export type CutterStep = (typeof CUTTER_STEPS)[number]['id']
 
 const STEP_FOR_ROLE: Record<LineTypeRole, CutterStep> = { cut: 'CUTS', stitch: 'STITCH_LINES', fold: 'FOLDS', guide: 'MARKS', mark: 'MARKS' }
 
-/** Ids of the circles that stand for rivet and snap holes in an export. */
+/** Ids of the shapes that stand for the holes, windows and slits of hardware in an export. */
 export const HARDWARE_HOLE_PREFIX = 'hardware-hole-'
 
 export function cutterStep(shape: Shape, role: LineTypeRole | undefined): CutterStep {

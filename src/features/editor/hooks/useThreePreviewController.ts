@@ -234,6 +234,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     pieceMeshes,
     effectiveSeamConnections,
     resolvedFaceJoins,
+    hardware,
     explicitSeams,
     assemblyDiagnostics,
   } = useThreeAssemblyModel({
@@ -410,6 +411,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       avatars,
       stitchPairs: explicitSeams.pairs,
       faceJoins: resolvedFaceJoins,
+      hardware,
     }),
     [
       layersFor3d,
@@ -424,6 +426,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       avatars,
       explicitSeams,
       resolvedFaceJoins,
+      hardware,
     ],
   )
 

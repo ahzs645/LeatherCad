@@ -1,4 +1,5 @@
-import type { FoldLine, HardwareMarker, Layer, PatternPiece, SeamConnection } from '../cad/cad-types'
+import type { FaceJoin, FoldLine, HardwareMarker, Layer, PatternPiece, SeamConnection } from '../cad/cad-types'
+import { uid } from '../cad/cad-geometry'
 import type { AssemblyDiagnostic } from './assembly-diagnostics'
 
 export type AssemblyFixAction = NonNullable<AssemblyDiagnostic['suggestedFixes']>[number]['action']
@@ -12,6 +13,7 @@ export type AssemblyFixEdit =
   | { target: 'pieces'; update: Update<PatternPiece> }
   | { target: 'layers'; update: Update<Layer> }
   | { target: 'hardware'; update: Update<HardwareMarker> }
+  | { target: 'faceJoins'; update: Update<FaceJoin> }
 
 /** What applying a suggested fix does, or null for one that needs the maker's own hand. */
 export function assemblyFixEdit(diagnostic: AssemblyDiagnostic, action: AssemblyFixAction): AssemblyFixEdit | null {
@@ -42,6 +44,29 @@ export function assemblyFixEdit(diagnostic: AssemblyDiagnostic, action: Assembly
       return typeof holeDiameterMm === 'number'
         ? { target: 'hardware', update: change<HardwareMarker>(idsOf('hardware'), { holeDiameterMm }) }
         : null
+    }
+    case 'turn-post': {
+      const { rotationDeg, markerId } = diagnostic.metrics ?? {}
+      return typeof rotationDeg === 'number' && typeof markerId === 'string'
+        ? { target: 'hardware', update: change<HardwareMarker>([markerId], { rotationDeg }) }
+        : null
+    }
+    case 'swap-join-faces': {
+      const { side, faceDown } = diagnostic.metrics ?? {}
+      return side === 'front' || side === 'back'
+        ? { target: 'faceJoins', update: change<FaceJoin>(idsOf('faceJoin'), { side, faceDown: faceDown === 'yes' }) }
+        : null
+    }
+    case 'cut-lining-window': {
+      const { x, y, rotationDeg, markerId, layerId } = diagnostic.metrics ?? {}
+      if (typeof x !== 'number' || typeof y !== 'number' || typeof rotationDeg !== 'number' || typeof layerId !== 'string') return null
+      return {
+        target: 'hardware',
+        update: (previous) => {
+          const plate = previous.find(({ id }) => id === markerId)
+          return plate ? [...previous, { ...plate, id: uid(), layerId, groupId: undefined, point: { x, y }, rotationDeg, half: 'lining' }] : previous
+        },
+      }
     }
     case 'assign-layer-order':
       return { target: 'layers', update: numberedLayers }

@@ -25,7 +25,7 @@ export type ResolvedFaceJoin = {
   side: PieceFace
   faceDown: boolean
   turnDeg?: number
-  /** A snap or a buckle, which can be open: it is closed by what else holds the pieces. */
+  /** A snap, buckle, clasp or magnet, which can be open: it is closed by what else holds the pieces. */
   opens: boolean
   spots: FaceSpot[]
   /** The two sides as `[piece, onto]`, where they can disagree. */
@@ -33,6 +33,8 @@ export type ResolvedFaceJoin = {
   holeCounts?: [number, number]
   holeDiametersMm?: [number, number]
   markerIds?: [string, string]
+  /** The two halves of a fixing as `[piece, onto]`. */
+  markers?: [HardwareMarker, HardwareMarker]
 }
 
 export type FaceJoinDocument = {
@@ -184,6 +186,20 @@ export function fitFlat(pairs: readonly FaceSpot[], mirrored: boolean): FlatFit 
 export const liesMirrored = ({ side, faceDown }: Pick<ResolvedFaceJoin, 'side' | 'faceDown'>) =>
   (side === 'back') !== (faceDown === true)
 
+/** Leather free for less than this does not bend to a snap. */
+const SHORTEST_BEND_MM = 12
+
+/** Inside the hull of the points, or hardly outside it. */
+export function liesAmong(point: Point, held: readonly Point[]) {
+  if (held.length < 3) return false
+  for (let step = 0; step < 24; step += 1) {
+    const angle = (step * Math.PI) / 12
+    const [x, y] = [Math.cos(angle), Math.sin(angle)]
+    if (Math.max(...held.map((other) => (other.x - point.x) * x + (other.y - point.y) * y)) < -SHORTEST_BEND_MM) return false
+  }
+  return true
+}
+
 function pairAlong(run: Point[], other: Point[], steps: number): FaceSpot[] {
   const [length, otherLength] = [polylineLengthMm(run), polylineLengthMm(other)]
   return Array.from({ length: steps + 1 }, (_, index) => ({
@@ -309,10 +325,11 @@ export function resolveFaceJoin(join: FaceJoin, document: FaceJoinDocument): Res
     return {
       ...base,
       ...(join.turnDeg === undefined ? {} : { turnDeg: join.turnDeg }),
-      opens: [marker.kind, onto.kind].some((kind) => kind === 'snap' || kind === 'buckle'),
+      opens: [marker.kind, onto.kind].some((kind) => kind === 'snap' || kind === 'buckle' || kind === 'clasp' || kind === 'magnet'),
       spots: [{ at: marker.point, on: onto.point }],
       holeDiametersMm: [marker.holeDiameterMm, onto.holeDiameterMm],
       markerIds: [marker.id, onto.id],
+      markers: [marker, onto],
     }
   }
   const shapeById = new Map(document.shapes.map((shape) => [shape.id, shape]))

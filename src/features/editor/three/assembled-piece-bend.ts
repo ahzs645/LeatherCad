@@ -148,7 +148,23 @@ export function creasedPlates(
   if (turning.length === 0 || !(meet || always) || turning.some((fold) => Math.abs(fold.angleDeg) > OPEN_FOLD_DEG)) return null
 
   const regions = splitPieceByFolds(pieceMesh.outer, turning)
-  const lines = regions.flatMap(({ polygon, hinges }) => {
+  const lines = creaseLines(regions, thicknessMm)
+  const size = sizeOf(pieceMesh.outer)
+  const { rest, triangles } = meshSheet({ ...pieceMesh, lines, spacing: size / 16, tolerance: 0.05 })
+  const sheet = posedPiece({ matrix: new Matrix4(), bend: null, regions })
+  const positions: number[] = []
+  for (let at = 0; at < rest.length; at += 2) positions.push(...sheet.point({ x: rest[at], y: rest[at + 1] }).toArray())
+  return new SurfaceMap({ rest, triangles: facingUp(rest, Array.from(triangles)), positions })
+}
+
+function sizeOf(outer: readonly Point[]) {
+  const [xs, ys] = [outer.map(({ x }) => x), outer.map(({ y }) => y)]
+  return Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
+}
+
+/** Rows of mesh along each crease, so that the turn stays where it is. */
+function creaseLines(regions: ReturnType<typeof splitPieceByFolds>, thicknessMm: number) {
+  return regions.flatMap(({ polygon, hinges }) => {
     const hinge = hinges.at(-1)
     if (!hinge) return []
     // The crease runs as far as the plate does, however far it was drawn.
@@ -166,13 +182,14 @@ export function creasedPlates(
       { x: end.x - along.y * aside, y: end.y + along.x * aside },
     ] as const)
   })
-  const xs = pieceMesh.outer.map((point) => point.x)
-  const ys = pieceMesh.outer.map((point) => point.y)
-  const size = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys))
-  const { rest, triangles } = meshSheet({ ...pieceMesh, lines, spacing: size / 16, tolerance: 0.05 })
-  const sheet = posedPiece({ matrix: new Matrix4(), bend: null, regions })
+}
+
+/** Leather that has its form already, meshed again round openings cut in it since. */
+export function withOpenings(surface: SurfaceMap, pieceMesh: Pick<PieceMeshData, 'outer' | 'holes'>, folds: readonly FoldLine[], thicknessMm: number): SurfaceMap {
+  const lines = creaseLines(splitPieceByFolds(pieceMesh.outer, turningFolds(folds)), thicknessMm)
+  const { rest, triangles } = meshSheet({ ...pieceMesh, lines, spacing: sizeOf(pieceMesh.outer) / 40, tolerance: 0.05 })
   const positions: number[] = []
-  for (let at = 0; at < rest.length; at += 2) positions.push(...sheet.point({ x: rest[at], y: rest[at + 1] }).toArray())
+  for (let at = 0; at < rest.length; at += 2) positions.push(...surface.frame(surface.locateNearest({ x: rest[at], y: rest[at + 1] })!).position)
   return new SurfaceMap({ rest, triangles: facingUp(rest, Array.from(triangles)), positions })
 }
 

@@ -9,6 +9,7 @@ import { useEditorDocumentSelector } from '../providers/EditorDocumentStateProvi
 import { useEditorLayerSelector } from '../providers/EditorLayerStateProvider'
 import { useEditorPanelSelector } from '../providers/EditorPanelStateProvider'
 import { useEditorUIActions, useEditorUISelector } from '../providers/EditorUIStateProvider'
+import { hardwareShapes } from '../../ops/hardware-parts'
 
 type UsePrintPreviewStateParams = {
   lineTypes: LineType[]
@@ -112,7 +113,9 @@ export function usePrintPreviewState({
     ],
   )
 
-  const { dimensionLines, showDimensions } = useEditorDocumentSelector((state) => ({ dimensionLines: state.dimensionLines, showDimensions: state.showDimensions }))
+  const { dimensionLines, showDimensions, hardwareMarkers, sketchGroups } = useEditorDocumentSelector((state) => ({
+    dimensionLines: state.dimensionLines, showDimensions: state.showDimensions, hardwareMarkers: state.hardwareMarkers, sketchGroups: state.sketchGroups,
+  }))
   const layers = useEditorLayerSelector((state) => state.layers)
   const displayUnit = useEditorUISelector((state) => state.displayUnit)
   const printableDimensions = useMemo(
@@ -126,12 +129,26 @@ export function usePrintPreviewState({
     [annotationLineTypeId, dimensionLines, displayUnit, layers, lineTypesById, printSelectedOnly, selectedShapeIdSet, showDimensions],
   )
 
+  // Printed like the exports: holes and windows as cuts, plates and magnets as marks.
+  const printableHardware = useMemo(() => {
+    if (printSelectedOnly) return []
+    const cut = Object.values(lineTypesById).find((lineType) => lineType?.role === 'cut')?.id ?? activeLineTypeId
+    const shownLayers = new Set(layers.filter((layer) => layer.visible).map((layer) => layer.id))
+    const hiddenGroups = new Set(sketchGroups.filter((group) => !group.visible).map((group) => group.id))
+    return hardwareMarkers
+      .filter((marker) => marker.visible && shownLayers.has(marker.layerId) && !hiddenGroups.has(marker.groupId ?? ''))
+      .flatMap((marker) => {
+        const { cuts, marks } = hardwareShapes(marker, { cut, mark: annotationLineTypeId })
+        return [...cuts, ...marks]
+      })
+  }, [activeLineTypeId, annotationLineTypeId, hardwareMarkers, layers, lineTypesById, printSelectedOnly, sketchGroups])
+
   const printOutputShapes = useMemo(
     () =>
-      [...printableShapes, ...printableDimensions, ...printableAnnotationShapes].filter(
+      [...printableShapes, ...printableHardware, ...printableDimensions, ...printableAnnotationShapes].filter(
         (shape) => printShowIgnoredLineTypes || !shouldIgnoreLineTypeInPrint(lineTypesById[shape.lineTypeId]),
       ),
-    [printableShapes, printableDimensions, printableAnnotationShapes, lineTypesById, printShowIgnoredLineTypes],
+    [printableShapes, printableHardware, printableDimensions, printableAnnotationShapes, lineTypesById, printShowIgnoredLineTypes],
   )
 
   // Source `chkPrintIntoMergin` — when enabled, treat printable area as the

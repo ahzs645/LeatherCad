@@ -1,6 +1,7 @@
 import type { AssemblyDiagnostic } from './assembly-diagnostics'
 import type { ResolvedFaceJoin } from './face-join-spots'
 import type { SeamGap } from './seam-gaps'
+import { isPart } from '../ops/hardware-parts'
 
 const LENGTH_TOLERANCE_MM = 1
 const HOLE_TOLERANCE_MM = 0.05
@@ -10,7 +11,8 @@ export function buildFaceJoinDiagnostics(joins: readonly ResolvedFaceJoin[]): As
   return joins.flatMap((join): AssemblyDiagnostic[] => {
     const { id, name, holeDiametersMm: holes, lengthsMm: lengths, holeCounts: counts } = join
     const said: Array<Pick<AssemblyDiagnostic, 'code' | 'message' | 'metrics' | 'suggestedFixes'>> = []
-    if (holes && Math.abs(holes[0] - holes[1]) > HOLE_TOLERANCE_MM) {
+    const parts = join.markers?.some(({ kind }) => isPart(kind))
+    if (holes && !parts && Math.abs(holes[0] - holes[1]) > HOLE_TOLERANCE_MM) {
       // One post goes through both, so the smaller hole has to be opened up.
       const holeDiameterMm = Math.max(...holes)
       said.push({
@@ -58,7 +60,26 @@ export function buildFaceGapDiagnostics(
   })
 }
 
-function pinned({ id, name, spots, markerIds }: ResolvedFaceJoin): Pick<AssemblyDiagnostic, 'entityRefs' | 'locations'> {
+/** Fixings said to go on a face that is turned away: the metal would be drawn, and counted, on the wrong side. */
+export function buildMeetingFaceDiagnostics(joins: readonly ResolvedFaceJoin[], gaps: readonly SeamGap[], nameOf: (pieceId: string) => string): AssemblyDiagnostic[] {
+  return joins.flatMap((join): AssemblyDiagnostic[] => {
+    const meets = gaps.find(({ seamId, onFace }) => onFace && seamId === join.id)?.meets
+    if (!meets) return []
+    return [{
+      ...pinned(join),
+      id: `face_join.faces:${join.id}`,
+      code: 'face_join.faces',
+      severity: 'warning',
+      gate: 'assembly-preflight',
+      blocking: false,
+      message: `${join.name}: once put together, the ${meets.faceDown ? 'front' : 'back'} of ${nameOf(join.pieceId)} lies on the ${meets.side} of ${nameOf(join.ontoPieceId)}. The join names another face.`,
+      metrics: { side: meets.side, faceDown: meets.faceDown ? 'yes' : 'no' },
+      suggestedFixes: [{ action: 'swap-join-faces', label: 'Use these faces', confidence: 0.9 }],
+    }]
+  })
+}
+
+export function pinned({ id, name, spots, markerIds }: ResolvedFaceJoin): Pick<AssemblyDiagnostic, 'entityRefs' | 'locations'> {
   const middle = spots[Math.floor(spots.length / 2)]
   return { entityRefs: [{ kind: 'faceJoin', id, label: name }, ...(markerIds ?? []).map((marker) => ({ kind: 'hardware' as const, id: marker }))], locations: [middle.at, middle.on] }
 }

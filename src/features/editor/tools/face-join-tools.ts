@@ -1,11 +1,12 @@
 import type { FaceFixing, FaceJoin, FaceLine, FaceSewing, HardwareMarker, Point, Shape } from '../cad/cad-types'
 import { pointInPolygon } from '@atelier/geometry'
-import { faceLinePoints, pointAlong, polylineLengthMm, shareAlong } from '../assembly/face-join-spots'
-import { HARDWARE_PRESETS } from '../editor-constants'
+import { faceLinePoints, liesAmong, pointAlong, polylineLengthMm, shareAlong } from '../assembly/face-join-spots'
 import { getFaceJoinDraft, getFaceJoinSettings, setFaceJoinDraft, type FaceJoinDraft } from '../ops/face-join-draft'
 import { getPatternPieceChain, resolvePatternPieceChains } from '../ops/pattern-piece-ops'
 import { clamp, distance, edgePickOptions, pickToolPoint, uid } from './tool-helpers'
 import type { ToolDefinition, ToolRuntime } from './tool-types'
+import { isPair, isPart, otherHalf } from '../ops/hardware-parts'
+import { freshMarker } from './fresh-marker'
 
 /** Lines this nearly alike in length are taken whole, end on end. */
 const SAME_LENGTH_MM = 1
@@ -48,21 +49,10 @@ function markerNear(runtime: ToolRuntime, point: Point): HardwareMarker | undefi
     .sort((a, b) => distance(a.point, point) - distance(b.point, point))[0]
 }
 
+/** The half that goes with another, or the flap's half: the piece clicked first goes on top. */
 function newMarker(runtime: ToolRuntime, point: Point, layerId: string, like?: HardwareMarker): HardwareMarker {
-  if (like) return { ...like, id: uid(), groupId: undefined, layerId, point }
-  const kind = runtime.hardwarePreset
-  const preset = kind === 'custom' ? null : HARDWARE_PRESETS[kind]
-  return {
-    id: uid(),
-    layerId,
-    point,
-    kind,
-    label: preset?.label ?? 'Hardware',
-    holeDiameterMm: preset?.holeDiameterMm ?? clamp(runtime.customHardwareDiameterMm || 4, 0.1, 120),
-    spacingMm: preset?.spacingMm ?? clamp(runtime.customHardwareSpacingMm || 0, 0, 300),
-    notes: '',
-    visible: true,
-  }
+  if (like) return { ...like, id: uid(), groupId: undefined, layerId, point, ...(isPair(like.kind) ? { half: otherHalf(like.half) } : {}) }
+  return freshMarker(runtime, point, layerId, { half: 'flap' })
 }
 
 /** A hole this near the edge would tear out, so the pointer was not aiming for it. */
@@ -117,6 +107,13 @@ export function fixingSpot(raw: Point, snapped: Point, runtime: ToolRuntime): Po
   return evenlySpaced(kept, runtime)
 }
 
+/** Whether a piece is sewn onto another by its back there, so that only its front is free. */
+function isSewnDownAt(pieceId: string, point: Point, runtime: ToolRuntime) {
+  const shapes = new Map(Object.entries(runtime.shapesById))
+  return (runtime.faceJoins ?? []).some((join) =>
+    join.kind === 'sewn' && join.pieceId === pieceId && !join.faceDown && liesAmong(point, join.lines.flatMap((line) => faceLinePoints(line, shapes))))
+}
+
 const fixingTool: ToolDefinition = {
   onPointerDown(clicked, runtime) {
     const outlines = outlinesOf(runtime)
@@ -155,14 +152,15 @@ const fixingTool: ToolDefinition = {
     }
     const alike = alikeJoin(joins, draft.pieceId, piece.id)
     const swapped = alike !== undefined && alike.pieceId !== draft.pieceId
-    const { side, faceDown } = alike ?? getFaceJoinSettings()
+    const { side, faceDown = false } = alike ?? getFaceJoinSettings()
+    const isLining = !alike && !faceDown && isSewnDownAt(draft.pieceId, draft.at, runtime)
     const join: FaceFixing = {
       id: uid(),
       kind: 'fixing',
       pieceId: swapped ? piece.id : draft.pieceId,
       ontoPieceId: swapped ? draft.pieceId : piece.id,
       side,
-      ...(faceDown ? { faceDown: true } : {}),
+      ...(faceDown || isLining ? { faceDown: true } : {}),
       markerId: swapped ? under.id : laid.id,
       ontoMarkerId: swapped ? laid.id : under.id,
     }
@@ -173,10 +171,10 @@ const fixingTool: ToolDefinition = {
     setFaceJoinDraft(null)
     const [top, bottom] = [join.pieceId, join.ontoPieceId].map((id) => outlines.find((entry) => entry.id === id)!.name)
     const count = joins.filter((entry) => alikeJoin([entry], piece.id, draft.pieceId)).length + 1
-    const sizes = laid.holeDiameterMm === under.holeDiameterMm
+    const sizes = isPart(laid.kind) || laid.holeDiameterMm === under.holeDiameterMm
       ? ''
       : ` The holes differ: ${laid.holeDiameterMm.toFixed(1)} and ${under.holeDiameterMm.toFixed(1)} mm.`
-    runtime.setStatus(`${top} is fixed to ${bottom}${count > 1 ? ` in ${count} places` : '. It can still turn about that point; a second fixing holds it.'}${sizes}`)
+    runtime.setStatus(`${top} is fixed to ${bottom}${count > 1 ? ` in ${count} places` : '. It can still turn about that point; a second fixing holds it.'}${isLining ? ` ${top} is sewn down by its back, so its front meets ${bottom}.` : ''}${sizes}`)
   },
   getHint() {
     return getFaceJoinDraft()?.kind === 'fixing' ? 'Click the matching spot on the other piece' : null

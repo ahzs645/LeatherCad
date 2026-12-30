@@ -51,14 +51,16 @@ import {
   type DrapeObstacleMesh,
   type FoldDrapeResult,
 } from './assembled-fold-drape'
-import { bendPiece, creasedPlates, rimsOf, shapedPiece } from './assembled-piece-bend'
+import { bendPiece, creasedPlates, rimsOf, shapedPiece, withOpenings } from './assembled-piece-bend'
 import { currentFit, fitSurface, sheetBendFor, suggestedFoldLines } from './piece-pose'
 import type { FoldDrapeRequest, FoldDrapeStore } from './fold-drape-store'
 import { prepareCoupledLeatherSurface } from './coupled-leather-surface'
 import type { SharedMaterials } from './shared-materials'
 import { clearGroup, disposeObjectGraph } from './bridge/scene-lifecycle'
 import type { FaceJoinGap } from './face-join-placement'
+import { addHardwareParts } from './hardware-models'
 import { addFixingCaps, buildJoinedModels, joinedNeighbours } from './joined-models'
+import { windowOf } from '../ops/hardware-parts'
 import { buildStitchChains } from './final-product-stitch-pairing'
 import type { ModelBuilderMaterials, ModelTransform, RebuildAssembledModelParams } from './model-builder-types'
 import { buildSeamSewPlan, connectionIdForPair, sewnFractionForSeam } from '../assembly/seam-sew-order'
@@ -750,15 +752,19 @@ function pieceFlatToWorldMatrix(params: {
  * What shapes a piece: folds, drawn and suggested; or leather curved to its seams,
  * which already has every fold in it; or one straight bend.
  */
-function pieceShape(piece: PatternPiece, pieceMesh: PieceMeshData, foldLines: FoldLine[], piecePlacements3d: PiecePlacement3D[], thicknessMm: number, carries = false) {
+function pieceShape(piece: PatternPiece, pieceMesh: PieceMeshData, foldLines: FoldLine[], piecePlacements3d: PiecePlacement3D[], thicknessMm: number, carries = false, openings: Point[][] = []) {
   const drawn = foldLinesForPiece(piece, foldLines, pieceMesh)
   const { bend, fit: stored } = placementForPiece(piece.id, piecePlacements3d)
   const fit = currentFit(stored, pieceMesh, drawn)
   const shaped = fit ? fitSurface(pieceMesh, fit) : undefined
   const pieceFolds = fit && !shaped ? [...drawn, ...suggestedFoldLines(pieceMesh, fit)] : drawn
+  // The fit was found without the windows, so it is looked up without them too.
+  const cut = openings.length > 0 ? { ...pieceMesh, holes: [...pieceMesh.holes, ...openings] } : pieceMesh
   return {
     pieceFolds,
-    surface: shaped ?? creasedPlates(pieceMesh, pieceFolds, thicknessMm, carries),
+    surface: shaped && openings.length > 0
+      ? withOpenings(shaped, cut, pieceFolds, thicknessMm)
+      : shaped ?? creasedPlates(cut, pieceFolds, thicknessMm, carries),
     bend,
   }
 }
@@ -1316,6 +1322,7 @@ function createAssembledPieceGroup({
   threadColor,
   foldDrape,
   carried,
+  openings = [],
 }: {
   piece: PatternPiece
   /** Every visible piece, in build order — the fold's collision world. */
@@ -1338,7 +1345,10 @@ function createAssembledPieceGroup({
   /** Where finished drapes are kept. Absent solves each fold in place. */
   foldDrape?: FoldDrapeStore
   carried?: ReadonlySet<string>
+  /** Windows that hardware needs in the leather. */
+  openings?: Point[][]
 }) {
+  const holes = [...pieceMesh.holes, ...openings]
   const group = new Group()
   // Tagged so a raycast hit can be traced back to the piece it belongs to.
   group.userData.pieceId = piece.id
@@ -1359,7 +1369,7 @@ function createAssembledPieceGroup({
   // part the seams hold, and the part that swings. Splitting here means the rest
   // of this function draws each part the way it used to draw the whole piece.
   const { pieceFolds, surface, bend: seamBend } = pieceShape(
-    piece, pieceMesh, foldLines, piecePlacements3d, previewSettings.thicknessMm, Boolean(carried?.size),
+    piece, pieceMesh, foldLines, piecePlacements3d, previewSettings.thicknessMm, Boolean(carried?.size), openings,
   )
   const regions = splitPieceByFolds(pieceMesh.outer, pieceFolds)
   const pieceShapeIdSet = new Set([piece.boundaryShapeId, ...piece.internalShapeIds])
@@ -1384,7 +1394,7 @@ function createAssembledPieceGroup({
       ? {
           pieceId: piece.id,
           outer: pieceMesh.outer,
-          holes: pieceMesh.holes,
+          holes,
           folds: drapeFolds,
           thicknessMm: Math.max(
             previewSettings.thicknessMm,
@@ -1412,7 +1422,7 @@ function createAssembledPieceGroup({
     : !drapeRequest
     ? bend
       ? bendPiece({
-          pieceMesh,
+          pieceMesh: { outer: pieceMesh.outer, holes },
           bend,
           thicknessMm: Math.max(previewSettings.thicknessMm, DEFAULT_THICKNESS_WORLD / (transform.scale || 1)),
         })
@@ -1429,7 +1439,7 @@ function createAssembledPieceGroup({
       // but the drape draws the leather.
       return
     }
-    const shape = createRegionShape(region, pieceMesh.holes, transform)
+    const shape = createRegionShape(region, holes, transform)
 
     const bodyGeometry = new ExtrudeGeometry(shape, { depth: thicknessWorld, bevelEnabled: false, steps: 1 })
     dressFlatShape(bodyGeometry, skin, transform)
@@ -1800,6 +1810,7 @@ export function rebuildAssembledModel({
   foldDrape,
   faceJoins = [],
   releasedJoinIds = [],
+  hardware = [],
   laidLeather = new Map(),
 }: RebuildAssembledModelParams): AssembledModel {
   const models = new Map<string, AssembledPieceModel>()
@@ -1849,6 +1860,7 @@ export function rebuildAssembledModel({
         threadColor,
         foldDrape,
         carried: neighbours?.get(pieceId),
+        openings: hardware.flatMap((entry) => (entry.pieceId === pieceId ? [windowOf(entry.marker) ?? []] : [])).filter((outline) => outline.length > 0),
       }) }
     }
     const drawnAt = (model: AssembledPieceModel, point: Point, height: number) =>
@@ -1879,6 +1891,10 @@ export function rebuildAssembledModel({
       assembledGroup.add(group)
     }
     addFixingCaps(assembledGroup, { faceJoins: shownJoins, models, drawnAt, scale: transform.scale, metal: materials.shared.metal() })
+    addHardwareParts(assembledGroup, {
+      hardware, faceJoins: shownJoins, models, drawnAt, scale: transform.scale, metal: materials.shared.metal(), steel: materials.shared.steel(),
+      shutJoinIds: new Set(faceJoinGaps.filter(({ closed }) => closed).map(({ joinId }) => joinId)),
+    })
 
     if (previewSettings.showSeams) {
       // Seams are laid end to end on one stitch axis, so a partly-sewn project

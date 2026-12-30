@@ -1,7 +1,9 @@
-import { Group, Material, MeshStandardMaterial } from 'three'
+import { Box3, Group, Material, Mesh, MeshStandardMaterial, Raycaster, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import type { DocFile } from '../cad/cad-types'
+import type { DocFile, HardwareKind, HardwareMarker } from '../cad/cad-types'
 import { resolveFaceJoins } from '../assembly/face-join-spots'
+import { placedHardware } from '../assembly/hardware-checks'
+import { claspSizes, HARDWARE_PART_DEFAULTS } from '../ops/hardware-parts'
 import { resolvePatternPieceChains } from '../ops/pattern-piece-ops'
 import { foldLinesForPiece, pieceIsFolded } from './assembled-fold-regions'
 import { rebuildAssembledModel } from './assembled-model-builder'
@@ -11,7 +13,7 @@ import { buildPieceMeshes } from './piece-mesh'
 import { createSharedMaterials } from './shared-materials'
 
 /** Close a document, then draw it as the 3D view does, and measure that. */
-function drawnClosed(doc: DocFile, explodedFactor = 0) {
+function drawnClosed(doc: DocFile, { explodedFactor = 0, releasedJoinIds = [] as string[] } = {}) {
   const pieceMeshes = buildPieceMeshes(doc.patternPieces!, resolvePatternPieceChains(doc.objects, doc.lineTypes).byShapeId)
   const faceJoins = resolveFaceJoins(doc.faceJoins!, {
     patternPieces: doc.patternPieces!, shapes: doc.objects, hardwareMarkers: doc.hardwareMarkers!,
@@ -31,10 +33,11 @@ function drawnClosed(doc: DocFile, explodedFactor = 0) {
   const turned = new Map(closure.turnedFolds.map((fold) => [fold.id, fold]))
   const material = () => new MeshStandardMaterial()
   const assembledGroup = new Group()
+  const hardware = placedHardware(doc.hardwareMarkers!, faceJoins, pieceMeshes)
   const model = rebuildAssembledModel({
     layers: doc.layers, lineTypes: doc.lineTypes, shapes: doc.objects, stitchHoles: [], outlinePolygons: [],
     foldLines: doc.foldLines.map((fold) => turned.get(fold.id) ?? fold),
-    patternPieces: doc.patternPieces!, piecePlacements3d: closure.placements, seamConnections: doc.seamConnections!, faceJoins,
+    patternPieces: doc.patternPieces!, piecePlacements3d: closure.placements, seamConnections: doc.seamConnections!, faceJoins, releasedJoinIds, hardware,
     previewSettings: settings, pieceMeshes, transform: { scale: 0.02, centerX: 0, centerY: 0 },
     documentBounds: { minX: 0, maxX: 400, minY: 0, maxY: 400 }, threadColor: '#fb923c', texturedShapeIdSet: new Set(), hasActiveTexture: false,
     materials: {
@@ -45,7 +48,8 @@ function drawnClosed(doc: DocFile, explodedFactor = 0) {
     assembledGroup, finalProductGroup: new Group(), staticSideGroup: new Group(), foldingSideGroup: new Group(),
     foldGuideGroup: new Group(), avatarGroup: new Group(),
   })
-  return { ...model, assembledGroup, widest: Math.max(...model.faceJoinGaps.map(({ gapMm }) => gapMm)) }
+  assembledGroup.updateMatrixWorld(true)
+  return { ...model, assembledGroup, hardware, widest: Math.max(...model.faceJoinGaps.map(({ gapMm }) => gapMm)) }
 }
 
 describe('joined pieces as the 3D view draws them', () => {
@@ -60,4 +64,84 @@ describe('joined pieces as the 3D view draws them', () => {
     const caps = drawnClosed(pouchWithTab()).assembledGroup.children.filter(({ name }) => name.startsWith('fixing-cap-'))
     expect(caps).toHaveLength(6)
   })
+})
+
+const SCALE = 0.02
+
+/** The pouch whose tab snaps on its front, with another kind of closure there. */
+function pouchClosedWith(kind: HardwareKind): DocFile {
+  const doc = pouchWithTab()
+  const part = HARDWARE_PART_DEFAULTS[kind as 'clasp']
+  const halves: Record<string, Partial<HardwareMarker>> = { 'snap-a': { half: 'flap', rotationDeg: 90 }, 'snap-b': { half: 'body', rotationDeg: 90 } }
+  return { ...doc, hardwareMarkers: doc.hardwareMarkers!.map((marker) => (halves[marker.id] ? { ...marker, ...part, kind, holeDiameterMm: 0, ...halves[marker.id] } : marker)) }
+}
+const named = (group: Group, name: string) => {
+  const found = group.getObjectByName(name)
+  if (!found) throw new Error(`no ${name}: ${group.children.map((child) => child.name).join(', ')}`)
+  return found
+}
+const sizeOf = (object: { parent: unknown }) => new Box3().setFromObject(object as Mesh, true).getSize(new Vector3()).divideScalar(SCALE).toArray().sort((a, b) => b - a)
+
+describe('a turn-lock clasp in 3D', () => {
+  it('shows a plate of the size bought, and the post through a hole in the leather', () => {
+    const { assembledGroup, widest } = drawnClosed(pouchClosedWith('clasp'))
+    expect(widest).toBeLessThan(1)
+    const plate = named(assembledGroup, 'hardware-clasp-snap-a')
+    const [length, width] = sizeOf(plate)
+    expect(length).toBeCloseTo(28, 0)
+    expect(width).toBeCloseTo(16, 0)
+    const post = named(assembledGroup, 'hardware-clasp-snap-b')
+    const out = new Vector3(0, 1, 0).transformDirection(post.matrixWorld)
+    const base = post.getWorldPosition(new Vector3())
+    // Looking in beside the knob, the next thing seen is the base plate and not the tab.
+    const { window, knob } = claspSizes(HARDWARE_PART_DEFAULTS.clasp)
+    const aside = new Vector3(1, 0, 0).transformDirection(post.matrixWorld).multiplyScalar(((knob.widthMm / 2 + window.lengthMm / 2) / 2 - 0.5) * SCALE)
+    const [seen] = new Raycaster(base.clone().add(aside).addScaledVector(out, 1), out.clone().negate())
+      .intersectObject(assembledGroup, true).filter(({ object }) => (object as Mesh).isMesh)
+    expect(seen.point.clone().sub(base).dot(out) / SCALE).toBeLessThan(0.7)
+    // The knob stands above the plate.
+    const knobAt = named(assembledGroup, 'clasp-knob').getWorldPosition(new Vector3()).sub(base).dot(out)
+    const plateTop = new Box3().setFromObject(plate, true)
+    expect(knobAt).toBeGreaterThanOrEqual(Math.max(...[plateTop.min, plateTop.max].map((corner) => corner.clone().sub(base).dot(out))) - 1e-3)
+  }, 30_000)
+
+  it('has its knob across the window when shut and along it when undone', () => {
+    const turn = (releasedJoinIds: string[]) => named(drawnClosed(pouchClosedWith('clasp'), { releasedJoinIds }).assembledGroup, 'clasp-knob').rotation.y
+    expect(turn([])).toBeCloseTo(Math.PI / 2)
+    expect(turn(['snap'])).toBe(0)
+  }, 30_000)
+
+  it('leaves the ordinary caps off', () => {
+    const names = drawnClosed(pouchClosedWith('clasp')).assembledGroup.children.map(({ name }) => name)
+    expect(names.filter((name) => name.startsWith('fixing-cap-'))).toHaveLength(4)
+  }, 30_000)
+})
+
+describe('magnets and trim in 3D', () => {
+  it('draws two discs that face each other through the leather', () => {
+    const { assembledGroup } = drawnClosed(pouchClosedWith('magnet'))
+    const [a, b] = ['hardware-magnet-snap-a', 'hardware-magnet-snap-b'].map((name) => named(assembledGroup, name))
+    expect(sizeOf(a)[0]).toBeCloseTo(12, 0)
+    const [from, to] = [a, b].map((disc) => disc.getWorldPosition(new Vector3()))
+    expect(from.distanceTo(to) / SCALE).toBeLessThan(5)
+  }, 30_000)
+
+  it('lays a bar flat on the leather, facing out on either face', () => {
+    for (const face of ['front', 'back'] as const) {
+      const doc = patchPocket()
+      const bar: HardwareMarker = { id: 'bar', layerId: 'layer-1', point: { x: 40, y: 20 }, kind: 'trim', label: 'Metal trim', holeDiameterMm: 0, spacingMm: 0, visible: true, ...HARDWARE_PART_DEFAULTS.trim, face, rotationDeg: 0 }
+      const { assembledGroup } = drawnClosed({ ...doc, hardwareMarkers: [bar] })
+      const trim = named(assembledGroup, 'hardware-trim-bar') as Mesh
+      const [length, width, thick] = sizeOf(trim)
+      expect([length, width, thick].map((size) => Math.round(size * 10) / 10)).toEqual([60, 6, 0.8])
+      // Every side of it faces outwards, or it would be seen through.
+      const box = new Box3().setFromObject(trim, true)
+      const middle = box.getCenter(new Vector3())
+      const { position, normal } = trim.geometry.attributes
+      for (let at = 0; at < position.count; at += 1) {
+        const from = new Vector3().fromBufferAttribute(position, at).sub(middle)
+        expect(from.dot(new Vector3().fromBufferAttribute(normal, at))).toBeGreaterThan(0)
+      }
+    }
+  }, 30_000)
 })

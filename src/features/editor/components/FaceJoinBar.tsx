@@ -2,32 +2,13 @@ import type { ReactNode } from 'react'
 import { useFaceJoinActions } from '../hooks/useFaceJoinActions'
 import { useTranslate } from '../hooks/useTranslate'
 import { setFaceJoinDraft, setFaceJoinSettings, useFaceJoinDraft } from '../ops/face-join-draft'
-import type { HardwareKind, PieceFace } from '../cad/cad-types'
-import { HARDWARE_PRESETS } from '../editor-constants'
-import { useEditorPanelActions, useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
+import type { PieceFace } from '../cad/cad-types'
 import { ExpressionField } from './ExpressionField'
+import { ClosureNote, HardwareToolFields, NextHardwareFields, SelectedHardwareFields } from './HardwareFields'
+import { useSelectedPart } from '../hooks/useSelectedPart'
 
-/** What goes through both pieces. A marker that is there already keeps its own kind and size. */
-function FixingKind() {
-  const t = useTranslate()
-  const { hardwarePreset, customHardwareDiameterMm } = useEditorPanelSelector((state) => state)
-  const { setHardwarePreset, setCustomHardwareDiameterMm } = useEditorPanelActions()
-  const custom = hardwarePreset === 'custom'
-  return (
-    <Group>
-      <label className="tool-option-field">
-        <span>{t('Fixing')}</span>
-        <select value={hardwarePreset} data-testid="face-join-kind" onChange={(event) => setHardwarePreset(event.target.value as HardwareKind)}>
-          {(['rivet', 'snap', 'buckle'] as const).map((kind) => <option key={kind} value={kind}>{t(HARDWARE_PRESETS[kind].label)}</option>)}
-          <option value="custom">{t('Custom')}</option>
-        </select>
-      </label>
-      {custom && (
-        <ExpressionField label="Hole" value={customHardwareDiameterMm} unit="mm" min={0.1} onCommit={(value) => value !== null && setCustomHardwareDiameterMm(value)} />
-      )}
-    </Group>
-  )
-}
+/** What can go through two pieces. A marker that is there already keeps its own kind and size. */
+const FIXING_KINDS = ['rivet', 'snap', 'buckle', 'clasp', 'magnet', 'custom'] as const
 
 const Group = ({ children }: { children: ReactNode }) => <div className="tool-option-group">{children}</div>
 
@@ -61,7 +42,7 @@ export function FaceJoinToolFields({ kind, onRunCommand }: { kind: 'fixing' | 's
   const { find } = useFaceJoinActions()
   return (
     <>
-      {kind === 'fixing' && <FixingKind />}
+      {kind === 'fixing' && <NextHardwareFields kinds={FIXING_KINDS} withHalf={false} />}
       <LieFields {...settings} onChange={setFaceJoinSettings} />
       <Group>
         {kind === 'sewn' && !draft && (
@@ -102,6 +83,7 @@ export function SelectedFaceJoinFields() {
         )}
         <button type="button" className="tool-option-danger" onClick={() => remove(join.id)}>{t('Delete join')}</button>
       </Group>
+      <ClosureNote joinId={join.id} />
     </>
   )
 }
@@ -110,11 +92,14 @@ export function SelectedFaceJoinFields() {
 export function MobileFaceJoinBar({ tool, onRunCommand }: { tool: string | undefined; onRunCommand: (command: string) => void }) {
   const t = useTranslate()
   const { selected } = useFaceJoinActions()
+  const part = useSelectedPart()
   const making = tool === 'face-fixing' ? 'fixing' : tool === 'face-sew' ? 'sewn' : null
-  if (!making && !(tool === 'pan' && selected)) return null
+  if (!making && tool !== 'hardware' && !(tool === 'pan' && (selected || part))) return null
   return (
     <div className="tool-options-bar mobile-face-join-bar" role="toolbar" aria-label={t('Face join')}>
-      {making ? <FaceJoinToolFields kind={making} onRunCommand={onRunCommand} /> : <SelectedFaceJoinFields />}
+      {making
+        ? <FaceJoinToolFields kind={making} onRunCommand={onRunCommand} />
+        : tool === 'hardware' ? <HardwareToolFields /> : part ? <SelectedHardwareFields /> : <SelectedFaceJoinFields />}
     </div>
   )
 }

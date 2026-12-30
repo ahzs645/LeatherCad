@@ -15,9 +15,11 @@ import type {
 } from '../cad/cad-types'
 import { buildAssemblyDiagnostics } from '../assembly/assembly-diagnostics'
 import { compileAssemblyConnections, mergeCompiledSeams } from '../assembly/assembly-connection-compiler'
-import { buildFaceGapDiagnostics, buildFaceJoinDiagnostics } from '../assembly/face-join-diagnostics'
+import { buildFaceGapDiagnostics, buildMeetingFaceDiagnostics, buildFaceJoinDiagnostics } from '../assembly/face-join-diagnostics'
 import type { SeamGap } from '../assembly/seam-gaps'
 import { resolveFaceJoins } from '../assembly/face-join-spots'
+import { buildHardwareDiagnostics, buildPostTurnDiagnostics, closureFits, placedHardware } from '../assembly/hardware-checks'
+import { setClosureFits } from '../ops/closure-fits'
 import { compileExplicitSeams } from '../assembly/seam-stitch-compiler'
 import { reconcileSeamConnections } from '../assembly/seam-spans'
 import { buildOutlineDiagnostics } from '../assembly/outline-diagnostics'
@@ -97,6 +99,17 @@ export function useThreeAssemblyModel(params: {
     [params.faceJoins, params.hardwareMarkers, params.patternPieces, params.shapesIn3dView, params.stitchHoles, pieceMeshes],
   )
 
+  const { hardware, hardwareDiagnostics, fits } = useMemo(() => {
+    const placed = placedHardware(params.hardwareMarkers, resolvedFaceJoins, pieceMeshes)
+    const scene = { joins: resolvedFaceJoins, meshes: pieceMeshes, thicknessMm: params.threePreviewSettings.thicknessMm }
+    const layerOf = (pieceId: string) => params.patternPieces.find((piece) => piece.id === pieceId)?.layerId
+    return { hardware: placed, hardwareDiagnostics: buildHardwareDiagnostics({ ...scene, placed, foldLines: params.foldLines, layerOf }), fits: closureFits(scene) }
+  }, [params.foldLines, params.hardwareMarkers, params.patternPieces, params.threePreviewSettings.thicknessMm, pieceMeshes, resolvedFaceJoins])
+  useEffect(() => {
+    setClosureFits(fits)
+    return () => setClosureFits([])
+  }, [fits])
+
   const explicitSeams = useMemo(
     () => compileExplicitSeams({ pieceMeshes, seamConnections: effectiveSeamConnections }),
     [effectiveSeamConnections, pieceMeshes],
@@ -111,8 +124,9 @@ export function useThreeAssemblyModel(params: {
       fallbackThicknessMm: params.threePreviewSettings.thicknessMm,
       layers: params.layersFor3d,
       hardwareMarkers: params.hardwareMarkers,
-    }), ...buildFaceJoinDiagnostics(resolvedFaceJoins)],
+    }), ...buildFaceJoinDiagnostics(resolvedFaceJoins), ...hardwareDiagnostics],
     [
+      hardwareDiagnostics,
       effectiveSeamConnections,
       params.foldLines,
       params.hardwareMarkers,
@@ -128,7 +142,11 @@ export function useThreeAssemblyModel(params: {
   // Measured on the model, so kept out of the diagnostics the model is built with.
   const { seamGaps, piecePlacements3d } = params
   const gapDiagnostics = useMemo(
-    () => buildFaceGapDiagnostics(resolvedFaceJoins, seamGaps ?? [], new Set(piecePlacements3d.map(({ pieceId }) => pieceId))),
+    () => [
+      ...buildFaceGapDiagnostics(resolvedFaceJoins, seamGaps ?? [], new Set(piecePlacements3d.map(({ pieceId }) => pieceId))),
+      ...buildPostTurnDiagnostics(resolvedFaceJoins, seamGaps ?? []),
+      ...buildMeetingFaceDiagnostics(resolvedFaceJoins, seamGaps ?? [], (pieceId) => pieceMeshes.find((mesh) => mesh.pieceId === pieceId)?.name ?? pieceId),
+    ],
     [piecePlacements3d, resolvedFaceJoins, seamGaps],
   )
   useEffect(() => {
@@ -140,6 +158,7 @@ export function useThreeAssemblyModel(params: {
     pieceMeshes,
     effectiveSeamConnections,
     resolvedFaceJoins,
+    hardware,
     repairedSeamIds,
     explicitSeams,
     assemblyDiagnostics,

@@ -63,6 +63,10 @@ export const HARDWARE_PRESETS: Record<Exclude<HardwareKind, 'custom'>, { label: 
   snap: { label: 'Snap', holeDiameterMm: 4, spacingMm: 0 },
   rivet: { label: 'Rivet', holeDiameterMm: 3, spacingMm: 0 },
   buckle: { label: 'Buckle', holeDiameterMm: 5, spacingMm: 18 },
+  // These cut a shape of their own, or nothing. See ops/hardware-parts.
+  clasp: { label: 'Turn-lock clasp', holeDiameterMm: 0, spacingMm: 0 },
+  magnet: { label: 'Hidden magnets', holeDiameterMm: 0, spacingMm: 0 },
+  trim: { label: 'Metal trim', holeDiameterMm: 0, spacingMm: 0 },
 }
 
 export const DEFAULT_EXPORT_ROLE_FILTERS: ExportRoleFilters = {

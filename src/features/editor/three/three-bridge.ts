@@ -1,3 +1,4 @@
+import type { PlacedHardware } from '../assembly/hardware-checks'
 import { Group, InstancedMesh, Material, Mesh, MeshBasicMaterial, Raycaster, SphereGeometry, Vector2, type Vector3 } from 'three'
 import { pointInPolygon, polygonArea } from '@atelier/geometry'
 import { createSolveHost, createWorkerSteadySolverPlugin, type SolveHost } from '@atelier/sim'
@@ -147,6 +148,7 @@ export class ThreeBridge {
   private seamConnections: SeamConnection[] = []
   private faceJoins: ResolvedFaceJoin[] = []
   private faceJoinGaps: FaceJoinGap[] = []
+  private hardware: PlacedHardware[] = []
   private opened: OpenedLeather | null = null
   private readonly laidLeather: LaidLeather = new Map()
   /** Placements as drawn, with what is joined to a face where that has gone. */
@@ -388,8 +390,8 @@ export class ThreeBridge {
           : null
       },
     })
-    return [...seams, ...this.faceJoinGaps.map(({ joinId, name, gapMm, closed }) =>
-      ({ seamId: joinId, name, gapMm, swappedGapMm: gapMm, closed, onFace: true }))]
+    return [...seams, ...this.faceJoinGaps.map(({ joinId, name, gapMm, closed, postRotationDeg, meets }) =>
+      ({ seamId: joinId, name, gapMm, swappedGapMm: gapMm, closed, onFace: true, ...(postRotationDeg === undefined ? {} : { postRotationDeg }), ...(meets ? { meets } : {}) }))]
   }
 
   private placeGround() {
@@ -504,6 +506,7 @@ export class ThreeBridge {
         foldDrape: this.opened ? NO_DRAPE : this.foldDrape,
         faceJoins: this.faceJoins,
         releasedJoinIds: this.opened?.releasedJoinIds,
+        hardware: this.hardware,
         laidLeather: this.laidLeather,
       })
       this.assembledPieces = assembled.pieces
@@ -664,6 +667,7 @@ export class ThreeBridge {
 
   updateDocument(document: ThreeBridgeDocument, opened: OpenedLeather | null = null) {
     this.opened = opened
+    this.hardware = document.hardware ?? []
     this.setDocument(
       document.layers,
       document.shapes,

@@ -14,6 +14,7 @@ import type { DrawnFolds } from './close-seams'
 import { bodiesOf, layOnFaces, measureFaceJoinGaps, type FaceJoinGap, type Leather } from './face-join-placement'
 import type { ModelTransform } from './model-builder-types'
 import type { PieceMeshData } from './piece-mesh-data'
+import { isPart } from '../ops/hardware-parts'
 
 /** Leather bent for a face join last time, and the placement in the document it was bent from. */
 export type LaidLeather = Map<string, { from: PiecePlacement3D | undefined; placement: PiecePlacement3D }>
@@ -108,7 +109,7 @@ export function addFixingCaps(group: Group, params: {
 }) {
   const { faceJoins, models, drawnAt, scale, metal } = params
   for (const join of faceJoins) {
-    if (join.kind !== 'fixing') continue
+    if (join.kind !== 'fixing' || join.markers?.some(({ kind }) => isPart(kind))) continue
     const [{ at, on }] = join.spots
     // A head has to cover its hole.
     const radius = Math.max(3.5, (Math.max(...(join.holeDiametersMm ?? [0])) / 2) * 1.8) * scale

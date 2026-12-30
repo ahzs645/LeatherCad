@@ -566,6 +566,22 @@
   cursor: pointer;
 }
 
+.hardware-marker path {
+  stroke-width: 1.4;
+  vector-effect: non-scaling-stroke;
+}
+
+.hardware-part-mark {
+  fill: rgba(148, 163, 184, 0.16);
+  stroke: #64748b;
+  stroke-dasharray: 4 3;
+}
+
+.hardware-part-cut {
+  fill: none;
+  stroke: #e11d48;
+}
+
 .hardware-marker line {
   stroke: inherit;
   stroke-width: 1;

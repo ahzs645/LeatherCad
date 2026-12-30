@@ -6,7 +6,7 @@
  * both sides, in the order the seam would be sewn.
  */
 
-import type { Point, SeamConnection } from '../cad/cad-types'
+import type { PieceFace, Point, SeamConnection } from '../cad/cad-types'
 import type { PieceMeshData } from '../three/piece-mesh-data'
 import { resolveConnectionSide, sampleSide, stretchPoint, type ResolvedSeamSide } from './seam-geometry'
 import { describeSeamConnection } from './seam-spans'
@@ -14,6 +14,9 @@ import { describeSeamConnection } from './seam-spans'
 const GAP_SAMPLES = 32
 
 /** Beyond the leather's own thickness, a thread pulls this much shut without strain. */
+/** As a face join says it: the face lain on, and whether the piece on it lies on its front. */
+export type MeetingFaces = { side: PieceFace; faceDown: boolean }
+
 export const SEAM_CLOSED_TOLERANCE_MM = 1
 
 
@@ -28,6 +31,10 @@ export type SeamGap = {
   closed: boolean
   /** This is a piece joined to a face, not a seam between edges. */
   onFace?: boolean
+  /** For a clasp: how its post should be turned for the window to go over it. */
+  postRotationDeg?: number
+  /** The faces that really meet, where the join names others. */
+  meets?: MeetingFaces
 }
 
 function pointsAlong(side: ResolvedSeamSide) {

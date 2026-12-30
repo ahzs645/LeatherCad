@@ -47,6 +47,9 @@ export type AssemblyDiagnostic = {
       | 'mark-on-fold'
       | 'delete-duplicate-seam'
       | 'match-hole-size'
+      | 'turn-post'
+      | 'swap-join-faces'
+      | 'cut-lining-window'
     label: string
     confidence: number
   }>

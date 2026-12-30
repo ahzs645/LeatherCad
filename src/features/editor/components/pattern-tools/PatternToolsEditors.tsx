@@ -1,5 +1,7 @@
 import { clamp } from '../../cad/cad-geometry'
 import type { HardwareKind, HardwareMarker, Shape, TextTransformMode } from '../../cad/cad-types'
+import { isPart } from '../../ops/hardware-parts'
+import { HardwarePartFields } from '../HardwareFields'
 
 type ShapeNodeEditorBlockProps = {
   selectedEditableShape: Shape | null
@@ -248,6 +250,9 @@ export function HardwareMarkerBlock({
             <option value="rivet">Rivet</option>
             <option value="buckle">Buckle</option>
             <option value="custom">Custom</option>
+            <option value="clasp">Turn-lock clasp</option>
+            <option value="magnet">Hidden magnets</option>
+            <option value="trim">Metal trim</option>
           </select>
         </label>
         <label className="field-row">
@@ -285,6 +290,7 @@ export function HardwareMarkerBlock({
             <span>Label</span>
             <input value={selectedHardwareMarker.label} onChange={(event) => onUpdateSelectedHardwareMarker({ label: event.target.value })} />
           </label>
+          {isPart(selectedHardwareMarker.kind) ? <HardwarePartFields key={selectedHardwareMarker.id} value={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} /> : <>
           <label className="field-row">
             <span>Hole diameter (mm)</span>
             <input
@@ -313,6 +319,7 @@ export function HardwareMarkerBlock({
               }
             />
           </label>
+          </>}
           <label className="field-row">
             <span>Notes</span>
             <input

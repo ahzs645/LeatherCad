@@ -4,7 +4,8 @@ import { resolveLineTypeStrokeWidthMm, shouldIgnoreLineTypeInPrint } from '../ca
 import type { FoldLine, HardwareMarker, Layer, LineType, PatternPiece, Shape, SketchGroup, StitchHole } from '../cad/cad-types'
 import { downloadFile } from '../editor-utils'
 import { buildAnnotationExportShapes } from '../ops/annotation-export-shapes'
-import { CUTTER_STEPS, cutterStep, HARDWARE_HOLE_PREFIX } from '../ops/cutter-plan'
+import { CUTTER_STEPS, cutterStep } from '../ops/cutter-plan'
+import { hardwareShapes } from '../ops/hardware-parts'
 import { buildCutterSvg, buildDrawingSvg } from '../io/io-svg-export'
 import type { DisplayUnit } from '../ops/unit-ops'
 import { dimensionShapes } from '../ops/dimension-drawing'
@@ -37,6 +38,7 @@ type UseExportActionsParams = {
 
 const FOLD_EXPORT_TYPE: LineType = { id: 'fold-export', name: 'Fold', role: 'fold', style: 'dashed', color: '#dc2626', visible: true }
 const HOLE_EXPORT_TYPE: LineType = { id: 'hardware-hole-export', name: 'Hardware holes', role: 'cut', style: 'solid', color: '#0f172a', visible: true }
+const HARDWARE_MARK_EXPORT_TYPE: LineType = { id: 'hardware-mark-export', name: 'Hardware marks', role: 'mark', style: 'solid', color: '#64748b', visible: true }
 
 export function useExportActions(params: UseExportActionsParams) {
   const documentSession = useRef(params.documentSessionKey)
@@ -173,23 +175,23 @@ export function useExportActions(params: UseExportActionsParams) {
         }))
       : []
 
-  /** Rivet and snap holes: something to cut, though no line of the drawing. */
-  const getExportableHardwareHoles = (): Shape[] =>
-    exportRoleFilters.cut && !exportOnlySelectedShapes
-      ? hardwareMarkers
-          .filter((marker) => marker.visible && marker.holeDiameterMm > 0 && visibleLayerIdSet.has(marker.layerId) && !(marker.groupId && sketchGroupsById[marker.groupId]?.visible === false))
-          .map((marker) => ({
-            id: `${HARDWARE_HOLE_PREFIX}${marker.id}`, type: 'ellipse', layerId: marker.layerId, lineTypeId: HOLE_EXPORT_TYPE.id,
-            center: marker.point, radiusX: marker.holeDiameterMm / 2, radiusY: marker.holeDiameterMm / 2, rotationDeg: 0, startAngleDeg: 0, sweepDeg: 360,
-          }))
-      : []
+  /** What hardware cuts out, and where plates and magnets go: not lines of the drawing. */
+  const getExportableHardware = (): Shape[] =>
+    exportOnlySelectedShapes
+      ? []
+      : hardwareMarkers
+          .filter((marker) => marker.visible && visibleLayerIdSet.has(marker.layerId) && !(marker.groupId && sketchGroupsById[marker.groupId]?.visible === false))
+          .flatMap((marker) => {
+            const { cuts, marks } = hardwareShapes(marker, { cut: HOLE_EXPORT_TYPE.id, mark: HARDWARE_MARK_EXPORT_TYPE.id })
+            return [...(exportRoleFilters.cut ? cuts : []), ...(exportRoleFilters.mark ? marks : [])]
+          })
 
-  const exportTypes = [...lineTypes, FOLD_EXPORT_TYPE, HOLE_EXPORT_TYPE]
-  const exportTypesById = { ...lineTypesById, [FOLD_EXPORT_TYPE.id]: FOLD_EXPORT_TYPE, [HOLE_EXPORT_TYPE.id]: HOLE_EXPORT_TYPE }
+  const exportTypes = [...lineTypes, FOLD_EXPORT_TYPE, HOLE_EXPORT_TYPE, HARDWARE_MARK_EXPORT_TYPE]
+  const exportTypesById = { ...lineTypesById, [FOLD_EXPORT_TYPE.id]: FOLD_EXPORT_TYPE, [HOLE_EXPORT_TYPE.id]: HOLE_EXPORT_TYPE, [HARDWARE_MARK_EXPORT_TYPE.id]: HARDWARE_MARK_EXPORT_TYPE }
 
   const svgInput = (kind: 'drawing' | 'cutter') => ({
     // A machine would burn the numbers of dimensions into the leather.
-    shapes: [...getExportableShapes(), ...getExportableHardwareHoles(), ...getExportableAnnotationShapes(kind === 'drawing')],
+    shapes: [...getExportableShapes(), ...getExportableHardware(), ...getExportableAnnotationShapes(kind === 'drawing')],
     stitchHoles: getExportableStitchHoles(),
     foldLines: exportRoleFilters.fold ? foldLines : [],
     lineTypesById: exportTypesById,
@@ -231,7 +233,7 @@ export function useExportActions(params: UseExportActionsParams) {
 
   const handleExportDxf = () => {
     const startedSession = documentSession.current
-    const exportShapes = [...getExportableShapes(), ...getExportableHardwareHoles(), ...getExportableFoldShapes(), ...getExportableAnnotationShapes()]
+    const exportShapes = [...getExportableShapes(), ...getExportableHardware(), ...getExportableFoldShapes(), ...getExportableAnnotationShapes()]
     const exportStitchHoles = getExportableStitchHoles()
     if (exportShapes.length === 0 && exportStitchHoles.length === 0) {
       setStatus('No shapes matched the current export filters')
@@ -250,7 +252,7 @@ export function useExportActions(params: UseExportActionsParams) {
           version: dxfVersion,
           unit: exportUnit,
           forceSolidLineStyle: exportForceSolidStrokes,
-          lineTypeStyles: { ...lineTypeStylesById, [FOLD_EXPORT_TYPE.id]: FOLD_EXPORT_TYPE.style, [HOLE_EXPORT_TYPE.id]: HOLE_EXPORT_TYPE.style },
+          lineTypeStyles: { ...lineTypeStylesById, [FOLD_EXPORT_TYPE.id]: FOLD_EXPORT_TYPE.style, [HOLE_EXPORT_TYPE.id]: HOLE_EXPORT_TYPE.style, [HARDWARE_MARK_EXPORT_TYPE.id]: HARDWARE_MARK_EXPORT_TYPE.style },
           layers: byPurpose ? CUTTER_STEPS.map(({ id }) => ({ id, name: id, visible: true, locked: false })) : params.layers, lineTypes: exportTypes, curveToleranceMm: 0.02,
         })
         const download = () => {
@@ -271,7 +273,7 @@ export function useExportActions(params: UseExportActionsParams) {
   }
 
   const handleExportPdf = () => {
-    const exportShapes = [...getExportableShapes(), ...getExportableHardwareHoles(), ...getExportableFoldShapes(), ...getExportableAnnotationShapes()]
+    const exportShapes = [...getExportableShapes(), ...getExportableHardware(), ...getExportableFoldShapes(), ...getExportableAnnotationShapes()]
     const exportStitchHoles = getExportableStitchHoles()
     if (exportShapes.length === 0 && exportStitchHoles.length === 0) {
       setStatus('No shapes matched the current export filters')
@@ -285,7 +287,7 @@ export function useExportActions(params: UseExportActionsParams) {
           stitchHoleRenderMode: exportStitchHoleRenderMode,
           stitchDotRadiusMm: exportStitchDotRadiusMm,
           forceSolidLineStyle: exportForceSolidStrokes,
-          lineTypeStyles: { ...lineTypeStylesById, [FOLD_EXPORT_TYPE.id]: FOLD_EXPORT_TYPE.style, [HOLE_EXPORT_TYPE.id]: HOLE_EXPORT_TYPE.style },
+          lineTypeStyles: { ...lineTypeStylesById, [FOLD_EXPORT_TYPE.id]: FOLD_EXPORT_TYPE.style, [HOLE_EXPORT_TYPE.id]: HOLE_EXPORT_TYPE.style, [HARDWARE_MARK_EXPORT_TYPE.id]: HARDWARE_MARK_EXPORT_TYPE.style },
           lineTypeStrokeWidthsMm: Object.fromEntries(
             exportTypes.map((lineType) => [lineType.id, resolveLineTypeStrokeWidthMm(lineType)]),
           ),

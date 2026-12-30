@@ -11,6 +11,7 @@ import { detectOutlines, type OutlineChain } from './outline-detection'
 import { documentOutlines, pathOfChain, remapPieceEdges, type OutlinePart, type PieceDocument, type PieceOutline } from './piece-outline'
 import { mapShapePoints } from './shape-selection-ops'
 import { normalizeStitchHoleSequences } from './stitch-hole-ops'
+import { movedMarker } from './hardware-parts'
 
 /** A cut across a piece, as places on its outline, and the point one side of it turns about. */
 export type PieceCut = {
@@ -348,7 +349,7 @@ export function swingPiece(
       if (fold.pieceId && piece ? fold.pieceId !== piece.id : !contents.holds(middle)) return fold
       return { ...fold, start: move(fold.start), end: move(fold.end) }
     }),
-    hardwareMarkers: document.hardwareMarkers.map((marker) => (contents.holds(marker.point) ? { ...marker, point: move(marker.point) } : marker)),
+    hardwareMarkers: document.hardwareMarkers.map((marker) => (contents.holds(marker.point) ? movedMarker(marker, move) : marker)),
     dimensionLines: document.dimensionLines.map((line) => (contents.holds(line.start) && contents.holds(line.end)
       ? { ...line, start: move(line.start), end: move(line.end), ...(line.labelPoint ? { labelPoint: move(line.labelPoint) } : {}) }
       : line)),

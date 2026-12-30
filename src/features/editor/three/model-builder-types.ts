@@ -1,3 +1,4 @@
+import type { PlacedHardware } from '../assembly/hardware-checks'
 import type { Group, Material, MeshStandardMaterial } from 'three'
 import type {
   FoldLine,
@@ -93,6 +94,8 @@ export type RebuildAssembledModelParams = CommonRebuildParams & {
   faceJoins?: ResolvedFaceJoin[]
   /** Snaps and buckles that are undone: shown, but holding nothing. */
   releasedJoinIds?: readonly string[]
+  /** Clasps, magnets and trim, with the piece each is on. */
+  hardware?: readonly PlacedHardware[]
   laidLeather?: LaidLeather
   assembledGroup: Group
   finalProductGroup: Group

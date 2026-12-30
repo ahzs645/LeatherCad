@@ -5,6 +5,8 @@ import { ShapeAppearanceControls } from './ShapeAppearanceControls'
 import { NativeCurveInspectorControls } from './NativeCurveInspectorControls'
 import { isNativeCurve } from '../cad/native-curve-ops'
 import { SelectionGeometryControls } from './SelectionGeometryControls'
+import { HardwarePartFields } from '../components/HardwareFields'
+import { isPart } from '../ops/hardware-parts'
 
 export type SelectionInspectorPanelProps = {
   context: InspectorContext
@@ -394,6 +396,9 @@ export function SelectionInspectorPanel({
                 <option value="rivet">Rivet</option>
                 <option value="buckle">Buckle</option>
                 <option value="custom">Custom</option>
+                <option value="clasp">Turn-lock clasp</option>
+                <option value="magnet">Hidden magnets</option>
+                <option value="trim">Metal trim</option>
               </select>
             </label>
             <label className="field-row">
@@ -403,6 +408,7 @@ export function SelectionInspectorPanel({
                 onChange={(event) => onUpdateSelectedHardwareMarker({ label: event.target.value })}
               />
             </label>
+            {!isPart(selectedHardwareMarker.kind) && <>
             <label className="field-row">
               <span>Hole dia</span>
               <input
@@ -431,6 +437,7 @@ export function SelectionInspectorPanel({
                 }
               />
             </label>
+            </>}
             <label className="layer-toggle-item">
               <input
                 type="checkbox"
@@ -440,6 +447,7 @@ export function SelectionInspectorPanel({
               <span>Visible</span>
             </label>
           </div>
+          <HardwarePartFields key={selectedHardwareMarker.id} value={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} />
           <div className="button-row">
             <button onClick={onDeleteSelectedHardwareMarker}>Delete Marker</button>
           </div>
