@@ -1,0 +1,52 @@
+.app-shell .cloud-window .window-footer-start { flex: 1; }
+.cloud-status { display: grid; gap: 4px; min-width: 0; }
+
+/* A row with its own buttons: the text takes the width, the buttons go below when they do not fit. */
+.app-shell .cloud-window .window-list > :is(article, li) { padding-block: 10px; }
+.app-shell .cloud-window .window-list .window-list-name { flex: 1 1 260px; }
+
+.cloud-inline-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.app-shell .window .cloud-version { width: 72px; }
+.cloud-report,
+.app-shell .cloud-window .button-row:has(> .cloud-report) { flex: 1 0 100%; }
+.cloud-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.board-image-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.board-image-list figure { margin: 0; }
+.board-image-list img { max-width: 100%; max-height: 240px; object-fit: contain; }
+
+.app-shell .cloud-window .cloud-rename {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: end;
+  gap: 8px;
+  width: 100%;
+}
+
+@media (max-width: 560px) {
+  .cloud-inline-form { grid-template-columns: minmax(0, 1fr); }
+  .cloud-inline-form > button { justify-self: start; }
+}
+
+/* A name that opens what it names: it reads as a name, not as one more button. */
+.app-shell .cloud-window .cloud-open {
+  min-height: 0;
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: underline;
+  white-space: normal;
+}
+
+@media (pointer: coarse) {
+  .app-shell .cloud-window .cloud-open { min-height: 44px; }
+}

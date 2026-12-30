@@ -2,6 +2,7 @@ import { useTranslate } from '../hooks/useTranslate'
 import { useEffect, useMemo, useState } from 'react'
 import type { StoredEditorDocument } from '../localdb/app-data-client'
 import { withEditorLocalDataClient } from '../localdb/editor-local-data-client'
+import { ModalWindow } from './ModalWindow'
 
 type LocalProjectsModalProps = {
   open: boolean
@@ -67,89 +68,53 @@ export function LocalProjectsModal({
     return null
   }
 
+  const openSelected = () => {
+    if (selectedProject) void onLoadProject(selectedProject.id).then(onClose)
+  }
+  const deleteSelected = () => {
+    if (!selectedProject) return
+    void onDeleteProject(selectedProject.id).then(() => {
+      setManualSelectedProjectId(null)
+      return refreshProjects()
+    })
+  }
+
   return (
-    <div
-      className="modal-backdrop"
-      onClick={onClose}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          onClose()
-        }
-      }}
-      role="presentation"
+    <ModalWindow
+      title={t('Local projects')} subtitle={t('Open, save, or remove projects stored in this browser.')} onClose={onClose}
+      footerStart={<button type="button" className="button-danger" onClick={deleteSelected} disabled={!selectedProject}>{t('Delete project')}</button>}
+      footer={<>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        <button type="button" className="button-primary" onClick={openSelected} disabled={!selectedProject}>{t('Open project')}</button>
+      </>}
     >
-      <div className="line-type-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true">
-        <div className="line-type-modal-header">
-          <h2>{t('Local Projects')}</h2>
-          <button onClick={onClose}>{t('Done')}</button>
-        </div>
-        <p className="hint">{t('Open, save, or remove projects stored in this browser.')}</p>
-
-        <div className="line-type-modal-actions">
-          <button
-            onClick={() => {
-              void onSaveCurrent().then(refreshProjects)
-            }}
-          >
-            {t('Save Current Project')}
-          </button>
-          <button onClick={() => void refreshProjects()}>{t('Refresh')}</button>
-        </div>
-
-        <div className="template-list">
-          {loading ? (
-            <p className="hint">{t('Loading local projects...')}</p>
-          ) : projects.length === 0 ? (
-            <p className="hint">{t('No local projects saved yet.')}</p>
-          ) : (
-            projects.map((project) => (
-              <label key={project.id} className="template-item">
-                <input
-                  type="radio"
-                  name="local-project"
-                  checked={selectedProjectId === project.id}
-                  onChange={() => setManualSelectedProjectId(project.id)}
-                />
-                <span className="template-item-name">
-                  {project.name}
-                  {t(activeLocalDocumentId === project.id ? ' (current)' : '')}
-                </span>
-                <span className="template-item-meta">
-                  {projectMeta(project)} {t('· updated')} {formatDate(project.updatedAt)}
-                </span>
-              </label>
-            ))
-          )}
-        </div>
-
-        <div className="line-type-modal-actions">
-          <button
-            onClick={() => {
-              if (!selectedProject) {
-                return
-              }
-              void onLoadProject(selectedProject.id).then(onClose)
-            }}
-            disabled={!selectedProject}
-          >
-            {t('Open Project')}
-          </button>
-          <button
-            onClick={() => {
-              if (!selectedProject) {
-                return
-              }
-              void onDeleteProject(selectedProject.id).then(() => {
-                setManualSelectedProjectId(null)
-                return refreshProjects()
-              })
-            }}
-            disabled={!selectedProject}
-          >
-            {t('Delete Project')}
-          </button>
-        </div>
+      <div className="button-row">
+        <button type="button" onClick={() => void onSaveCurrent().then(refreshProjects)}>{t('Save current project')}</button>
+        <button type="button" onClick={() => void refreshProjects()}>{t('Refresh')}</button>
       </div>
-    </div>
+      {loading ? (
+        <p className="hint">{t('Loading local projects...')}</p>
+      ) : projects.length === 0 ? (
+        <p className="hint">{t('No local projects saved yet.')}</p>
+      ) : (
+        <div className="window-list">
+          {projects.map((project) => (
+            <label key={project.id}>
+              <input
+                type="radio"
+                name="local-project"
+                checked={selectedProjectId === project.id}
+                onChange={() => setManualSelectedProjectId(project.id)}
+              />
+              <span className="window-list-name">
+                {project.name}
+                {t(activeLocalDocumentId === project.id ? ' (current)' : '')}
+              </span>
+              <small>{projectMeta(project)} {t('· updated')} {formatDate(project.updatedAt)}</small>
+            </label>
+          ))}
+        </div>
+      )}
+    </ModalWindow>
   )
 }

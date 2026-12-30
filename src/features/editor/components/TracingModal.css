@@ -1,0 +1,26 @@
+.tracing-picture {
+  display: grid;
+  place-items: center;
+  height: 260px;
+  padding: 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+  border-radius: var(--ctl-radius);
+  background: var(--cad-field-bg);
+  cursor: grab;
+  touch-action: none;
+}
+
+.tracing-picture[data-drag='on'] {
+  cursor: grabbing;
+}
+
+.tracing-picture[data-drag='locked'] {
+  cursor: not-allowed;
+}
+
+.tracing-picture img {
+  max-width: 100%;
+  max-height: 242px;
+  object-fit: contain;
+}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ModalWindow } from './ModalWindow'
 
 export type SvgExportConfig = {
   onlySelected: boolean
@@ -45,11 +46,15 @@ export function SvgExportOptionsModal({
   }
 
   return (
-    <div className="modal-overlay" onClick={onClose} aria-label="SVG Export Options">
-      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-        <h3>SVG Export Options</h3>
-
-        <label className="layer-toggle-item">
+    <ModalWindow
+      title="SVG export options" onClose={onClose} size="s"
+      footer={<>
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" className="button-primary" onClick={handleApply}>Apply</button>
+      </>}
+    >
+      <div className="window-section">
+        <label className="check-row">
           <input
             type="checkbox"
             checked={onlySelected}
@@ -57,8 +62,7 @@ export function SvgExportOptionsModal({
           />
           <span>Export only selected shapes</span>
         </label>
-
-        <label className="layer-toggle-item">
+        <label className="check-row">
           <input
             type="checkbox"
             checked={onlyVisibleLineTypes}
@@ -66,8 +70,7 @@ export function SvgExportOptionsModal({
           />
           <span>Export only visible line types</span>
         </label>
-
-        <label className="layer-toggle-item">
+        <label className="check-row">
           <input
             type="checkbox"
             checked={forceSolidStrokes}
@@ -75,8 +78,7 @@ export function SvgExportOptionsModal({
           />
           <span>Force solid strokes</span>
         </label>
-
-        <label className="layer-toggle-item">
+        <label className="check-row">
           <input
             type="checkbox"
             checked={includeFoldLines}
@@ -84,8 +86,7 @@ export function SvgExportOptionsModal({
           />
           <span>Include fold lines</span>
         </label>
-
-        <label className="layer-toggle-item">
+        <label className="check-row">
           <input
             type="checkbox"
             checked={includeAnnotations}
@@ -93,20 +94,14 @@ export function SvgExportOptionsModal({
           />
           <span>Include annotations</span>
         </label>
-
-        <label className="field-row">
-          <span>Unit</span>
-          <select value={unit} onChange={(e) => setUnit(e.target.value as 'mm' | 'in')}>
-            <option value="mm">Millimeters (mm)</option>
-            <option value="in">Inches (in)</option>
-          </select>
-        </label>
-
-        <div className="modal-actions">
-          <button onClick={onClose}>Cancel</button>
-          <button onClick={handleApply}>Apply</button>
-        </div>
       </div>
-    </div>
+      <label className="field-row">
+        <span>Unit</span>
+        <select value={unit} onChange={(e) => setUnit(e.target.value as 'mm' | 'in')}>
+          <option value="mm">Millimeters (mm)</option>
+          <option value="in">Inches (in)</option>
+        </select>
+      </label>
+    </ModalWindow>
   )
 }

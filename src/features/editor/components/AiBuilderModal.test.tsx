@@ -88,7 +88,7 @@ describe('AiBuilderModal repair loop', () => {
       await Promise.resolve()
     })
     const run = [...rendered.container.querySelectorAll('button')].find(
-      (button) => button.textContent?.trim() === 'Run Live',
+      (button) => button.textContent?.trim() === 'Run live',
     )
     click(run ?? null)
     return rendered

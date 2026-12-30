@@ -1,7 +1,7 @@
 import { useTranslate } from '../hooks/useTranslate'
-import { lazy, Suspense, useRef, useState, type ComponentProps } from 'react'
+import { lazy, Suspense, useState, type ComponentProps } from 'react'
 import { DocumentTransferReviewModal, type DocumentTransferReview } from './DocumentTransferReviewModal'
-import { useModalDialogFocus } from '../hooks/useModalDialogFocus'
+import { ModalWindow } from './ModalWindow'
 const PatternPdfReviewModal = lazy(() => import('./PatternPdfReviewModal').then(module => ({ default: module.PatternPdfReviewModal })))
 
 export type SvgImportMode = 'grouped' | 'exploded'
@@ -36,8 +36,6 @@ export function SvgImportOptionsModal({
   const t = useTranslate()
   const [targetWidthMm, setTargetWidthMm] = useState(Math.max(0.01, sourceWidthMm))
   const [mode, setMode] = useState<SvgImportMode>('grouped')
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useModalDialogFocus({ dialogRef, open: open && !transferReview && !patternPdfReview, onClose })
 
   if (!open) {
     return null
@@ -50,16 +48,19 @@ export function SvgImportOptionsModal({
   const canApply = Number.isFinite(targetWidthMm) && targetWidthMm > 0
 
   return (
-    <div className="modal-overlay" onClick={onClose} aria-label={t('SVG Import Options')}>
-      <div className="modal-content" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="svg-import-title" onClick={(event) => event.stopPropagation()}>
-        <h3 id="svg-import-title">{t('SVG Import Options')}</h3>
-
-        <p>
-          {fileName}: {shapeCount} {t('shape')}{t(shapeCount === 1 ? '' : 's')}
-          {warningCount > 0 ? `, ${warningCount} warning${warningCount === 1 ? '' : 's'}` : ''}
-        </p>
-        {warnings && warnings.length > 0 && <ul role="status">{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>}
-
+    <ModalWindow
+      title={t('SVG import options')} subtitle={fileName} onClose={onClose}
+      footer={<>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        <button type="button" className="button-primary" onClick={() => onApply(targetWidthMm, mode)} disabled={!canApply}>{t('Import')}</button>
+      </>}
+    >
+      <p>
+        {shapeCount} {t('shape')}{t(shapeCount === 1 ? '' : 's')}
+        {warningCount > 0 ? `, ${warningCount} warning${warningCount === 1 ? '' : 's'}` : ''}
+      </p>
+      {warnings && warnings.length > 0 && <div className="window-notice"><ul role="status">{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></div>}
+      <div className="window-section">
         <label className="field-row">
           <span>{t('Import width (mm)')}</span>
           <input
@@ -70,27 +71,21 @@ export function SvgImportOptionsModal({
             onChange={(event) => setTargetWidthMm(Number(event.target.value))}
           />
         </label>
-
-        <p>
+        <p className="hint">
           {t('Height:')} {targetHeightMm.toFixed(2)} {t('mm | Scale:')} {scalePercent.toFixed(1)}%
         </p>
-
-        <div className="view-mode-toggle" role="tablist" aria-label={t('SVG import mode')}>
-          <button className={mode === 'grouped' ? 'active' : ''} onClick={() => setMode('grouped')}>
-            {t('Grouped')}
-          </button>
-          <button className={mode === 'exploded' ? 'active' : ''} onClick={() => setMode('exploded')}>
-            {t('Exploded')}
-          </button>
-        </div>
-
-        <div className="modal-actions">
-          <button onClick={onClose}>{t('Cancel')}</button>
-          <button onClick={() => onApply(targetWidthMm, mode)} disabled={!canApply}>
-            {t('Import')}
-          </button>
+        <div className="field-row">
+          <span>{t('Bring the shapes in')}</span>
+          <div className="segmented" role="group" aria-label={t('SVG import mode')}>
+            <button type="button" className={mode === 'grouped' ? 'active' : ''} aria-pressed={mode === 'grouped'} onClick={() => setMode('grouped')}>
+              {t('Grouped')}
+            </button>
+            <button type="button" className={mode === 'exploded' ? 'active' : ''} aria-pressed={mode === 'exploded'} onClick={() => setMode('exploded')}>
+              {t('Exploded')}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </ModalWindow>
   )
 }

@@ -106,61 +106,62 @@ export function CloudWorkspacePanel({ onLoadDocument, onStatus, onChanged }: Clo
     return `${t('cloudWorkspace.copyOpened', 'Created local copy')}: ${name}`
   })
 
-  if (!client) return <p>{t('cloudWorkspace.signIn', 'Sign in to organize cloud drawings and view revision history.')}</p>
+  if (!client) return <p className="hint">{t('cloudWorkspace.signIn', 'Sign in to organize cloud drawings and view revision history.')}</p>
   const here = folders.find(item => item.id === folderId)
   const children = folders.filter(item => item.parentId === folderId).sort((a, b) => a.name.localeCompare(b.name))
-  return <section aria-label={t('cloudWorkspace.title', 'Folders and revision history')} className="control-block">
+  return <section aria-label={t('cloudWorkspace.title', 'Folders and revision history')} className="window-section">
     <h3>{t('cloudWorkspace.title', 'Folders and revision history')}</h3>
     <p>{folderPath(folderId)}</p>
-    <div className="modal-actions">
+    <div className="button-row">
       <button disabled={busy || folderId === null} onClick={() => openFolder(null)}>{t('cloudWorkspace.root', 'Root folder')}</button>
       <button disabled={busy || !here} onClick={() => openFolder(here?.parentId ?? null)}>{t('cloudWorkspace.up', 'Up one folder')}</button>
       <button disabled={busy} onClick={() => void run(refresh)}>{t('cloudWorkspace.refresh', 'Refresh')}</button>
     </div>
-    <form onSubmit={event => { event.preventDefault(); void run(async () => { await client.folders.create(newName, folderId); setNewName(''); return t('cloudWorkspace.created', 'Folder created') }) }}>
-      <label className="field-row"><span>{t('cloudWorkspace.newFolder', 'New folder')}</span><input maxLength={120} value={newName} onChange={event => setNewName(event.target.value)} disabled={busy} /></label>
+    <form className="cloud-inline-form" onSubmit={event => { event.preventDefault(); void run(async () => { await client.folders.create(newName, folderId); setNewName(''); return t('cloudWorkspace.created', 'Folder created') }) }}>
+      <label className="field-stack"><span>{t('cloudWorkspace.newFolder', 'New folder')}</span><input maxLength={120} value={newName} onChange={event => setNewName(event.target.value)} disabled={busy} /></label>
       <button disabled={busy || !newName.trim()}>{t('cloudWorkspace.create', 'Create folder')}</button>
     </form>
-    <label className="field-row"><span>{t('cloudWorkspace.destination', 'Move destination')}</span>
+    <label className="field-stack"><span>{t('cloudWorkspace.destination', 'Move destination')}</span>
       <select value={destination} disabled={busy} onChange={event => setDestination(event.target.value)}>
         <option value="">{t('cloudWorkspace.root', 'Root folder')}</option>
         {[...folders].sort((a, b) => folderPath(a.id).localeCompare(folderPath(b.id))).map(item => <option key={item.id} value={item.id}>{folderPath(item.id)}</option>)}
       </select>
     </label>
-    {error && <p role="alert">{error}</p>}
+    {error && <p className="window-notice is-problem" role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
-    <ul aria-label={t('cloudWorkspace.folders', 'Folders')}>
+    {children.length > 0 && <ul className="window-list" aria-label={t('cloudWorkspace.folders', 'Folders')}>
       {children.map(item => <li key={item.id}>
-        <button disabled={busy} onClick={() => openFolder(item.id)}>{item.name}</button>{' '}
-        {renaming === item.id ? <form onSubmit={event => { event.preventDefault(); void run(async () => { await client.folders.rename(item, rename); setRenaming(null); return t('cloudWorkspace.renamed', 'Folder renamed') }) }}>
-          <label>{t('cloudWorkspace.folderName', 'Folder name')} <input maxLength={120} value={rename} onChange={event => setRename(event.target.value)} disabled={busy} /></label>
-          <button disabled={busy || !rename.trim()}>{t('common.save', 'Save')}</button>
+        {renaming !== item.id && <div className="window-list-name"><button className="cloud-open" disabled={busy} onClick={() => openFolder(item.id)}>{item.name}</button></div>}
+        {renaming === item.id ? <form className="cloud-rename" onSubmit={event => { event.preventDefault(); void run(async () => { await client.folders.rename(item, rename); setRenaming(null); return t('cloudWorkspace.renamed', 'Folder renamed') }) }}>
+          <label className="field-stack"><span>{t('cloudWorkspace.folderName', 'Folder name')}</span><input maxLength={120} value={rename} onChange={event => setRename(event.target.value)} disabled={busy} /></label>
           <button type="button" disabled={busy} onClick={() => setRenaming(null)}>{t('common.cancel', 'Cancel')}</button>
-        </form> : <button disabled={busy} onClick={() => { setRenaming(item.id); setRename(item.name) }}>{t('cloudWorkspace.rename', 'Rename')}</button>}{' '}
-        <button disabled={busy || destination === item.id || (destination || null) === item.parentId} onClick={() => void run(async () => { await client.folders.move(item, destination || null); return t('cloudWorkspace.moved', 'Folder moved') })}>{t('cloudWorkspace.moveFolder', 'Move folder')}</button>{' '}
-        <button disabled={busy} onClick={() => void run(async () => { await client.folders.remove(item); return t('cloudWorkspace.deleted', 'Empty folder deleted') })}>{t('cloudWorkspace.deleteEmpty', 'Delete empty folder')}</button>
+          <button disabled={busy || !rename.trim()}>{t('common.save', 'Save')}</button>
+        </form> : <div className="button-row"><button disabled={busy} onClick={() => { setRenaming(item.id); setRename(item.name) }}>{t('cloudWorkspace.rename', 'Rename')}</button>
+        <button disabled={busy || destination === item.id || (destination || null) === item.parentId} onClick={() => void run(async () => { await client.folders.move(item, destination || null); return t('cloudWorkspace.moved', 'Folder moved') })}>{t('cloudWorkspace.moveFolder', 'Move folder')}</button>
+        <button className="button-danger" disabled={busy} onClick={() => void run(async () => { await client.folders.remove(item); return t('cloudWorkspace.deleted', 'Empty folder deleted') })}>{t('cloudWorkspace.deleteEmpty', 'Delete empty folder')}</button></div>}
       </li>)}
-    </ul>
-    {!folderPage.isDone && <button disabled={busy} onClick={() => void run(async () => { const next = await client.folders.listAllPage(folderPage.continueCursor); if (getEditorCloudState().sessionKey !== cloud.sessionKey) return; setFolderPage(previous => mergeCloudPage(previous, next)); setFolders(previous => [...new Map([...previous, ...next.page].map(item => [item.id, item])).values()]) }, false)}>{t('cloudWorkspace.moreFolders', 'Load more folders and move destinations')}</button>}
-    <ul aria-label={t('cloudWorkspace.drawings', 'Drawings in this folder')}>
+    </ul>}
+    {!folderPage.isDone && <div className="button-row"><button disabled={busy} onClick={() => void run(async () => { const next = await client.folders.listAllPage(folderPage.continueCursor); if (getEditorCloudState().sessionKey !== cloud.sessionKey) return; setFolderPage(previous => mergeCloudPage(previous, next)); setFolders(previous => [...new Map([...previous, ...next.page].map(item => [item.id, item])).values()]) }, false)}>{t('cloudWorkspace.moreFolders', 'Load more folders and move destinations')}</button></div>}
+    {documents.length > 0 && <ul className="window-list" aria-label={t('cloudWorkspace.drawings', 'Drawings in this folder')}>
       {documents.map(doc => <li key={doc.id}>
-        <button disabled={busy} onClick={() => { setSelected(doc); setHistory([]) }}>{doc.name} · {t('cloudWorkspace.revision', 'revision')} {doc.revision}</button>{' '}
-        <button disabled={busy || (destination || null) === doc.folderId} onClick={() => void run(async () => { await client.documents.move(doc, destination || null); return t('cloudWorkspace.drawingMoved', 'Drawing moved') })}>{t('cloudWorkspace.moveDrawing', 'Move drawing')}</button>
+        <div className="window-list-name"><button className="cloud-open" disabled={busy} onClick={() => { setSelected(doc); setHistory([]) }}>{doc.name} · {t('cloudWorkspace.revision', 'revision')} {doc.revision}</button></div>
+        <div className="button-row">
+        <button disabled={busy || (destination || null) === doc.folderId} onClick={() => void run(async () => { await client.documents.move(doc, destination || null); return t('cloudWorkspace.drawingMoved', 'Drawing moved') })}>{t('cloudWorkspace.moveDrawing', 'Move drawing')}</button></div>
       </li>)}
-    </ul>
-    {!documentPage.isDone && <button disabled={busy} onClick={() => void run(async () => { const next = await client.documents.listPage(folderId, documentPage.continueCursor); if (getEditorCloudState().sessionKey !== cloud.sessionKey) return; setDocumentPage(previous => mergeCloudPage(previous, next)) }, false)}>{t('cloudWorkspace.moreDrawings', 'Load more drawings')}</button>}
-    {documents.length === 0 && <p>{t('cloudWorkspace.empty', 'No drawings in this folder.')}</p>}
-    {selected && <section aria-label={t('cloudWorkspace.history', 'Revision history')}>
-      <h4>{selected.name}: {t('cloudWorkspace.history', 'Revision history')}</h4>
-      <p>{t('cloudWorkspace.historyHint', 'Open a revision as a separate local copy, or restore it as a new cloud revision. The newest 100 revisions are kept.')}</p>
-      {history.length === 0 && <p>{t('cloudWorkspace.noHistory', 'No saved revisions are available yet. The next cloud save will record this drawing’s history.')}</p>}
-      <ul>{history.map(revision => <li key={revision.revision}>
-        {t('cloudWorkspace.revision', 'Revision')} {revision.revision} · {new Date(revision.savedAt).toLocaleString()}{' '}
-        {revision.restoredFromRevision !== null && <span>({t('cloudWorkspace.restoredFrom', 'restored from revision')} {revision.restoredFromRevision}) </span>}
-        <button disabled={busy} onClick={() => void openCopy(revision)}>{t('cloudWorkspace.openCopy', 'Open local copy')}</button>{' '}
-        <button disabled={busy || revision.revision === selected.revision} onClick={() => void run(async () => { const restored = await client.documents.restore(selected, revision.revision); return `${t('cloudWorkspace.restored', 'Restored as new revision')} ${restored.revision}` })}>{t('cloudWorkspace.restore', 'Restore as new revision')}</button>
-      </li>)}</ul>
-      {!historyPage.isDone && <button disabled={busy} onClick={() => void run(async () => { const next = await client.documents.historyPage(selected.id, historyPage.continueCursor); if (getEditorCloudState().sessionKey !== cloud.sessionKey) return; setHistoryPage(previous => ({ ...next, page: [...previous.page, ...next.page] })); setHistory(previous => [...previous, ...next.page]) }, false)}>{t('cloudWorkspace.moreHistory', 'Load more revisions')}</button>}
+    </ul>}
+    {!documentPage.isDone && <div className="button-row"><button disabled={busy} onClick={() => void run(async () => { const next = await client.documents.listPage(folderId, documentPage.continueCursor); if (getEditorCloudState().sessionKey !== cloud.sessionKey) return; setDocumentPage(previous => mergeCloudPage(previous, next)) }, false)}>{t('cloudWorkspace.moreDrawings', 'Load more drawings')}</button></div>}
+    {documents.length === 0 && <p className="hint">{t('cloudWorkspace.empty', 'No drawings in this folder.')}</p>}
+    {selected && <section className="window-section" aria-label={t('cloudWorkspace.history', 'Revision history')}>
+      <h3>{selected.name}: {t('cloudWorkspace.history', 'Revision history')}</h3>
+      <p className="hint">{t('cloudWorkspace.historyHint', 'Open a revision as a separate local copy, or restore it as a new cloud revision. The newest 100 revisions are kept.')}</p>
+      {history.length === 0 && <p className="hint">{t('cloudWorkspace.noHistory', 'No saved revisions are available yet. The next cloud save will record this drawing’s history.')}</p>}
+      {history.length > 0 && <ul className="window-list">{history.map(revision => <li key={revision.revision}>
+        <span className="window-list-name">{t('cloudWorkspace.revision', 'Revision')} {revision.revision} · {new Date(revision.savedAt).toLocaleString()}{' '}
+        {revision.restoredFromRevision !== null && <span>({t('cloudWorkspace.restoredFrom', 'restored from revision')} {revision.restoredFromRevision})</span>}</span>
+        <div className="button-row"><button disabled={busy} onClick={() => void openCopy(revision)}>{t('cloudWorkspace.openCopy', 'Open local copy')}</button>
+        <button disabled={busy || revision.revision === selected.revision} onClick={() => void run(async () => { const restored = await client.documents.restore(selected, revision.revision); return `${t('cloudWorkspace.restored', 'Restored as new revision')} ${restored.revision}` })}>{t('cloudWorkspace.restore', 'Restore as new revision')}</button></div>
+      </li>)}</ul>}
+      {!historyPage.isDone && <div className="button-row"><button disabled={busy} onClick={() => void run(async () => { const next = await client.documents.historyPage(selected.id, historyPage.continueCursor); if (getEditorCloudState().sessionKey !== cloud.sessionKey) return; setHistoryPage(previous => ({ ...next, page: [...previous.page, ...next.page] })); setHistory(previous => [...previous, ...next.page]) }, false)}>{t('cloudWorkspace.moreHistory', 'Load more revisions')}</button></div>}
     </section>}
   </section>
 }

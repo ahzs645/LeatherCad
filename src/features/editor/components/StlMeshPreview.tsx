@@ -80,7 +80,7 @@ export default function StlMeshPreview({ mesh, label, unavailableMessage, color 
     return () => { cancelled = true; dispose?.() }
   }, [mesh, label, color, materialPreset])
 
-  return <div ref={hostRef} style={{ width: '100%', height: 260, overflow: 'hidden', borderRadius: 6 }}>
+  return <div ref={hostRef} className="stl-preview">
     {unavailable && <p role="status">{unavailableMessage}</p>}
   </div>
 }

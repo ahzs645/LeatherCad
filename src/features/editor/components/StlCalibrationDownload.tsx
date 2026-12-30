@@ -67,14 +67,14 @@ export function StlCalibrationDownload() {
       worker.postMessage({})
     } catch { finish(null, CALIBRATION_ERRORS.start) }
   }
-  return <section className="control-block" aria-labelledby="printer-fit-calibration-title">
-    <h4 id="printer-fit-calibration-title">{t('Printer fit calibration')}</h4>
+  return <section className="window-section" aria-labelledby="printer-fit-calibration-title">
+    <h3 id="printer-fit-calibration-title">{t('Printer fit calibration')}</h3>
     <p className="hint">{t('The gauge includes nominal holes, pocket clearances, a matching plug and a 20 mm measurement bar. Physical printing has not been verified.')}</p>
-    <div className="modal-actions" style={{ flexWrap: 'wrap' }}>
+    <div className="button-row">
       <button type="button" disabled={pending} aria-busy={pending} onClick={downloadGauge}>{t('Download fit gauge STL')}</button>
       <button type="button" onClick={() => { setError(''); download(PRINTER_FIT_CALIBRATION_CHECKLIST, 'text/plain;charset=utf-8', 'leathercad-printer-fit-checklist.txt') }}>{t('Download measurement checklist')}</button>
     </div>
     {pending ? <p role="status">{t('Preparing fit gauge…')}</p> : null}
-    {error ? <p role="alert">{t(error)}</p> : null}
+    {error ? <p className="window-notice is-problem" role="alert">{t(error)}</p> : null}
   </section>
 }

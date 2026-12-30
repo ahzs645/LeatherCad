@@ -68,7 +68,7 @@ test('exports a rectangle of four lines to a cutter as one closed cut at true si
   await command(page, 'fold', '20,0', '20,20')
   await page.getByTestId('ribbon-tab-output').click()
   await page.getByTestId('ribbon-command-export-center').click()
-  const modal = page.locator('.export-hub-modal')
+  const modal = page.getByRole('dialog', { name: 'Export center' })
   await modal.locator('select').selectOption('laser-svg')
   await expect(modal.getByTestId('copy-svg')).toBeVisible()
   const download = page.waitForEvent('download')

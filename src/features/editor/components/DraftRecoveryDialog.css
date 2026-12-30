@@ -1,8 +1,31 @@
-.draft-recovery-backdrop { z-index: 10000; }
-.draft-recovery-dialog { max-width: 640px; max-height: 90dvh; overflow: auto; }
-.draft-recovery-dialog button, .draft-recovery-dialog select, .draft-recovery-failure button { min-height: 44px; }
-.draft-recovery-dialog .line-type-modal-actions { flex-wrap: wrap; }
+.draft-recovery .modal-backdrop { z-index: 10000; }
+.app-shell .draft-recovery .window-close { display: none; }
+
 /* A storage notice stays above workbench controls, below the modal layer (50).
    Its backup/retry actions return when a modal closes; unread storage remains
    protected by the recovery hook. The actual recovery dialog keeps priority. */
-.draft-recovery-failure { position: fixed; z-index: 40; bottom: 12px; left: 12px; right: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 12px; border: 1px solid #d97706; background: #fff7ed; color: #431407; border-radius: 8px; }
+.draft-recovery-failure {
+  position: fixed;
+  z-index: 40;
+  bottom: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--cad-warn);
+  border-left-width: 3px;
+  border-radius: var(--panel-radius);
+  background: var(--surface-modal);
+  color: var(--app-text);
+  font-size: 13px;
+}
+
+.app-shell .draft-recovery-failure button {
+  min-height: max(32px, var(--ctl-h));
+  padding: 0 14px;
+  border-radius: var(--ctl-radius);
+  font-size: 13px;
+}

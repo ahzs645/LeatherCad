@@ -40,7 +40,7 @@ describe('pending cloud copy lifetime', () => {
     click(button('Open a local copy'))
     await settle()
     expect(local.create).toHaveBeenCalledTimes(1)
-    if (reason === 'close') { click(button('Done')); expect(onClose).toHaveBeenCalledTimes(1) }
+    if (reason === 'close') { click(rendered!.container.querySelector('[aria-label="Close"]')); expect(onClose).toHaveBeenCalledTimes(1) }
     else rendered!.rerender(createElement(CloudCommunityDialog, { ...props, currentDoc: document('Newer local intent') }))
     await act(async () => { resolveCreate({ id: 'pending-copy' }); await Promise.resolve() })
     await settle()

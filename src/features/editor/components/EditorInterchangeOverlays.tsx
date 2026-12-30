@@ -1,12 +1,12 @@
-import { lazy, Suspense, useMemo, useRef, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, type ReactNode } from 'react'
 import type { DocFile } from '../cad/cad-types'
 import type { DxfImportActionsParams } from '../hooks/useDxfImportActions'
 import type { useInterchangePanels } from '../hooks/useInterchangePanels'
 import { useTranslate } from '../hooks/useTranslate'
-import { useModalDialogFocus } from '../hooks/useModalDialogFocus'
 import { ErrorBoundary } from './ErrorBoundary'
 import type { ManufacturingSettings } from '../io/manufacturing/manufacturing-settings'
 import { LibraryBackupPanel } from './LibraryBackupPanel'
+import { ModalWindow } from './ModalWindow'
 import './EditorInterchangeOverlays.css'
 
 const DxfImportButton = lazy(() => import('./DxfImportButton').then((mod) => ({ default: mod.DxfImportButton })))
@@ -27,61 +27,41 @@ export type EditorInterchangeOverlaysProps = {
 
 function ToolLoadingDialog({ onClose }: { onClose: () => void }) {
   const t = useTranslate()
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useModalDialogFocus({ dialogRef, open: true, onClose })
   return (
-    <div className="modal-backdrop" role="presentation" onClick={onClose}>
-      <div className="export-options-modal" role="dialog" aria-modal="true" aria-label={t('interchange.opening', 'Opening tool')} ref={dialogRef} tabIndex={-1} onClick={(event) => event.stopPropagation()}>
-        <p role="status">{t('common.loading', 'Loading…')}</p>
-        <button type="button" onClick={onClose}>{t('common.close', 'Close')}</button>
-      </div>
-    </div>
+    <ModalWindow title={t('interchange.opening', 'Opening tool')} size="s" onClose={onClose}>
+      <p role="status">{t('common.loading', 'Loading…')}</p>
+    </ModalWindow>
   )
 }
 
 function ToolFailureDialog({ onClose }: { onClose: () => void }) {
   const t = useTranslate()
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useModalDialogFocus({ dialogRef, open: true, onClose })
   return (
-    <div className="modal-backdrop" role="presentation" onClick={onClose}>
-      <div className="export-options-modal" role="alertdialog" aria-modal="true" aria-label={t('interchange.unavailable', 'Tool unavailable')} ref={dialogRef} tabIndex={-1} onClick={(event) => event.stopPropagation()}>
-        <p>{t('interchange.loadFailed', 'Could not open this tool. Close it to continue editing; save your drawing before reloading to try again.')}</p>
-        <div className="line-type-modal-actions">
-          <button type="button" onClick={onClose}>{t('common.close', 'Close')}</button>
-        </div>
-      </div>
-    </div>
+    <ModalWindow title={t('interchange.unavailable', 'Tool unavailable')} size="s" onClose={onClose}>
+      <p className="window-notice is-problem" role="alert">{t('interchange.loadFailed', 'Could not open this tool. Close it to continue editing; save your drawing before reloading to try again.')}</p>
+    </ModalWindow>
   )
 }
 
 function FileToolsDialog({ panels, onSaveLcad, onStatus, children }: Pick<EditorInterchangeOverlaysProps, 'panels' | 'onSaveLcad' | 'onStatus'> & { children: ReactNode }) {
   const t = useTranslate()
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useModalDialogFocus({ dialogRef, open: true, onClose: panels.close })
   return (
-    <div className="modal-backdrop" role="presentation" onClick={panels.close}>
-      <div className="export-options-modal" role="dialog" aria-modal="true" aria-labelledby="interchange-tools-title" tabIndex={-1} ref={dialogRef} onClick={(event) => event.stopPropagation()}>
-        <div className="layer-color-modal-header">
-          <h2 id="interchange-tools-title">{t('interchange.title', 'File tools')}</h2>
-          <button type="button" onClick={panels.close}>{t('common.done', 'Done')}</button>
+    <ModalWindow title={t('interchange.title', 'File tools')} onClose={panels.close}>
+      <section className="window-section">
+        <h3>{t('interchange.dxfTitle', 'Import DXF')}</h3>
+        <p className="hint">{t('interchange.dxfHint', 'Add CAD geometry to the current drawing. Choose file units or override them before importing.')}</p>
+        <Suspense fallback={<span role="status">{t('common.loading', 'Loading…')}</span>}>{children}</Suspense>
+      </section>
+      <LibraryBackupPanel onStatus={onStatus} />
+      <section className="window-section">
+        <h3>{t('interchange.exportsTitle', 'Export and share')}</h3>
+        <div className="button-row">
+          <button type="button" onClick={onSaveLcad}>{t('interchange.saveLcad', 'Save LCAD')}</button>
+          <button type="button" onClick={panels.openStl}>{t('interchange.exportStl', 'Export STL / Jig')}</button>
+          <button type="button" onClick={panels.openCloud}>{t('interchange.cloud', 'Cloud / Community')}</button>
         </div>
-        <section className="control-block">
-          <h3>{t('interchange.dxfTitle', 'Import DXF')}</h3>
-          <p>{t('interchange.dxfHint', 'Add CAD geometry to the current drawing. Choose file units or override them before importing.')}</p>
-          <Suspense fallback={<span role="status">{t('common.loading', 'Loading…')}</span>}>{children}</Suspense>
-        </section>
-        <LibraryBackupPanel onStatus={onStatus} />
-        <section className="control-block">
-          <h3>{t('interchange.exportsTitle', 'Export and share')}</h3>
-          <div className="line-type-modal-actions">
-            <button type="button" onClick={onSaveLcad}>{t('interchange.saveLcad', 'Save LCAD')}</button>
-            <button type="button" onClick={panels.openStl}>{t('interchange.exportStl', 'Export STL / Jig')}</button>
-            <button type="button" onClick={panels.openCloud}>{t('interchange.cloud', 'Cloud / Community')}</button>
-          </div>
-        </section>
-      </div>
-    </div>
+      </section>
+    </ModalWindow>
   )
 }
 

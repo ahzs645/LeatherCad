@@ -142,7 +142,7 @@ export function CuttingListModal({ sheet, onClose }: { sheet: PrintedSheet; onCl
   return (
     <ModalWindow
       title={t(sheet === 'list' ? 'Cutting list' : 'Making instructions')} size="xl" onClose={onClose}
-      className={hasPieces ? 'cutting-list-window window-columns' : undefined}
+      className={hasPieces ? 'cutting-list-window window-split' : undefined}
       headerExtra={<button type="button" onClick={() => showCuttingList(sheet === 'list' ? 'steps' : 'list')}>{t(sheet === 'list' ? 'Making instructions' : 'Cutting list')}</button>}
       footerStart={notice && <span className="cutting-list-problem" role="alert">{notice}</span>}
       footer={hasPieces && <>

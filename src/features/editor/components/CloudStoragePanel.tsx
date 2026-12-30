@@ -30,13 +30,15 @@ export function CloudStoragePanel() {
     finally { if (getEditorCloudState().sessionKey === session) setBusy(false) }
   }
   return <details><summary>{t('cloudStorage.title', 'Cloud images and storage')}</summary>
-    <p>{t('cloudStorage.policy', 'Large embedded images, PDFs and manufacturing fonts upload separately. Limits: 8 MiB per image/PDF, 4 MiB per font, 64 MiB and 128 files per account. The newest 100 drawing revisions are retained. Publication versions keep their referenced assets. Only unused files and unfinished upload reservations can be removed here.')}</p>
+    <div className="window-section">
+    <p className="hint">{t('cloudStorage.policy', 'Large embedded images, PDFs and manufacturing fonts upload separately. Limits: 8 MiB per image/PDF, 4 MiB per font, 64 MiB and 128 files per account. The newest 100 drawing revisions are retained. Publication versions keep their referenced assets. Only unused files and unfinished upload reservations can be removed here.')}</p>
     {usage && <p>{t('cloudStorage.jsonUsage', 'Drawing, history, library, publication and discussion content')}: {(usage.bytes / 1024 / 1024).toFixed(2)} / {usage.maximumBytes / 1024 / 1024} MiB · {usage.drawings} / {usage.maximumDrawings} {t('cloudLibrary.drawings', 'drawings')}. {!usage.ready && t('cloudStorage.indexNeeded', 'Use Index older cloud drawings to finish storage accounting.')}</p>}
-    <button disabled={busy} onClick={() => void run(() => load())}>{t('common.refresh', 'Refresh')}</button>
-    <ul>{page.page.map(asset => <li key={asset.id}>{asset.name} · {Math.ceil(asset.size / 1024)} KiB · {asset.ready ? t('cloudStorage.ready', 'stored') : t('cloudStorage.pending', 'unfinished upload')}{' '}
-      <button disabled={busy} onClick={() => void run(async () => { await transport.mutation('cloudAssets:remove', { id: asset.id }); await load() })}>{t('cloudStorage.remove', 'Remove unused file')}</button>
-    </li>)}</ul>
-    {!page.isDone && <button disabled={busy} onClick={() => void run(() => load(page.continueCursor))}>{t('cloudStorage.more', 'Load more files')}</button>}
-    {error && <p role="alert">{error}</p>}
+    {page.page.length > 0 && <ul className="window-list">{page.page.map(asset => <li key={asset.id}><span className="window-list-name">{asset.name} <small>{Math.ceil(asset.size / 1024)} KiB · {asset.ready ? t('cloudStorage.ready', 'stored') : t('cloudStorage.pending', 'unfinished upload')}</small></span>
+      <button className="button-danger" disabled={busy} onClick={() => void run(async () => { await transport.mutation('cloudAssets:remove', { id: asset.id }); await load() })}>{t('cloudStorage.remove', 'Remove unused file')}</button>
+    </li>)}</ul>}
+    <div className="button-row"><button disabled={busy} onClick={() => void run(() => load())}>{t('common.refresh', 'Refresh')}</button>
+    {!page.isDone && <button disabled={busy} onClick={() => void run(() => load(page.continueCursor))}>{t('cloudStorage.more', 'Load more files')}</button>}</div>
+    {error && <p className="window-notice is-problem" role="alert">{error}</p>}
+    </div>
   </details>
 }

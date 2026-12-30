@@ -148,7 +148,7 @@ export function ClosureLibraryModal({ onClose }: { onClose: () => void }) {
 
   return (
     <ModalWindow
-      title={t('Magnets and closures')} size="xl" className={items ? 'closure-library-window window-columns' : undefined} onClose={onClose}
+      title={t('Magnets and closures')} size="xl" className={items ? 'closure-library-window window-split' : undefined} onClose={onClose}
       footer={items && <>
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
         <button type="button" className={magnet || spot ? undefined : 'button-primary'} data-testid="closure-next" disabled={!chosen} onClick={useNext}>{t('Place it by hand')}</button>

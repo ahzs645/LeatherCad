@@ -14,7 +14,6 @@ const emptyPage = <T,>(): BoardPage<T> => ({ page: [], continueCursor: '', isDon
 const mergePage = <T extends { id: string }>(old: BoardPage<T>, next: BoardPage<T>) => ({
   ...next, page: [...new Map([...old.page, ...next.page].map(row => [row.id, row])).values()],
 })
-const plainTextStyle = { whiteSpace: 'pre-wrap' as const, overflowWrap: 'anywhere' as const }
 
 export function CommunityBoardPanel(props: CommunityBoardPanelProps) {
   const cloud = useSyncExternalStore(subscribeEditorCloudState, getEditorCloudState)
@@ -93,9 +92,9 @@ function CommunityBoardSession({ client, signedIn, onStatus, connectionError }: 
     return () => { canceled = true; window.clearInterval(timer) }
   }, [client, autoRefresh, busy, composer, editingPost, reply, replyAttachments.length, attachmentsUploading, removing, topic, scope, activeSearch])
 
-  if (!client) return <section aria-label={t('board.label', 'Community discussions')}>
+  if (!client) return <section className="window-section" aria-label={t('board.label', 'Community discussions')}>
     <h3>{t('board.title', 'Community discussions')}</h3>
-    <p role={connectionError ? 'alert' : undefined}>{connectionError || t('board.notConfigured', 'Discussions are not available in this installation.')}</p>
+    <p className={connectionError ? 'window-notice is-problem' : 'hint'} role={connectionError ? 'alert' : undefined}>{connectionError || t('board.notConfigured', 'Discussions are not available in this installation.')}</p>
   </section>
 
   const saveTopic = () => run(async () => {
@@ -123,90 +122,89 @@ function CommunityBoardSession({ client, signedIn, onStatus, connectionError }: 
     {row.likedByMe ? t('board.unlike', 'Unlike') : t('board.like', 'Like')} · {row.likeCount}
   </button>
 
-  return <section aria-label={t('board.label', 'Community discussions')}>
+  return <section className="window-section" aria-label={t('board.label', 'Community discussions')}>
     <h3>{t('board.title', 'Community discussions')}</h3>
     <p className="hint">{t('board.privacy', 'Topics and replies use a stable member alias. Published text is visible to everyone; drafts are private.')}</p>
-    <div className="line-type-modal-actions">
+    <div className="button-row">
       {topic && <button type="button" disabled={busy} onClick={() => { setTopic(null); setComposer(null); setRemoving(null); void run(() => list(scope)) }}>{t('board.back', 'Back to topics')}</button>}
-      {!topic && <>
+      {!topic && <div className="segmented">
         <button type="button" disabled={busy} aria-pressed={scope === 'public'} onClick={() => void run(() => list('public'))}>{t('board.public', 'Public topics')}</button>
         {signedIn && <button type="button" disabled={busy} aria-pressed={scope === 'drafts'} onClick={() => void run(() => list('drafts'))}>{t('board.drafts', 'My drafts')}</button>}
-      </>}
+      </div>}
       <button type="button" disabled={busy} onClick={() => void run(() => topic ? openTopic(topic.id) : list(scope))}>{t('board.refresh', 'Refresh discussions')}</button>
       {signedIn && <button type="button" disabled={busy} onClick={() => setComposer({ title: '', body: '', publish: false })}>{t('board.new', 'Start a topic')}</button>}
     </div>
-    <label><input type="checkbox" checked={autoRefresh} onChange={event => setAutoRefresh(event.target.checked)} />{t('board.autoRefresh', 'Refresh discussions every 30 seconds while not writing')}</label>
-    {!topic && scope === 'public' && client.searchTopics && <form onSubmit={event => { event.preventDefault(); setActiveSearch(search.trim()); void run(async () => { const request = ++requests.current; const next = search.trim() ? await client.searchTopics!(search.trim()) : await client.listTopics(); if (active.current && request === requests.current) setTopics(next) }) }}><label>{t('board.search', 'Search public topic titles')} <input maxLength={160} value={search} onChange={event => setSearch(event.target.value)} /></label><button disabled={busy}>{t('common.search', 'Search')}</button></form>}
+    <label className="check-row"><input type="checkbox" checked={autoRefresh} onChange={event => setAutoRefresh(event.target.checked)} />{t('board.autoRefresh', 'Refresh discussions every 30 seconds while not writing')}</label>
+    {!topic && scope === 'public' && client.searchTopics && <form className="cloud-inline-form" onSubmit={event => { event.preventDefault(); setActiveSearch(search.trim()); void run(async () => { const request = ++requests.current; const next = search.trim() ? await client.searchTopics!(search.trim()) : await client.listTopics(); if (active.current && request === requests.current) setTopics(next) }) }}><label className="field-stack"><span>{t('board.search', 'Search public topic titles')}</span><input maxLength={160} value={search} onChange={event => setSearch(event.target.value)} /></label><button disabled={busy}>{t('common.search', 'Search')}</button></form>}
     {!signedIn && <p className="hint">{t('board.signIn', 'Sign in to start a topic, reply, or like a post.')}</p>}
-    {composer && <form onSubmit={event => { event.preventDefault(); void saveTopic() }}>
-      <label>{t('board.topicTitle', 'Topic title')}<input value={composer.title} maxLength={160} required disabled={busy}
+    {composer && <form className="window-section" onSubmit={event => { event.preventDefault(); void saveTopic() }}>
+      <label className="field-stack"><span>{t('board.topicTitle', 'Topic title')}</span><input value={composer.title} maxLength={160} required disabled={busy}
         onChange={event => setComposer({ ...composer, title: event.target.value })} /></label>
-      <label>{t('board.topicText', 'Topic text')}<textarea value={composer.body} maxLength={5000} required disabled={busy}
+      <label className="field-stack"><span>{t('board.topicText', 'Topic text')}</span><textarea value={composer.body} maxLength={5000} required disabled={busy}
         onChange={event => setComposer({ ...composer, body: event.target.value })} /></label>
       <BoardImageUploader ids={composer.attachments ?? []} onChange={attachments => setComposer({ ...composer, attachments })} onBusyChange={setAttachmentsUploading} />
-      <label><input type="checkbox" checked={composer.publish} disabled={busy} onChange={event => setComposer({ ...composer, publish: event.target.checked })} />
+      <label className="check-row"><input type="checkbox" checked={composer.publish} disabled={busy} onChange={event => setComposer({ ...composer, publish: event.target.checked })} />
         {t('board.publishChoice', 'Publish this topic for everyone')}</label>
-      <div className="line-type-modal-actions"><button type="submit" disabled={busy || attachmentsUploading || !composer.title.trim() || !composer.body.trim()}>
-        {composer.publish ? t('board.publish', 'Publish topic') : t('board.saveDraft', 'Save draft')}</button>
-        <button type="button" disabled={busy} onClick={() => setComposer(null)}>{t('board.cancel', 'Cancel')}</button></div>
+      <div className="button-row"><button type="button" disabled={busy} onClick={() => setComposer(null)}>{t('board.cancel', 'Cancel')}</button><button type="submit" disabled={busy || attachmentsUploading || !composer.title.trim() || !composer.body.trim()}>
+        {composer.publish ? t('board.publish', 'Publish topic') : t('board.saveDraft', 'Save draft')}</button></div>
     </form>}
     {!topic && !composer && <>
-      {topics.page.length === 0 && <p>{scope === 'drafts' ? t('board.noDrafts', 'No private drafts yet.') : t('board.noTopics', 'No public topics yet.')}</p>}
-      {topics.page.map(row => <article key={row.id} className="template-item" style={{ display: 'block', marginBlock: 8 }}>
-        <button type="button" disabled={busy} onClick={() => void run(() => openTopic(row.id))}>{row.title}</button>
-        <p style={plainTextStyle}>{row.excerpt}</p><small>{row.author} · {row.replyCount} {t('board.replies', 'replies')}</small>
+      {topics.page.length === 0 && <p className="hint">{scope === 'drafts' ? t('board.noDrafts', 'No private drafts yet.') : t('board.noTopics', 'No public topics yet.')}</p>}
+      {topics.page.length > 0 && <div className="window-list">{topics.page.map(row => <article key={row.id}>
+        <div className="window-list-name"><button type="button" className="cloud-open" disabled={busy} onClick={() => void run(() => openTopic(row.id))}>{row.title}</button>
+          <p className="cloud-text">{row.excerpt}</p><small>{row.author} · {row.replyCount} {t('board.replies', 'replies')}</small></div>
+        <div className="button-row">
         {row.status === 'published' && likeButton('topic', row)}
         {signedIn && row.status === 'published' && <CommunityReportButton target={{ kind: 'topic', id: row.id }} />}
-      </article>)}
-      {!topics.isDone && <button type="button" disabled={busy} onClick={() => void run(() => list(scope, true))}>{t('board.moreTopics', 'Load more topics')}</button>}
+        </div>
+      </article>)}</div>}
+      {!topics.isDone && <div className="button-row"><button type="button" disabled={busy} onClick={() => void run(() => list(scope, true))}>{t('board.moreTopics', 'Load more topics')}</button></div>}
     </>}
     {topic && !composer && <>
-      <h4>{topic.title}</h4><small>{topic.author} · {topic.status === 'draft' ? t('board.privateDraft', 'Private draft') : new Date(topic.createdAt).toLocaleString()}</small>
-      <p style={plainTextStyle}>{topic.body}</p>
+      <h3>{topic.title}</h3><p className="hint">{topic.author} · {topic.status === 'draft' ? t('board.privateDraft', 'Private draft') : new Date(topic.createdAt).toLocaleString()}</p>
+      <p className="cloud-text">{topic.body}</p>
       <BoardImageList ids={topic.attachments ?? []} target={{ kind: 'topic', id: topic.id }} />
-      <div className="line-type-modal-actions">
+      <div className="button-row">
         {topic.status === 'published' && likeButton('topic', topic)}
         {signedIn && topic.status === 'published' && <CommunityReportButton target={{ kind: 'topic', id: topic.id }} />}
         {signedIn && topic.isMine && <><button type="button" disabled={busy} onClick={() => setComposer({ id: topic.id, revision: topic.revision, title: topic.title, body: topic.body, publish: topic.status === 'published', attachments: topic.attachments ?? [] })}>{t('board.editTopic', 'Edit topic')}</button>
-          <button type="button" disabled={busy} onClick={() => setRemoving({ kind: 'topic', id: topic.id, revision: topic.revision })}>{t('board.removeTopic', 'Remove topic')}</button></>}
+          <button type="button" className="button-danger" disabled={busy} onClick={() => setRemoving({ kind: 'topic', id: topic.id, revision: topic.revision })}>{t('board.removeTopic', 'Remove topic')}</button></>}
       </div>
-      <h4>{t('board.repliesHeading', 'Replies')}</h4>
-      {posts.page.map(post => <article key={post.id} className="template-item" style={{ display: 'block', marginBlock: 8 }}>
+      <h3>{t('board.repliesHeading', 'Replies')}</h3>
+      {posts.page.length > 0 && <div className="window-list">{posts.page.map(post => <article key={post.id}><div className="window-list-name window-section">
         <small>{post.author} · {new Date(post.createdAt).toLocaleString()}</small>
-        {editingPost?.id === post.id ? <form onSubmit={event => { event.preventDefault(); void run(async () => {
+        {editingPost?.id === post.id ? <form className="window-section" onSubmit={event => { event.preventDefault(); void run(async () => {
           if (attachmentsUploading) return
           await client.editPost(post.id, editingPost.body, editingPost.revision, editingPost.attachments ?? post.attachments ?? []); await openTopic(topic.id)
-        }) }}><label>{t('board.editReply', 'Edit reply')}<textarea maxLength={4000} required disabled={busy} value={editingPost.body}
+        }) }}><label className="field-stack"><span>{t('board.editReply', 'Edit reply')}</span><textarea maxLength={4000} required disabled={busy} value={editingPost.body}
           onChange={event => setEditingPost({ ...editingPost, body: event.target.value })} /></label>
           <BoardImageUploader ids={editingPost.attachments ?? post.attachments ?? []} onChange={attachments => setEditingPost({ ...editingPost, attachments })} onBusyChange={setAttachmentsUploading} />
-          <button type="submit" disabled={busy || attachmentsUploading || !editingPost.body.trim()}>{t('board.saveReply', 'Save reply')}</button>
-          <button type="button" disabled={busy} onClick={() => setEditingPost(null)}>{t('board.cancel', 'Cancel')}</button>
-        </form> : <><p style={plainTextStyle}>{post.body}</p><BoardImageList ids={post.attachments ?? []} target={{ kind: 'post', id: post.id }} /></>}
-        <div className="line-type-modal-actions">{topic.status === 'published' && likeButton('post', post)}
+          <div className="button-row"><button type="button" disabled={busy} onClick={() => setEditingPost(null)}>{t('board.cancel', 'Cancel')}</button><button type="submit" disabled={busy || attachmentsUploading || !editingPost.body.trim()}>{t('board.saveReply', 'Save reply')}</button></div>
+        </form> : <><p className="cloud-text">{post.body}</p><BoardImageList ids={post.attachments ?? []} target={{ kind: 'post', id: post.id }} /></>}
+        <div className="button-row">{topic.status === 'published' && likeButton('post', post)}
           {signedIn && topic.status === 'published' && <CommunityReportButton target={{ kind: 'post', id: post.id }} />}
           {signedIn && post.isMine && <><button type="button" disabled={busy} onClick={() => setEditingPost({ id: post.id, revision: post.revision, body: post.body, attachments: post.attachments ?? [] })}>{t('board.editReply', 'Edit reply')}</button>
-            <button type="button" disabled={busy} onClick={() => setRemoving({ kind: 'post', id: post.id, revision: post.revision })}>{t('board.removeReply', 'Remove reply')}</button></>}
-        </div>
-      </article>)}
-      {!posts.isDone && <button type="button" disabled={busy} onClick={() => void run(async () => {
+            <button type="button" className="button-danger" disabled={busy} onClick={() => setRemoving({ kind: 'post', id: post.id, revision: post.revision })}>{t('board.removeReply', 'Remove reply')}</button></>}
+        </div></div>
+      </article>)}</div>}
+      {!posts.isDone && <div className="button-row"><button type="button" disabled={busy} onClick={() => void run(async () => {
         const next = await client.listPosts(topic.id, posts.continueCursor)
         if (active.current) setPosts(previous => mergePage(previous, next))
-      })}>{t('board.moreReplies', 'Load more replies')}</button>}
-      {signedIn && topic.status === 'published' && <form onSubmit={event => { event.preventDefault(); void run(async () => {
+      })}>{t('board.moreReplies', 'Load more replies')}</button></div>}
+      {signedIn && topic.status === 'published' && <form className="window-section" onSubmit={event => { event.preventDefault(); void run(async () => {
         if (attachmentsUploading) return
         await client.createPost(topic.id, reply, replyAttachments); await openTopic(topic.id)
       }, t('board.replyPublished', 'Reply published')) }}>
-        <label>{t('board.yourReply', 'Your reply')}<textarea maxLength={4000} required disabled={busy} value={reply} onChange={event => setReply(event.target.value)} /></label>
+        <label className="field-stack"><span>{t('board.yourReply', 'Your reply')}</span><textarea maxLength={4000} required disabled={busy} value={reply} onChange={event => setReply(event.target.value)} /></label>
         <BoardImageUploader ids={replyAttachments} onChange={setReplyAttachments} onBusyChange={setAttachmentsUploading} />
-        <button type="submit" disabled={busy || attachmentsUploading || !reply.trim()}>{t('board.postReply', 'Post reply')}</button>
+        <div className="button-row"><button type="submit" disabled={busy || attachmentsUploading || !reply.trim()}>{t('board.postReply', 'Post reply')}</button></div>
       </form>}
     </>}
-    {removing && <div role="group" aria-label={t('board.confirmRemoval', 'Confirm removal')}>
+    {removing && <div role="group" className="window-notice is-problem window-section" aria-label={t('board.confirmRemoval', 'Confirm removal')}>
       <p>{removing.kind === 'topic' ? t('board.removeTopicNote', 'Remove this topic and hide its replies?') : t('board.removeReplyNote', 'Remove this reply?')}</p>
-      <button type="button" disabled={busy} onClick={() => void remove()}>{t('board.confirm', 'Confirm removal')}</button>
-      <button type="button" disabled={busy} onClick={() => setRemoving(null)}>{t('board.keep', 'Keep content')}</button>
+      <div className="button-row"><button type="button" disabled={busy} onClick={() => setRemoving(null)}>{t('board.keep', 'Keep content')}</button><button type="button" className="button-danger" disabled={busy} onClick={() => void remove()}>{t('board.confirm', 'Confirm removal')}</button></div>
     </div>}
     {busy && <p role="status">{t('board.loading', 'Loading discussions…')}</p>}
-    {error && <p role="alert">{error}</p>}
+    {error && <p className="window-notice is-problem" role="alert">{error}</p>}
   </section>
 }

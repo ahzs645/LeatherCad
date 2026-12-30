@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type {
   TemplateRepositoryEntry,
   TemplateRepositoryFolder,
@@ -18,6 +18,8 @@ import {
 import { decodeCatalogZipBmpToObjectUrl } from '../templates/catalog-image-preview'
 import { PRESET_META } from '../data/sample-doc-meta'
 import { CatalogEditorPanel } from './CatalogEditorPanel'
+import { ModalWindow } from './ModalWindow'
+import './TemplateRepositoryModal.css'
 
 type TemplateRepositoryTab = 'templates' | 'catalog' | 'presets'
 type CatalogItemSort = 'group' | 'name' | 'category' | 'image'
@@ -331,190 +333,82 @@ export function TemplateRepositoryModal({
     return null
   }
 
+  const templateId = selectedTemplateEntry?.id
+  const catalogId = selectedCatalogShop?.id
+  const groupId = selectedCatalogPreviewGroup?.id
+  // Runs something on the selected catalog's group, and on its item.
+  const onGroup = (action: (shopId: string, groupId: string) => void) => () => {
+    if (catalogId && groupId) action(catalogId, groupId)
+  }
+  const onItem = (action: (shopId: string, groupId: string, itemId: string) => void) => () => {
+    if (catalogId && groupId && selectedCatalogPreviewItem) action(catalogId, groupId, selectedCatalogPreviewItem.item.id)
+  }
+  const groupLocked = !selectedCatalogIsEditable || !selectedCatalogPreviewGroup
+
+  const tab = (value: TemplateRepositoryTab, label: string) => (
+    <button type="button" className={activeTab === value ? 'active' : ''} role="tab" aria-selected={activeTab === value} onClick={() => setActiveTab(value)}>{label}</button>
+  )
+
   return (
-    <div
-      className="modal-backdrop"
-      onClick={onClose}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          onClose()
-        }
-      }}
-      role="presentation"
+    <ModalWindow
+      title="Template repository" size="xl" className="repository-window" onClose={onClose}
+      subtitle="Save reusable patterns, import/export catalogs, or insert template pieces into the current document."
+      footerStart={activeTab === 'templates'
+        ? <button type="button" className="button-danger" onClick={() => templateId && onDeleteTemplate(templateId)} disabled={!templateId}>Delete template</button>
+        : activeTab === 'catalog'
+          ? <button type="button" className="button-danger" onClick={() => catalogId && onDeleteCatalogShop(catalogId)} disabled={!selectedCatalogShop || selectedCatalogShop.isBundled}>Delete catalog</button>
+          : undefined}
+      footer={activeTab === 'templates' ? <>
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" onClick={onInsertIntoDocument} disabled={!selectedTemplateEntry}>Insert into current</button>
+        <button type="button" className="button-primary" onClick={onLoadAsDocument} disabled={!selectedTemplateEntry}>Load as document</button>
+      </> : activeTab === 'presets'
+        ? <button type="button" className="button-primary" onClick={onLoadPreset}>Load preset</button>
+        : undefined}
     >
-      <div className="line-type-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true">
-        <div className="line-type-modal-header">
-          <h2>Template Repository</h2>
-          <button onClick={onClose}>Done</button>
-        </div>
-        <p className="hint">Save reusable patterns, import/export catalogs, or insert template pieces into the current document.</p>
-        <div className="template-repository-tabs" role="tablist" aria-label="Template repository tabs">
-          <button
-            className={activeTab === 'templates' ? 'active' : ''}
-            role="tab"
-            aria-selected={activeTab === 'templates'}
-            onClick={() => setActiveTab('templates')}
-          >
-            Templates
-          </button>
-          <button
-            className={activeTab === 'catalog' ? 'active' : ''}
-            role="tab"
-            aria-selected={activeTab === 'catalog'}
-            onClick={() => setActiveTab('catalog')}
-          >
-            Catalog
-          </button>
-          <button
-            className={activeTab === 'presets' ? 'active' : ''}
-            role="tab"
-            aria-selected={activeTab === 'presets'}
-            onClick={() => setActiveTab('presets')}
-          >
-            Presets
-          </button>
-        </div>
+      <div className="segmented" role="tablist" aria-label="Template repository tabs">
+        {tab('templates', 'Templates')}
+        {tab('catalog', 'Catalog')}
+        {tab('presets', 'Presets')}
+      </div>
 
-        {activeTab === 'templates' ? (
-          <>
-            <div className="line-type-modal-actions">
-              <button onClick={onSaveTemplate}>Save Current as Template</button>
-              <button onClick={onExportRepository} disabled={templateRepository.length === 0}>
-                Export Repository
-              </button>
-              <button onClick={onImportRepository}>Import Repository</button>
-              <button onClick={() => onSortTemplates('name')} disabled={templateRepository.length < 2}>
-                Sort A-Z
-              </button>
-              <button onClick={() => onSortTemplates('updated')} disabled={templateRepository.length < 2}>
-                Sort Newest
-              </button>
-              <button onClick={onCreateTemplateFolder}>New Folder</button>
-              <button
-                onClick={() => {
-                  if (selectedTemplateFolderId) {
-                    onRenameTemplateFolder(selectedTemplateFolderId)
-                  }
-                }}
-                disabled={!selectedTemplateFolderId}
-              >
-                Rename Folder
-              </button>
-              <button
-                onClick={() => {
-                  if (selectedTemplateFolderId) {
-                    onDeleteTemplateFolder(selectedTemplateFolderId)
-                  }
-                }}
-                disabled={!selectedTemplateFolderId}
-              >
-                Delete Folder
-              </button>
-            </div>
-
-            <div className="template-folder-layout">
-              <div className="template-folder-tree" role="tree" aria-label="Template folders">
-                <button
-                  type="button"
-                  className={`template-folder-item${selectedTemplateFolderId === null ? ' active' : ''}`}
-                  onClick={() => onSelectTemplateFolder(null)}
-                >
-                  Repository Root
-                  <span>{templateRepository.filter((entry) => (entry.parentFolderId ?? null) === null).length}</span>
+      {activeTab === 'templates' ? (
+        <>
+          <div className="button-row">
+            <button type="button" onClick={onSaveTemplate}>Save current as template</button>
+            <button type="button" onClick={onImportRepository}>Import repository</button>
+            <button type="button" onClick={onExportRepository} disabled={templateRepository.length === 0}>Export repository</button>
+          </div>
+          <div className="repository-templates">
+            <div className="window-section">
+              <h3>Folders</h3>
+              <div className="window-list" role="group" aria-label="Template folders">
+                <button type="button" className="repository-folder" aria-pressed={selectedTemplateFolderId === null} onClick={() => onSelectTemplateFolder(null)}>
+                  <span className="window-list-name">Repository root</span>
+                  <small>{templateRepository.filter((entry) => (entry.parentFolderId ?? null) === null).length}</small>
                 </button>
                 {sortedTemplateFolders.map((folder) => (
                   <button
                     key={folder.id}
                     type="button"
-                    className={`template-folder-item${selectedTemplateFolderId === folder.id ? ' active' : ''}`}
-                    style={{ paddingLeft: `${9 + (templateFolderDepths.get(folder.id) ?? 0) * 14}px` }}
+                    className="repository-folder"
+                    aria-pressed={selectedTemplateFolderId === folder.id}
+                    style={{ '--depth': templateFolderDepths.get(folder.id) ?? 0 } as CSSProperties}
                     onClick={() => onSelectTemplateFolder(folder.id)}
                   >
-                    {folder.name}
-                    <span>{templateRepository.filter((entry) => (entry.parentFolderId ?? null) === folder.id).length}</span>
+                    <span className="window-list-name">{folder.name}</span>
+                    <small>{templateRepository.filter((entry) => (entry.parentFolderId ?? null) === folder.id).length}</small>
                   </button>
                 ))}
               </div>
-              <div className="template-list">
-              {templateRepository.length === 0 ? (
-                <p className="hint">No templates saved yet.</p>
-              ) : filteredTemplateRepository.length === 0 ? (
-                <p className="hint">
-                  No templates in {selectedTemplateFolder ? `"${selectedTemplateFolder.name}"` : 'the repository root'}.
-                </p>
-              ) : (
-                filteredTemplateRepository.map((entry) => (
-                  <label key={entry.id} className="template-item">
-                    <input
-                      type="radio"
-                      name="template-entry"
-                      checked={selectedTemplateEntryId === entry.id}
-                      onChange={() => onSelectTemplateEntry(entry.id)}
-                    />
-                    <span className="template-item-name">{entry.name}</span>
-                    <span className="template-item-meta">
-                      {entry.doc.objects.length} shapes, {entry.doc.layers.length} layers
-                    </span>
-                  </label>
-                ))
-              )}
-              </div>
-            </div>
-
-            <div className="line-type-modal-actions">
-              <button
-                onClick={() => {
-                  if (selectedTemplateEntry) {
-                    onMoveTemplate(selectedTemplateEntry.id, 'up')
-                  }
-                }}
-                disabled={!selectedTemplateEntry}
-              >
-                Move Up
-              </button>
-              <button
-                onClick={() => {
-                  if (selectedTemplateEntry) {
-                    onMoveTemplate(selectedTemplateEntry.id, 'down')
-                  }
-                }}
-                disabled={!selectedTemplateEntry}
-              >
-                Move Down
-              </button>
-              <label className="field-row template-folder-move">
-                <span>Move to folder</span>
-                <select
-                  value={selectedTemplateEntry?.parentFolderId ?? ''}
-                  disabled={!selectedTemplateEntry}
-                  onChange={(event) => {
-                    if (!selectedTemplateEntry) {
-                      return
-                    }
-                    onMoveTemplateToFolder(selectedTemplateEntry.id, event.target.value || null)
-                  }}
-                >
-                  <option value="">Repository Root</option>
-                  {sortedTemplateFolders.map((folder) => (
-                    <option key={folder.id} value={folder.id}>
-                      {buildTemplateFolderPath(templateRepositoryFolders, folder.id)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="field-row template-folder-move">
+              <label className="field-stack">
                 <span>Folder parent</span>
                 <select
                   value={selectedTemplateFolder?.parentFolderId ?? ''}
                   disabled={!selectedTemplateFolder}
-                  onChange={(event) => {
-                    if (!selectedTemplateFolder) {
-                      return
-                    }
-                    onMoveTemplateFolderToFolder(selectedTemplateFolder.id, event.target.value || null)
-                  }}
+                  onChange={(event) => selectedTemplateFolder && onMoveTemplateFolderToFolder(selectedTemplateFolder.id, event.target.value || null)}
                 >
-                  <option value="">Repository Root</option>
+                  <option value="">Repository root</option>
                   {sortedTemplateFolders
                     .filter((folder) => folder.id !== selectedTemplateFolder?.id)
                     .map((folder) => (
@@ -524,435 +418,264 @@ export function TemplateRepositoryModal({
                     ))}
                 </select>
               </label>
-              <button onClick={onLoadAsDocument} disabled={!selectedTemplateEntry}>
-                Load as Document
-              </button>
-              <button onClick={onInsertIntoDocument} disabled={!selectedTemplateEntry}>
-                Insert into Current
-              </button>
-              <button onClick={onSeparateIntoShapes} title="Explode an inserted template into individual shapes">
-                Separate Template Into Shapes
-              </button>
-              {onStampAlongSelectedShape ? (
-                <button
-                  onClick={onStampAlongSelectedShape}
-                  disabled={!selectedTemplateEntry}
-                  title="Stamp this template along the currently selected host shape, rotating each copy to the local tangent"
-                >
-                  Stamp Along Selected Shape…
-                </button>
-              ) : null}
-              <button
-                onClick={() => {
-                  if (selectedTemplateEntry && onFlipTemplate) {
-                    onFlipTemplate(selectedTemplateEntry.id, 'horizontal')
-                  }
-                }}
-                disabled={!selectedTemplateEntry || !onFlipTemplate}
-                title="Mirror this template's shapes left↔right"
-              >
-                Flip Horizontal
-              </button>
-              <button
-                onClick={() => {
-                  if (selectedTemplateEntry && onFlipTemplate) {
-                    onFlipTemplate(selectedTemplateEntry.id, 'vertical')
-                  }
-                }}
-                disabled={!selectedTemplateEntry || !onFlipTemplate}
-                title="Mirror this template's shapes top↔bottom"
-              >
-                Flip Vertical
-              </button>
-              <button
-                onClick={() => {
-                  if (selectedTemplateEntry) {
-                    onDeleteTemplate(selectedTemplateEntry.id)
-                  }
-                }}
-                disabled={!selectedTemplateEntry}
-              >
-                Delete Template
-              </button>
-            </div>
-          </>
-        ) : activeTab === 'catalog' ? (
-          <>
-            <div className="line-type-modal-actions">
-              <button onClick={onImportCatalog}>Import Catalog</button>
-              <button onClick={onCreateCatalogShop}>New Catalog</button>
-              <button
-                onClick={() => {
-                  if (selectedCatalogShop) {
-                    onExportCatalog(selectedCatalogShop.id)
-                  }
-                }}
-                disabled={!selectedCatalogShop || selectedCatalogShop.groups.length === 0}
-              >
-                Export Catalog
-              </button>
-              <button onClick={() => onSortCatalogShops('name')} disabled={catalogRepository.length < 2}>
-                Sort A-Z
-              </button>
-              <button onClick={() => onSortCatalogShops('imported')} disabled={catalogRepository.length < 2}>
-                Sort Newest
-              </button>
-              <button
-                onClick={() => {
-                  if (selectedCatalogShop) {
-                    onMoveCatalogShop(selectedCatalogShop.id, 'up')
-                  }
-                }}
-                disabled={!selectedCatalogShop || selectedCatalogShop.isBundled}
-              >
-                Move Up
-              </button>
-              <button
-                onClick={() => {
-                  if (selectedCatalogShop) {
-                    onMoveCatalogShop(selectedCatalogShop.id, 'down')
-                  }
-                }}
-                disabled={!selectedCatalogShop || selectedCatalogShop.isBundled}
-              >
-                Move Down
-              </button>
-              <button
-                onClick={() => {
-                  if (selectedCatalogShop) {
-                    onDeleteCatalogShop(selectedCatalogShop.id)
-                  }
-                }}
-                disabled={!selectedCatalogShop || selectedCatalogShop.isBundled}
-              >
-                Delete Catalog
-              </button>
-            </div>
-            <div className="catalog-split-layout">
-              <div className="catalog-split-shops">
-                <h3 className="catalog-split-heading">Shops</h3>
-                <div className="catalog-split-shops-list">
-                  {catalogRepository.length === 0 ? (
-                    <p className="hint">No catalogs available yet.</p>
-                  ) : (
-                    catalogRepository.map((shop) => {
-                      const itemCount = getCatalogItemCount(shop)
-                      const groupCount = typeof shop.groupCount === 'number' ? shop.groupCount : shop.groups.length
-                      return (
-                        <label key={shop.id} className="template-item">
-                          <input
-                            type="radio"
-                            name="catalog-shop"
-                            checked={selectedCatalogShopId === shop.id}
-                            onChange={() => onSelectCatalogShop(shop.id)}
-                          />
-                          <span className="template-item-name">{shop.name}</span>
-                          <span className="template-item-meta">
-                            {groupCount} groups, {itemCount} items
-                          </span>
-                        </label>
-                      )
-                    })
-                  )}
-                </div>
+              <div className="button-row">
+                <button type="button" onClick={onCreateTemplateFolder}>New folder</button>
+                <button type="button" onClick={() => selectedTemplateFolderId && onRenameTemplateFolder(selectedTemplateFolderId)} disabled={!selectedTemplateFolderId}>Rename folder</button>
+                <button type="button" className="button-danger" onClick={() => selectedTemplateFolderId && onDeleteTemplateFolder(selectedTemplateFolderId)} disabled={!selectedTemplateFolderId}>Delete folder</button>
               </div>
-              <div className="catalog-split-preview">
-                {!selectedCatalogShop ? (
-                  <p className="hint">Select a shop to browse its items.</p>
-                ) : catalogPreviewItems.length === 0 ? (
+            </div>
+
+            <div className="window-column">
+              <div className="window-section">
+                <h3>Templates</h3>
+                {templateRepository.length === 0 ? (
+                  <p className="hint">No templates saved yet.</p>
+                ) : filteredTemplateRepository.length === 0 ? (
                   <p className="hint">
-                    This catalog only includes summary metadata. Import the source `.ctlg` file to preview individual items.
+                    No templates in {selectedTemplateFolder ? `"${selectedTemplateFolder.name}"` : 'the repository root'}.
                   </p>
                 ) : (
-                  <>
-                    <h3 className="catalog-split-heading">
-                      {selectedCatalogShop.name}
-                      <span className="catalog-split-heading-meta">
-                        {selectedCatalogShopGroupCount} groups, {selectedCatalogShopItemCount} items
-                      </span>
-                    </h3>
-                    <div className="line-type-modal-actions">
-                      <label className="field-row">
-                        <span>Item sort</span>
-                        <select
-                          className="action-select"
-                          value={catalogItemSort}
-                          onChange={(event) => setCatalogItemSort(event.target.value as CatalogItemSort)}
-                        >
-                          <option value="group">Group order</option>
-                          <option value="name">Name</option>
-                          <option value="category">Category</option>
-                          <option value="image">Images first</option>
-                        </select>
+                  <div className="window-list">
+                    {filteredTemplateRepository.map((entry) => (
+                      <label key={entry.id}>
+                        <input type="radio" name="template-entry" checked={selectedTemplateEntryId === entry.id} onChange={() => onSelectTemplateEntry(entry.id)} />
+                        <span className="window-list-name">{entry.name}</span>
+                        <small>{entry.doc.objects.length} shapes, {entry.doc.layers.length} layers</small>
                       </label>
-                      <label className="field-row">
-                        <span>Search</span>
-                        <input
-                          type="search"
-                          value={catalogSearch}
-                          onChange={(event) => setCatalogSearch(event.target.value)}
-                          placeholder="Name, group, category"
-                        />
-                      </label>
-                      <label className="layer-toggle-item">
-                        <input
-                          type="checkbox"
-                          checked={catalogThumbnailGrid}
-                          onChange={(event) => setCatalogThumbnailGrid(event.target.checked)}
-                        />
-                        <span>Thumbnail grid</span>
-                      </label>
-                      <button
-                        onClick={() => {
-                          if (selectedCatalogShop) {
-                            onCreateCatalogGroup(selectedCatalogShop.id)
-                          }
-                        }}
-                        disabled={!selectedCatalogIsEditable}
-                      >
-                        New Group
-                      </button>
-                      <button
-                        onClick={() => {
-                          if (selectedCatalogShop && selectedCatalogPreviewGroup) {
-                            onCreateCatalogItem(selectedCatalogShop.id, selectedCatalogPreviewGroup.id)
-                          }
-                        }}
-                        disabled={!selectedCatalogIsEditable || !selectedCatalogPreviewGroup}
-                      >
-                        New Item
-                      </button>
-                    </div>
-                    <div className="catalog-preview-layout">
-                      <div className={`catalog-preview-item-list${catalogThumbnailGrid ? ' catalog-preview-item-grid' : ''}`} role="listbox" aria-label="Catalog items">
-                        {catalogPreviewItems.map((entry) => {
-                          const itemDetails = joinCatalogItemDetails(entry.item)
-                          return (
-                            <button
-                              key={entry.key}
-                              type="button"
-                              className={`catalog-preview-item-chip ${resolvedSelectedCatalogItemKey === entry.key ? 'active' : ''}`}
-                              onClick={() => setSelectedCatalogItemKey(entry.key)}
-                              aria-selected={resolvedSelectedCatalogItemKey === entry.key}
-                            >
-                              {catalogThumbnailGrid ? (
-                                <span className="catalog-preview-thumb">
-                                  {entry.item.hasImage ? 'Image' : 'No image'}
-                                </span>
-                              ) : null}
-                              <span className="catalog-preview-item-chip-name">{entry.item.name}</span>
-                              <span className="catalog-preview-item-chip-meta">
-                                {entry.groupName}
-                                {itemDetails ? ` • ${itemDetails}` : ''}
-                              </span>
-                            </button>
-                          )
-                        })}
-                      </div>
-                      <div className="catalog-preview-detail">
-                        {selectedCatalogPreviewItem ? (
-                          <>
-                            <div className="catalog-management-actions">
-                              <button
-                                onClick={() => {
-                                  if (selectedCatalogShop && selectedCatalogPreviewGroup) {
-                                    onMoveCatalogGroup(selectedCatalogShop.id, selectedCatalogPreviewGroup.id, 'up')
-                                  }
-                                }}
-                                disabled={
-                                  !selectedCatalogIsEditable ||
-                                  !selectedCatalogPreviewGroup ||
-                                  selectedCatalogPreviewItem.groupIndex <= 0
-                                }
-                              >
-                                Group Up
-                              </button>
-                              <button
-                                onClick={() => {
-                                  if (selectedCatalogShop && selectedCatalogPreviewGroup) {
-                                    onMoveCatalogGroup(selectedCatalogShop.id, selectedCatalogPreviewGroup.id, 'down')
-                                  }
-                                }}
-                                disabled={
-                                  !selectedCatalogIsEditable ||
-                                  !selectedCatalogPreviewGroup ||
-                                  selectedCatalogPreviewItem.groupIndex >= selectedCatalogShop.groups.length - 1
-                                }
-                              >
-                                Group Down
-                              </button>
-                              <button
-                                onClick={() => {
-                                  if (selectedCatalogShop && selectedCatalogPreviewGroup) {
-                                    onDuplicateCatalogGroup(selectedCatalogShop.id, selectedCatalogPreviewGroup.id)
-                                  }
-                                }}
-                                disabled={!selectedCatalogIsEditable || !selectedCatalogPreviewGroup}
-                              >
-                                Duplicate Group
-                              </button>
-                              <button
-                                onClick={() => {
-                                  if (selectedCatalogShop && selectedCatalogPreviewGroup) {
-                                    onDuplicateCatalogItem(
-                                      selectedCatalogShop.id,
-                                      selectedCatalogPreviewGroup.id,
-                                      selectedCatalogPreviewItem.item.id,
-                                    )
-                                  }
-                                }}
-                                disabled={!selectedCatalogIsEditable || !selectedCatalogPreviewGroup}
-                              >
-                                Duplicate Item
-                              </button>
-                              <button
-                                onClick={() => {
-                                  if (selectedCatalogShop && selectedCatalogPreviewGroup) {
-                                    onDeleteCatalogItem(
-                                      selectedCatalogShop.id,
-                                      selectedCatalogPreviewGroup.id,
-                                      selectedCatalogPreviewItem.item.id,
-                                    )
-                                  }
-                                }}
-                                disabled={!selectedCatalogIsEditable || !selectedCatalogPreviewGroup}
-                              >
-                                Delete Item
-                              </button>
-                              <button
-                                onClick={() => {
-                                  if (selectedCatalogShop && selectedCatalogPreviewGroup) {
-                                    onDeleteCatalogGroup(selectedCatalogShop.id, selectedCatalogPreviewGroup.id)
-                                  }
-                                }}
-                                disabled={
-                                  !selectedCatalogIsEditable ||
-                                  !selectedCatalogPreviewGroup ||
-                                  selectedCatalogShop.groups.length <= 1
-                                }
-                              >
-                                Delete Group
-                              </button>
-                              <label className="field-row catalog-move-item-field">
-                                <span>Move item to</span>
-                                <select
-                                  className="action-select"
-                                  value={selectedCatalogPreviewGroup?.id ?? ''}
-                                  disabled={!selectedCatalogIsEditable || !selectedCatalogPreviewGroup}
-                                  onChange={(event) => {
-                                    if (!selectedCatalogShop || !selectedCatalogPreviewGroup) {
-                                      return
-                                    }
-                                    onMoveCatalogItemToGroup(
-                                      selectedCatalogShop.id,
-                                      selectedCatalogPreviewGroup.id,
-                                      selectedCatalogPreviewItem.item.id,
-                                      event.target.value,
-                                    )
-                                  }}
-                                >
-                                  {selectedCatalogShop.groups.map((group) => (
-                                    <option key={group.id} value={group.id}>
-                                      {group.name}
-                                    </option>
-                                  ))}
-                                </select>
-                              </label>
-                            </div>
-                            <CatalogEditorPanel
-                              shop={selectedCatalogShop}
-                              groupIndex={selectedCatalogPreviewItem.groupIndex}
-                              item={selectedCatalogPreviewItem.item}
-                              itemKey={selectedCatalogPreviewItem.key}
-                              groupName={selectedCatalogPreviewItem.groupName}
-                              imageUrl={selectedCatalogPreviewImageUrl}
-                              imageLoading={isCatalogPreviewImageLoading}
-                              imageError={catalogPreviewImageError}
-                              canEdit={!selectedCatalogShop.isBundled}
-                              onImageSize={(key, size) =>
-                                setCatalogPreviewImageSizesByKey((previous) => ({
-                                  ...previous,
-                                  [key]: size,
-                                }))
-                              }
-                              onUpdateShop={onUpdateCatalogShop}
-                              onUpdateGroup={onUpdateCatalogGroup}
-                              onUpdateItem={onUpdateCatalogItem}
-                              categories={catalogCategories}
-                            />
-                            <dl className="catalog-preview-detail-grid">
-                              <dt>Category</dt>
-                              <dd>{selectedCatalogPreviewItem.item.category || 'Uncategorized'}</dd>
-                              <dt>Price / Unit</dt>
-                              <dd>
-                                {[selectedCatalogPreviewItem.item.unitPrice, selectedCatalogPreviewItem.item.unitStr]
-                                  .filter((value) => value.trim().length > 0)
-                                  .join(' ') || 'Not specified'}
-                              </dd>
-                              <dt>Image</dt>
-                              <dd>
-                                {selectedCatalogPreviewItem.item.hasImage
-                                  ? selectedCatalogPreviewItem.item.imageDpi
-                                    ? `Included (${selectedCatalogPreviewItem.item.imageDpi} dpi)`
-                                    : 'Included'
-                                  : 'No image'}
-                              </dd>
-                              <dt>Preview</dt>
-                              <dd>
-                                {catalogPreviewImageSizesByKey[selectedCatalogPreviewItem.key]
-                                  ? `${catalogPreviewImageSizesByKey[selectedCatalogPreviewItem.key].width} x ${
-                                      catalogPreviewImageSizesByKey[selectedCatalogPreviewItem.key].height
-                                    } px`
-                                  : selectedCatalogPreviewItem.item.hasImage
-                                    ? 'Pending'
-                                    : 'N/A'}
-                              </dd>
-                              <dt>Source</dt>
-                              <dd>{selectedCatalogShop.sourceFileName || 'Unknown'}</dd>
-                              <dt>GUID</dt>
-                              <dd>{selectedCatalogPreviewItem.item.guid || 'N/A'}</dd>
-                            </dl>
-                            {selectedCatalogPreviewItem.item.memo ? (
-                              <p className="catalog-preview-detail-memo">{selectedCatalogPreviewItem.item.memo}</p>
-                            ) : null}
-                            {selectedCatalogPreviewItem.item.url ? (
-                              <a href={selectedCatalogPreviewItem.item.url} target="_blank" rel="noreferrer">
-                                Open product URL
-                              </a>
-                            ) : null}
-                          </>
-                        ) : (
-                          <p className="hint">No items to preview in this catalog.</p>
-                        )}
-                      </div>
-                    </div>
-                  </>
+                    ))}
+                  </div>
                 )}
+                <div className="button-row">
+                  <button type="button" onClick={() => templateId && onMoveTemplate(templateId, 'up')} disabled={!templateId}>Move up</button>
+                  <button type="button" onClick={() => templateId && onMoveTemplate(templateId, 'down')} disabled={!templateId}>Move down</button>
+                  <button type="button" onClick={() => onSortTemplates('name')} disabled={templateRepository.length < 2}>Sort A–Z</button>
+                  <button type="button" onClick={() => onSortTemplates('updated')} disabled={templateRepository.length < 2}>Sort newest</button>
+                </div>
+              </div>
+              <div className="window-section">
+                <h3>Selected template</h3>
+                <label className="field-row">
+                  <span>Move to folder</span>
+                  <select
+                    value={selectedTemplateEntry?.parentFolderId ?? ''}
+                    disabled={!templateId}
+                    onChange={(event) => templateId && onMoveTemplateToFolder(templateId, event.target.value || null)}
+                  >
+                    <option value="">Repository root</option>
+                    {sortedTemplateFolders.map((folder) => (
+                      <option key={folder.id} value={folder.id}>
+                        {buildTemplateFolderPath(templateRepositoryFolders, folder.id)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="button-row">
+                  <button type="button" onClick={() => templateId && onFlipTemplate?.(templateId, 'horizontal')} disabled={!templateId || !onFlipTemplate} title="Mirror this template's shapes left↔right">Flip horizontal</button>
+                  <button type="button" onClick={() => templateId && onFlipTemplate?.(templateId, 'vertical')} disabled={!templateId || !onFlipTemplate} title="Mirror this template's shapes top↔bottom">Flip vertical</button>
+                  {onStampAlongSelectedShape ? (
+                    <button
+                      type="button"
+                      onClick={onStampAlongSelectedShape}
+                      disabled={!templateId}
+                      title="Stamp this template along the currently selected host shape, rotating each copy to the local tangent"
+                    >
+                      Stamp along selected shape…
+                    </button>
+                  ) : null}
+                  <button type="button" onClick={onSeparateIntoShapes} title="Explode an inserted template into individual shapes">Separate template into shapes</button>
+                </div>
               </div>
             </div>
-          </>
-        ) : (
-          <>
-            <h3 className="line-type-modal-subtitle">Workspace Presets</h3>
-            <p className="hint">Load a starter layout into the current document.</p>
-            <div className="line-type-modal-actions">
-              <select
-                aria-label="Workspace preset"
-                className="preset-select"
-                value={selectedPresetId}
-                onChange={(event) => onSelectPreset(event.target.value)}
-              >
-                {PRESET_META.map((preset) => (
-                  <option key={preset.id} value={preset.id}>
-                    {preset.label}
-                  </option>
-                ))}
-              </select>
-              <button onClick={onLoadPreset}>Load Preset</button>
+          </div>
+        </>
+      ) : activeTab === 'catalog' ? (
+        <>
+          <div className="button-row">
+            <button type="button" onClick={onImportCatalog}>Import catalog</button>
+            <button type="button" onClick={onCreateCatalogShop}>New catalog</button>
+            <button type="button" onClick={() => catalogId && onExportCatalog(catalogId)} disabled={!selectedCatalogShop || selectedCatalogShop.groups.length === 0}>Export catalog</button>
+            <button type="button" onClick={() => onSortCatalogShops('name')} disabled={catalogRepository.length < 2}>Sort A–Z</button>
+            <button type="button" onClick={() => onSortCatalogShops('imported')} disabled={catalogRepository.length < 2}>Sort newest</button>
+            <button type="button" onClick={() => catalogId && onMoveCatalogShop(catalogId, 'up')} disabled={!selectedCatalogShop || selectedCatalogShop.isBundled}>Move up</button>
+            <button type="button" onClick={() => catalogId && onMoveCatalogShop(catalogId, 'down')} disabled={!selectedCatalogShop || selectedCatalogShop.isBundled}>Move down</button>
+          </div>
+          <div className="repository-catalog">
+            <div className="window-section repository-picker">
+              <h3>Shops</h3>
+              {catalogRepository.length === 0 ? (
+                <p className="hint">No catalogs available yet.</p>
+              ) : (
+                <div className="window-list">
+                  {catalogRepository.map((shop) => (
+                    <label key={shop.id}>
+                      <input type="radio" name="catalog-shop" checked={selectedCatalogShopId === shop.id} onChange={() => onSelectCatalogShop(shop.id)} />
+                      <span className="window-list-name">
+                        {shop.name}<br />
+                        <small>{typeof shop.groupCount === 'number' ? shop.groupCount : shop.groups.length} groups, {getCatalogItemCount(shop)} items</small>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
             </div>
-          </>
-        )}
-      </div>
-    </div>
+            {!selectedCatalogShop ? (
+              <p className="hint">Select a shop to browse its items.</p>
+            ) : catalogPreviewItems.length === 0 && !catalogSearch.trim() ? (
+              <p className="hint">
+                This catalog only includes summary metadata. Import the source `.ctlg` file to preview individual items.
+              </p>
+            ) : (
+              <>
+                <div className="window-section repository-picker">
+                  <h3>Items</h3>
+                  <label className="field-stack">
+                    <span>Search</span>
+                    <input type="search" value={catalogSearch} onChange={(event) => setCatalogSearch(event.target.value)} placeholder="Name, group, category" />
+                  </label>
+                  <label className="field-stack">
+                    <span>Item sort</span>
+                    <select value={catalogItemSort} onChange={(event) => setCatalogItemSort(event.target.value as CatalogItemSort)}>
+                      <option value="group">Group order</option>
+                      <option value="name">Name</option>
+                      <option value="category">Category</option>
+                      <option value="image">Images first</option>
+                    </select>
+                  </label>
+                  <label className="check-row">
+                    <input type="checkbox" checked={catalogThumbnailGrid} onChange={(event) => setCatalogThumbnailGrid(event.target.checked)} />
+                    <span>Thumbnail grid</span>
+                  </label>
+                  {catalogPreviewItems.length === 0 ? <p className="hint">No items match the search.</p> : (
+                    <div className={`window-list${catalogThumbnailGrid ? ' repository-thumbs' : ''}`} role="listbox" aria-label="Catalog items">
+                      {catalogPreviewItems.map((entry) => {
+                        const itemDetails = joinCatalogItemDetails(entry.item)
+                        return (
+                          <button key={entry.key} type="button" role="option" onClick={() => setSelectedCatalogItemKey(entry.key)} aria-selected={resolvedSelectedCatalogItemKey === entry.key}>
+                            {catalogThumbnailGrid ? <span className="repository-thumb">{entry.item.hasImage ? 'Image' : 'No image'}</span> : null}
+                            <span className="window-list-name">
+                              {entry.item.name}<br />
+                              <small>{entry.groupName}{itemDetails ? ` • ${itemDetails}` : ''}</small>
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+                <div className="window-column">
+                  <div className="window-section">
+                    <h3>{selectedCatalogShop.name}</h3>
+                    <p className="hint">{selectedCatalogShopGroupCount} groups, {selectedCatalogShopItemCount} items</p>
+                    <div className="button-row">
+                      <button type="button" onClick={() => catalogId && onCreateCatalogGroup(catalogId)} disabled={!selectedCatalogIsEditable}>New group</button>
+                      <button type="button" onClick={onGroup(onDuplicateCatalogGroup)} disabled={groupLocked}>Duplicate group</button>
+                      <button type="button" onClick={onGroup((shop, group) => onMoveCatalogGroup(shop, group, 'up'))} disabled={groupLocked || !selectedCatalogPreviewItem || selectedCatalogPreviewItem.groupIndex <= 0}>Group up</button>
+                      <button type="button" onClick={onGroup((shop, group) => onMoveCatalogGroup(shop, group, 'down'))} disabled={groupLocked || !selectedCatalogPreviewItem || selectedCatalogPreviewItem.groupIndex >= selectedCatalogShop.groups.length - 1}>Group down</button>
+                      <button type="button" className="button-danger" onClick={onGroup(onDeleteCatalogGroup)} disabled={groupLocked || selectedCatalogShop.groups.length <= 1}>Delete group</button>
+                    </div>
+                    <div className="button-row">
+                      <button type="button" onClick={onGroup(onCreateCatalogItem)} disabled={groupLocked}>New item</button>
+                      <button type="button" onClick={onItem(onDuplicateCatalogItem)} disabled={groupLocked || !selectedCatalogPreviewItem}>Duplicate item</button>
+                      <button type="button" className="button-danger" onClick={onItem(onDeleteCatalogItem)} disabled={groupLocked || !selectedCatalogPreviewItem}>Delete item</button>
+                    </div>
+                    <label className="field-row">
+                      <span>Move item to</span>
+                      <select
+                        value={groupId ?? ''}
+                        disabled={groupLocked || !selectedCatalogPreviewItem}
+                        onChange={(event) => onItem((shop, group, item) => onMoveCatalogItemToGroup(shop, group, item, event.target.value))()}
+                      >
+                        {selectedCatalogShop.groups.map((group) => (
+                          <option key={group.id} value={group.id}>{group.name}</option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  {selectedCatalogPreviewItem ? (
+                    <>
+                      <CatalogEditorPanel
+                        shop={selectedCatalogShop}
+                        groupIndex={selectedCatalogPreviewItem.groupIndex}
+                        item={selectedCatalogPreviewItem.item}
+                        itemKey={selectedCatalogPreviewItem.key}
+                        groupName={selectedCatalogPreviewItem.groupName}
+                        imageUrl={selectedCatalogPreviewImageUrl}
+                        imageLoading={isCatalogPreviewImageLoading}
+                        imageError={catalogPreviewImageError}
+                        canEdit={!selectedCatalogShop.isBundled}
+                        onImageSize={(key, size) =>
+                          setCatalogPreviewImageSizesByKey((previous) => ({
+                            ...previous,
+                            [key]: size,
+                          }))
+                        }
+                        onUpdateShop={onUpdateCatalogShop}
+                        onUpdateGroup={onUpdateCatalogGroup}
+                        onUpdateItem={onUpdateCatalogItem}
+                        categories={catalogCategories}
+                      />
+                      <div className="window-section">
+                        <h3>Details</h3>
+                        <dl className="fact-list">
+                          <dt>Category</dt>
+                          <dd>{selectedCatalogPreviewItem.item.category || 'Uncategorized'}</dd>
+                          <dt>Price / Unit</dt>
+                          <dd>
+                            {[selectedCatalogPreviewItem.item.unitPrice, selectedCatalogPreviewItem.item.unitStr]
+                              .filter((value) => value.trim().length > 0)
+                              .join(' ') || 'Not specified'}
+                          </dd>
+                          <dt>Image</dt>
+                          <dd>
+                            {selectedCatalogPreviewItem.item.hasImage
+                              ? selectedCatalogPreviewItem.item.imageDpi
+                                ? `Included (${selectedCatalogPreviewItem.item.imageDpi} dpi)`
+                                : 'Included'
+                              : 'No image'}
+                          </dd>
+                          <dt>Preview</dt>
+                          <dd>
+                            {catalogPreviewImageSizesByKey[selectedCatalogPreviewItem.key]
+                              ? `${catalogPreviewImageSizesByKey[selectedCatalogPreviewItem.key].width} x ${
+                                  catalogPreviewImageSizesByKey[selectedCatalogPreviewItem.key].height
+                                } px`
+                              : selectedCatalogPreviewItem.item.hasImage
+                                ? 'Pending'
+                                : 'N/A'}
+                          </dd>
+                          <dt>Source</dt>
+                          <dd>{selectedCatalogShop.sourceFileName || 'Unknown'}</dd>
+                          <dt>GUID</dt>
+                          <dd>{selectedCatalogPreviewItem.item.guid || 'N/A'}</dd>
+                        </dl>
+                        {selectedCatalogPreviewItem.item.memo ? <p>{selectedCatalogPreviewItem.item.memo}</p> : null}
+                        {selectedCatalogPreviewItem.item.url ? (
+                          <a href={selectedCatalogPreviewItem.item.url} target="_blank" rel="noreferrer">Open product URL</a>
+                        ) : null}
+                      </div>
+                    </>
+                  ) : (
+                    <p className="hint">No items to preview in this catalog.</p>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="window-section">
+          <h3>Workspace presets</h3>
+          <p className="hint">Load a starter layout into the current document.</p>
+          <label className="field-row">
+            <span>Preset</span>
+            <select aria-label="Workspace preset" value={selectedPresetId} onChange={(event) => onSelectPreset(event.target.value)}>
+              {PRESET_META.map((preset) => (
+                <option key={preset.id} value={preset.id}>{preset.label}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
+    </ModalWindow>
   )
 }

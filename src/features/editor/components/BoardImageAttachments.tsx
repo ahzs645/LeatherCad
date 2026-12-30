@@ -21,7 +21,7 @@ export function BoardImageList({ ids, target }: { ids: string[]; target?: BoardT
     return () => { active = false }
   }, [transport, key, kind, targetId])
   if (!key) return null
-  return <div className="board-image-list">{images.map((image, index) => image.url ? <figure key={image.id}><img src={image.url} alt={`${t('board.attachedImage', 'Attached image')} ${index + 1}`} loading="lazy" style={{ maxWidth: '100%', maxHeight: 240, objectFit: 'contain' }} /></figure> : <p key={image.id}>{t('board.imageUnavailable', 'An attached image is no longer available.')}</p>)}</div>
+  return <div className="board-image-list">{images.map((image, index) => image.url ? <figure key={image.id}><img src={image.url} alt={`${t('board.attachedImage', 'Attached image')} ${index + 1}`} loading="lazy" /></figure> : <p key={image.id}>{t('board.imageUnavailable', 'An attached image is no longer available.')}</p>)}</div>
 }
 
 type Upload = { key: string; file: File; progress: number; state: 'uploading' | 'failed'; error?: string }
@@ -45,8 +45,8 @@ export function BoardImageUploader({ ids, onChange, onBusyChange }: { ids: strin
       setUploads(previous => previous.filter(item => item.key !== job.key))
     } catch (reason) { if (active.current) setUploads(previous => previous.map(item => item.key === job.key ? { ...item, state: 'failed', error: reason instanceof Error ? reason.message : 'Image upload failed' } : item)) }
   }
-  return <fieldset><legend>{t('board.images', 'Images')}</legend>
-    <p>{t('board.imagesHint', 'PNG, JPEG, WebP or GIF. Up to six images, 8 MiB each and 24 MiB total. Wait for uploads before saving. Draft images are private; published images follow the topic’s visibility.')}</p>
+  return <fieldset className="window-section"><legend>{t('board.images', 'Images')}</legend>
+    <p className="hint">{t('board.imagesHint', 'PNG, JPEG, WebP or GIF. Up to six images, 8 MiB each and 24 MiB total. Wait for uploads before saving. Draft images are private; published images follow the topic’s visibility.')}</p>
     <input type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif" disabled={!transport || busy || ids.length + uploads.length >= 6} aria-label={t('board.addImages', 'Add discussion images')} onChange={event => {
       const files = [...(event.currentTarget.files ?? [])]; event.currentTarget.value = ''; setError('')
       if (ids.length + uploads.length + files.length > 6) { setError(t('board.imageLimit', 'A topic or reply can contain at most six images')); return }
@@ -57,8 +57,8 @@ export function BoardImageUploader({ ids, onChange, onBusyChange }: { ids: strin
     }} />
     {!transport && <p>{t('board.uploadUnavailable', 'Image upload is unavailable for this connection.')}</p>}
     <BoardImageList ids={ids} />
-    <ul>{ids.map((id, index) => <li key={id}>{t('board.attachedImage', 'Attached image')} {index + 1} <button type="button" disabled={busy} onClick={() => { const next = idsRef.current.filter(item => item !== id); idsRef.current = next; onChangeRef.current(next) }}>{t('board.removeImage', 'Remove image')}</button></li>)}</ul>
-    {uploads.map(job => <div key={job.key}><span>{job.file.name}</span>{job.state === 'uploading' ? <progress max={100} value={job.progress} aria-label={`${t('board.uploadingImage', 'Uploading image')}: ${job.file.name}`}>{job.progress}%</progress> : <><p role="alert">{job.error}</p><button type="button" disabled={busy} onClick={() => void upload(job)}>{t('board.retryUpload', 'Retry image upload')}</button><button type="button" disabled={busy} onClick={() => setUploads(previous => previous.filter(item => item.key !== job.key))}>{t('common.cancel', 'Cancel')}</button></>}</div>)}
-    {error && <p role="alert">{error}</p>}
+    {ids.length > 0 && <ul className="window-list">{ids.map((id, index) => <li key={id}><span className="window-list-name">{t('board.attachedImage', 'Attached image')} {index + 1}</span><button type="button" disabled={busy} onClick={() => { const next = idsRef.current.filter(item => item !== id); idsRef.current = next; onChangeRef.current(next) }}>{t('board.removeImage', 'Remove image')}</button></li>)}</ul>}
+    {uploads.map(job => <div key={job.key}><span>{job.file.name}</span>{job.state === 'uploading' ? <progress max={100} value={job.progress} aria-label={`${t('board.uploadingImage', 'Uploading image')}: ${job.file.name}`}>{job.progress}%</progress> : <><p className="window-notice is-problem" role="alert">{job.error}</p><div className="button-row"><button type="button" disabled={busy} onClick={() => void upload(job)}>{t('board.retryUpload', 'Retry image upload')}</button><button type="button" disabled={busy} onClick={() => setUploads(previous => previous.filter(item => item.key !== job.key))}>{t('common.cancel', 'Cancel')}</button></div></>}</div>)}
+    {error && <p className="window-notice is-problem" role="alert">{error}</p>}
   </fieldset>
 }

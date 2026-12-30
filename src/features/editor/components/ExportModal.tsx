@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { useTranslate } from '../hooks/useTranslate'
-import { useModalDialogFocus } from '../hooks/useModalDialogFocus'
+import { ModalWindow } from './ModalWindow'
 
 type ExportFormat = 'json' | 'lcad' | 'stl' | 'garment-json' | 'lcc' | 'svg' | 'pdf' | 'dxf' | 'laser-svg'
 
@@ -24,7 +24,7 @@ type ExportModalProps = {
 }
 
 const FORMAT_OPTIONS: Array<{ value: ExportFormat; label: string; description: string }> = [
-  { value: 'json', label: 'JSON Document', description: 'Saves the editable project state as a JSON file.' },
+  { value: 'json', label: 'JSON document', description: 'Saves the editable project state as a JSON file.' },
   { value: 'lcad', label: 'LCAD (Web)', description: 'Exports supported geometry in the Leathercraft CAD Web format, with conversion warnings.' },
   { value: 'stl', label: 'STL / Jig', description: 'Opens thickness, stitch-hole and positioning-jig settings for 3D printing.' },
   { value: 'garment-json', label: 'Garment JSON', description: 'Exports ordered piece geometry, seams, and 3D placements for interchange.' },
@@ -54,8 +54,6 @@ export function ExportModal({
   onCopySvg,
 }: ExportModalProps) {
   const t = useTranslate()
-  const dialogRef = useRef<HTMLDivElement>(null)
-  useModalDialogFocus({ dialogRef, open, onClose })
   const [format, setFormat] = useState<ExportFormat>('svg')
 
   if (!open) {
@@ -64,7 +62,7 @@ export function ExportModal({
 
   const selectedFormat = FORMAT_OPTIONS.find((option) => option.value === format) ?? FORMAT_OPTIONS[0]
   const primaryActionLabel =
-    format === 'json' ? 'Save JSON' : format === 'lcad' ? 'Save LCAD' : format === 'stl' ? 'Configure STL / Jig' : format === 'garment-json' ? 'Export Garment JSON' : format === 'lcc' ? 'Save LCC' : `Export ${selectedFormat.label}`
+    format === 'json' ? 'Save JSON' : format === 'lcad' ? 'Save LCAD' : format === 'stl' ? 'Configure STL / Jig' : format === 'garment-json' ? 'Export garment JSON' : format === 'lcc' ? 'Save LCC' : `Export ${selectedFormat.label}`
 
   const handleRunExport = () => {
     if (format === 'lcad') { onSaveLcad(); onClose(); return }
@@ -120,51 +118,39 @@ export function ExportModal({
   }
 
   return (
-    <div
-      className="modal-backdrop"
-      onClick={onClose}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          onClose()
-        }
-      }}
-      role="presentation"
+    <ModalWindow
+      title={t('export.center', 'Export center')}
+      subtitle={t('Pick an output format, then run the export.')}
+      onClose={onClose}
+      footer={<>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        {(format === 'svg' || format === 'laser-svg') && (
+          <button type="button" data-testid="copy-svg" onClick={() => { onCopySvg(format === 'svg' ? 'drawing' : 'cutter'); onClose() }}>{t('Copy SVG')}</button>
+        )}
+        <button type="button" className="button-primary" onClick={handleRunExport}>{t(`export.run.${format}`, primaryActionLabel)}</button>
+      </>}
     >
-      <div className="export-options-modal export-hub-modal" ref={dialogRef} tabIndex={-1} onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="export-center-title">
-        <div className="layer-color-modal-header">
-          <h2 id="export-center-title">{t('export.center', 'Export Center')}</h2>
-          <button onClick={onClose}>{t('common.done', 'Done')}</button>
-        </div>
-
-        <p className="hint">Pick an output format, then run export. Configure filters and print settings from here as needed.</p>
-
-        <div className="line-type-edit-grid export-hub-grid">
-          <label className="field-row">
-            <span>{t('export.format', 'Format')}</span>
-            <select className="action-select" value={format} onChange={(event) => setFormat(event.target.value as ExportFormat)}>
-              {FORMAT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {t(`export.format.${option.value}`, option.label)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="print-preview-summary">
-            <div>Selected: {selectedFormat.label}</div>
-            <div>{selectedFormat.description}</div>
-          </div>
-        </div>
-
-        <div className="line-type-modal-actions">
-          <button onClick={handleRunExport}>{t(`export.run.${format}`, primaryActionLabel)}</button>
-          {(format === 'svg' || format === 'laser-svg') && (
-            <button data-testid="copy-svg" onClick={() => { onCopySvg(format === 'svg' ? 'drawing' : 'cutter'); onClose() }}>{t('Copy SVG')}</button>
-          )}
-          <button onClick={handleOpenExportOptions}>Export Options</button>
-          <button onClick={handleOpenPrintPreview}>Print Preview</button>
-          <button onClick={onTogglePrintAreas}>{showPrintAreas ? 'Hide Print Areas' : 'Show Print Areas'}</button>
-        </div>
+      <div className="window-section">
+        <label className="field-row">
+          <span>{t('export.format', 'Format')}</span>
+          <select value={format} onChange={(event) => setFormat(event.target.value as ExportFormat)}>
+            {FORMAT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {t(`export.format.${option.value}`, option.label)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="hint">{t(selectedFormat.description)}</p>
       </div>
-    </div>
+      <div className="window-section">
+        <h3>{t('Before you export')}</h3>
+        <div className="button-row">
+          <button type="button" onClick={handleOpenExportOptions}>{t('Export options')}</button>
+          <button type="button" onClick={handleOpenPrintPreview}>{t('Print preview')}</button>
+        </div>
+        <label className="check-row"><input type="checkbox" checked={showPrintAreas} onChange={onTogglePrintAreas} />{t('Show print areas on the drawing')}</label>
+      </div>
+    </ModalWindow>
   )
 }

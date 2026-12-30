@@ -1,6 +1,5 @@
 import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react'
 import type { Layer, LineType, Point, TracingOverlay } from '../cad/cad-types'
-import { useModalDialogFocus } from '../hooks/useModalDialogFocus'
 import { usePhotoTrace, type PhotoTraceModel, type SheetId } from '../hooks/usePhotoTrace'
 import { useTranslate, type Translator } from '../hooks/useTranslate'
 import { suggestedLineType } from '../ops/photo-trace/photo-trace-commit'
@@ -9,6 +8,7 @@ import { tracedPathData } from '../ops/photo-trace/photo-trace-shapes'
 import type { FlatArea, PhotoTraceResult } from '../ops/photo-trace/photo-trace-types'
 import { formatDisplayDistance, type DisplayUnit } from '../ops/unit-ops'
 import { LengthInput } from './LengthInput'
+import { ModalWindow } from './ModalWindow'
 import { PhotoTraceHandle, PhotoTraceStage } from './PhotoTraceStage'
 import './PhotoTraceDialog.css'
 
@@ -33,9 +33,7 @@ const fill = (text: string, values: Record<string, string | number>) =>
 export function PhotoTraceDialog(props: PhotoTraceDialogProps) {
   const { overlay, overlays, layers, activeLayerId, lineTypes, activeLineTypeId, unit, onCreate, onClose } = props
   const t = useTranslate()
-  const dialogRef = useRef<HTMLDivElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
-  useModalDialogFocus({ dialogRef, open: true, onClose })
   const model = usePhotoTrace(overlay)
   const { source, step, result, settings } = model
   const [held, setHeld] = useState<Point | null>(null)
@@ -68,74 +66,72 @@ export function PhotoTraceDialog(props: PhotoTraceDialogProps) {
   }
 
   return (
-    <div className="modal-backdrop" role="presentation" onClick={onClose}>
-      <div className={`export-options-modal photo-trace${source ? '' : ' photo-trace-choose'}`} role="dialog" aria-modal="true" aria-labelledby="photo-trace-title" ref={dialogRef} tabIndex={-1} onClick={(event) => event.stopPropagation()}>
-        <div className="photo-trace-header">
-          <h2 id="photo-trace-title">{t('Photo to lines')}</h2>
-          {source && <span className="photo-trace-name">{source.name}</span>}
-          <button type="button" onClick={onClose}>{t('Cancel')}</button>
-        </div>
-        <input ref={fileRef} type="file" accept="image/*,.pdf,application/pdf" hidden onChange={chooseFile} data-testid="photo-trace-file" />
-
-        {!source ? (
-          <div className="photo-trace-start">
+    <ModalWindow
+      title={t('Photo to lines')} subtitle={source?.name} size={source ? 'xl' : 'm'} className={source ? 'photo-trace photo-trace-open' : 'photo-trace'} onClose={onClose}
+      footerStart={source && step === 'lines' && <>
+        <Findings model={model} result={result} pieces={pieces} unit={unit} t={t} />
+        {createFailed && <p role="alert" className="window-notice is-problem">{t('The lines could not be made. Try again, or leave the photo out.')}</p>}
+      </>}
+      footer={<>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        {!source ? <button type="button" className="button-primary" disabled={model.opening} onClick={() => fileRef.current?.click()}>{t('Choose a photo, scan or PDF')}</button>
+          : step === 'size' ? <button type="button" className="button-primary" disabled={!model.ready} onClick={() => model.setStep('lines')}>{t('Next: find the lines')}</button>
+            : <button type="button" className="button-primary" disabled={!canCreate} onClick={() => void create()}>{creating ? t('Creating…') : t('Create the lines')}</button>}
+      </>}
+    >
+      <input ref={fileRef} type="file" accept="image/*,.pdf,application/pdf" hidden onChange={chooseFile} data-testid="photo-trace-file" />
+      {!source ? (
+        <>
+          <div className="window-section">
             <p>{t('Turn a photo or scan of a template, a piece of leather or a drawing into lines at its real size.')}</p>
             <p className="hint">{t('Lay it flat on something of another colour and put a sheet of A4 or Letter paper under it, or a bank card beside it. Photograph it from above, from well back, with no hard shadow beside it.')}</p>
-            <div className="line-type-modal-actions">
-              <button type="button" className="photo-trace-primary" disabled={model.opening} onClick={() => fileRef.current?.click()}>{t('Choose a photo, scan or PDF')}</button>
-              {overlays.map((entry) => (
-                <button type="button" key={entry.id} disabled={model.opening} onClick={() => void model.openOverlay(entry)}>{fill(t('Use the tracing “{name}”'), { name: entry.name })}</button>
-              ))}
-            </div>
-            <p role="status">{model.opening ? t('Opening…') : ''}</p>
-            {model.openError && <p role="alert" className="photo-trace-warning">{t('This file could not be read as a picture. Photos in JPEG, PNG or WebP and PDFs work; save a HEIC photo as JPEG first.')}</p>}
           </div>
-        ) : (
-          <>
-            <div className="photo-trace-steps" role="tablist" aria-label={t('Steps')}>
+          {overlays.length > 0 && <div className="button-row">
+            {overlays.map((entry) => (
+              <button type="button" key={entry.id} disabled={model.opening} onClick={() => void model.openOverlay(entry)}>{fill(t('Use the tracing “{name}”'), { name: entry.name })}</button>
+            ))}
+          </div>}
+          {model.opening && <p role="status">{t('Opening…')}</p>}
+          {model.openError && <p role="alert" className="window-notice is-problem">{t('This file could not be read as a picture. Photos in JPEG, PNG or WebP and PDFs work; save a HEIC photo as JPEG first.')}</p>}
+        </>
+      ) : (
+        <>
+          <div className="button-row photo-trace-steps">
+            <div className="segmented" role="tablist" aria-label={t('Steps')}>
               <button type="button" role="tab" aria-selected={step === 'size'} onClick={() => model.setStep('size')}>{t('1 Real size')}</button>
               <button type="button" role="tab" aria-selected={step === 'lines'} disabled={!model.ready} onClick={() => model.setStep('lines')}>{t('2 Lines')}</button>
-              <button type="button" className="photo-trace-other" onClick={() => fileRef.current?.click()}>{t('Other photo…')}</button>
             </div>
-            <div className="photo-trace-body">
-              {step === 'size'
-                ? <SizeStage model={model} held={held} onHold={setHeld} t={t} />
-                : <LinesStage model={model} held={held} onHold={setHeld} t={t} />}
-              <div className="photo-trace-controls">
-                {model.openError && <p role="alert" className="photo-trace-warning">{t('This file could not be read as a picture. Photos in JPEG, PNG or WebP and PDFs work; save a HEIC photo as JPEG first.')}</p>}
-                {step === 'size' ? <SizeControls model={model} unit={unit} t={t} /> : (
-                  <>
-                    <LinesControls model={model} unit={unit} t={t} />
-                    <fieldset>
-                      <legend>{t('Put them')}</legend>
-                      <label className="layer-toggle-item"><input type="radio" name="photo-trace-layer" checked={layerId === null} onChange={() => setOwnLayer(true)} /><span>{t('On a new layer')}</span></label>
-                      <label className="layer-toggle-item"><input type="radio" name="photo-trace-layer" checked={layerId !== null} disabled={!activeLayer || activeLayer.locked} onChange={() => setOwnLayer(false)} />
-                        <span>{fill(t('On the active layer, “{name}”'), { name: activeLayer?.name ?? '' })}{activeLayer?.locked ? ` ${t('(it is locked)')}` : ''}</span></label>
-                      <label className="field-row"><span>{t('Line type')}</span>
-                        <select className="action-select" value={lineTypeId} onChange={(event) => setLineType(event.target.value)}>
-                          {lineTypes.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
-                        </select></label>
-                      {source.overlay && model.size?.kind !== 'corners'
-                        ? <p className="hint">{t('The tracing stays where it is and is set to its real size.')}</p>
-                        : <label className="layer-toggle-item"><input type="checkbox" checked={keepPhoto} onChange={(event) => setKeepPhoto(event.target.checked)} /><span>{t('Keep the photo under the lines')}</span></label>}
-                    </fieldset>
-                  </>
-                )}
-              </div>
+            <button type="button" onClick={() => fileRef.current?.click()}>{t('Other photo…')}</button>
+          </div>
+          <div className="photo-trace-body">
+            {step === 'size'
+              ? <SizeStage model={model} held={held} onHold={setHeld} t={t} />
+              : <LinesStage model={model} held={held} onHold={setHeld} t={t} />}
+            <div className="photo-trace-controls">
+              {model.openError && <p role="alert" className="window-notice is-problem">{t('This file could not be read as a picture. Photos in JPEG, PNG or WebP and PDFs work; save a HEIC photo as JPEG first.')}</p>}
+              {step === 'size' ? <SizeControls model={model} unit={unit} t={t} /> : (
+                <>
+                  <LinesControls model={model} unit={unit} t={t} />
+                  <fieldset className="window-section">
+                    <legend>{t('Put them')}</legend>
+                    <label className="check-row"><input type="radio" name="photo-trace-layer" checked={layerId === null} onChange={() => setOwnLayer(true)} /><span>{t('On a new layer')}</span></label>
+                    <label className="check-row"><input type="radio" name="photo-trace-layer" checked={layerId !== null} disabled={!activeLayer || activeLayer.locked} onChange={() => setOwnLayer(false)} />
+                      <span>{fill(t('On the active layer, “{name}”'), { name: activeLayer?.name ?? '' })}{activeLayer?.locked ? ` ${t('(it is locked)')}` : ''}</span></label>
+                    <label className="field-row"><span>{t('Line type')}</span>
+                      <select value={lineTypeId} onChange={(event) => setLineType(event.target.value)}>
+                        {lineTypes.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
+                      </select></label>
+                    {source.overlay && model.size?.kind !== 'corners'
+                      ? <p className="hint">{t('The tracing stays where it is and is set to its real size.')}</p>
+                      : <label className="check-row"><input type="checkbox" checked={keepPhoto} onChange={(event) => setKeepPhoto(event.target.checked)} /><span>{t('Keep the photo under the lines')}</span></label>}
+                  </fieldset>
+                </>
+              )}
             </div>
-            <div className="photo-trace-footer">
-              {step === 'size'
-                ? <button type="button" className="photo-trace-primary" disabled={!model.ready} onClick={() => model.setStep('lines')}>{t('Next: find the lines')}</button>
-                : <>
-                    <Findings model={model} result={result} pieces={pieces} unit={unit} t={t} />
-                    {createFailed && <p role="alert" className="photo-trace-warning">{t('The lines could not be made. Try again, or leave the photo out.')}</p>}
-                    <button type="button" className="photo-trace-primary" disabled={!canCreate} onClick={() => void create()}>{creating ? t('Creating…') : t('Create the lines')}</button>
-                  </>}
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+          </div>
+        </>
+      )}
+    </ModalWindow>
   )
 }
 
@@ -204,21 +200,21 @@ function SizeControls({ model, unit, t }: PartProps & { unit: DisplayUnit }) {
       </p>
       {source?.pages && (
         <label className="field-row"><span>{t('Page')}</span>
-          <select className="action-select" value={source.pages.page} onChange={(event) => { const { file } = source.pages!; void model.openFile(file as File, Number(event.target.value)) }}>
+          <select value={source.pages.page} onChange={(event) => { const { file } = source.pages!; void model.openFile(file as File, Number(event.target.value)) }}>
             {Array.from({ length: source.pages.count }, (_, k) => <option key={k} value={k + 1}>{k + 1}</option>)}
           </select></label>
       )}
-      <fieldset>
+      <fieldset className="window-section">
         <legend>{t('What do you know the size of?')}</legend>
-        <label className="layer-toggle-item"><input type="radio" name="photo-trace-size" checked={choice.kind === 'corners'} onChange={() => change({ kind: 'corners' })} /><span>{t('A sheet or card in the photo (also straightens a tilted photo)')}</span></label>
-        <label className="layer-toggle-item"><input type="radio" name="photo-trace-size" checked={choice.kind === 'distance'} onChange={() => change({ kind: 'distance' })} /><span>{t('A distance between two points')}</span></label>
-        <label className="layer-toggle-item"><input type="radio" name="photo-trace-size" checked={choice.kind === 'scale'} onChange={() => change({ kind: 'scale' })} /><span>{t('The resolution of the scan')}</span></label>
+        <label className="check-row"><input type="radio" name="photo-trace-size" checked={choice.kind === 'corners'} onChange={() => change({ kind: 'corners' })} /><span>{t('A sheet or card in the photo (also straightens a tilted photo)')}</span></label>
+        <label className="check-row"><input type="radio" name="photo-trace-size" checked={choice.kind === 'distance'} onChange={() => change({ kind: 'distance' })} /><span>{t('A distance between two points')}</span></label>
+        <label className="check-row"><input type="radio" name="photo-trace-size" checked={choice.kind === 'scale'} onChange={() => change({ kind: 'scale' })} /><span>{t('The resolution of the scan')}</span></label>
       </fieldset>
 
       {choice.kind === 'corners' && (
         <>
           <label className="field-row"><span>{t('Sheet or card')}</span>
-            <select className="action-select" value={choice.sheet} onChange={(event) => change({ sheet: event.target.value as SheetId })}>
+            <select value={choice.sheet} onChange={(event) => change({ sheet: event.target.value as SheetId })}>
               {KNOWN_SHEETS.map((sheet) => <option key={sheet.id} value={sheet.id}>{t(sheet.label)}</option>)}
               <option value="other">{t('Another size…')}</option>
             </select></label>
@@ -229,13 +225,13 @@ function SizeControls({ model, unit, t }: PartProps & { unit: DisplayUnit }) {
             </>
           ) : (
             <label className="field-row"><span>{t('It lies')}</span>
-              <select className="action-select" value={String(choice.wide)} onChange={(event) => change({ wide: event.target.value === 'auto' ? 'auto' : event.target.value === 'true' })}>
+              <select value={String(choice.wide)} onChange={(event) => change({ wide: event.target.value === 'auto' ? 'auto' : event.target.value === 'true' })}>
                 <option value="auto">{size?.kind === 'corners' && problem === null ? `${t('Automatic')}: ${size.widthMm > size.heightMm ? t('wide') : t('tall')}` : t('Automatic')}</option>
                 <option value="true">{t('wide')}</option>
                 <option value="false">{t('tall')}</option>
               </select></label>
           )}
-          <label className="layer-toggle-item"><input type="checkbox" checked={choice.snap} onChange={(event) => change({ snap: event.target.checked })} /><span>{t('Move the corners onto the edges of the sheet')}</span></label>
+          <label className="check-row"><input type="checkbox" checked={choice.snap} onChange={(event) => change({ snap: event.target.checked })} /><span>{t('Move the corners onto the edges of the sheet')}</span></label>
         </>
       )}
       {choice.kind === 'distance' && (
@@ -253,11 +249,11 @@ function SizeControls({ model, unit, t }: PartProps & { unit: DisplayUnit }) {
         </>
       )}
 
-      {problem === 'no-length' && <p className="photo-trace-warning" role="alert">{t('Type a size larger than zero.')}</p>}
-      {problem === 'too-close' && <p className="photo-trace-warning" role="alert">{t('The two points are closer than 10 pixels. Put them further apart.')}</p>}
-      {problem === 'not-four-corners' && <p className="photo-trace-warning" role="alert">{t('These four points do not make a sheet: one lies inside the others, or three are in a line.')}</p>}
+      {problem === 'no-length' && <p className="window-notice is-problem" role="alert">{t('Type a size larger than zero.')}</p>}
+      {problem === 'too-close' && <p className="window-notice is-problem" role="alert">{t('The two points are closer than 10 pixels. Put them further apart.')}</p>}
+      {problem === 'not-four-corners' && <p className="window-notice is-problem" role="alert">{t('These four points do not make a sheet: one lies inside the others, or three are in a line.')}</p>}
       {mismatch !== null && Math.abs(mismatch - 1) > 0.07 && (
-        <p className="photo-trace-warning" role="alert">{fill(t('The corners look like a sheet {percent}% {way} than this size. Check the size, which way it lies, and the corners.'), { percent: Math.round(Math.abs(mismatch - 1) * 100), way: mismatch > 1 ? t('wider') : t('narrower') })}</p>
+        <p className="window-notice is-problem" role="alert">{fill(t('The corners look like a sheet {percent}% {way} than this size. Check the size, which way it lies, and the corners.'), { percent: Math.round(Math.abs(mismatch - 1) * 100), way: mismatch > 1 ? t('wider') : t('narrower') })}</p>
       )}
       {loaded && loaded.shrink > 1 && <p className="hint">{fill(t('This photo has {count} million pixels. It is worked on at 16 million.'), { count: Math.round((loaded.width * loaded.height) / 1e6) })}</p>}
     </>
@@ -330,10 +326,10 @@ function LinesControls({ model, unit, t }: PartProps & { unit: DisplayUnit }) {
   const outline = settings.mode === 'outline'
   return (
     <>
-      <fieldset>
+      <fieldset className="window-section">
         <legend>{t('What to find')}</legend>
-        <label className="layer-toggle-item"><input type="radio" name="photo-trace-mode" checked={outline} onChange={() => setSettings({ mode: 'outline' })} /><span>{t('The outline of an object')}</span></label>
-        <label className="layer-toggle-item"><input type="radio" name="photo-trace-mode" checked={!outline} onChange={() => setSettings({ mode: 'lines' })} /><span>{t('Dark lines on paper')}</span></label>
+        <label className="check-row"><input type="radio" name="photo-trace-mode" checked={outline} onChange={() => setSettings({ mode: 'outline' })} /><span>{t('The outline of an object')}</span></label>
+        <label className="check-row"><input type="radio" name="photo-trace-mode" checked={!outline} onChange={() => setSettings({ mode: 'lines' })} /><span>{t('Dark lines on paper')}</span></label>
       </fieldset>
       <Slider label={t('Tolerance')} value={Math.log10(settings.toleranceMm)} min={Math.log10(0.05)} max={Math.log10(3)} step={0.01} shown={length(settings.toleranceMm)}
         onChange={(value) => setSettings({ toleranceMm: Math.round(10 ** value * 100) / 100 })} />
@@ -344,15 +340,15 @@ function LinesControls({ model, unit, t }: PartProps & { unit: DisplayUnit }) {
       <Slider label={t('Ignore marks smaller than')} value={settings.speckMm} min={0.5} max={30} step={0.5} shown={length(settings.speckMm)} onChange={(speckMm) => setSettings({ speckMm })} />
       {outline ? (
         <>
-          <label className="layer-toggle-item"><input type="checkbox" checked={settings.holes} onChange={(event) => setSettings({ holes: event.target.checked })} /><span>{t('Holes too')}</span></label>
+          <label className="check-row"><input type="checkbox" checked={settings.holes} onChange={(event) => setSettings({ holes: event.target.checked })} /><span>{t('Holes too')}</span></label>
           <label className="field-row"><span>{t('The object is')}</span>
-            <select className="action-select" value={String(settings.dark)} onChange={(event) => setSettings({ dark: event.target.value === 'auto' ? 'auto' : event.target.value === 'true' })}>
+            <select value={String(settings.dark)} onChange={(event) => setSettings({ dark: event.target.value === 'auto' ? 'auto' : event.target.value === 'true' })}>
               <option value="auto">{settings.dark === 'auto' && result ? `${t('Automatic')}: ${result.dark ? t('darker') : t('lighter')}` : t('Automatic')}</option>
               <option value="true">{t('darker than what it lies on')}</option>
               <option value="false">{t('lighter than what it lies on')}</option>
             </select></label>
           <label className="field-row"><span>{t('Tell it apart by')}</span>
-            <select className="action-select" value={settings.signal} onChange={(event) => setSettings({ signal: event.target.value as typeof settings.signal })}>
+            <select value={settings.signal} onChange={(event) => setSettings({ signal: event.target.value as typeof settings.signal })}>
               <option value="auto">{settings.signal === 'auto' && result ? `${t('Automatic')}: ${result.signal === 'colour' ? t('colour') : t('brightness')}` : t('Automatic')}</option>
               <option value="brightness">{t('brightness')}</option>
               <option value="colour">{t('colour, which leaves shadows out')}</option>
@@ -361,15 +357,15 @@ function LinesControls({ model, unit, t }: PartProps & { unit: DisplayUnit }) {
       ) : (
         <Slider label={t('Bridge gaps up to')} value={settings.gapMm} min={0} max={15} step={0.5} shown={length(settings.gapMm)} onChange={(gapMm) => setSettings({ gapMm })} />
       )}
-      <label className="layer-toggle-item"><input type="checkbox" checked={settings.evenLight} onChange={(event) => setSettings({ evenLight: event.target.checked })} /><span>{t('Even out the light')}</span></label>
-      <fieldset>
+      <label className="check-row"><input type="checkbox" checked={settings.evenLight} onChange={(event) => setSettings({ evenLight: event.target.checked })} /><span>{t('Even out the light')}</span></label>
+      <fieldset className="window-section">
         <legend>{t('Part to trace')}</legend>
-        <div className="line-type-modal-actions">
+        <div className="button-row">
           <button type="button" disabled={!whole} onClick={() => whole && setArea(whole)}>{t('Whole photo')}</button>
           {sheetArea && <button type="button" onClick={() => setArea(sheetArea)}>{t('Inside the sheet')}</button>}
         </div>
         <p className="hint">{t('Or drag the dashed frame.')}</p>
-        {size?.kind === 'corners' && <label className="layer-toggle-item"><input type="checkbox" checked={settings.skipReference} onChange={(event) => setSettings({ skipReference: event.target.checked })} /><span>{t('Leave out the sheet or card itself')}</span></label>}
+        {size?.kind === 'corners' && <label className="check-row"><input type="checkbox" checked={settings.skipReference} onChange={(event) => setSettings({ skipReference: event.target.checked })} /><span>{t('Leave out the sheet or card itself')}</span></label>}
       </fieldset>
     </>
   )
@@ -379,7 +375,7 @@ function LinesControls({ model, unit, t }: PartProps & { unit: DisplayUnit }) {
 function Findings({ model, result, pieces, unit, t }: PartProps & { result: PhotoTraceResult | null; pieces: number; unit: DisplayUnit }) {
   const { settings, working, traceError } = model
   const length = (mm: number) => formatDisplayDistance(mm, unit, unit === 'in' ? 4 : 2)
-  if (traceError) return <p role="alert" className="photo-trace-warning">{t('Finding the lines failed. Try a smaller part of the photo.')}</p>
+  if (traceError) return <p role="alert" className="window-notice is-problem">{t('Finding the lines failed. Try a smaller part of the photo.')}</p>
   if (!result) return <p role="status">{t('Finding the lines…')}</p>
   const largest = result.paths.reduce((most, path) => Math.max(most, path.maxError), 0)
   const closed = result.paths.filter((path) => path.closed || path.circle).length
@@ -407,7 +403,7 @@ function Findings({ model, result, pieces, unit, t }: PartProps & { result: Phot
         {result.skippedReference && ` · ${t('the sheet or card is left out')}`}
         {working && ` · ${t('working…')}`}
       </p>
-      {warnings.map((text) => <p key={text} role="alert" className="photo-trace-warning">{text}</p>)}
+      {warnings.map((text) => <p key={text} role="alert" className="window-notice is-problem">{text}</p>)}
     </div>
   )
 }

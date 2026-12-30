@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { useTranslate } from '../hooks/useTranslate'
 import { clamp } from '../cad/cad-geometry'
 import {
@@ -6,6 +7,8 @@ import {
   type PrintPaper,
   type PrintPlan,
 } from '../preview/print-preview'
+import { ModalWindow } from './ModalWindow'
+import './PrintPreviewModal.css'
 
 type PrintPreviewModalProps = {
   open: boolean
@@ -94,7 +97,7 @@ export function PrintPreviewModal({
   onFitView,
   onOpenPrintTiles,
 }: PrintPreviewModalProps) {
-  const t = useTranslate()
+  const t = useTranslate(), tileId = useId()
   if (!open) {
     return null
   }
@@ -102,251 +105,112 @@ export function PrintPreviewModal({
   const activeDpiX = resolvePrintCalibrationDpi(printOrientation === 'landscape' ? printCalibrationYPercent : printCalibrationXPercent)
   const activeDpiY = resolvePrintCalibrationDpi(printOrientation === 'landscape' ? printCalibrationXPercent : printCalibrationYPercent)
 
-  return (
-    <div
-      className="modal-backdrop"
-      onClick={onClose}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          onClose()
-        }
-      }}
-      role="presentation"
-    >
-      <div className="export-options-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="print-preview-title">
-        <div className="layer-color-modal-header">
-          <h2 id="print-preview-title">{t('Print Preview + Tiling')}</h2>
-          <button onClick={onClose}>{t('Done')}</button>
-        </div>
-        <p className="hint">{t('Matches source-style preview settings: tiling, overlap, calibration scale, selection-only, rulers, and color controls.')}</p>
-
-        <div className="line-type-edit-grid">
-          <label className="field-row">
-            <span>{t('Paper')}</span>
-            <select aria-label={t('Paper')} className="action-select" value={printPaper} onChange={(event) => onSetPrintPaper(event.target.value as PrintPaper)}>
-              <option value="letter">{t('Letter (215.9 x 279.4mm)')}</option>
-              <option value="a4">{t('A4 (210 x 297mm)')}</option>
-            </select>
-          </label>
-          <label className="field-row">
-            <span>{t('Orientation')}</span>
-            <select
-              aria-label={t('Orientation')}
-              className="action-select"
-              value={printOrientation}
-              onChange={(event) => onSetPrintOrientation(event.target.value as PrintOrientation)}
-            >
-              <option value="portrait">{t('Portrait')}</option>
-              <option value="landscape">{t('Landscape (auto-flips calibration X/Y)')}</option>
-            </select>
-          </label>
-          <label className="field-row">
-            <span>{t('Scale (%)')}</span>
-            <input
-              type="number"
-              min={1}
-              max={400}
-              value={printScalePercent}
-              onChange={(event) => onSetPrintScalePercent(clamp(Number(event.target.value) || 100, 1, 400))}
-            />
-          </label>
-          <label className="field-row">
-            <span>{t('Calibration X (%)')}</span>
-            <input
-              type="number"
-              min={50}
-              max={200}
-              step={0.1}
-              value={printCalibrationXPercent}
-              onChange={(event) => onSetPrintCalibrationXPercent(clamp(Number(event.target.value) || 100, 50, 200))}
-            />
-          </label>
-          <label className="field-row">
-            <span>{t('Calibration Y (%)')}</span>
-            <input
-              type="number"
-              min={50}
-              max={200}
-              step={0.1}
-              value={printCalibrationYPercent}
-              onChange={(event) => onSetPrintCalibrationYPercent(clamp(Number(event.target.value) || 100, 50, 200))}
-            />
-          </label>
-          <label className="field-row">
-            <span>{t('Tile X')}</span>
-            <input
-              type="number"
-              min={1}
-              max={25}
-              value={printTileX}
-              onChange={(event) => onSetPrintTileX(clamp(Number(event.target.value) || 1, 1, 25))}
-            />
-          </label>
-          <div className="field-row">
-            <span>{t('Pages X')}</span>
-            <div className="line-type-modal-actions">
-              <button type="button" onClick={() => onSetPrintTileX(clamp(printTileX - 1, 1, 25))} disabled={printTileX <= 1}>
-                {t('Remove')}
-              </button>
-              <button type="button" onClick={() => onSetPrintTileX(clamp(printTileX + 1, 1, 25))}>
-                {t('Add')}
-              </button>
-            </div>
-          </div>
-          <label className="field-row">
-            <span>{t('Tile Y')}</span>
-            <input
-              type="number"
-              min={1}
-              max={25}
-              value={printTileY}
-              onChange={(event) => onSetPrintTileY(clamp(Number(event.target.value) || 1, 1, 25))}
-            />
-          </label>
-          <div className="field-row">
-            <span>{t('Pages Y')}</span>
-            <div className="line-type-modal-actions">
-              <button type="button" onClick={() => onSetPrintTileY(clamp(printTileY - 1, 1, 25))} disabled={printTileY <= 1}>
-                {t('Remove')}
-              </button>
-              <button type="button" onClick={() => onSetPrintTileY(clamp(printTileY + 1, 1, 25))}>
-                {t('Add')}
-              </button>
-            </div>
-          </div>
-          <label className="field-row">
-            <span>{t('Overlap (mm)')}</span>
-            <input
-              type="number"
-              min={0}
-              max={30}
-              step={0.5}
-              value={printOverlapMm}
-              onChange={(event) => onSetPrintOverlapMm(clamp(Number(event.target.value) || 0, 0, 30))}
-            />
-          </label>
-          <label className="field-row">
-            <span>{t('Margin (mm)')}</span>
-            <input
-              type="number"
-              min={0}
-              max={30}
-              step={0.5}
-              value={printMarginMm}
-              disabled={printIntoMargin}
-              onChange={(event) => onSetPrintMarginMm(clamp(Number(event.target.value) || 0, 0, 30))}
-            />
-          </label>
-          <label className="layer-toggle-item">
-            <input
-              type="checkbox"
-              checked={printIntoMargin}
-              onChange={(event) => onSetPrintIntoMargin(event.target.checked)}
-            />
-            <span>{t('Print into margin (treat the gutter as printable area)')}</span>
-          </label>
-        </div>
-
-        <div className="control-block">
-          <label className="layer-toggle-item">
-            <input type="checkbox" checked={printSelectedOnly} onChange={(event) => onSetPrintSelectedOnly(event.target.checked)} />
-            <span>{t('Print selected shapes only')}</span>
-          </label>
-          <label className="layer-toggle-item">
-            <input type="checkbox" checked={printRulerInside} onChange={(event) => onSetPrintRulerInside(event.target.checked)} />
-            <span>{t('Ruler inside page')}</span>
-          </label>
-          <label className="layer-toggle-item">
-            <input type="checkbox" checked={printInColor} onChange={(event) => onSetPrintInColor(event.target.checked)} />
-            <span>{t('Print in color')}</span>
-          </label>
-          <label className="layer-toggle-item">
-            <input type="checkbox" checked={printStitchAsDots} onChange={(event) => onSetPrintStitchAsDots(event.target.checked)} />
-            <span>{t('Render stitch holes as dots')}</span>
-          </label>
-          <label className="layer-toggle-item">
-            <input
-              type="checkbox"
-              checked={printShowIgnoredLineTypes}
-              onChange={(event) => onSetPrintShowIgnoredLineTypes(event.target.checked)}
-            />
-            <span>{t('Show non-print line types')}</span>
-          </label>
-          <label className="field-row">
-            <span>{t('Line thickness (%)')}</span>
-            <input
-              type="number"
-              min={5}
-              max={400}
-              step={5}
-              value={printLineThicknessScalePercent}
-              onChange={(event) =>
-                onSetPrintLineThicknessScalePercent(clamp(Number(event.target.value) || 100, 5, 400))
-              }
-            />
-          </label>
-        </div>
-
-        {printPlan ? (
-          <div className="print-preview-summary">
-            <div>
-              {t('print.sourceBounds', 'Source bounds: {width} × {height} mm').replace('{width}', String(printPlan.sourceBounds.width)).replace('{height}', String(printPlan.sourceBounds.height))}
-            </div>
-            <div>
-              {t('print.coverage', 'Coverage: {width} × {height} mm').replace('{width}', String(printPlan.contentWidthMm)).replace('{height}', String(printPlan.contentHeightMm))}
-            </div>
-            <div>{t('print.pages', 'Pages: {count}').replace('{count}', String(printPlan.tiles.length))}</div>
-            {(printPlan.sourceBounds.width * printPlan.effectiveScaleX > printPlan.contentWidthMm + 0.001 ||
-              printPlan.sourceBounds.height * printPlan.effectiveScaleY > printPlan.contentHeightMm + 0.001) && (
-              <p role="status">{t('The drawing exceeds these pages at this scale. Increase the tile count to print the complete pattern.')}</p>
-            )}
-            {printRulerInside && printPlan.tiles.length > 1 && (
-              <div className="print-preview-tile-grid">
-                <span className="hint">{t('Anchor the 100mm XY ruler on which page?')}</span>
-                <div className="print-preview-tile-grid-cells">
-                  <button
-                    type="button"
-                    className={printRulerAnchorTileIndex === null ? 'active' : ''}
-                    onClick={() => onSetPrintRulerAnchorTileIndex(null)}
-                  >
-                    {t('Auto')}
-                  </button>
-                  {printPlan.tiles.map((_, tileIndex) => (
-                    <button
-                      key={tileIndex}
-                      type="button"
-                      className={printRulerAnchorTileIndex === tileIndex ? 'active' : ''}
-                      onClick={() => onSetPrintRulerAnchorTileIndex(tileIndex)}
-                      title={t('print.rulerTile', 'Place the ruler on tile {count}').replace('{count}', String(tileIndex + 1))}
-                    >
-                      {t('print.page', 'Page {count}').replace('{count}', String(tileIndex + 1))}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <div>
-              {t('print.activeDpi', 'Active DPI: {x} × {y}').replace('{x}', String(activeDpiX)).replace('{y}', String(activeDpiY))}
-            </div>
-            <div>
-              {t('print.colorRuler', 'Color: {color} | Ruler: {ruler}').replace('{color}', t(printInColor ? 'On' : 'Off')).replace('{ruler}', t(printRulerInside ? 'Inside' : 'Outside'))}
-            </div>
-            <div>
-              {t('print.lineSummary', 'Line thickness: {percent}% | Non-print lines: {visibility}').replace('{percent}', String(printLineThicknessScalePercent)).replace('{visibility}', t(printShowIgnoredLineTypes ? 'Shown' : 'Hidden'))}
-            </div>
-          </div>
-        ) : (
-          <p className="hint">{t('No shapes available for print preview with current filters.')}</p>
-        )}
-
-        <div className="line-type-modal-actions">
-          <button onClick={onTogglePrintAreas}>{t(showPrintAreas ? 'Hide Print Areas' : 'Show Print Areas')}</button>
-          <button onClick={onOpenPrintTiles} disabled={!printPlan}>
-            {t('Open Printable Tiles')}
-          </button>
-          <button onClick={onFitView}>{t('Fit to Content')}</button>
-        </div>
+  const check = (label: string, checked: boolean, onChange: (enabled: boolean) => void) => (
+    <label className="check-row"><input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />{t(label)}</label>
+  )
+  const percent = (label: string, value: number, onChange: (value: number) => void, min: number, max: number, step: number) => (
+    <label className="field-row"><span>{t(label)}</span>
+      <input type="number" min={min} max={max} step={step} value={value} onChange={(event) => onChange(clamp(Number(event.target.value) || 100, min, max))} />
+    </label>
+  )
+  const millimetres = (label: string, value: number, onChange: (value: number) => void, disabled = false) => (
+    <label className="field-row"><span>{t(label)}</span>
+      <input type="number" min={0} max={30} step={0.5} value={value} disabled={disabled} onChange={(event) => onChange(clamp(Number(event.target.value) || 0, 0, 30))} />
+    </label>
+  )
+  const tiles = (label: string, pages: string, value: number, onChange: (value: number) => void) => (
+    <div className="field-row">
+      <label htmlFor={tileId + label}>{t(label)}</label>
+      <div className="print-tiles">
+        <button type="button" aria-label={`${t(pages)}: ${t('Remove')}`} title={t('Remove')} disabled={value <= 1} onClick={() => onChange(clamp(value - 1, 1, 25))}>−</button>
+        <input id={tileId + label} type="number" min={1} max={25} value={value} onChange={(event) => onChange(clamp(Number(event.target.value) || 1, 1, 25))} />
+        <button type="button" aria-label={`${t(pages)}: ${t('Add')}`} title={t('Add')} onClick={() => onChange(clamp(value + 1, 1, 25))}>+</button>
       </div>
     </div>
+  )
+
+  return (
+    <ModalWindow
+      title={t('Print Preview + Tiling', 'Print preview and tiles')} size="l" onClose={onClose}
+      footer={<>
+        <button type="button" onClick={onFitView}>{t('Fit to content')}</button>
+        <button type="button" className="button-primary" onClick={onOpenPrintTiles} disabled={!printPlan}>{t('Open Printable Tiles', 'Open printable tiles')}</button>
+      </>}
+    >
+      <div className="window-columns">
+        <div className="window-column">
+          <div className="window-section">
+            <h3>{t('Page')}</h3>
+            <label className="field-row">
+              <span>{t('Paper')}</span>
+              <select aria-label={t('Paper')} value={printPaper} onChange={(event) => onSetPrintPaper(event.target.value as PrintPaper)}>
+                <option value="letter">{t('Letter (215.9 x 279.4mm)')}</option>
+                <option value="a4">{t('A4 (210 x 297mm)')}</option>
+              </select>
+            </label>
+            <label className="field-row">
+              <span>{t('Orientation')}</span>
+              <select aria-label={t('Orientation')} value={printOrientation} onChange={(event) => onSetPrintOrientation(event.target.value as PrintOrientation)}>
+                <option value="portrait">{t('Portrait')}</option>
+                <option value="landscape">{t('Landscape (auto-flips calibration X/Y)')}</option>
+              </select>
+            </label>
+            {tiles('Tile X', 'Pages X', printTileX, onSetPrintTileX)}
+            {tiles('Tile Y', 'Pages Y', printTileY, onSetPrintTileY)}
+            {millimetres('Overlap (mm)', printOverlapMm, onSetPrintOverlapMm)}
+            {millimetres('Margin (mm)', printMarginMm, onSetPrintMarginMm, printIntoMargin)}
+            {check('Print into margin (treat the gutter as printable area)', printIntoMargin, onSetPrintIntoMargin)}
+          </div>
+          <div className="window-section">
+            <h3>{t('Size on paper')}</h3>
+            {percent('Scale (%)', printScalePercent, onSetPrintScalePercent, 1, 400, 1)}
+            {percent('Calibration X (%)', printCalibrationXPercent, onSetPrintCalibrationXPercent, 50, 200, 0.1)}
+            {percent('Calibration Y (%)', printCalibrationYPercent, onSetPrintCalibrationYPercent, 50, 200, 0.1)}
+          </div>
+        </div>
+        <div className="window-column">
+          <div className="window-section">
+            <h3>{t('What to print')}</h3>
+            {check('Print selected shapes only', printSelectedOnly, onSetPrintSelectedOnly)}
+            {check('Ruler inside page', printRulerInside, onSetPrintRulerInside)}
+            {check('Print in color', printInColor, onSetPrintInColor)}
+            {check('Render stitch holes as dots', printStitchAsDots, onSetPrintStitchAsDots)}
+            {check('Show non-print line types', printShowIgnoredLineTypes, onSetPrintShowIgnoredLineTypes)}
+            {percent('Line thickness (%)', printLineThicknessScalePercent, onSetPrintLineThicknessScalePercent, 5, 400, 5)}
+            <label className="check-row"><input type="checkbox" checked={showPrintAreas} onChange={onTogglePrintAreas} />{t('Show print areas on the drawing')}</label>
+          </div>
+          {printPlan ? (
+            <div className="window-section">
+              <h3>{t('Result')}</h3>
+              <ul className="print-result">
+                <li>{t('print.sourceBounds', 'Source bounds: {width} × {height} mm').replace('{width}', String(printPlan.sourceBounds.width)).replace('{height}', String(printPlan.sourceBounds.height))}</li>
+                <li>{t('print.coverage', 'Coverage: {width} × {height} mm').replace('{width}', String(printPlan.contentWidthMm)).replace('{height}', String(printPlan.contentHeightMm))}</li>
+                <li>{t('print.pages', 'Pages: {count}').replace('{count}', String(printPlan.tiles.length))}</li>
+                <li>{t('print.activeDpi', 'Active DPI: {x} × {y}').replace('{x}', String(activeDpiX)).replace('{y}', String(activeDpiY))}</li>
+                <li>{t('print.colorRuler', 'Color: {color} | Ruler: {ruler}').replace('{color}', t(printInColor ? 'On' : 'Off')).replace('{ruler}', t(printRulerInside ? 'Inside' : 'Outside'))}</li>
+                <li>{t('print.lineSummary', 'Line thickness: {percent}% | Non-print lines: {visibility}').replace('{percent}', String(printLineThicknessScalePercent)).replace('{visibility}', t(printShowIgnoredLineTypes ? 'Shown' : 'Hidden'))}</li>
+              </ul>
+              {(printPlan.sourceBounds.width * printPlan.effectiveScaleX > printPlan.contentWidthMm + 0.001 ||
+                printPlan.sourceBounds.height * printPlan.effectiveScaleY > printPlan.contentHeightMm + 0.001) && (
+                <p className="window-notice is-problem" role="status">{t('The drawing exceeds these pages at this scale. Increase the tile count to print the complete pattern.')}</p>
+              )}
+              {printRulerInside && printPlan.tiles.length > 1 && (
+                <label className="field-row">
+                  <span>{t('Anchor the 100mm XY ruler on which page?')}</span>
+                  <select value={printRulerAnchorTileIndex ?? ''} onChange={(event) => onSetPrintRulerAnchorTileIndex(event.target.value === '' ? null : Number(event.target.value))}>
+                    <option value="">{t('Auto')}</option>
+                    {printPlan.tiles.map((_, tileIndex) => (
+                      <option key={tileIndex} value={tileIndex}>{t('print.page', 'Page {count}').replace('{count}', String(tileIndex + 1))}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+          ) : (
+            <p className="window-notice">{t('No shapes available for print preview with current filters.')}</p>
+          )}
+        </div>
+      </div>
+    </ModalWindow>
   )
 }

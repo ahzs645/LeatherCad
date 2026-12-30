@@ -2,13 +2,12 @@ import type { TranslationMap } from './translation-ops'
 
 export const JAPANESE_SPECIALIST: TranslationMap = {
   'A4 (210 x 297mm)': 'A4（210 × 297 mm）', 'Letter (215.9 x 279.4mm)': 'レター（215.9 × 279.4 mm）',
-  'Matches source-style preview settings: tiling, overlap, calibration scale, selection-only, rulers, and color controls.': '分割ページ、重なり、印刷倍率の補正、選択範囲、定規、色を設定できます。',
   'Tile X': '横方向の分割数', 'Tile Y': '縦方向の分割数', 'Pages X': '横方向のページ数', 'Pages Y': '縦方向のページ数',
   'Print into margin (treat the gutter as printable area)': '余白も印刷領域として使用', 'Print in color': 'カラーで印刷',
   'Ruler inside page': 'ページ内に定規を表示', 'Render stitch holes as dots': '縫い穴を点で印刷',
   'Show non-print line types': '印刷対象外の線種も表示', 'Line thickness (%)': '線の太さ (%)',
   'print.sourceBounds': '図形の範囲：{width} × {height} mm', 'print.coverage': '印刷範囲：{width} × {height} mm',
-  'print.pages': 'ページ数：{count}', 'print.page': '{count} ページ', 'print.rulerTile': '{count} ページに定規を配置',
+  'print.pages': 'ページ数：{count}', 'print.page': '{count} ページ',
   'print.activeDpi': '使用 DPI：{x} × {y}', 'print.colorRuler': 'カラー：{color} ｜ 定規：{ruler}',
   'print.lineSummary': '線の太さ：{percent}% ｜ 印刷対象外の線：{visibility}',
   'The drawing exceeds these pages at this scale. Increase the tile count to print the complete pattern.': 'この倍率では図形がページ範囲を超えます。型紙全体を印刷するには分割ページ数を増やしてください。',
@@ -17,7 +16,7 @@ export const JAPANESE_SPECIALIST: TranslationMap = {
   'Anchor the 100mm XY ruler on which page?': '100 mm の XY 定規を配置するページ',
   On: 'オン', Off: 'オフ', Inside: '内側', Outside: '外側', Shown: '表示', Hidden: '非表示', Auto: '自動',
   'No shapes available for print preview with current filters.': '現在の条件で印刷できる図形がありません。',
-  'Hide Print Areas': '印刷範囲を隠す', 'Show Print Areas': '印刷範囲を表示', 'Fit to Content': '図形全体を表示',
+  'Fit to content': '図形全体を表示',
   'Geometry accuracy and targets': '形状精度と対象', 'Cut outlines': '裁断線の輪郭', 'Stitch outlines': '縫い線の輪郭',
   'Fold outlines': '折り線の輪郭', 'Guide outlines': '補助線の輪郭', 'Mark outlines': '印付け線の輪郭',
   'Maximum curve approximation tolerance in millimetres. Smaller values create larger meshes.': '曲線近似の最大許容誤差をミリメートルで指定します。小さくするほどメッシュが大きくなります。',

@@ -9,6 +9,7 @@ import { JAPANESE_PHOTO_TRACE } from './locale-photo-trace'
 import { JAPANESE_CUTTING_LIST } from './locale-cutting-list'
 import { JAPANESE_MAKING } from './locale-making'
 import { JAPANESE_CLOSURES } from './locale-closures'
+import { JAPANESE_OUTPUT_WINDOWS } from './locale-ja-output-windows'
 import { NATIVE_EDITOR_DICTIONARIES } from './locale-native-editor'
 
 export const EDITOR_LANGUAGES = [
@@ -43,7 +44,7 @@ export function isEditorLocale(value: unknown): value is EditorLocale {
 // UI copy only. Document names, user labels, geometry and file contents must
 // never pass through this dictionary.
 export const JAPANESE_UI: TranslationMap = {
-  ...JAPANESE_CUTTING_LIST,
+  ...JAPANESE_CUTTING_LIST, ...JAPANESE_OUTPUT_WINDOWS,
   ...JAPANESE_MAKING, ...JAPANESE_CLOSURES,
   ...JAPANESE_OPTIONS,
   ...JAPANESE_INTERFACE,
@@ -139,11 +140,11 @@ export const JAPANESE_UI: TranslationMap = {
   Done: '完了', Cancel: 'キャンセル', Apply: '適用', Close: '閉じる',
   'Reset Defaults': '初期設定に戻す', 'Reset to Defaults': '初期設定に戻す',
   'Open, save, or remove projects stored in this browser.': 'このブラウザーに保存したプロジェクトを開く・保存する・削除します。',
-  'Save Current Project': '現在のプロジェクトを保存', Refresh: '更新',
+  'Save current project': '現在のプロジェクトを保存', Refresh: '更新',
   'Loading local projects...': 'ローカルプロジェクトを読み込み中…',
   'No local projects saved yet.': '保存されたローカルプロジェクトはありません。',
-  'Open Project': 'プロジェクトを開く', 'Delete Project': 'プロジェクトを削除',
-  'SVG Import Options': 'SVG 読み込み設定', 'SVG import mode': 'SVG 読み込み方式',
+  'Open project': 'プロジェクトを開く', 'Delete project': 'プロジェクトを削除',
+  'SVG import options': 'SVG 読み込み設定', 'SVG import mode': 'SVG 読み込み方式',
   'Import width (mm)': '読み込み幅 (mm)', Grouped: 'グループ化', Exploded: '図形に分解',
   Height: '高さ', Scale: '倍率', Width: '幅', Rotation: '回転',
   'Stitch simulator': '縫い目シミュレーター', 'Stitch type': '縫い方',
@@ -164,7 +165,7 @@ export const JAPANESE_UI: TranslationMap = {
   'Include text shapes': '文字を含める',
   'Include template / painted parts': 'テンプレート・塗り部分を含める',
   'Stitch Hole Rendering': '縫い穴の描画', 'Native geometry': '元の形状',
-  Dots: '点', 'Single lines': '単線', 'Dot Radius (mm)': '点の半径 (mm)',
+  Dots: '点', 'Single lines': '単線', 'Dot radius (mm)': '点の半径 (mm)',
   'Line Type Roles': '線種の役割', 'DXF Version': 'DXF バージョン', 'Flip Y axis': 'Y 軸を反転',
   cut: '裁断', stitch: '縫い穴', fold: '折り線', guide: 'ガイド', mark: '印',
   General: '一般', Autosave: '自動保存', 'Auto-save': '自動保存',

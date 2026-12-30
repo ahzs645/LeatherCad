@@ -214,6 +214,29 @@
     padding: 3px;
   }
 
+  input[type='range'] {
+    margin: 0;
+  }
+
+  input[type='file'] {
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+
+    &::file-selector-button {
+      height: var(--window-ctl-h);
+      margin-right: var(--gap);
+      padding: 0 14px;
+      border: 1px solid var(--cad-field-border);
+      border-radius: var(--ctl-radius);
+      background: var(--cad-field-bg);
+      color: var(--app-text);
+      font: inherit;
+      cursor: pointer;
+    }
+  }
+
   input[type='checkbox'],
   input[type='radio'] {
     flex: none;
@@ -280,31 +303,6 @@
 
     > .numeric-dialog-error {
       color: var(--cad-danger);
-    }
-  }
-
-  /* One of a few: tabs, or this way or that. */
-  .segmented {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px;
-    padding: 2px;
-    border: 1px solid var(--cad-field-border);
-    border-radius: calc(var(--ctl-radius) + 2px);
-    background: var(--cad-field-bg);
-
-    button {
-      flex: 1 1 auto;
-      height: calc(var(--window-ctl-h) - 6px);
-      min-height: 0;
-      padding: 0 10px;
-      border-color: transparent;
-      background: transparent;
-    }
-
-    button.active {
-      background: var(--accent-bg);
-      color: var(--accent-text);
     }
   }
 
@@ -379,7 +377,7 @@
   }
 
   /* Columns that scroll each for itself; the window gives how wide they are. */
-  &.window-columns {
+  &.window-split {
     height: min(88dvh, 900px);
 
     .window-body {
@@ -390,6 +388,152 @@
         overflow: auto;
       }
     }
+  }
+
+  fieldset.window-section > legend {
+    margin-bottom: var(--gap);
+  }
+
+  /* One of a few choices, or the tabs of a window: joined buttons, the chosen one filled. */
+  .segmented {
+    display: flex;
+    width: max-content;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border: 1px solid var(--cad-field-border);
+    border-radius: var(--ctl-radius);
+    background: var(--cad-field-bg);
+
+    > button {
+      flex: 1 0 auto;
+      height: calc(var(--window-ctl-h) - 2px);
+      min-height: 0;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--app-text);
+
+      + button {
+        border-left: 1px solid var(--border-soft);
+      }
+
+      &:disabled {
+        color: var(--text-muted);
+      }
+
+      &:is(.active, [aria-selected='true'], [aria-pressed='true']) {
+        background: var(--cad-accent-soft);
+        color: var(--text-muted-strong);
+        font-weight: 600;
+      }
+
+      &:focus-visible {
+        outline-offset: -2px;
+      }
+    }
+  }
+
+  /* Rows to choose one from, or things that each have their own buttons. */
+  .window-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--ctl-radius);
+    list-style: none;
+
+    > * {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px var(--gap);
+      min-width: 0;
+      min-height: var(--window-ctl-h);
+      box-sizing: border-box;
+      padding: 6px 10px;
+      overflow-wrap: anywhere;
+
+      + * {
+        border-top: 1px solid var(--border-soft);
+      }
+
+      &:has(> input[type='radio']:checked),
+      &:is([aria-selected='true'], [aria-pressed='true']) {
+        background: var(--cad-accent-soft);
+        color: var(--text-muted-strong);
+      }
+    }
+
+    > button {
+      height: auto;
+      border-width: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--app-text);
+      text-align: left;
+      white-space: normal;
+    }
+
+    .window-list-name {
+      flex: 1 1 140px;
+      min-width: 0;
+    }
+
+    small {
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+  }
+
+  /* Facts: what it is, then its value. */
+  .fact-list {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px var(--gap-l);
+    margin: 0;
+
+    dt {
+      color: var(--text-muted);
+    }
+
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  /* A form with a picture, a result or a second form beside it. */
+  .window-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: var(--gap-l) calc(var(--gap-l) * 1.5);
+  }
+
+  .window-column {
+    display: grid;
+    gap: var(--gap-l);
+    min-width: 0;
+  }
+
+  details {
+    > summary {
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    &[open] > summary {
+      margin-bottom: var(--gap);
+    }
+  }
+
+  /* Several short tick boxes that belong together. */
+  .check-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+    gap: var(--gap);
   }
 
   table {
@@ -455,7 +599,7 @@
 
 @media (max-width: 900px) {
   .app-shell .window {
-    &.window-columns {
+    &.window-split {
       height: auto;
 
       .window-body {
@@ -485,5 +629,11 @@
         flex-wrap: wrap;
       }
     }
+  }
+}
+
+@media (max-width: 760px) {
+  .app-shell .window .window-columns {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

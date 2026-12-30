@@ -1,52 +1,15 @@
-.export-options-modal.photo-trace {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  width: min(1280px, calc(100vw - 24px));
-  max-width: none;
-  height: min(900px, calc(100dvh - 24px));
-  max-height: none;
-  overflow: hidden;
-}
+/* The picture has to stay in sight while the settings beside it scroll, so here
+   the window takes all the height there is and its body does not scroll. */
+.app-shell .window.photo-trace-open { height: min(900px, 100%); max-height: 100%; }
+.app-shell .photo-trace-open .window-body { gap: 12px; overflow: hidden; }
 
-.export-options-modal.photo-trace-choose { width: min(620px, calc(100vw - 24px)); height: auto; }
+.photo-trace-steps > :last-child { margin-left: auto; }
 
-.photo-trace-start { display: grid; gap: 12px; }
-.photo-trace-start p { margin: 0; }
-.photo-trace-start .line-type-modal-actions { flex-wrap: wrap; }
-
-.photo-trace-header,
-.photo-trace-steps {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.photo-trace-header h2 { margin: 0; }
-
-.photo-trace-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  opacity: 0.7;
-}
-
-.photo-trace-header button { margin-left: auto; }
-
-.photo-trace-steps [aria-selected='true'] {
-  border-color: var(--accent, #3b82f6);
-  box-shadow: inset 0 -2px 0 var(--accent, #3b82f6);
-}
-
-.photo-trace-other { margin-left: auto; }
-
-.photo-trace-body {
+.app-shell .photo-trace-open .photo-trace-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 12px;
-  flex: 1;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  flex: 1 1 0;
   min-height: 0;
 }
 
@@ -57,7 +20,7 @@
   min-height: 0;
   overflow: hidden;
   background: #23262b;
-  border-radius: 6px;
+  border-radius: var(--ctl-radius);
 }
 
 .photo-trace-stage > svg:first-child {
@@ -106,7 +69,7 @@
   padding: 4px;
 }
 
-.photo-trace-zoom button { min-width: 36px; min-height: 36px; }
+.app-shell .photo-trace .photo-trace-zoom button { min-width: var(--window-ctl-h); padding: 0 8px; }
 
 /* The photo can be any colour, so every line has a dark one under it. */
 .photo-trace-under { fill: none; stroke: rgb(0 0 0 / 55%); stroke-linejoin: round; }
@@ -129,77 +92,39 @@
 .photo-trace-controls {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
   min-height: 0;
   padding-right: 4px;
   overflow-y: auto;
 }
 
-.photo-trace-controls,
-.photo-trace-footer { font-size: 0.8125rem; }
-
 .photo-trace-controls > * { flex-shrink: 0; }
-.photo-trace-controls legend { padding: 0 4px; font-weight: 600; }
-.photo-trace-controls p { margin: 0; }
+
+/* Beside a picture there is less room for a label with its field. */
+.app-shell .photo-trace .photo-trace-controls .field-row { grid-template-columns: minmax(0, 1fr) minmax(0, 200px); }
 
 .photo-trace-next { font-weight: 600; }
 .photo-trace-next:empty { display: none; }
 
-.photo-trace-controls fieldset {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  margin: 0;
-  padding: 8px;
-  border: 1px solid var(--border-soft, #687080);
-  border-radius: 6px;
-}
-
 .photo-trace-slider {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 2px 8px;
+  gap: 4px 8px;
 }
 
 .photo-trace-slider input { grid-column: 1 / -1; width: 100%; }
 .photo-trace-slider output { font-variant-numeric: tabular-nums; }
 
-.photo-trace-footer {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-.photo-trace-findings { flex: 1; min-width: 0; }
-.photo-trace-footer p { margin: 0; }
-
-.photo-trace-warning {
-  padding: 6px 8px;
-  border-left: 3px solid #e0a100;
-  background: rgb(224 161 0 / 14%);
-}
-
-.photo-trace-findings .photo-trace-warning { margin-top: 6px; }
-
-.photo-trace-primary { min-height: 40px; font-weight: 600; }
+.app-shell .photo-trace-open .window-footer-start { flex: 1 1 320px; min-width: 0; }
+.photo-trace-findings { display: grid; gap: 6px; flex: 1; min-width: 0; }
 
 @media (max-width: 800px) {
-  .export-options-modal.photo-trace {
-    width: 100vw;
-    height: 100dvh;
-    max-height: 100dvh;
-    padding: 8px;
-    border-radius: 0;
-  }
-
-  .photo-trace-body {
+  .app-shell .photo-trace-open .photo-trace-body {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 46fr) minmax(0, 54fr);
+    gap: 12px;
   }
 
-  .photo-trace-footer { flex-direction: column; align-items: stretch; }
+  .app-shell .photo-trace-open .window-footer-start { flex-basis: 100%; }
   .photo-trace-findings { max-height: 22dvh; overflow-y: auto; }
-  .photo-trace :is(button, select, .layer-toggle-item) { min-height: 44px; }
 }

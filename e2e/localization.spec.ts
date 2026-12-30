@@ -46,7 +46,7 @@ test('localized print controls keep paper identifiers and remain reachable on a 
   expect(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true)
   await page.screenshot({ path: testInfo.outputPath('print-japanese-phone.png') })
   await page.setViewportSize({ width: 1280, height: 900 })
-  await dialog.getByRole('button', { name: '完了', exact: true }).click()
+  await dialog.getByRole('button', { name: '閉じる', exact: true }).click()
   await page.getByTestId('interface-language').first().selectOption('de')
   await page.getByTestId('ribbon-command-print-preview').click()
   const german = page.getByRole('dialog', { name: 'Druckvorschau und Seitenaufteilung' })

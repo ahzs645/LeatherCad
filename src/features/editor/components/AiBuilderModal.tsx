@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import type { DocFile } from '../cad/cad-types'
 import {
   appendAssistantTurn,
@@ -20,6 +20,8 @@ import {
   type AiAgentStatus,
   type AiAgentTurnController,
 } from '../ai-builder/ai-agent-client'
+import { ModalWindow } from './ModalWindow'
+import './AiBuilderModal.css'
 
 /**
  * How many times a turn may be handed its own preflight errors and asked again.
@@ -115,29 +117,6 @@ export function AiBuilderModal({
   const runningRequestRef = useRef('')
   const promptPreview = useMemo(() => renderAiBuilderTurnPrompt({ history, request }), [history, request])
   const savedDocumentCount = history.turns.filter((turn) => turn.role === 'assistant').length
-
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-    requestRef.current?.focus()
-  }, [open])
-
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
-      }
-    }
-
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
 
   useEffect(() => {
     if (!open) {
@@ -368,108 +347,91 @@ export function AiBuilderModal({
     onClose()
   }
 
-  return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <section
-        className="line-type-modal ai-builder-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="AI Builder"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="line-type-modal-header">
-          <div>
-            <h2>AI Builder</h2>
-            <p className="line-type-modal-subtitle">
-              {savedDocumentCount > 0 ? `${savedDocumentCount} saved refinement turn${savedDocumentCount === 1 ? '' : 's'}` : 'Prompt Out, JSON In'}
-            </p>
-          </div>
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
-        </div>
+  const valid = validationState?.kind === 'valid' ? validationState : null
+  const summary = valid?.compileResult.summary
+  const facts: Array<[string, string | number]> = valid && summary ? [
+    ['Document', valid.documentName],
+    ['Layers', summary.layerCount],
+    ['Entities', summary.entityCount],
+    ['Shapes', summary.shapeCount],
+    ['Fold lines', summary.foldCount],
+    ['Stitch holes', summary.stitchHoleCount],
+    ['Pieces', summary.patternPieceCount],
+    ['Seams', summary.seamConnectionCount],
+    ['Hardware', summary.hardwareMarkerCount],
+    ['Refs', valid.compileResult.refs.length],
+    ['Preflight errors / warnings', `${summary.preflightErrorCount} / ${summary.preflightWarningCount}`],
+  ] : []
 
+  return (
+    <ModalWindow
+      title="AI builder" size="l" onClose={onClose} initialFocusRef={requestRef}
+      subtitle={savedDocumentCount > 0 ? `${savedDocumentCount} saved refinement turn${savedDocumentCount === 1 ? '' : 's'}` : 'Prompt out, JSON in'}
+      footer={<>
+        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" onClick={handleInsertDocument} disabled={!valid}>Insert into current</button>
+        <button type="button" className="button-primary" onClick={handleLoadDocument} disabled={!valid}>Load as document</button>
+      </>}
+    >
+      <div className="window-section">
+        <h3>Request</h3>
         <p className="hint">
           Describe the pattern, copy the generated prompt into any AI service, then paste the returned JSON here for strict validation and import.
         </p>
+        <label className="field-stack" htmlFor="ai-builder-request">
+          <span>Pattern description</span>
+          <textarea
+            ref={requestRef}
+            id="ai-builder-request"
+            value={request}
+            onChange={(event) => setRequest(event.target.value)}
+            placeholder="Example: Create a bifold wallet shell with an outer rectangle, a center fold, one curved card slot, and a small brand mark."
+          />
+        </label>
+      </div>
 
-        <div className="control-block ai-builder-agent-panel">
-          <div className="ai-builder-agent-status">
-            <div>
-              <h3>Native Live Agent</h3>
-              <p className="hint">
-                {agentStatus.mode === 'checking'
-                  ? 'Checking local agent server...'
-                  : agentStatus.available
-                    ? `Connected: ${agentStatus.mode}${agentStatus.model ? ` (${agentStatus.model})` : ''}`
-                    : agentStatus.message ?? 'Start with npm run agent to enable live generation.'}
-              </p>
-            </div>
-            <div className="line-type-modal-actions">
-              <button
-                type="button"
-                onClick={handleRunNativeAgent}
-                disabled={agentRunning || !agentStatus.available}
-              >
-                Run Live
-              </button>
-              <button type="button" onClick={handleStopNativeAgent} disabled={!agentRunning}>
-                Stop
-              </button>
-            </div>
-          </div>
-          {agentLog.length > 0 && (
-            <ol className="ai-builder-agent-log" aria-label="Native agent progress">
-              {agentLog.map((entry, index) => (
-                <li key={`${entry}-${index}`}>{entry}</li>
-              ))}
-            </ol>
-          )}
+      <div className="window-section">
+        <h3>Live agent</h3>
+        <p className="hint">
+          {agentStatus.mode === 'checking'
+            ? 'Checking local agent server...'
+            : agentStatus.available
+              ? `Connected: ${agentStatus.mode}${agentStatus.model ? ` (${agentStatus.model})` : ''}`
+              : agentStatus.message ?? 'Start with npm run agent to enable live generation.'}
+        </p>
+        {agentLog.length > 0 && (
+          <ol className="ai-builder-log" aria-label="Native agent progress">
+            {agentLog.map((entry, index) => (
+              <li key={`${entry}-${index}`}>{entry}</li>
+            ))}
+          </ol>
+        )}
+        <div className="button-row">
+          <button type="button" onClick={handleRunNativeAgent} disabled={agentRunning || !agentStatus.available}>Run live</button>
+          <button type="button" onClick={handleStopNativeAgent} disabled={!agentRunning}>Stop</button>
         </div>
+      </div>
 
-        <div className="control-block">
-          <h3>Request</h3>
-          <label className="field-row" htmlFor="ai-builder-request">
-            <span>Pattern description</span>
-            <textarea
-              ref={requestRef}
-              id="ai-builder-request"
-              className="ai-builder-textarea"
-              value={request}
-              onChange={(event) => setRequest(event.target.value)}
-              placeholder="Example: Create a bifold wallet shell with an outer rectangle, a center fold, one curved card slot, and a small brand mark."
-            />
-          </label>
-        </div>
-
-        <div className="control-block">
-          <h3>Prompt Preview</h3>
-          <label className="field-row" htmlFor="ai-builder-prompt-preview">
+      <div className="window-columns">
+        <div className="window-section">
+          <h3>Prompt preview</h3>
+          <label className="field-stack" htmlFor="ai-builder-prompt-preview">
             <span>Generated prompt</span>
-            <textarea
-              id="ai-builder-prompt-preview"
-              className="ai-builder-textarea ai-builder-textarea-code"
-              value={promptPreview}
-              readOnly
-            />
+            <textarea id="ai-builder-prompt-preview" className="ai-builder-code" value={promptPreview} readOnly />
           </label>
-          <div className="line-type-modal-actions">
-            <button type="button" onClick={handleCopyPrompt}>
-              Copy Prompt
-            </button>
-            <button type="button" onClick={handleResetHistory} disabled={savedDocumentCount === 0}>
-              Reset Context
-            </button>
+          <div className="button-row">
+            <button type="button" onClick={handleCopyPrompt}>Copy prompt</button>
+            <button type="button" onClick={handleResetHistory} disabled={savedDocumentCount === 0}>Reset context</button>
           </div>
         </div>
 
-        <div className="control-block">
+        <div className="window-section">
           <h3>Paste JSON</h3>
-          <label className="field-row" htmlFor="ai-builder-json-input">
+          <label className="field-stack" htmlFor="ai-builder-json-input">
             <span>AI output JSON</span>
             <textarea
               id="ai-builder-json-input"
-              className="ai-builder-textarea ai-builder-textarea-code"
+              className="ai-builder-code"
               value={rawJson}
               onChange={(event) => {
                 setRawJson(event.target.value)
@@ -479,115 +441,54 @@ export function AiBuilderModal({
               placeholder='{"schema_version":1,"document_name":"example_pattern","units":"mm","layers":[],"entities":[]}'
             />
           </label>
-          <div className="line-type-modal-actions">
-            <button type="button" onClick={handleValidate} disabled={rawJson.trim().length === 0}>
-              Validate
-            </button>
-            <button
-              type="button"
-              onClick={handleLoadDocument}
-              disabled={!validationState || validationState.kind !== 'valid'}
-            >
-              Load as Document
-            </button>
-            <button
-              type="button"
-              onClick={handleInsertDocument}
-              disabled={!validationState || validationState.kind !== 'valid'}
-            >
-              Insert into Current
-            </button>
+          <div className="button-row">
+            <button type="button" onClick={handleValidate} disabled={rawJson.trim().length === 0}>Validate</button>
           </div>
         </div>
+      </div>
 
-        <div className="control-block">
-          <h3>Validation Summary</h3>
-          {!validationState && (
-            <p className="hint">
-              No validation run yet. Validate pasted JSON to see strict schema errors or compile counts.
-            </p>
-          )}
+      <div className="window-section">
+        <h3>Validation summary</h3>
+        {!validationState && (
+          <p className="hint">
+            No validation run yet. Validate pasted JSON to see strict schema errors or compile counts.
+          </p>
+        )}
 
-          {validationState?.kind === 'invalid' && (
-            <ul className="ai-builder-error-list">
+        {validationState?.kind === 'invalid' && (
+          <div className="window-notice is-problem">
+            <ul>
               {validationState.errors.map((error, index) => (
                 <li key={`${error.path}-${index}`}>
                   <strong>{error.path}</strong>: {error.message}
                 </li>
               ))}
             </ul>
-          )}
+          </div>
+        )}
 
-          {validationState?.kind === 'valid' && (
-            <div className="ai-builder-summary-grid">
-              <div className="ai-builder-summary-card">
-                <span className="ai-builder-summary-label">Document</span>
-                <strong>{validationState.documentName}</strong>
-              </div>
-              <div className="ai-builder-summary-card">
-                <span className="ai-builder-summary-label">Layers</span>
-                <strong>{validationState.compileResult.summary.layerCount}</strong>
-              </div>
-              <div className="ai-builder-summary-card">
-                <span className="ai-builder-summary-label">Entities</span>
-                <strong>{validationState.compileResult.summary.entityCount}</strong>
-              </div>
-              <div className="ai-builder-summary-card">
-                <span className="ai-builder-summary-label">Shapes</span>
-                <strong>{validationState.compileResult.summary.shapeCount}</strong>
-              </div>
-              <div className="ai-builder-summary-card">
-                <span className="ai-builder-summary-label">Fold Lines</span>
-                <strong>{validationState.compileResult.summary.foldCount}</strong>
-              </div>
-              <div className="ai-builder-summary-card">
-                <span className="ai-builder-summary-label">Stitch Holes</span>
-                <strong>{validationState.compileResult.summary.stitchHoleCount}</strong>
-              </div>
-              <div className="ai-builder-summary-card">
-                <span className="ai-builder-summary-label">Pieces</span>
-                <strong>{validationState.compileResult.summary.patternPieceCount}</strong>
-              </div>
-              <div className="ai-builder-summary-card">
-                <span className="ai-builder-summary-label">Seams</span>
-                <strong>{validationState.compileResult.summary.seamConnectionCount}</strong>
-              </div>
-              <div className="ai-builder-summary-card">
-                <span className="ai-builder-summary-label">Hardware</span>
-                <strong>{validationState.compileResult.summary.hardwareMarkerCount}</strong>
-              </div>
-              <div className="ai-builder-summary-card">
-                <span className="ai-builder-summary-label">Refs</span>
-                <strong>{validationState.compileResult.refs.length}</strong>
-              </div>
-              <div className="ai-builder-summary-card">
-                <span className="ai-builder-summary-label">Preflight</span>
-                <strong>
-                  {validationState.compileResult.summary.preflightErrorCount} / {validationState.compileResult.summary.preflightWarningCount}
-                </strong>
-              </div>
-            </div>
-          )}
+        {valid && <dl className="fact-list">{facts.map(([label, value]) => <Fragment key={label}><dt>{label}</dt><dd>{value}</dd></Fragment>)}</dl>}
 
-          {validationState?.kind === 'valid' && validationState.compileResult.preflight.length > 0 && (
-            <ul className="ai-builder-error-list">
-              {validationState.compileResult.preflight.slice(0, 8).map((issue, index) => (
+        {valid && valid.compileResult.preflight.length > 0 && (
+          <div className="window-notice is-problem">
+            <ul>
+              {valid.compileResult.preflight.slice(0, 8).map((issue, index) => (
                 <li key={`${issue.code}-${index}`}>
-                  <strong>{issue.severity.toUpperCase()} {issue.code}</strong>: {issue.message}
+                  <strong>{issue.severity === 'error' ? 'Error' : 'Warning'} {issue.code}</strong>: {issue.message}
                   {issue.ref ? ` ${issue.ref}` : ''}
                 </li>
               ))}
             </ul>
-          )}
+          </div>
+        )}
 
-          {validationState?.kind === 'valid' && validationState.compileResult.refs.length > 0 && (
-            <p className="hint">
-              Refs: {validationState.compileResult.refs.slice(0, 6).map((entry) => entry.ref).join(', ')}
-              {validationState.compileResult.refs.length > 6 ? ' ...' : ''}
-            </p>
-          )}
-        </div>
-      </section>
-    </div>
+        {valid && valid.compileResult.refs.length > 0 && (
+          <p className="hint">
+            Refs: {valid.compileResult.refs.slice(0, 6).map((entry) => entry.ref).join(', ')}
+            {valid.compileResult.refs.length > 6 ? ' ...' : ''}
+          </p>
+        )}
+      </div>
+    </ModalWindow>
   )
 }

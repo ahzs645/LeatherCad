@@ -1,0 +1,20 @@
+.app-shell .window .print-tiles {
+  display: flex;
+  gap: 4px;
+}
+
+.app-shell .window .print-tiles input {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-shell .window .print-tiles button {
+  flex: none;
+  width: var(--window-ctl-h);
+  padding: 0;
+}
+
+.app-shell .window .print-result {
+  padding: 0;
+  list-style: none;
+}

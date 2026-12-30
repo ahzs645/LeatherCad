@@ -28,7 +28,7 @@ test('WebKit phone imports through review and downloads the saved drawing', asyn
   await page.getByRole('button', { name: 'File tools', exact: true }).tap()
   const files = page.getByRole('dialog', { name: 'File tools', exact: true })
   await expect(files).toBeVisible()
-  await files.getByRole('button', { name: 'Done', exact: true }).tap()
+  await files.getByRole('button', { name: 'Close', exact: true }).tap()
   await expect(files).toHaveCount(0)
   expect(errors).toEqual([])
 })

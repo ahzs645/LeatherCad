@@ -73,11 +73,8 @@ export function CatalogEditorPanel({
 
   return (
     <>
-      <h4>{item.name}</h4>
-      <p className="catalog-preview-detail-subtitle">Group: {groupName}</p>
-
-      <div className="control-block">
-        <h4>Shop</h4>
+      <div className="window-section">
+        <h3>Shop</h3>
         <label className="field-row">
           <span>Name</span>
           <input type="text" value={shop.name} disabled={!canEdit} onChange={(event) => onUpdateShop(shop.id, { name: event.target.value })} />
@@ -86,14 +83,14 @@ export function CatalogEditorPanel({
           <span>URL</span>
           <input type="url" value={shop.url} disabled={!canEdit} onChange={(event) => onUpdateShop(shop.id, { url: event.target.value })} />
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Memo</span>
           <textarea value={shop.memo} disabled={!canEdit} onChange={(event) => onUpdateShop(shop.id, { memo: event.target.value })} />
         </label>
       </div>
 
-      <div className="control-block">
-        <h4>Group</h4>
+      <div className="window-section">
+        <h3>Group</h3>
         <label className="field-row">
           <span>Name</span>
           <input
@@ -103,14 +100,15 @@ export function CatalogEditorPanel({
             onChange={(event) => onUpdateGroup(shop.id, group.id, { name: event.target.value })}
           />
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Memo</span>
           <textarea value={group.memo} disabled={!canEdit} onChange={(event) => onUpdateGroup(shop.id, group.id, { memo: event.target.value })} />
         </label>
       </div>
 
-      <div className="control-block">
-        <h4>Item</h4>
+      <div className="window-section">
+        <h3>Item</h3>
+        <p className="hint">Group: {groupName}</p>
         <label className="field-row">
           <span>Name</span>
           <input type="text" value={item.name} disabled={!canEdit} onChange={(event) => updateItem({ name: event.target.value })} />
@@ -131,28 +129,28 @@ export function CatalogEditorPanel({
           </datalist>
         </label>
         <label className="field-row">
-          <span>Unit Price</span>
+          <span>Unit price</span>
           <input type="text" value={item.unitPrice} disabled={!canEdit} onChange={(event) => updateItem({ unitPrice: event.target.value })} />
         </label>
         <label className="field-row">
-          <span>Unit Label</span>
+          <span>Unit label</span>
           <input type="text" value={item.unitStr} disabled={!canEdit} onChange={(event) => updateItem({ unitStr: event.target.value })} />
         </label>
         <label className="field-row">
           <span>URL</span>
           <input type="url" value={item.url} disabled={!canEdit} onChange={(event) => updateItem({ url: event.target.value })} />
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Memo</span>
           <textarea value={item.memo} disabled={!canEdit} onChange={(event) => updateItem({ memo: event.target.value })} />
         </label>
       </div>
 
       {item.hasImage ? (
-        <div className="catalog-preview-image-wrap">
+        <div className="window-section">
           {imageUrl ? (
             <img
-              className="catalog-preview-image"
+              className="repository-image"
               src={imageUrl}
               alt={`${item.name} thumbnail`}
               onLoad={(event) => {
@@ -168,10 +166,10 @@ export function CatalogEditorPanel({
         </div>
       ) : null}
 
-      <div className="control-block">
-        <h4>Image Calibration</h4>
+      <div className="window-section">
+        <h3>Image calibration</h3>
         <label className="field-row">
-          <span>Import Image</span>
+          <span>Import image</span>
           <input
             type="file"
             accept="image/*"
@@ -191,7 +189,7 @@ export function CatalogEditorPanel({
           <input type="number" min={1} max={1000} step={1} value={item.imageScalePercent ?? 100} disabled={!canEdit} onChange={(event) => updateItem({ imageScalePercent: Number(event.target.value) || 100 })} />
         </label>
         <label className="field-row">
-          <span>Ruler Length (mm)</span>
+          <span>Ruler length (mm)</span>
           <input
             type="number"
             min={0}
@@ -207,18 +205,18 @@ export function CatalogEditorPanel({
         </label>
         <label className="field-row">
           <span>Crop</span>
-          <select className="action-select" value={item.imageCropMode ?? 'original'} disabled={!canEdit} onChange={(event) => updateItem({ imageCropMode: event.target.value as CatalogRepositoryItem['imageCropMode'] })}>
+          <select value={item.imageCropMode ?? 'original'} disabled={!canEdit} onChange={(event) => updateItem({ imageCropMode: event.target.value as CatalogRepositoryItem['imageCropMode'] })}>
             <option value="original">Original</option>
             <option value="square">Square</option>
             <option value="max">Max fit</option>
           </select>
         </label>
-        <div className="line-type-modal-actions">
-          <button disabled={!canEdit} onClick={() => updateItem({ imageScalePercent: 100, imageRulerLengthMm: null, imageRotationDeg: 0, imageCropMode: 'original' })}>
-            Reset Image
+        <div className="button-row">
+          <button type="button" disabled={!canEdit} onClick={() => updateItem({ imageScalePercent: 100, imageRulerLengthMm: null, imageRotationDeg: 0, imageCropMode: 'original' })}>
+            Reset image
           </button>
-          <button disabled={!canEdit} onClick={() => updateItem({ imageCropMode: 'square' })}>Square</button>
-          <button disabled={!canEdit} onClick={() => updateItem({ imageCropMode: 'max' })}>Max</button>
+          <button type="button" disabled={!canEdit} onClick={() => updateItem({ imageCropMode: 'square' })}>Square</button>
+          <button type="button" disabled={!canEdit} onClick={() => updateItem({ imageCropMode: 'max' })}>Max</button>
         </div>
       </div>
     </>
