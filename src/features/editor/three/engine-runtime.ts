@@ -8,15 +8,16 @@
  * Replaces the hand-rolled ThreeRuntimeManager.
  */
 
-import { Box3, Group, Matrix4, PerspectiveCamera, Vector3, WebGLRenderer, type WebGLRendererParameters } from 'three'
+import { Box3, Group, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Vector3, WebGLRenderer, type WebGLRendererParameters } from 'three'
 import { Viewport } from '@atelier/viewport'
 import { LeatherStage, type StageThemeMode } from './leather-stage'
+import type { GroundGridPlacement } from './ground-grid'
+import type { TickLadder } from '../ops/reference-grid'
+import type { DisplayUnit } from '../ops/unit-ops'
 
-/**
- * How far off a flat model's own plane the orbit camera has to sit, as the
- * cosine of the angle between the view direction and the plane's normal. About
- * 27 degrees — enough that a flat layout reads as a surface rather than a line.
- */
+/** How far the floor sits under the lowest point of the model, in world units. */
+const FLOOR_CLEARANCE = 0.006
+
 /**
  * How square-on the camera has to sit to a plate's plane before framing it.
  * Below this the layout is close to edge-on and renders as a hairline.
@@ -48,6 +49,12 @@ export class EngineRuntime {
   private releaseRenderLease: (() => void) | null = null
   private readonly canvas: HTMLCanvasElement
   private readonly container: HTMLElement
+  /** Whether the view is still the one the model was framed with. */
+  private viewIsFramed = false
+  private framedAspect = 0
+  /** Told whenever the grid is ruled with a different tick. */
+  onGridLadderChange: ((ladder: TickLadder) => void) | null = null
+  gridLadder: TickLadder = { tickMm: 0, smallEvery: 1, largeEvery: 1 }
 
   constructor(canvas: HTMLCanvasElement) {
     const container = canvas.parentElement
@@ -91,6 +98,58 @@ export class EngineRuntime {
     })
 
     this.stage = new LeatherStage(this.viewport)
+    controls.addEventListener('change', this.updateGrid)
+    controls.addEventListener('start', this.keepView)
+    this.updateGrid()
+  }
+
+  private readonly keepView = () => {
+    this.viewIsFramed = false
+  }
+
+  /** Whether the pane has changed shape under a view nobody has turned since it was framed. */
+  get needsReframe() {
+    const aspect = this.perspectiveCamera?.aspect ?? 0
+    return this.viewIsFramed && Math.abs(aspect - this.framedAspect) > 0.01
+  }
+
+  /** Rule the grid for the current camera, the way zooming the flat canvas does. */
+  private readonly updateGrid = () => {
+    const camera = this.perspectiveCamera
+    if (!camera) {
+      return
+    }
+    const { target } = this.controls
+    const distance = Math.max(camera.position.distanceTo(target), 1e-3)
+    const height = this.canvas.clientHeight || this.container.clientHeight || 1
+    const ladder = this.stage.grid.updateView({
+      targetX: target.x,
+      targetZ: target.z,
+      distance,
+      pixelsPerWorld: height / (2 * Math.tan((camera.fov * Math.PI) / 360) * distance),
+    })
+    if (ladder.tickMm !== this.gridLadder.tickMm) {
+      this.gridLadder = ladder
+      this.onGridLadderChange?.(ladder)
+    }
+  }
+
+  setGridUnit(unit: DisplayUnit) {
+    this.stage.grid.setUnit(unit)
+    this.updateGrid()
+    this.invalidate()
+  }
+
+  /** Put the floor under the model, with the grid's zero on the document's. */
+  placeGround(modelRoot: Group, zero: Omit<GroundGridPlacement, 'y'>) {
+    modelRoot.updateMatrixWorld(true)
+    const bounds = this.buildModelBounds3(modelRoot)
+    this.stage.placeGround({
+      ...zero,
+      y: (bounds?.minY ?? modelRoot.position.y) - FLOOR_CLEARANCE,
+    })
+    this.updateGrid()
+    this.invalidate()
   }
 
   get scene() {
@@ -123,7 +182,24 @@ export class EngineRuntime {
   }
 
   private buildModelBounds3(modelRoot: Group) {
-    const box = new Box3().setFromObject(modelRoot)
+    // Only what is drawn: a hidden pointer mark is no reason to stand further
+    // back from the model or to put the floor under it.
+    const box = new Box3()
+    const objectBox = new Box3()
+    modelRoot.traverseVisible((object) => {
+      const { geometry } = object as Partial<Mesh>
+      if (!geometry) {
+        return
+      }
+      if (object instanceof InstancedMesh) {
+        object.computeBoundingBox()
+        objectBox.copy(object.boundingBox!)
+      } else {
+        if (!geometry.boundingBox) geometry.computeBoundingBox()
+        objectBox.copy(geometry.boundingBox!)
+      }
+      if (!objectBox.isEmpty()) box.union(objectBox.applyMatrix4(object.matrixWorld))
+    })
     if (box.isEmpty()) {
       return null
     }
@@ -207,8 +283,16 @@ export class EngineRuntime {
       }
       camera.position.set(center.x + offset.x, center.y + offset.y, center.z + offset.z)
     }
+    if (mode !== 'pattern' && mode !== 'top') {
+      // Those distances suit a view wider than it is tall. A narrow one, as
+      // beside the flat canvas, sees that much less across and stands back.
+      const narrow = Math.max(1, 1 / Math.max(camera.aspect, 0.1))
+      camera.position.sub(center).multiplyScalar(narrow).add(center)
+    }
     camera.lookAt(center)
     controls.update()
+    this.viewIsFramed = true
+    this.framedAspect = camera.aspect
     this.invalidate()
   }
 
@@ -294,11 +378,14 @@ export class EngineRuntime {
 
   resize() {
     this.viewport.resize()
+    this.updateGrid()
   }
 
   dispose() {
     this.releaseRenderLease?.()
     this.releaseRenderLease = null
+    this.controls.removeEventListener('change', this.updateGrid)
+    this.controls.removeEventListener('start', this.keepView)
     this.stage.dispose()
     this.viewport.dispose()
     // Viewport.dispose() detaches its canvas from the container, but this

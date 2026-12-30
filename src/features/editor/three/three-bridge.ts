@@ -38,6 +38,7 @@ import {
   type AssembledPieceModel,
 } from './assembled-model-builder'
 import { LINKED_POINT_COLOR } from '../ops/linked-pointer'
+import type { TickLadder } from '../ops/reference-grid'
 import { createFoldDrapeStore } from './fold-drape-store'
 import { createFoldDrapeWorkerSolver } from './fold-drape-worker-solver'
 import { renderCoupledLeatherTrial } from './coupled-leather-preview'
@@ -235,6 +236,7 @@ export class ThreeBridge {
       preservedMaterials: this.preservedMaterials,
       fitControlsToModel: () => this.fitControlsToModel(),
     })
+    if (!this.disposed) this.placeGround()
   }
 
   /**
@@ -273,7 +275,27 @@ export class ThreeBridge {
     this.linkedMarker.visible = false
   }
 
+  /** Told the tick the ground grid is ruled with, whenever zooming changes it. */
+  set onGridLadderChange(listener: ((ladder: TickLadder) => void) | null) {
+    this.runtimeManager.onGridLadderChange = listener
+    listener?.(this.runtimeManager.gridLadder)
+  }
+
   private rebuildModel() {
+    this.buildModeModel()
+    this.placeGround()
+  }
+
+  private placeGround() {
+    const { scale, centerX, centerY } = this.transform
+    this.runtimeManager.placeGround(this.modelRoot, {
+      zeroX: this.modelRoot.position.x - centerX * scale,
+      zeroZ: this.modelRoot.position.z - centerY * scale,
+      worldPerMm: scale,
+    })
+  }
+
+  private buildModeModel() {
     // The groups behind these are about to be disposed. The mark goes with them
     // and comes back with the next pointer move.
     this.assembledPieces.clear()
@@ -529,6 +551,10 @@ export class ThreeBridge {
     const previous = this.presentationState
     this.presentationState = next
 
+    if (!previous || previous.displayUnit !== next.displayUnit) {
+      this.runtimeManager.setGridUnit(next.displayUnit)
+    }
+
     const previewChanged =
       !previous || JSON.stringify(previous.previewSettings) !== JSON.stringify(next.previewSettings)
     const threadChanged = !previous || previous.threadColor !== next.threadColor
@@ -662,6 +688,7 @@ export class ThreeBridge {
       foldingSideGroup: this.foldingSideGroup,
       modelRoot: this.modelRoot,
     })
+    this.placeGround()
   }
 
   setTheme(themeMode: 'dark' | 'light') {
@@ -754,6 +781,9 @@ export class ThreeBridge {
     void height
     // The engine viewport measures its own container.
     this.runtimeManager.resize()
+    if (this.runtimeManager.needsReframe) {
+      this.runtimeManager.fitControlsToModel(this.modelRoot, cameraForMode(this.threePreviewSettings))
+    }
   }
 
   dispose() {

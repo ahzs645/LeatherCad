@@ -12,6 +12,7 @@ import type {
   ThreePreviewSettings,
 } from '../cad/cad-types'
 import type { OutlineChainSegment } from '../ops/outline-detection'
+import type { DisplayUnit } from '../ops/unit-ops'
 import type { StitchPair } from './final-product-types'
 
 export type OutlinePolygon = {
@@ -53,6 +54,8 @@ export type ThreeMaterialState = {
 
 export type ThreeBridgePresentationState = {
   themeMode: 'dark' | 'light'
+  /** Unit the ground grid is ruled in. */
+  displayUnit: DisplayUnit
   previewSettings: ThreePreviewSettings
   textureSource: TextureSource | null
   textureShapeIds: string[]

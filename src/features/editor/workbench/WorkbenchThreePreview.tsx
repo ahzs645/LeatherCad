@@ -8,6 +8,7 @@ import {
   DEFAULT_FOLD_STIFFNESS,
   DEFAULT_FOLD_THICKNESS_MM,
 } from '../ops/fold-line-ops'
+import { formatRulerLabel } from '../ops/reference-grid'
 import { DEFAULT_THREE_PREVIEW_SETTINGS } from '../editor-constants'
 import { LEATHER_COLORS, LEATHER_PRESETS, PRESET_IDS } from '../three/material-presets'
 import type { WorkbenchThreePreviewController } from './useWorkbenchThreePreviewController'
@@ -35,6 +36,21 @@ export function ThreePreviewEmptyState({ controller }: { controller: WorkbenchTh
       {threePreviewSettings.mode === 'avatar'
         ? 'Avatar mode is showing the mannequin only: this document has no pattern pieces yet. Select a closed outline in the 2D canvas and use Create Piece to drape geometry on the avatar.'
         : 'Assembled mode needs pattern pieces. Select a closed outline in the 2D canvas and use Create Piece, then return here to place it in 3D.'}
+    </p>
+  )
+}
+
+/** What the ground grid measures. The one number that gives the model a size. */
+function GroundGridScale({ controller }: { controller: WorkbenchThreePreviewController }) {
+  const { gridLadder, displayUnit } = controller
+  if (!gridLadder || gridLadder.tickMm <= 0) {
+    return null
+  }
+  const label = (lengthMm: number) =>
+    displayUnit === 'in' ? formatRulerLabel(lengthMm, 'in') : `${formatRulerLabel(lengthMm, 'mm')} mm`
+  return (
+    <p className="workbench-three-grid-scale" aria-label="Ground grid scale">
+      {`Grid ${label(gridLadder.tickMm)} · heavy ${label(gridLadder.tickMm * gridLadder.largeEvery)}`}
     </p>
   )
 }
@@ -89,6 +105,7 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
             }
           }}
         />
+        <GroundGridScale controller={controller} />
       </div>
       {interactive && seamToolActive && seamToolStatus ? (
         <p className="hint workbench-three-seam-hint">{seamToolStatus}</p>

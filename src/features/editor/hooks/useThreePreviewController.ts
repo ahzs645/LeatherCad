@@ -34,6 +34,8 @@ import { buildFoldTimelinePreview } from '../three/fold-timeline'
 import { LEATHER_PRESETS } from '../three/material-presets'
 import { useThreeAssemblyModel } from './useThreeAssemblyModel'
 import { getLinkedPointer, setLinkedPointer, subscribeLinkedPointer } from '../ops/linked-pointer'
+import type { TickLadder } from '../ops/reference-grid'
+import { useOptionalDisplayUnit } from '../state/providers/EditorUIStateProvider'
 import type { OutlinePolygon, ThreeBridge as ThreeBridgeClass } from '../three/three-bridge'
 import type { ThreeBridgeDocument, ThreeBridgePresentationState, ThreeMaterialState } from '../three/three-bridge-types'
 
@@ -138,6 +140,8 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const bridgeRef = useRef<ThreeBridgeClass | null>(null)
   const [isBridgeReady, setIsBridgeReady] = useState(false)
+  const [displayUnit] = useOptionalDisplayUnit()
+  const [gridLadder, setGridLadder] = useState<TickLadder | null>(null)
 
   const [textureForm, setTextureForm] = useState<TextureSource>(() => threeTextureSource ?? DEFAULT_TEXTURE_FORM)
   const [textureStatus, setTextureStatus] = useState('Default leather material active')
@@ -392,6 +396,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   const presentationState = useMemo<ThreeBridgePresentationState>(
     () => ({
       themeMode,
+      displayUnit,
       previewSettings: threePreviewSettings,
       textureSource: threeTextureSource,
       textureShapeIds: threeTextureShapeIds,
@@ -400,6 +405,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     }),
     [
       themeMode,
+      displayUnit,
       threePreviewSettings,
       threeTextureSource,
       threeTextureShapeIds,
@@ -424,6 +430,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
         }
 
         const bridge = new ThreeBridge(canvasRef.current)
+        bridge.onGridLadderChange = setGridLadder
         activeBridge = bridge
         bridgeRef.current = bridge
         setIsBridgeReady(true)
@@ -872,6 +879,8 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     canvasRef,
     bridgeRef,
     isBridgeReady,
+    displayUnit,
+    gridLadder,
     documentState,
     presentationState,
     textureForm,

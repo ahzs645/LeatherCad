@@ -10,8 +10,6 @@
 import {
   AmbientLight,
   Color,
-  GridHelper,
-  LineBasicMaterial,
   Mesh,
   PlaneGeometry,
   ShadowMaterial,
@@ -19,6 +17,7 @@ import {
 } from 'three'
 import type { DirectionalLightSpec, Viewport } from '@atelier/viewport'
 import { ResourceScope } from '@atelier/viewport'
+import { GroundGrid, type GroundGridPlacement } from './ground-grid'
 
 export type StageThemeMode = 'dark' | 'light'
 
@@ -27,8 +26,6 @@ type StageTheme = {
   ambientColor: string
   ambientIntensity: number
   environmentIntensity: number
-  gridMajor: string
-  gridMinor: string
   shadowOpacity: number
   lights: readonly DirectionalLightSpec[]
 }
@@ -42,8 +39,6 @@ const THEMES: Readonly<Record<StageThemeMode, StageTheme>> = {
     ambientColor: '#ffffff',
     ambientIntensity: 0.9,
     environmentIntensity: 0.45,
-    gridMajor: '#334155',
-    gridMinor: '#1e293b',
     shadowOpacity: 0.32,
     lights: [
       { position: [1.2, 2.2, 1.4], color: 0xdbeafe, intensity: 2.4, castShadow: true },
@@ -56,8 +51,6 @@ const THEMES: Readonly<Record<StageThemeMode, StageTheme>> = {
     ambientColor: '#ffffff',
     ambientIntensity: 1.05,
     environmentIntensity: 0.6,
-    gridMajor: '#b7c5dc',
-    gridMinor: '#d8e0ee',
     shadowOpacity: 0.18,
     lights: [
       { position: [1.2, 2.2, 1.4], color: 0xffffff, intensity: 2.1, castShadow: true },
@@ -68,15 +61,16 @@ const THEMES: Readonly<Record<StageThemeMode, StageTheme>> = {
 }
 
 const FLOOR_Y = -0.35
-const GRID_SIZE = 4.2
-const GRID_DIVISIONS = 14
+const SHADOW_FLOOR_SIZE = 8.4
+/** Below the grid by enough that the two never share a depth, and too little to see. */
+const SHADOW_FLOOR_DROP = 0.001
 
 export class LeatherStage {
   private readonly viewport: Viewport
   private readonly scene: Scene
   private readonly resources = new ResourceScope()
   private readonly ambient: AmbientLight
-  private readonly grid: GridHelper
+  readonly grid: GroundGrid
   private readonly shadowFloor: Mesh
   private readonly shadowMaterial: ShadowMaterial
   private themeMode: StageThemeMode = 'dark'
@@ -89,20 +83,16 @@ export class LeatherStage {
     this.ambient = new AmbientLight('#ffffff', THEMES.dark.ambientIntensity)
     this.scene.add(this.ambient)
 
-    this.grid = new GridHelper(GRID_SIZE, GRID_DIVISIONS, THEMES.dark.gridMajor, THEMES.dark.gridMinor)
-    this.grid.position.y = FLOOR_Y
-    this.resources.track(this.grid.geometry)
-    for (const material of this.gridMaterials()) {
-      this.resources.track(material)
-    }
-    this.scene.add(this.grid)
+    this.grid = new GroundGrid()
+    this.grid.mesh.position.y = FLOOR_Y
+    this.scene.add(this.grid.mesh)
 
     this.shadowMaterial = this.resources.track(
       new ShadowMaterial({ color: 0x000000, opacity: THEMES.dark.shadowOpacity, transparent: true }),
     )
-    this.shadowFloor = new Mesh(this.resources.track(new PlaneGeometry(GRID_SIZE * 2, GRID_SIZE * 2)), this.shadowMaterial)
+    this.shadowFloor = new Mesh(this.resources.track(new PlaneGeometry(SHADOW_FLOOR_SIZE, SHADOW_FLOOR_SIZE)), this.shadowMaterial)
     this.shadowFloor.rotation.x = -Math.PI / 2
-    this.shadowFloor.position.y = FLOOR_Y
+    this.shadowFloor.position.y = FLOOR_Y - SHADOW_FLOOR_DROP
     this.shadowFloor.receiveShadow = true
     this.shadowFloor.renderOrder = -1
     this.scene.add(this.shadowFloor)
@@ -133,19 +123,15 @@ export class LeatherStage {
     this.ambient.intensity = theme.ambientIntensity
     this.shadowMaterial.opacity = theme.shadowOpacity
 
-    const [major, minor] = [theme.gridMajor, theme.gridMinor]
-    this.gridMaterials().forEach((material, index) => {
-      material.color.set(index === 0 ? major : minor)
-      material.needsUpdate = true
-    })
+    this.grid.setTheme(mode, theme.background)
 
     this.viewport.invalidate()
   }
 
-  private gridMaterials(): LineBasicMaterial[] {
-    const material: unknown = this.grid.material
-    const materials: unknown[] = Array.isArray(material) ? material : [material]
-    return materials.filter((entry): entry is LineBasicMaterial => entry instanceof LineBasicMaterial)
+  /** Stand the model on the floor: the grid and the shadow both move under it. */
+  placeGround(placement: GroundGridPlacement) {
+    this.grid.place(placement)
+    this.shadowFloor.position.y = placement.y - SHADOW_FLOOR_DROP
   }
 
   dispose() {
@@ -154,7 +140,8 @@ export class LeatherStage {
     }
     this.disposed = true
     this.scene.remove(this.ambient)
-    this.scene.remove(this.grid)
+    this.scene.remove(this.grid.mesh)
+    this.grid.dispose()
     this.scene.remove(this.shadowFloor)
     this.resources.release()
   }
