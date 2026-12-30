@@ -1,0 +1,204 @@
+import { sampleShapePoints, uid } from '../cad/cad-geometry'
+import type { FaceJoin, FaceLine, HardwareMarker, LineType, PatternPiece, Point, Shape } from '../cad/cad-types'
+import { getPatternPieceChain, resolvePatternPieceChains } from './pattern-piece-ops'
+
+type JoinDocument = {
+  patternPieces: PatternPiece[]
+  shapes: Shape[]
+  hardwareMarkers: HardwareMarker[]
+}
+
+export const faceJoinMarkerIds = (join: FaceJoin): string[] =>
+  join.kind === 'fixing' ? [join.markerId, join.ontoMarkerId] : []
+
+/** Each marker a face join holds, with the piece it is on. */
+export function pieceOfJoinedMarkers(faceJoins: readonly FaceJoin[]): Map<string, string> {
+  const pieces = new Map<string, string>()
+  for (const join of faceJoins) {
+    if (join.kind !== 'fixing') continue
+    pieces.set(join.markerId, join.pieceId)
+    pieces.set(join.ontoMarkerId, join.ontoPieceId)
+  }
+  return pieces
+}
+
+/** Only the joins whose pieces, markers and lines are all there. Returns the same list when nothing was lost. */
+export function keepSoundFaceJoins(faceJoins: ReadonlyArray<FaceJoin | null>, document: JoinDocument): FaceJoin[] {
+  const pieces = new Set(document.patternPieces.map((piece) => piece.id))
+  const shapes = new Set(document.shapes.map((shape) => shape.id))
+  const markers = new Set(document.hardwareMarkers.map((marker) => marker.id))
+  let changed = false
+  const kept = faceJoins.flatMap((join): FaceJoin[] => {
+    if (!join || !pieces.has(join.pieceId) || !pieces.has(join.ontoPieceId)
+      || faceJoinMarkerIds(join).some((id) => !markers.has(id))) {
+      changed = true
+      return []
+    }
+    if (join.kind === 'fixing') return [join]
+    const [lines, ontoLines] = [join.lines, join.ontoLines].map((side) => side.filter(({ shapeId }) => shapes.has(shapeId)))
+    if (lines.length === join.lines.length && ontoLines.length === join.ontoLines.length) return [join]
+    changed = true
+    return lines.length > 0 && ontoLines.length > 0 ? [{ ...join, lines, ontoLines }] : []
+  })
+  return changed ? kept : (faceJoins as FaceJoin[])
+}
+
+/** The same join on shapes whose ids have changed. A shape that has no new id is left out. */
+export function renameFaceJoin(join: FaceJoin, shapeIds: ReadonlyMap<string, string>): FaceJoin {
+  if (join.kind === 'fixing') return join
+  const rename = (side: FaceLine[]) => side.flatMap((line): FaceLine[] => {
+    const shapeId = shapeIds.get(line.shapeId)
+    return shapeId ? [{ ...line, shapeId }] : []
+  })
+  return { ...join, lines: rename(join.lines), ontoLines: rename(join.ontoLines) }
+}
+
+/** New joins between copies of pieces. A join with a side that was not copied is not repeated. */
+export function copyFaceJoins(
+  faceJoins: readonly FaceJoin[],
+  pieceIds: ReadonlyMap<string, string>,
+  shapeIds: ReadonlyMap<string, string>,
+  markerIds: ReadonlyMap<string, string>,
+): FaceJoin[] {
+  return faceJoins.flatMap((join): FaceJoin[] => {
+    const [pieceId, ontoPieceId] = [pieceIds.get(join.pieceId), pieceIds.get(join.ontoPieceId)]
+    if (!pieceId || !ontoPieceId) return []
+    if (join.kind === 'fixing') {
+      const [markerId, ontoMarkerId] = [markerIds.get(join.markerId), markerIds.get(join.ontoMarkerId)]
+      return markerId && ontoMarkerId ? [{ ...join, id: uid(), pieceId, ontoPieceId, markerId, ontoMarkerId }] : []
+    }
+    const renamed = renameFaceJoin(join, shapeIds)
+    if (renamed.kind !== 'sewn' || renamed.lines.length === 0 || renamed.ontoLines.length === 0) return []
+    return [{ ...renamed, id: uid(), pieceId, ontoPieceId }]
+  })
+}
+
+/** The markers and joins that go along when pieces are copied. A marker whose mate stays behind comes loose. */
+export function joinsOnPieces(
+  pieceIds: ReadonlySet<string>,
+  faceJoins: readonly FaceJoin[],
+  hardwareMarkers: readonly HardwareMarker[],
+): { hardwareMarkers: HardwareMarker[]; faceJoins: FaceJoin[] } {
+  const pieceByMarker = pieceOfJoinedMarkers(faceJoins)
+  return {
+    hardwareMarkers: hardwareMarkers.filter((marker) => pieceIds.has(pieceByMarker.get(marker.id) ?? '')),
+    faceJoins: faceJoins.filter((join) => pieceIds.has(join.pieceId) && pieceIds.has(join.ontoPieceId)),
+  }
+}
+
+export function pasteJoinedMarkers(
+  copied: { hardwareMarkers?: HardwareMarker[]; faceJoins?: FaceJoin[] },
+  offset: Point,
+  layerId: string | null,
+  pieceIds: ReadonlyMap<string, string>,
+  shapeIds: ReadonlyMap<string, string>,
+): { hardwareMarkers: HardwareMarker[]; faceJoins: FaceJoin[] } {
+  const markerIds = new Map<string, string>()
+  const hardwareMarkers = (copied.hardwareMarkers ?? []).map((marker) => {
+    const id = uid()
+    markerIds.set(marker.id, id)
+    return {
+      ...marker, id, layerId: layerId ?? marker.layerId,
+      point: { x: marker.point.x + offset.x, y: marker.point.y + offset.y },
+    }
+  })
+  return { hardwareMarkers, faceJoins: copyFaceJoins(copied.faceJoins ?? [], pieceIds, shapeIds, markerIds) }
+}
+
+/**
+ * Keep markers and joins with the pieces they are on, in the same step as the
+ * edit that moved, copied or deleted a piece, so that one undo takes back both.
+ */
+export function followFaceJoins<State extends JoinDocument & { faceJoins: FaceJoin[]; lineTypes: LineType[] }>(
+  previous: State,
+  next: State,
+): State {
+  if (previous.faceJoins.length === 0 && next.faceJoins.length === 0) return next
+  let state = next
+  if (previous.shapes !== next.shapes) state = moveJoinedMarkers(previous, state)
+  if (previous.shapes === next.shapes && previous.patternPieces === next.patternPieces
+    && previous.hardwareMarkers === next.hardwareMarkers) return state
+
+  const kept = keepSoundFaceJoins(state.faceJoins, state)
+  if (kept === state.faceJoins) return state
+  // A deleted piece takes its half of the fixing with it. The hole in the other piece stays.
+  const pieces = new Set(state.patternPieces.map((piece) => piece.id))
+  const pieceByMarker = pieceOfJoinedMarkers(state.faceJoins)
+  const hardwareMarkers = state.hardwareMarkers.filter((marker) => {
+    const pieceId = pieceByMarker.get(marker.id)
+    return !pieceId || pieces.has(pieceId)
+  })
+  return {
+    ...state,
+    faceJoins: kept,
+    hardwareMarkers: hardwareMarkers.length === state.hardwareMarkers.length ? state.hardwareMarkers : hardwareMarkers,
+  }
+}
+
+/** Marked points follow a piece that was moved, turned, mirrored or scaled as a whole. */
+function moveJoinedMarkers<State extends JoinDocument & { faceJoins: FaceJoin[]; lineTypes: LineType[] }>(
+  previous: State,
+  next: State,
+): State {
+  const pieceByMarker = pieceOfJoinedMarkers(next.faceJoins)
+  if (pieceByMarker.size === 0) return next
+  const joined = new Set(pieceByMarker.values())
+  const pieces = previous.patternPieces.filter((piece) => joined.has(piece.id))
+  if (pieces.length === 0) return next
+  const [before, after] = [previous.shapes, next.shapes].map((shapes) => new Map(shapes.map((shape) => [shape.id, shape])))
+  const moves = new Map<string, (point: Point) => Point>()
+  const { byShapeId } = resolvePatternPieceChains(previous.shapes, previous.lineTypes)
+  // Samples keep their order when a shape is moved, mirrored included.
+  const samples = (shape: Shape | undefined) => (shape ? sampleShapePoints(shape, 4) : [])
+  for (const piece of pieces) {
+    const outline = getPatternPieceChain(piece, byShapeId)?.shapeIds ?? [piece.boundaryShapeId]
+    if (outline.every((id) => before.get(id) === after.get(id))) continue
+    const move = similarityBetween(
+      outline.flatMap((id) => samples(before.get(id))),
+      outline.flatMap((id) => samples(after.get(id))),
+    )
+    if (move) moves.set(piece.id, move)
+  }
+  if (moves.size === 0) return next
+  return {
+    ...next,
+    hardwareMarkers: next.hardwareMarkers.map((marker) => {
+      const move = moves.get(pieceByMarker.get(marker.id) ?? '')
+      return move ? { ...marker, point: move(marker.point) } : marker
+    }),
+  }
+}
+
+/** The move, turn, flip and even scaling that takes one set of points to the other, or null when none does. */
+function similarityBetween(from: Point[], to: Point[]): ((point: Point) => Point) | null {
+  if (from.length < 2 || from.length !== to.length) return null
+  const middle = (points: Point[]) => ({
+    x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
+    y: points.reduce((sum, point) => sum + point.y, 0) / points.length,
+  })
+  const [a, b] = [middle(from), middle(to)]
+  const span = Math.max(...from.map((point) => Math.hypot(point.x - a.x, point.y - a.y)))
+  if (span < 1e-6) return null
+  for (const flip of [1, -1]) {
+    let [cos, sin, total] = [0, 0, 0]
+    from.forEach((point, index) => {
+      const [x, y] = [point.x - a.x, (point.y - a.y) * flip]
+      const [u, v] = [to[index].x - b.x, to[index].y - b.y]
+      cos += x * u + y * v
+      sin += x * v - y * u
+      total += x * x + y * y
+    })
+    cos /= total
+    sin /= total
+    const move = (point: Point) => {
+      const [x, y] = [point.x - a.x, (point.y - a.y) * flip]
+      return { x: b.x + x * cos - y * sin, y: b.y + x * sin + y * cos }
+    }
+    const tolerance = 1e-4 * Math.max(1, span)
+    if (from.every((point, index) => {
+      const moved = move(point)
+      return Math.hypot(moved.x - to[index].x, moved.y - to[index].y) <= tolerance
+    })) return move
+  }
+  return null
+}

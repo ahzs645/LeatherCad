@@ -424,6 +424,53 @@ export type SeamConnection = {
   kind: SeamConnectionKind
 }
 
+/** Face of a piece, as drawn: the front is the grain side. */
+export type PieceFace = 'front' | 'back'
+
+type FaceJoinBase = {
+  id: string
+  /** Display name. Falls back to a description of the two pieces. */
+  name?: string
+  /** The piece that is laid on, and the one it is laid on. They may be one piece, as when a flap snaps to its own body. */
+  pieceId: string
+  ontoPieceId: string
+  /** The face of `ontoPieceId` it lies against. */
+  side: PieceFace
+  /** Its own front is turned to that face, rather than away from it. */
+  faceDown?: boolean
+}
+
+/** A rivet or snap through both pieces, one marker on each. */
+export type FaceFixing = FaceJoinBase & {
+  kind: 'fixing'
+  markerId: string
+  ontoMarkerId: string
+  /** Turn about the fixing in degrees, 0 as drawn. Left out, the piece turns as little as it can. */
+  turnDeg?: number
+}
+
+/** An edge or a drawn line, or the part of one between two shares of its length. */
+export type FaceLine = {
+  shapeId: string
+  from?: number
+  to?: number
+}
+
+/** Edges or lines of one piece sewn along edges or lines on the face of the other. */
+export type FaceSewing = FaceJoinBase & {
+  kind: 'sewn'
+  lines: FaceLine[]
+  ontoLines: FaceLine[]
+  /** Where the lines fit two ways round, take the one that turns the piece further from how it is drawn. */
+  turned?: boolean
+}
+
+/**
+ * Two pieces held face to face. Unlike a seam it can lie anywhere on either
+ * piece, so it is resolved from markers and drawn lines and not from edges.
+ */
+export type FaceJoin = FaceFixing | FaceSewing
+
 export type AssemblyConnectionKind =
   | 'sewn'
   | 'fold-hinge'
@@ -647,7 +694,6 @@ export type HardwareMarker = {
   kind: HardwareKind
   label: string
   anchorInterfaceId?: string
-  mateMarkerId?: string
   throughLayerIds?: string[]
   installationSide?: 'grain' | 'flesh' | 'either'
   holeDiameterMm: number
@@ -847,6 +893,7 @@ export type DocFile = {
   stitchThreadColor?: string
   piecePlacements3d?: PiecePlacement3D[]
   seamConnections?: SeamConnection[]
+  faceJoins?: FaceJoin[]
   threePreviewSettings?: ThreePreviewSettings
   avatars?: AvatarSpec[]
   threeTextureSource?: TextureSource | null

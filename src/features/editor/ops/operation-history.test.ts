@@ -43,6 +43,7 @@ function makeSnapshot(shapes: { id: string }[] = []): EditorSnapshot {
     piecePlacementLabels: [],
     piecePlacements3d: [],
     seamConnections: [],
+    faceJoins: [],
     seamAllowances: [],
     pieceNotches: [],
     hardwareMarkers: [],

@@ -12,6 +12,7 @@
 import type { FoldLine, PieceFit, PiecePlacement3D, SeamConnection } from '../cad/cad-types'
 import { measureSeamGaps, widestSeamGap, type SeamGap } from '../assembly/seam-gaps'
 import { splitPieceByFolds, type AssembledFoldRegion } from './assembled-fold-regions'
+import { closeFaceJoins, type FaceClosure } from './close-face-joins'
 import { creaseFolds, inferCreases, signedArea, turnRestingFolds, type CreasePlan } from './crease-inference'
 import { EASY_STRAIN } from './leather-limits'
 import type { PieceMeshData } from './piece-mesh-data'
@@ -22,6 +23,7 @@ import {
   type SeamDrivenPlacementOptions,
   type SeamDrivenPlacementResult,
 } from './seam-driven-placement'
+import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import { closestPlacement, joinLeather, outsideFaces, type LeatherStrain, type SeamJoin, type SheetCrease } from './seam-join'
 
 export const ASSEMBLY_ANGLE_STEP_DEG = 5
@@ -54,6 +56,10 @@ export type Assembly = {
   drawnFolds?: DrawnFolds
   /** Creases drawn on pieces that nobody has turned yet. Closing the seams may turn them. */
   restingFolds?: DrawnFolds
+  /** Pieces laid on the faces of others, once the seams are shut. */
+  faceJoins?: ResolvedFaceJoin[]
+  /** Where pieces stand now, for the ones no seam reaches. */
+  standing?: PiecePlacement3D[]
 }
 
 /** The assembly with its resting creases turned to one angle. */
@@ -192,10 +198,31 @@ export type SeamClosure = {
   tangled: boolean
   /** Creases of the drawing that were lying open, as they are turned now. */
   turnedFolds: FoldLine[]
+  /** What was laid on the faces of other pieces, when any was. */
+  faces?: Omit<FaceClosure, 'turnedFolds'>
+}
+
+/** Close the seams, and then lay on what is joined to a face. No face join changes where a seam puts a piece. */
+export function closeSeams(assembly: Assembly): SeamClosure {
+  const closure = closeEdgeSeams(assembly)
+  if (!assembly.faceJoins?.length) return closure
+  // What no seam reaches stays where it stands until a face join lays it somewhere.
+  const sewn = new Set(assembly.seamConnections.flatMap(({ from, to }) => [from.pieceId, to.pieceId]))
+  closure.placements = closure.placements.filter(({ pieceId }) => sewn.has(pieceId))
+  const { turnedFolds, ...faces } = closeFaceJoins(assembly, closure)
+  const laid = new Set(faces.placements.map(({ pieceId }) => pieceId))
+  const placements = [...closure.placements.filter(({ pieceId }) => !laid.has(pieceId)), ...faces.placements]
+  const folds = turnedFolds.length > 0
+    ? new Map([...(assembly.drawnFolds ?? []), ...[...(assembly.restingFolds ?? [])].map(([pieceId, resting]) =>
+        [pieceId, resting.map((fold) => turnedFolds.find(({ id }) => id === fold.id) ?? fold)] as const)])
+    : assembly.drawnFolds
+  // A tab sewn on by its end may have been bent over since, so its seam is measured again.
+  const gaps = gapsForPlacements({ ...assembly, placements, drawnFolds: folds })
+  return { ...closure, placements, gaps, turnedFolds, faces }
 }
 
 /** Close the seams by the first of the ways above that does it. */
-export function closeSeams(assembly: Assembly): SeamClosure {
+function closeEdgeSeams(assembly: Assembly): SeamClosure {
   const placed = findClosingAngle(assembly)
   const closure = (found: Attempt, by: SeamClosure['by']): SeamClosure =>
     ({

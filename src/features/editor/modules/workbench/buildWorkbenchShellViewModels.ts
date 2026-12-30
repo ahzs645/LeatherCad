@@ -166,6 +166,7 @@ type BuildWorkbenchThreeWorkspacePropsParams = {
   piecePlacements3d: WorkbenchThreeWorkspaceProps['piecePlacements3d']
   seamConnections: WorkbenchThreeWorkspaceProps['seamConnections']
   hardwareMarkers: WorkbenchThreeWorkspaceProps['hardwareMarkers']
+  faceJoins: WorkbenchThreeWorkspaceProps['faceJoins']
   threePreviewSettings: WorkbenchThreeWorkspaceProps['threePreviewSettings']
   avatars: WorkbenchThreeWorkspaceProps['avatars']
   onSetPiecePlacements3d: WorkbenchThreeWorkspaceProps['onSetPiecePlacements3d']
@@ -195,6 +196,7 @@ export function buildWorkbenchThreeWorkspaceProps({
   piecePlacements3d,
   seamConnections,
   hardwareMarkers,
+  faceJoins,
   threePreviewSettings,
   avatars,
   onSetPiecePlacements3d,
@@ -223,6 +225,7 @@ export function buildWorkbenchThreeWorkspaceProps({
     piecePlacements3d,
     seamConnections,
     hardwareMarkers,
+    faceJoins,
     threePreviewSettings,
     avatars,
     onSetPiecePlacements3d,

@@ -1,5 +1,7 @@
 import { isShapeLike, uid } from '../cad/cad-geometry'
 import type {
+  FaceJoin,
+  HardwareMarker,
   PatternPiece,
   PieceGrainline,
   PieceLabel,
@@ -10,6 +12,9 @@ import type {
   StitchHole,
 } from '../cad/cad-types'
 import { clonePatternPieceSelection } from './pattern-piece-ops'
+import { pasteJoinedMarkers } from './face-join-ops'
+import { parseFaceJoin } from '../editor-face-join-parsers'
+import { parseHardwareMarker } from '../editor-parsers'
 import { isNativeCurve, nativeCurveBounds, nativeCurveEndpoints, transformNativeCurve } from '../cad/native-curve-ops'
 
 export type ClipboardPayload = {
@@ -21,6 +26,9 @@ export type ClipboardPayload = {
   piecePlacementLabels: PiecePlacementLabel[]
   seamAllowances: PieceSeamAllowance[]
   pieceNotches: PieceNotch[]
+  /** Rivets and snaps that hold a copied piece, and the joins between two copied ones. */
+  hardwareMarkers?: HardwareMarker[]
+  faceJoins?: FaceJoin[]
 }
 
 type ClipboardEnvelope = {
@@ -131,6 +139,8 @@ export function parseClipboardPayload(raw: string): ClipboardPayload | null {
       piecePlacementLabels: Array.isArray(parsed.payload.piecePlacementLabels) ? parsed.payload.piecePlacementLabels : [],
       seamAllowances: Array.isArray(parsed.payload.seamAllowances) ? parsed.payload.seamAllowances : [],
       pieceNotches: Array.isArray(parsed.payload.pieceNotches) ? parsed.payload.pieceNotches : [],
+      hardwareMarkers: (Array.isArray(parsed.payload.hardwareMarkers) ? parsed.payload.hardwareMarkers : []).flatMap((marker) => parseHardwareMarker(marker) ?? []),
+      faceJoins: (Array.isArray(parsed.payload.faceJoins) ? parsed.payload.faceJoins : []).flatMap((join) => parseFaceJoin(join) ?? []),
     }
   } catch {
     return null
@@ -187,6 +197,8 @@ export function pasteClipboardPayload(
   piecePlacementLabels: PiecePlacementLabel[]
   seamAllowances: PieceSeamAllowance[]
   pieceNotches: PieceNotch[]
+  hardwareMarkers: HardwareMarker[]
+  faceJoins: FaceJoin[]
   shapeIds: string[]
 } {
   const idMap = new Map<string, string>()
@@ -237,6 +249,7 @@ export function pasteClipboardPayload(
     piecePlacementLabels: piecePayload.piecePlacementLabels,
     seamAllowances: piecePayload.seamAllowances,
     pieceNotches: piecePayload.pieceNotches,
+    ...pasteJoinedMarkers(payload, offset, fallbackLayerId, piecePayload.pieceIds, idMap),
     shapeIds: nextShapes.map((shape) => shape.id),
   }
 }

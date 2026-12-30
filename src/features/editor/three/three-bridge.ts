@@ -38,6 +38,9 @@ import {
   type AssembledPieceModel,
 } from './assembled-model-builder'
 import { measureSeamGaps, type SeamGap } from '../assembly/seam-gaps'
+import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
+import type { FaceJoinGap } from './face-join-placement'
+import type { LaidLeather } from './joined-models'
 import { finalPanelAt, finalPanelPoint, outlineAt, pathSegments, selectionAt, selectionPaths } from './leather-selection'
 import { LINKED_POINT_COLOR } from '../ops/linked-pointer'
 import type { TickLadder } from '../ops/reference-grid'
@@ -138,6 +141,11 @@ export class ThreeBridge {
   private patternPieces: PatternPiece[] = []
   private piecePlacements3d: PiecePlacement3D[] = []
   private seamConnections: SeamConnection[] = []
+  private faceJoins: ResolvedFaceJoin[] = []
+  private faceJoinGaps: FaceJoinGap[] = []
+  private readonly laidLeather: LaidLeather = new Map()
+  /** Placements as drawn, with what is joined to a face where that has gone. */
+  private drawnPlacements: PiecePlacement3D[] = []
   private stitchPairs: StitchPair[] = []
   private avatars: AvatarSpec[] = []
   private threePreviewSettings: ThreePreviewSettings = {
@@ -318,6 +326,7 @@ export class ThreeBridge {
       patternPieces: this.patternPieces,
       pieceMeshes: this.pieceMeshes,
       seamConnections: this.seamConnections,
+      faceJoins: this.faceJoins,
       selectedShapeIds: this.selection.shapeIds,
       selectedSeamId: this.selection.seamId,
     })
@@ -361,7 +370,7 @@ export class ThreeBridge {
     }
     this.modelRoot.updateMatrixWorld(true)
     const { scale } = this.transform
-    return measureSeamGaps({
+    const seams = measureSeamGaps({
       pieceMeshes: this.pieceMeshes,
       seamConnections: this.seamConnections,
       thicknessMm: this.threePreviewSettings.thicknessMm,
@@ -374,6 +383,8 @@ export class ThreeBridge {
           : null
       },
     })
+    return [...seams, ...this.faceJoinGaps.map(({ joinId, name, gapMm, closed }) =>
+      ({ seamId: joinId, name, gapMm, swappedGapMm: gapMm, closed, onFace: true }))]
   }
 
   private placeGround() {
@@ -447,7 +458,7 @@ export class ThreeBridge {
     this.finalProductSolveResult = null
 
     if (this.threePreviewSettings.mode === 'assembled' || this.threePreviewSettings.mode === 'avatar') {
-      this.assembledPieces = rebuildAssembledModel({
+      const assembled = rebuildAssembledModel({
         layers: this.layers,
         lineTypes: this.lineTypes,
         shapes: this.shapes,
@@ -486,7 +497,12 @@ export class ThreeBridge {
         avatarGroup: this.avatarGroup,
         rebuildAvatarModel: () => this.rebuildAvatarModel(),
         foldDrape: this.foldDrape,
+        faceJoins: this.faceJoins,
+        laidLeather: this.laidLeather,
       })
+      this.assembledPieces = assembled.pieces
+      this.faceJoinGaps = assembled.faceJoinGaps
+      this.drawnPlacements = assembled.placements
       return
     }
 
@@ -566,7 +582,7 @@ export class ThreeBridge {
       layers: this.layers,
       patternPieces: this.patternPieces,
       pieceMeshes: this.pieceMeshes,
-      piecePlacements3d: this.piecePlacements3d,
+      piecePlacements3d: this.faceJoins.length > 0 ? this.drawnPlacements : this.piecePlacements3d,
       seamConnections: this.seamConnections,
       foldLines: this.foldLines,
       previewSettings: this.threePreviewSettings,
@@ -645,6 +661,7 @@ export class ThreeBridge {
       this.threePreviewSettings,
       document.avatars,
       document.stitchPairs ?? [],
+      document.faceJoins ?? [],
     )
   }
 
@@ -740,6 +757,7 @@ export class ThreeBridge {
     threePreviewSettings?: ThreePreviewSettings,
     avatars: AvatarSpec[] = [],
     stitchPairs: StitchPair[] = [],
+    faceJoins: ResolvedFaceJoin[] = [],
   ) {
     this.closeCoupledTrial()
     this.assemblyDocumentRevision += 1
@@ -753,6 +771,7 @@ export class ThreeBridge {
     this.piecePlacements3d = [...piecePlacements3d]
     this.seamConnections = [...seamConnections]
     this.stitchPairs = [...stitchPairs]
+    this.faceJoins = [...faceJoins]
     this.avatars = [...avatars]
     this.threePreviewSettings = threePreviewSettings ? { ...threePreviewSettings } : this.threePreviewSettings
     this.fitAfterRebuild = true

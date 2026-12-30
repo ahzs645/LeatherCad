@@ -3,6 +3,7 @@ import type {
   AvatarSpec,
   AssemblyConnection,
   FoldLine,
+  FaceJoin,
   HardwareMarker,
   Layer,
   LineType,
@@ -58,6 +59,7 @@ export type ThreePreviewControllerProps = {
   piecePlacements3d: PiecePlacement3D[]
   seamConnections: SeamConnection[]
   hardwareMarkers: HardwareMarker[]
+  faceJoins: FaceJoin[]
   threePreviewSettings: ThreePreviewSettings
   avatars: AvatarSpec[]
   onSetPiecePlacements3d: Dispatch<SetStateAction<PiecePlacement3D[]>>
@@ -132,6 +134,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     piecePlacements3d,
     seamConnections,
     hardwareMarkers,
+    faceJoins,
     threePreviewSettings,
     avatars,
     onSetPiecePlacements3d,
@@ -223,6 +226,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   const {
     pieceMeshes,
     effectiveSeamConnections,
+    resolvedFaceJoins,
     explicitSeams,
     assemblyDiagnostics,
   } = useThreeAssemblyModel({
@@ -231,6 +235,8 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     assemblyConnections,
     seamConnections,
     hardwareMarkers,
+    faceJoins,
+    stitchHoles,
     foldLines,
     outlines,
     outlinePolygons,
@@ -383,6 +389,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       seamConnections: effectiveSeamConnections,
       avatars,
       stitchPairs: explicitSeams.pairs,
+      faceJoins: resolvedFaceJoins,
     }),
     [
       layersFor3d,
@@ -396,6 +403,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       effectiveSeamConnections,
       avatars,
       explicitSeams,
+      resolvedFaceJoins,
     ],
   )
 
@@ -747,6 +755,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     patternPieces,
     pieceMeshes,
     seamConnections: effectiveSeamConnections,
+    faceJoins: resolvedFaceJoins,
     foldLines,
     piecePlacements3d,
     thicknessMm: threePreviewSettings.thicknessMm,

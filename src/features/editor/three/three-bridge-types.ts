@@ -1,3 +1,4 @@
+import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import type {
   AvatarSpec,
   FoldLine,
@@ -44,6 +45,8 @@ export type ThreeBridgeDocument = {
    * the bridge so the sew scrubber and the stitch chains agree on the count.
    */
   stitchPairs?: StitchPair[]
+  /** Pieces joined to the faces of others, spot by spot. */
+  faceJoins?: ResolvedFaceJoin[]
   avatars: AvatarSpec[]
 }
 

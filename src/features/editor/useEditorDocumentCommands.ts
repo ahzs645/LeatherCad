@@ -28,6 +28,7 @@ type UseEditorDocumentCommandsParams = {
   piecePlacementLabels: DocFile['piecePlacementLabels']
   piecePlacements3d: DocFile['piecePlacements3d']
   seamConnections: DocFile['seamConnections']
+  faceJoins: DocFile['faceJoins']
   seamAllowances: DocFile['seamAllowances']
   pieceNotches: DocFile['pieceNotches']
   hardwareMarkers: DocFile['hardwareMarkers']
@@ -89,6 +90,7 @@ export function useEditorDocumentCommands({
   piecePlacementLabels,
   piecePlacements3d,
   seamConnections,
+  faceJoins,
   seamAllowances,
   pieceNotches,
   hardwareMarkers,
@@ -168,6 +170,7 @@ export function useEditorDocumentCommands({
           (patternPieces ?? []).some((piece) => piece.id === connection.from.pieceId) &&
           (patternPieces ?? []).some((piece) => piece.id === connection.to.pieceId),
       ),
+      faceJoins: faceJoins ?? [],
       threePreviewSettings,
       avatars,
       threeTextureSource,
@@ -206,6 +209,7 @@ export function useEditorDocumentCommands({
       manufacturing,
       seamAllowances,
       seamConnections,
+      faceJoins,
       shapes,
       showAnnotations,
       showCanvasRuler,

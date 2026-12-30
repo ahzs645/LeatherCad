@@ -14,6 +14,7 @@ import type {
   PiecePlacement3D,
   PiecePlacementLabel,
   PieceSeamAllowance,
+  FaceJoin,
   SeamConnection,
   Shape,
   SketchGroup,
@@ -51,6 +52,7 @@ export type CreateEditorTopbarCommandHandlersParams = {
   setPiecePlacementLabels: Dispatch<SetStateAction<PiecePlacementLabel[]>>
   setPiecePlacements3d: Dispatch<SetStateAction<PiecePlacement3D[]>>
   setSeamConnections: Dispatch<SetStateAction<SeamConnection[]>>
+  setFaceJoins: Dispatch<SetStateAction<FaceJoin[]>>
   setSeamAllowances: Dispatch<SetStateAction<PieceSeamAllowance[]>>
   setPieceNotches: Dispatch<SetStateAction<PieceNotch[]>>
   setConstraints: Dispatch<SetStateAction<ParametricConstraint[]>>
@@ -103,6 +105,7 @@ export function createEditorTopbarCommandHandlers({
   setPiecePlacementLabels,
   setPiecePlacements3d,
   setSeamConnections,
+  setFaceJoins,
   setSeamAllowances,
   setPieceNotches,
   setConstraints,
@@ -194,6 +197,7 @@ export function createEditorTopbarCommandHandlers({
       setPiecePlacementLabels([])
       setPiecePlacements3d([])
       setSeamConnections([])
+      setFaceJoins([])
       setSeamAllowances([])
       setPieceNotches([])
       setConstraints([])

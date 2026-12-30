@@ -6,6 +6,7 @@ import type {
   LineType,
   PatternPiece,
   PieceSeamAllowance,
+  FaceJoin,
   SeamConnection,
   Shape,
   StitchHole,
@@ -13,6 +14,7 @@ import type {
 import { isNativeCurve, transformNativeCurve } from '../cad/native-curve-ops'
 import { uid } from '../cad/cad-geometry'
 import { remapSeamConnection } from '../assembly/seam-spans'
+import { copyFaceJoins } from '../ops/face-join-ops'
 import { normalizeLineTypes, resolveActiveLineTypeId, resolveShapeLineTypeId } from '../cad/line-types'
 import { withEditorLocalDataClient } from '../localdb/editor-local-data-client'
 import { safeLocalStorageGet, safeLocalStorageSet } from '../ops/safe-storage'
@@ -358,6 +360,7 @@ export type InsertTemplateResult = {
   insertedSeamAllowances: PieceSeamAllowance[]
   insertedSeamConnections: SeamConnection[]
   insertedHardwareMarkers: HardwareMarker[]
+  insertedFaceJoins: FaceJoin[]
   insertedShapeIds: string[]
   insertedLayerIds: string[]
 }
@@ -537,20 +540,25 @@ export function insertTemplateDocIntoCurrent(
       return [{ ...remapSeamConnection(connection, shapeMap, pieceMap), id: uid() }]
     })
 
+  const markerMap = new Map<string, string>()
   const insertedHardwareMarkers = (templateDoc.hardwareMarkers ?? [])
     .flatMap((marker): HardwareMarker[] => {
       const mappedLayerId = layerMap.get(marker.layerId)
       if (!mappedLayerId) {
         return []
       }
+      const nextId = uid()
+      markerMap.set(marker.id, nextId)
       return [{
         ...marker,
-        id: uid(),
+        id: nextId,
         layerId: mappedLayerId,
         groupId: undefined,
         point: { ...marker.point },
       }]
     })
+
+  const insertedFaceJoins = copyFaceJoins(templateDoc.faceJoins ?? [], pieceMap, shapeMap, markerMap)
 
   const lineTypes = normalizeLineTypes([...currentLineTypes, ...insertedLineTypes])
   const activeLineTypeId = resolveActiveLineTypeId(lineTypes, templateDoc.activeLineTypeId)
@@ -566,6 +574,7 @@ export function insertTemplateDocIntoCurrent(
     insertedSeamAllowances,
     insertedSeamConnections,
     insertedHardwareMarkers,
+    insertedFaceJoins,
     insertedShapeIds: insertedShapes.map((shape) => shape.id),
     insertedLayerIds: insertedLayers.map((layer) => layer.id),
   }

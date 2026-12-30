@@ -104,6 +104,11 @@ export class SharedMaterials {
     )
   }
 
+  /** Rivets, snaps and the rest of what is punched through leather. */
+  metal() {
+    return this.reuse('metal', () => new MeshStandardMaterial({ color: '#c9a45c', roughness: 0.32, metalness: 0.75 }))
+  }
+
   /** A cut edge painted a colour of its own. */
   edgePaint(color: ColorRepresentation) {
     return this.reuse(

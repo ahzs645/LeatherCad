@@ -1,6 +1,7 @@
 import type {
   Backdrop,
   CommunityPatternProvenance,
+  FaceJoin,
   FoldLine,
   HardwareMarker,
   Layer,
@@ -138,6 +139,7 @@ export type EditorSnapshot = {
   piecePlacementLabels: PiecePlacementLabel[]
   piecePlacements3d: PiecePlacement3D[]
   seamConnections: SeamConnection[]
+  faceJoins: FaceJoin[]
   seamAllowances: PieceSeamAllowance[]
   pieceNotches: PieceNotch[]
   hardwareMarkers: HardwareMarker[]

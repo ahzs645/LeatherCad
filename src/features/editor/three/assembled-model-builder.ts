@@ -56,7 +56,9 @@ import { currentFit, fitSurface, sheetBendFor, suggestedFoldLines } from './piec
 import type { FoldDrapeRequest, FoldDrapeStore } from './fold-drape-store'
 import { prepareCoupledLeatherSurface } from './coupled-leather-surface'
 import type { SharedMaterials } from './shared-materials'
-import { clearGroup } from './bridge/scene-lifecycle'
+import { clearGroup, disposeObjectGraph } from './bridge/scene-lifecycle'
+import type { FaceJoinGap } from './face-join-placement'
+import { addFixingCaps, buildJoinedModels, joinedNeighbours } from './joined-models'
 import { buildStitchChains } from './final-product-stitch-pairing'
 import type { ModelBuilderMaterials, ModelTransform, RebuildAssembledModelParams } from './model-builder-types'
 import { buildSeamSewPlan, connectionIdForPair, sewnFractionForSeam } from '../assembly/seam-sew-order'
@@ -748,7 +750,7 @@ function pieceFlatToWorldMatrix(params: {
  * What shapes a piece: folds, drawn and suggested; or leather curved to its seams,
  * which already has every fold in it; or one straight bend.
  */
-function pieceShape(piece: PatternPiece, pieceMesh: PieceMeshData, foldLines: FoldLine[], piecePlacements3d: PiecePlacement3D[], thicknessMm: number) {
+function pieceShape(piece: PatternPiece, pieceMesh: PieceMeshData, foldLines: FoldLine[], piecePlacements3d: PiecePlacement3D[], thicknessMm: number, carries = false) {
   const drawn = foldLinesForPiece(piece, foldLines, pieceMesh)
   const { bend, fit: stored } = placementForPiece(piece.id, piecePlacements3d)
   const fit = currentFit(stored, pieceMesh, drawn)
@@ -756,7 +758,7 @@ function pieceShape(piece: PatternPiece, pieceMesh: PieceMeshData, foldLines: Fo
   const pieceFolds = fit && !shaped ? [...drawn, ...suggestedFoldLines(pieceMesh, fit)] : drawn
   return {
     pieceFolds,
-    surface: shaped ?? creasedPlates(pieceMesh, pieceFolds, thicknessMm),
+    surface: shaped ?? creasedPlates(pieceMesh, pieceFolds, thicknessMm, carries),
     bend,
   }
 }
@@ -795,6 +797,8 @@ export function drapeObstaclesForPiece(params: {
   foldLines?: FoldLine[]
   previewSettings: ThreePreviewSettings
   transform: ModelTransform
+  /** Pieces that lie on this one and move with it. */
+  carried?: ReadonlySet<string>
 }): DrapeObstacleMesh[] {
   const { pieceId, pieces, pieceMeshById, piecePlacements3d, foldLines = [], previewSettings, transform } = params
   const total = pieces.length
@@ -817,7 +821,7 @@ export function drapeObstaclesForPiece(params: {
 
   const obstacles: DrapeObstacleMesh[] = []
   pieces.forEach((piece, index) => {
-    if (piece.id === pieceId) {
+    if (piece.id === pieceId || params.carried?.has(piece.id)) {
       return
     }
     const pieceMesh = pieceMeshById.get(piece.id)
@@ -1311,6 +1315,7 @@ function createAssembledPieceGroup({
   stitchHoles,
   threadColor,
   foldDrape,
+  carried,
 }: {
   piece: PatternPiece
   /** Every visible piece, in build order — the fold's collision world. */
@@ -1332,6 +1337,7 @@ function createAssembledPieceGroup({
   threadColor: string
   /** Where finished drapes are kept. Absent solves each fold in place. */
   foldDrape?: FoldDrapeStore
+  carried?: ReadonlySet<string>
 }) {
   const group = new Group()
   // Tagged so a raycast hit can be traced back to the piece it belongs to.
@@ -1352,7 +1358,9 @@ function createAssembledPieceGroup({
   // A piece with a crease is two pieces of leather that happen to be one: the
   // part the seams hold, and the part that swings. Splitting here means the rest
   // of this function draws each part the way it used to draw the whole piece.
-  const { pieceFolds, surface, bend: seamBend } = pieceShape(piece, pieceMesh, foldLines, piecePlacements3d, previewSettings.thicknessMm)
+  const { pieceFolds, surface, bend: seamBend } = pieceShape(
+    piece, pieceMesh, foldLines, piecePlacements3d, previewSettings.thicknessMm, Boolean(carried?.size),
+  )
   const regions = splitPieceByFolds(pieceMesh.outer, pieceFolds)
   const pieceShapeIdSet = new Set([piece.boundaryShapeId, ...piece.internalShapeIds])
   const pieceHoles = stitchHoles.filter((entry) => pieceShapeIdSet.has(entry.shapeId))
@@ -1390,6 +1398,7 @@ function createAssembledPieceGroup({
             foldLines,
             previewSettings,
             transform,
+            carried,
           }),
         }
       : null
@@ -1757,6 +1766,13 @@ function addSeamStitching(
   group.add(new LineSegments(new BufferGeometry().setFromPoints(points), shared.seamStitch(color)))
 }
 
+export type AssembledModel = {
+  pieces: Map<string, AssembledPieceModel>
+  /** Every placement as drawn, what is joined to a face laid there. */
+  placements: PiecePlacement3D[]
+  faceJoinGaps: FaceJoinGap[]
+}
+
 export function rebuildAssembledModel({
   layers,
   patternPieces,
@@ -1782,8 +1798,12 @@ export function rebuildAssembledModel({
   avatarGroup,
   rebuildAvatarModel,
   foldDrape,
-}: RebuildAssembledModelParams): Map<string, AssembledPieceModel> {
+  faceJoins = [],
+  laidLeather = new Map(),
+}: RebuildAssembledModelParams): AssembledModel {
   const models = new Map<string, AssembledPieceModel>()
+  let placements = piecePlacements3d
+  let faceJoinGaps: FaceJoinGap[] = []
   clearGroup(assembledGroup, preservedMaterials)
   clearGroup(finalProductGroup, preservedMaterials)
   clearGroup(avatarGroup, preservedMaterials)
@@ -1802,18 +1822,19 @@ export function rebuildAssembledModel({
     const pieceFramesById = new Map<string, AssembledPieceFrame[]>()
     const pieceDrapeById = new Map<string, AssembledPieceDrape | null>()
 
-    pieces.forEach((piece, index) => {
-      const pieceMesh = pieceMeshById.get(piece.id)
-      if (!pieceMesh) {
-        return
-      }
-      const { group, frames, drape, halfThickness, exploded } = createAssembledPieceGroup({
-        piece,
+    const drawnMeshes = pieces.flatMap((piece) => pieceMeshById.get(piece.id) ?? [])
+    const drawnJoins = faceJoins.filter((join) => [join.pieceId, join.ontoPieceId].every((id) => drawnMeshes.some(({ pieceId }) => pieceId === id)))
+    const neighbours = drawnJoins.length > 0 ? joinedNeighbours(drawnMeshes, seamConnections, drawnJoins) : null
+    const build = (pieceId: string, placed: PiecePlacement3D[]): AssembledPieceModel => {
+      const index = pieces.findIndex((piece) => piece.id === pieceId)
+      const pieceMesh = pieceMeshById.get(pieceId)!
+      return { pieceMesh, ...createAssembledPieceGroup({
+        piece: pieces[index],
         pieces,
         pieceMesh,
         index,
         total: pieces.length,
-        piecePlacements3d,
+        piecePlacements3d: placed,
         previewSettings,
         transform,
         texturedShapeIdSet,
@@ -1825,13 +1846,37 @@ export function rebuildAssembledModel({
         stitchHoles,
         threadColor,
         foldDrape,
+        carried: neighbours?.get(pieceId),
+      }) }
+    }
+    const drawnAt = (model: AssembledPieceModel, point: Point, height: number) =>
+      pieceFramePointWorld(point, model.frames, model.pieceMesh, model.group, transform, model.drape, height)
+
+    if (neighbours) {
+      const joined = buildJoinedModels({
+        pieceMeshes: drawnMeshes, seamConnections, faceJoins: drawnJoins, placements: piecePlacements3d,
+        drawnFolds: new Map(pieces.flatMap((piece) => {
+          const pieceMesh = pieceMeshById.get(piece.id)
+          return pieceMesh ? [[piece.id, foldLinesForPiece(piece, foldLines, pieceMesh)] as const] : []
+        })),
+        // Leather is never drawn thinner than this, and is laid as thick as it shows.
+        thicknessMm: Math.max(previewSettings.thicknessMm, DEFAULT_THICKNESS_WORLD / (transform.scale || 1)),
+        laid: laidLeather, build, drawnAt, transform,
+        discard: (group) => disposeObjectGraph(group, preservedMaterials),
       })
-      models.set(piece.id, { pieceMesh, group, frames, drape, halfThickness, exploded })
-      pieceGroupById.set(piece.id, group)
-      pieceFramesById.set(piece.id, frames)
-      pieceDrapeById.set(piece.id, drape)
+      for (const [pieceId, model] of joined.models) models.set(pieceId, model)
+      placements = joined.placements
+      faceJoinGaps = joined.gaps
+    } else {
+      for (const { pieceId } of drawnMeshes) models.set(pieceId, build(pieceId, piecePlacements3d))
+    }
+    for (const [pieceId, { group, frames, drape }] of models) {
+      pieceGroupById.set(pieceId, group)
+      pieceFramesById.set(pieceId, frames)
+      pieceDrapeById.set(pieceId, drape)
       assembledGroup.add(group)
-    })
+    }
+    addFixingCaps(assembledGroup, { faceJoins: drawnJoins, models, drawnAt, scale: transform.scale, metal: materials.shared.metal() })
 
     if (previewSettings.showSeams) {
       // Seams are laid end to end on one stitch axis, so a partly-sewn project
@@ -1899,5 +1944,5 @@ export function rebuildAssembledModel({
   // fallback is added synchronously, which keeps the fit below framing the mannequin.
   void rebuildAvatarModel()
   fitControlsToModel()
-  return models
+  return { pieces: models, placements, faceJoinGaps }
 }
