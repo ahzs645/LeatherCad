@@ -14,7 +14,8 @@ import { updateInterfacePreferences, useInterfacePreferences } from '../ops/inte
 import { buildArmedCommand, type Armed } from '../ops/tool-option-commands'
 import { EditCommandBar } from './EditCommandBar'
 import { ExpressionField } from './ExpressionField'
-import { HOLE_SHAPES, StitchIronSelect } from './StitchRunFields'
+import { HOLE_SHAPES } from '../ops/stitch-run'
+import { StitchIronSelect } from './StitchRunFields'
 import { TOOL_ACTION_ICONS } from './tool-action-icons'
 
 type ToolOptionsBarProps = {

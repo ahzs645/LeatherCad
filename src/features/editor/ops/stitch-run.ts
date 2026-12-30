@@ -1,7 +1,15 @@
 import { distance, sampleShapePoints, uid } from '../cad/cad-geometry'
-import type { Point, Shape, StitchHole, StitchHoleDefaults } from '../cad/cad-types'
+import type { Point, Shape, StitchHole, StitchHoleDefaults, StitchHoleRenderShape } from '../cad/cad-types'
 import type { OutlineChain } from './outline-detection'
 import { createStitchHole } from './stitch-hole-ops'
+
+export const HOLE_SHAPES: Array<{ value: StitchHoleRenderShape; label: string }> = [
+  { value: 'round', label: 'Round' },
+  { value: 'diamond', label: 'Diamond' },
+  { value: 'french', label: 'European' },
+  { value: 'flat', label: 'Flat' },
+  { value: 'slit', label: 'Slit' },
+]
 
 export const STITCH_PITCHES_MM = [2, 2.5, 3, 25.4 / 8, 3.38, 3.5, 3.85, (25.4 * 5) / 32, 4, 4.5, 5, 5.5, 6, 8, 10]
 

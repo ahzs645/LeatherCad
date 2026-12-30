@@ -3,18 +3,10 @@ import type { StitchHoleRenderShape } from '../cad/cad-types'
 import { useTranslate } from '../hooks/useTranslate'
 import { updateInterfacePreferences, useInterfacePreferences } from '../ops/interface-preferences'
 import { createBuiltinPrickingIronCatalog, loadCustomPrickingIronCatalog, prickingIronPresetToDefaults } from '../ops/pricking-iron-ops'
-import { STITCH_PITCHES_MM, type StitchSpacing } from '../ops/stitch-run'
+import { HOLE_SHAPES, STITCH_PITCHES_MM, type StitchSpacing } from '../ops/stitch-run'
 import { formatDisplayDistance, fromDisplayValue, toDisplayValue, type DisplayUnit } from '../ops/unit-ops'
 import { useEditorToolActions, useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
 import { ExpressionField } from './ExpressionField'
-
-export const HOLE_SHAPES: Array<{ value: StitchHoleRenderShape; label: string }> = [
-  { value: 'round', label: 'Round' },
-  { value: 'diamond', label: 'Diamond' },
-  { value: 'french', label: 'European' },
-  { value: 'flat', label: 'Flat' },
-  { value: 'slit', label: 'Slit' },
-]
 
 /** Pick an iron: it sets the hole, its slant, the pitch and how many teeth strike at once. */
 export function StitchIronSelect() {

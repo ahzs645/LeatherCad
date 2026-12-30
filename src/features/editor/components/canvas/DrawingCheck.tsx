@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import type { Layer, Shape } from '../../cad/cad-types'
 import { useTranslate } from '../../hooks/useTranslate'
 import { checkDrawing, fixAllFaults, fixFault, type DrawingFault, type DrawingFaultKind } from '../../ops/drawing-check'
@@ -13,16 +12,6 @@ const FAULT_LABELS: Record<DrawingFaultKind, string> = {
   't-gap': 'End stops short of a line',
   'off-axis': 'Almost straight',
   'zero-size': 'Shape without size',
-}
-
-const RECHECK_MS = 400
-
-/** Checks what is on screen shortly after each edit. */
-export function useDrawingCheckRunner(shapes: Shape[]) {
-  useEffect(() => {
-    const timer = window.setTimeout(() => updateDrawingCheck({ faults: checkDrawing(shapes) }), RECHECK_MS)
-    return () => window.clearTimeout(timer)
-  }, [shapes])
 }
 
 const describe = (fault: DrawingFault, t: (text: string) => string) =>
