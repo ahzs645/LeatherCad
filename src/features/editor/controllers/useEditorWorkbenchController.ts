@@ -1,3 +1,4 @@
+import { openPhotoTrace } from '../ops/photo-trace/photo-trace-store'
 import { updateDrawingCheck } from '../ops/drawing-check-store'
 import { useEffect, useMemo } from 'react'
 import { useEditorToolActions } from '../state/providers/EditorToolStateProvider'
@@ -546,6 +547,9 @@ export function useEditorWorkbenchController({
         break
       case 'tracing':
         setShowTracingModal(true)
+        break
+      case 'photo-trace':
+        openPhotoTrace()
         break
       case 'ai-builder':
         setShowAiBuilderModal(true)

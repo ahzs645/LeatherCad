@@ -722,6 +722,7 @@ export function FileSection({
               <option value="import-svg">{t('Import SVG')}</option>
               <option value="load-preset">{t('Load Preset')}</option>
               <option value="import-tracing">{t('Import Image / PDF Tracing')}</option>
+              <option value="photo-trace">{t('Photo to lines')}</option>
               <option value="import-pattern-pdf">{t('Import Pattern PDF')}</option>
             </optgroup>
             <optgroup label={t('Exports')}>

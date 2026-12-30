@@ -6,6 +6,7 @@ import { PieceInspectorModal, type PieceInspectorModalProps } from './PieceInspe
 import type { NestingModalProps } from './NestingModal'
 import type { ProjectMemoModalProps } from './ProjectMemoModal'
 import { EditorInterchangeOverlays, type EditorInterchangeOverlaysProps } from './EditorInterchangeOverlays'
+import { PhotoTraceHost } from './PhotoTraceHost'
 import { DraftRecoveryDialog } from './DraftRecoveryDialog'
 import type { DraftRecoveryDialogProps } from '../hooks/useDraftRecovery'
 
@@ -51,6 +52,9 @@ export function EditorOverlayHost({
       <Suspense fallback={null}>
         <NestingModal {...nestingModalProps} />
       </Suspense>
+      <ErrorBoundary>
+        <PhotoTraceHost />
+      </ErrorBoundary>
       <EditorHiddenInputs {...hiddenInputsProps} />
       {interchangeProps ? <div className="editor-interchange-overlays"><EditorInterchangeOverlays {...interchangeProps} /></div> : null}
       {recoveryProps ? <DraftRecoveryDialog {...recoveryProps} /> : null}

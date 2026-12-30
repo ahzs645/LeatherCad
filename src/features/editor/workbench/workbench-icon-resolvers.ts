@@ -122,6 +122,7 @@ export function resolveRibbonCommandIcon(item: Pick<RibbonCommandItem, 'id' | 'i
     case 'template-repository':
       return 'templates'
     case 'tracing':
+    case 'photo-trace':
       return 'tracing'
     case 'ai-builder':
       return 'ai'

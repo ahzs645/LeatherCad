@@ -83,6 +83,7 @@ export type MobileFileAction =
   | 'pattern-tools'
   | 'pattern-generators'
   | 'import-tracing'
+  | 'photo-trace'
   | 'import-pattern-pdf'
   | 'print-preview'
   | 'undo'
