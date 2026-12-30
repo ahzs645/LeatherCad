@@ -1,8 +1,11 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { openPrintWindow, printPages } from '../documents/document-pages'
+import { downloadFile } from '../editor-utils'
 import { useEditorLocale, useTranslate } from '../hooks/useTranslate'
 import { buildCuttingList } from '../ops/cutting-list'
 import { costsOf, loadPrices, savePrices, type CostLine, type MaterialPrices } from '../ops/material-prices'
-import { amountText, cuttingListHtml, DM2_PER_FT2, fitOnePage, M_PER_YARD, moneyText, printSheet } from '../preview/cutting-list-sheet'
+import { layOutCuttingList, type CuttingListPages, type SheetOptions } from '../preview/cutting-list-document'
+import { amountText, DM2_PER_FT2, M_PER_YARD, moneyText } from '../preview/cutting-list-sheet'
 import type { PrintPaper } from '../preview/print-preview'
 import { useEditorDocumentSelector } from '../state/providers/EditorDocumentStateProvider'
 import { useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
@@ -25,6 +28,17 @@ function PriceField({ label, value, onChange }: { label: string; value: number |
   )
 }
 
+/** Today, in figures where the name of the month needs letters that a page has no font for, or only a large one. */
+function dateIn(language: string) {
+  const today = new Date()
+  const named = today.toLocaleDateString(language, { dateStyle: 'medium' })
+  return /[^\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Common}]/u.test(named) ? today.toLocaleDateString(language) : named
+}
+
+const WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+/** The pages wait for the typing to stop. */
+const PAUSE_MS = 200
+
 export function CuttingListModal({ onClose }: { onClose: () => void }) {
   const t = useTranslate()
   const language = useEditorLocale()
@@ -36,16 +50,62 @@ export function CuttingListModal({ onClose }: { onClose: () => void }) {
   const [paper, setPaper] = useState<PrintPaper>(printPaper)
   const [title, setTitle] = useState((drawing.documentName ?? '').replace(/(\.doc)?\.(json|lcad|lcc)$/i, ''))
   const [notice, setNotice] = useState('')
-  const [frameHeight, setFrameHeight] = useState(0)
-  const frame = useRef<HTMLIFrameElement>(null)
+  const hasPages = useRef(false)
+  const [shown, setShown] = useState<{ options: SheetOptions; laid: CuttingListPages } | null>(null)
 
   const { shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins, thicknessMm } = drawing
   const list = useMemo(() => buildCuttingList({ objects: shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins }, thicknessMm),
     [shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins, thicknessMm])
   const { lines, total, isComplete } = costsOf(list, prices)
-  const html = useMemo(() => cuttingListHtml(list, {
-    title: title.trim() || t('Untitled pattern'), thicknessMm, unit: displayUnit, paper, prices, t, language, date: new Date().toLocaleDateString(language, { dateStyle: 'medium' }),
-  }), [list, title, thicknessMm, displayUnit, paper, prices, t, language])
+  const options = useMemo<SheetOptions>(() => ({
+    title: title.trim() || t('Untitled pattern'), thicknessMm, unit: displayUnit, paper, prices, t, date: dateIn(language),
+  }), [title, thicknessMm, displayUnit, paper, prices, t, language])
+
+  // The pages on screen are the pages of the file: they come from the same layout.
+  useEffect(() => {
+    if (list.pieces.length === 0) return
+    let isWanted = true
+    const timer = setTimeout(() => {
+      layOutCuttingList(list, options).then((laid) => {
+        if (!isWanted) return
+        hasPages.current = true
+        setShown({ options, laid })
+        setNotice('')
+      }, () => {
+        if (isWanted) setNotice(t('The page could not be made. Check the connection and try again.'))
+      })
+    }, hasPages.current ? PAUSE_MS : 0)
+    return () => {
+      isWanted = false
+      clearTimeout(timer)
+    }
+  }, [list, options, t])
+  const isCurrent = shown?.options === options
+  const laidNow = () => (isCurrent ? Promise.resolve(shown.laid) : layOutCuttingList(list, options))
+
+  const save = async (kind: 'pdf' | 'docx') => {
+    try {
+      const laid = await laidNow()
+      const name = `${laid.name.replace(/[\\/:*?"<>|]+/g, '-')}.${kind}`
+      if (kind === 'pdf') downloadFile(name, laid.pdf(), 'application/pdf')
+      else downloadFile(name, await laid.word(), WORD)
+      setNotice('')
+    } catch {
+      setNotice(t('The file could not be made. Try again.'))
+    }
+  }
+  const print = async () => {
+    const popup = openPrintWindow()
+    if (!popup) return setNotice(t('The browser did not open the page. Allow pop-ups for this site and try again.'))
+    try {
+      const laid = await laidNow()
+      printPages(popup, laid, laid.name, language)
+      setNotice('')
+    } catch {
+      popup.close()
+      setNotice(t('The page could not be made. Check the connection and try again.'))
+    }
+  }
 
   const change = (next: MaterialPrices) => {
     setPrices(next)
@@ -101,19 +161,23 @@ export function CuttingListModal({ onClose }: { onClose: () => void }) {
                   <input type="number" min={0} max={300} step={5} value={prices.wastePercent} onChange={(event) => change({ ...prices, wastePercent: Math.min(300, Math.max(0, Number(event.target.value) || 0)) })} />
                 </label>
                 {lines.some(({ cost }) => cost !== null) && <p className="cutting-list-total" role="status"><span>{t(isComplete ? 'Total' : 'Total so far')}</span> <strong>{moneyText(total, prices.currency)}</strong></p>}
-                <button type="button" onClick={() => setNotice(printSheet(html, paper) ? '' : t('The browser did not open the page. Allow pop-ups for this site and try again.'))}>{t('Print or save as PDF')}</button>
+                <div className="cutting-list-actions">
+                  <button type="button" onClick={() => void save('pdf')}>{t('Save PDF')}</button>
+                  <button type="button" onClick={() => void print()}>{t('Print')}</button>
+                  <button type="button" onClick={() => void save('docx')}>{t('Save for Word')}</button>
+                </div>
                 {notice && <p className="hint" role="alert">{notice}</p>}
+                {shown && shown.laid.missing.length > 0 && <p className="hint">{t('The page has no letters for {letters} and shows boxes instead.').replace('{letters}', () => shown.laid.missing.join(' '))}</p>}
               </div>
-              <div className="cutting-list-page" data-paper={paper}>
-                <iframe
-                  ref={frame} title={t('The page as it prints')} srcDoc={html} style={{ height: frameHeight || undefined }}
-                  onLoad={() => {
-                    const page = frame.current?.contentDocument
-                    if (!page) return
-                    fitOnePage(page, paper)
-                    setFrameHeight(page.documentElement.scrollHeight)
-                  }}
-                />
+              <div className="cutting-list-page" role="group" aria-label={t('The page as it prints')} aria-busy={!isCurrent}>
+                {shown
+                  ? shown.laid.pages.map((page, index, { length }) => (
+                    <img
+                      key={index} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page)}`} width={shown.laid.pageSizes[index].widthPt} height={shown.laid.pageSizes[index].heightPt}
+                      alt={`${t('Page {page} of {count}').replace('{page}', String(index + 1)).replace('{count}', String(length))}\n${shown.laid.pageText[index]}`}
+                    />
+                  ))
+                  : !notice && <p className="hint">{t('Making the page…')}</p>}
               </div>
             </div>
           )}

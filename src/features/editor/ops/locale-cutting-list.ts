@@ -2,10 +2,12 @@ import type { TranslationMap } from './translation-ops'
 
 /** The cutting list: its window and the page it prints. */
 export const JAPANESE_CUTTING_LIST: TranslationMap = {
+  'The page could not be made. Check the connection and try again.': 'ページを作成できませんでした。接続を確認して、もう一度お試しください。', 'The file could not be made. Try again.': 'ファイルを作成できませんでした。もう一度お試しください。',
+  'The page has no letters for {letters} and shows boxes instead.': 'このページで表示できない文字 {letters} は、四角で表示されます。',
   'Cutting list': '裁断リスト', 'Name on the page': '用紙に印刷する名前', 'Untitled pattern': '無題の型紙', 'What you pay': '材料の価格',
   'Leave a price empty if you do not know it. Prices stay in this browser for the next pattern.': '分からない価格は空欄のままで構いません。価格は次の型紙のためにこのブラウザーに保存されます。',
   Currency: '通貨', 'per ft²': '1 ft² あたり', 'per dm²': '1 dm² あたり', 'per yard': '1 ヤードあたり', 'per metre': '1 m あたり', each: '1 個あたり',
-  'Extra leather for offcuts (%)': '端材として見込む革 (%)', Total: '合計', 'Total so far': 'ここまでの合計', 'Print or save as PDF': '印刷または PDF で保存', 'The page as it prints': '印刷されるページ',
+  'Extra leather for offcuts (%)': '端材として見込む革 (%)', Total: '合計', 'Total so far': 'ここまでの合計', 'Save PDF': 'PDF を保存', 'Save for Word': 'Word 用に保存', 'Making the page…': 'ページを作成しています…', 'Page {page} of {count}': '{page} / {count} ページ', 'The pieces to scale, with their numbers': '番号付きのパーツの縮尺図', 'The page as it prints': '印刷されるページ',
   'The browser did not open the page. Allow pop-ups for this site and try again.': 'ページを開けませんでした。このサイトのポップアップを許可して、もう一度お試しください。',
   'There are no pattern pieces with a closed outline yet. Select an outline and make it a piece first.': '輪郭の閉じた型紙パーツがまだありません。先に輪郭を選択してパーツにしてください。',
   Leather: '革', Thread: '糸', Cut: '裁断', Punch: '穴あけ', Sew: '縫製', Materials: '材料', 'Put it together': '組み立て', 'No.': '番号', Piece: 'パーツ', Pieces: 'パーツ', 'How many': '枚数', Size: '寸法', Material: '素材',

@@ -192,7 +192,8 @@ quarters in a pocket 49 mm wide are two deep.
 
 **Output › Cutting list**, on the phone under Options › File, makes one page to
 print: the pieces to scale with their sizes and number, leather, thread, fittings,
-holes, rows to sew, and the order in which it goes together.
+holes, rows to sew, and the order in which it goes together. It prints, and saves as a
+PDF or for Word; [Documents](DOCUMENTS.md) says how the page is made.
 
 - `ops/cutting-list.ts` counts it off the drawing. Stitches that lie on each other
   once the pieces are sewn are one row, through as many layers as there are pieces.

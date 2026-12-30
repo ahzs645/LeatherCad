@@ -40,8 +40,8 @@ test('edges are finished, coloured and sealed, all at once or one piece at a tim
 
   await page.getByTestId('ribbon-tab-output').click()
   await page.getByTestId('ribbon-command-cutting-list').click()
-  const sheet = page.getByRole('dialog', { name: 'Cutting list' }).frameLocator('iframe')
-  await expect(sheet.locator('body')).toContainText(/Paint the edges \(Red\), then seal them with wax: [\d.]+ m/)
+  const sheet = page.getByRole('dialog', { name: 'Cutting list' }).getByRole('img')
+  await expect(sheet).toHaveAccessibleName(/Paint the edges \(Red\), then seal them with wax: [\d.]+ m/)
 })
 
 test.describe('on a phone', () => {

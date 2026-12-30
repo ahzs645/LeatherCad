@@ -980,25 +980,36 @@
   border-top: 1px solid var(--border-color);
 }
 
-/* The page at the size it prints, made smaller to fit beside the prices. */
+.cutting-list-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+
+  button:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* The pages as they print, made smaller to fit beside the prices. */
 .cutting-list-page {
+  display: grid;
+  gap: 8px;
+  align-content: start;
   overflow: auto;
-  container-type: inline-size;
   background: var(--surface-soft, #e7e3dc);
   border: 1px solid var(--border-color);
   border-radius: 8px;
 
-  iframe {
+  img {
     display: block;
-    width: 210mm;
-    border: 0;
+    width: 100%;
+    height: auto;
     background: #fff;
-    zoom: tan(atan2(100cqi, 210mm));
+    color: #1d1a16;
   }
 
-  &[data-paper='letter'] iframe {
-    width: 215.9mm;
-    zoom: tan(atan2(100cqi, 215.9mm));
+  .hint {
+    padding: 12px;
   }
 }
 

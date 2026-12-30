@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { DocFile, HardwareMarker, StitchHole } from '../cad/cad-types'
 import { parseImportedJsonDocument } from '../editor-json-import'
-import { cuttingListHtml, saidText, type SheetOptions } from '../preview/cutting-list-sheet'
+import { facesFromDisk } from '../../../test/document-faces'
+import { layOutCuttingList, type SheetOptions } from '../preview/cutting-list-document'
+import { saidText } from '../preview/cutting-list-sheet'
 import { trifoldWallet } from '../three/face-join-fixtures'
 import { buildCuttingList, TAILS_MM, threadFor, type CuttingListDocument } from './cutting-list'
 import { costsOf, loadPrices, NO_PRICES, savePrices } from './material-prices'
@@ -153,22 +155,24 @@ describe('what it costs', () => {
 })
 
 describe('the page', () => {
-  const options: SheetOptions = { title: 'Pouch <1>', thicknessMm: 2, unit: 'mm', paper: 'a4', prices: NO_PRICES, date: 'today', t: (key) => key, language: 'en' }
+  const options: SheetOptions = { title: 'Pouch <1>', thicknessMm: 2, unit: 'mm', paper: 'a4', prices: NO_PRICES, date: 'today', t: (key) => key }
   const list = buildCuttingList(pouch(), 2)
+  const read = async (more: Partial<SheetOptions> = {}) => (await layOutCuttingList(list, { ...options, ...more }, facesFromDisk().load)).pageText.join('\n')
 
-  it('leaves the cost out until there is a price, and escapes names', () => {
-    const page = cuttingListHtml(list, options)
-    expect(page).toContain('Pouch &lt;1&gt;')
+  it('leaves the cost out until there is a price, and takes names as they are', async () => {
+    const page = await read()
+    expect(page).toContain('Pouch <1>')
     expect(page).not.toContain('Total')
-    expect(cuttingListHtml(list, { ...options, prices: { ...NO_PRICES, threadPerM: 1 } })).toContain('Total so far')
+    expect(page).not.toContain('Cost')
+    expect(await read({ prices: { ...NO_PRICES, threadPerM: 1 } })).toContain('Total so far')
   })
 
-  it('says it in inches, square feet and yards', () => {
-    const page = cuttingListHtml(list, { ...options, unit: 'in' })
+  it('says it in inches, square feet and yards', async () => {
+    const page = await read({ unit: 'in' })
     expect(page).toContain('3.94 × 3.15 in')
     // 1.3 dm² and a quarter more.
     expect(page).toContain('0.18 ft²')
     expect(page).toMatch(/[\d.]+ yd/)
-    expect(page).not.toMatch(/\d m</)
+    expect(page).not.toMatch(/\d m$/m)
   })
 })

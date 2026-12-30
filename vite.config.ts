@@ -21,7 +21,7 @@ const ATELIER = [
 // browser dependencies on first use otherwise makes Vite re-optimize and reload
 // an already edited document. Include the known runtime imports at startup.
 const LAZY_BROWSER_DEPENDENCIES = [
-  'clipper-lib', 'dexie', 'manifold-3d', 'mediabunny', 'opentype.js', 'pdfjs-dist/legacy/build/pdf.mjs', 'three',
+  'clipper-lib', 'dexie', 'document-kit', 'document-kit/docx', 'document-kit/layout', 'manifold-3d', 'mediabunny', 'opentype.js', 'pdfjs-dist/legacy/build/pdf.mjs', 'three',
   '@atelier/geometry > delaunator',
   'three/addons/controls/OrbitControls.js',
   'three/addons/controls/TransformControls.js',
@@ -30,13 +30,14 @@ const LAZY_BROWSER_DEPENDENCIES = [
   'three/addons/lines/LineSegments2.js',
   'three/addons/lines/LineSegmentsGeometry.js',
   'three/addons/loaders/RGBELoader.js',
+  'three/addons/math/SimplexNoise.js',
   'three/addons/postprocessing/BokehPass.js',
   'three/addons/postprocessing/EffectComposer.js',
-  'three/addons/postprocessing/GTAOPass.js',
   'three/addons/postprocessing/OutputPass.js',
   'three/addons/postprocessing/Pass.js',
   'three/addons/postprocessing/RenderPass.js',
   'three/addons/postprocessing/SMAAPass.js',
+  'three/addons/shaders/CopyShader.js',
   'three/examples/jsm/controls/OrbitControls.js',
   'three/examples/jsm/exporters/GLTFExporter.js',
   'three/examples/jsm/exporters/OBJExporter.js',

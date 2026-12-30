@@ -40,7 +40,7 @@ export function interpolateHexColor(startHex: string, endHex: string, ratio: num
   return `#${channelToHex(red)}${channelToHex(green)}${channelToHex(blue)}`
 }
 
-export function downloadFile(filename: string, content: string, mimeType: string) {
+export function downloadFile(filename: string, content: string | Uint8Array<ArrayBuffer>, mimeType: string) {
   const blob = new Blob([content], { type: mimeType })
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
