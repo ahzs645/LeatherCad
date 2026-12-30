@@ -21,6 +21,11 @@
  * strip held at both ends with length to spare arches, and one sewn to itself
  * rolls into a tube. A bent piece stands on its seam, so its angle stops at 90.
  *
+ * The finished face goes outside. Pieces sewn face to face, so that their edges
+ * run against each other, fold away from their fronts. A seam whose edges run the
+ * same way holds one piece face up on the other, and there the piece goes on top:
+ * one of the two is a lining by construction.
+ *
  * Pieces are zero-thickness sheets to the rotation, and stacked by
  * `materialThicknessMm` afterwards: without that a lining folded flat onto its
  * panel shares the panel's plane exactly, and two layers sewn together render
@@ -33,6 +38,8 @@
 import { bentSheet, type BendSpan, type SheetBend } from '@atelier/geometry'
 import { Euler, MathUtils, Matrix4, Vector3 } from 'three'
 import type { PiecePlacement3D, Point, SeamConnection } from '../cad/cad-types'
+import type { AssembledFoldRegion } from './assembled-fold-regions'
+import { signedArea } from './crease-inference'
 import { resolveConnectionSide, stretchPoint } from '../assembly/seam-geometry'
 import { seamsInSewOrder, type SeamSide } from '../assembly/seam-spans'
 import type { PieceMeshData } from './piece-mesh'
@@ -83,8 +90,11 @@ export type SeamDrivenPlacementOptions = {
    * sheet. Real leather sits one thickness up. Zero keeps the old behaviour.
    */
   materialThicknessMm?: number
-  /** Pieces with creases of their own. Those shape them; they are only placed. */
-  foldedPieceIds?: ReadonlySet<string>
+  /**
+   * How creases divide and turn a piece, for pieces that have any. Those shape it;
+   * it is only placed, by its edges where the creases take them.
+   */
+  foldRegions?: ReadonlyMap<string, readonly AssembledFoldRegion[]>
 }
 
 /** Total turn above which a run counts as turning, and below which as straight. */
@@ -124,16 +134,6 @@ const direction = (from: Vector3, to: Vector3) => to.clone().sub(from).normalize
 /** 1 where the interior lies to the left of the boundary walk in document axes, else -1. */
 function windingOf(mesh: PieceMeshData) {
   return Math.sign(signedArea(mesh.outer)) || 1
-}
-
-function signedArea(points: Point[]) {
-  let total = 0
-  for (let index = 0; index < points.length; index += 1) {
-    const current = points[index]
-    const next = points[(index + 1) % points.length]
-    total += current.x * next.y - next.x * current.y
-  }
-  return total / 2
 }
 
 /** Turn from one direction to the next about an axis, in radians. */
@@ -181,8 +181,14 @@ function placedPath(side: Side, placed: Map<string, Placed>) {
   side.points.forEach(({ pieceId, point }, index) => {
     add(pieceId, point)
     const next = side.points[index + 1]
-    const bend = placed.get(pieceId)!.bend
-    if (!next || next.pieceId !== pieceId || !bend) {
+    const { bend, regions = [] } = placed.get(pieceId)!
+    if (!next || next.pieceId !== pieceId) {
+      return
+    }
+    if (!bend) {
+      for (const t of creaseCrossings(regions, point, next.point)) {
+        add(pieceId, { x: point.x + (next.point.x - point.x) * t, y: point.y + (next.point.y - point.y) * t })
+      }
       return
     }
     const { curve, distance } = bentSheet(bend)
@@ -195,6 +201,19 @@ function placedPath(side: Side, placed: Map<string, Placed>) {
     }
   })
   return path
+}
+
+/** Where an edge crosses the creases of its piece, as shares of its length. */
+function creaseCrossings(regions: readonly AssembledFoldRegion[], from: Point, to: Point) {
+  const [dx, dy] = [to.x - from.x, to.y - from.y]
+  const crossings = regions.flatMap(({ hinges }) => hinges.map(({ start, end }) => {
+    const [ex, ey] = [end.x - start.x, end.y - start.y]
+    const across = dx * ey - dy * ex
+    const on = across === 0 ? -1 : ((start.x - from.x) * dy - (start.y - from.y) * dx) / across
+    // Only as far as the crease is drawn: its line runs on through other parts.
+    return on < -1e-6 || on > 1 + 1e-6 ? -1 : ((start.x - from.x) * ey - (start.y - from.y) * ex) / across
+  }))
+  return [...new Set(crossings.map((t) => Math.round(t * 1e9) / 1e9))].filter((t) => t > 1e-6 && t < 1 - 1e-6).sort((a, b) => a - b)
 }
 
 /**
@@ -240,6 +259,19 @@ function wrapSpans(turns: Array<{ s: number; turn: number }>, lengthMm: number):
   return { start, spans }
 }
 
+/** The face creases close a piece towards: 1 its front, -1 its back, 0 when they cancel. */
+function foldedTowards(regions: readonly AssembledFoldRegion[]) {
+  let total = 0
+  for (const { hinges, polygon } of regions) {
+    const last = hinges[hinges.length - 1]
+    if (!last) continue
+    const [dx, dy] = [last.end.x - last.start.x, last.end.y - last.start.y]
+    const side = polygon.reduce((sum, { x, y }) => sum + dx * (y - last.start.y) - dy * (x - last.start.x), 0)
+    total -= Math.sign(side) * last.angleDeg
+  }
+  return Math.sign(Math.round(total))
+}
+
 /** Half the angle of an arc whose chord is this share of its length. */
 function archHalfAngle(chordShare: number) {
   const share = Math.min(Math.max(chordShare, 0), 1)
@@ -269,7 +301,7 @@ function onLine(side: Side, origin: Vector3, along: Vector3) {
  * after that rotation, and the Z component is negated to match the viewport's
  * left-handed document mapping.
  */
-function toPlacement(pieceId: string, { matrix, bend }: Placed, centroid: Vector3): PiecePlacement3D {
+export function toPlacement(pieceId: string, { matrix, bend }: PiecePose, centroid: Vector3): PiecePlacement3D {
   const rotationOnly = new Matrix4().extractRotation(matrix)
   const euler = new Euler().setFromRotationMatrix(rotationOnly, 'XYZ')
   // Rotating about the centroid leaves the centroid's own displacement as the
@@ -329,6 +361,8 @@ export function solveSeamDrivenPlacements(params: {
       return [{ seam: connection, from, to, opposed: connection.reversed !== false }]
     })
 
+  const isFolded = (pieceId: string) => options?.foldRegions?.has(pieceId) === true
+
   // A straight side sewn to one that turns has to follow it round.
   const wrapSeamIdByPieceId = new Map<string, string>()
   for (const { seam, from, to } of seams) {
@@ -337,7 +371,7 @@ export function solveSeamDrivenPlacements(params: {
       if (
         straight.pieceIds.length === 1 &&
         !turning.pieceIds.includes(pieceId) &&
-        !options?.foldedPieceIds?.has(pieceId) &&
+        !isFolded(pieceId) &&
         !wrapSeamIdByPieceId.has(pieceId) &&
         totalTurn(straight.points.map(({ point }) => point)) < STRAIGHT_RAD &&
         totalTurn(turning.points.map(({ point }) => point)) > TURNING_RAD &&
@@ -357,7 +391,7 @@ export function solveSeamDrivenPlacements(params: {
 
   /** Roll of a piece sewn to itself along two opposite edges, or null. */
   const tubeBend = (pieceId: string, origin?: Point): SheetBend | null => {
-    if (options?.foldedPieceIds?.has(pieceId) || bentShare === 0) {
+    if (isFolded(pieceId) || bentShare === 0) {
       return null
     }
     for (const { from, to, opposed } of seams) {
@@ -384,9 +418,13 @@ export function solveSeamDrivenPlacements(params: {
     return null
   }
 
+  const foldsOf = (pieceId: string): Pick<Placed, 'regions' | 'concave'> => {
+    const regions = options?.foldRegions?.get(pieceId)
+    return { regions, concave: regions ? foldedTowards(regions) : 0 }
+  }
   const rootBend = tubeBend(rootPieceId)
   const placed = new Map<string, Placed>([
-    [rootPieceId, { matrix: new Matrix4(), bend: rootBend, concave: rootBend ? -1 : 0 }],
+    [rootPieceId, { matrix: new Matrix4(), bend: rootBend, ...(rootBend ? { concave: -1 } : foldsOf(rootPieceId)) }],
   ])
 
   const joinsOf = (pieceId: string): Join[] =>
@@ -410,6 +448,15 @@ export function solveSeamDrivenPlacements(params: {
     const childPoints = join.child.points.map(({ point }) => point)
     const childStart = flat(childPoints[0])
     const childAlong = direction(childStart, flat(childPoints[1]))
+    // The first stretch as the piece's own creases carry it, before it is placed.
+    const own: Placed = { matrix: new Matrix4(), bend: null, ...foldsOf(pieceId) }
+    const creased = posedPiece(own)
+    const grip = { start: creased.point(childPoints[0]), up: UP.clone(), along: childAlong }
+    if (own.regions) {
+      const [first, second] = placedPath(join.child, new Map([[pieceId, own]]))
+      grip.along = direction(first.position, second.position)
+      grip.up = creased.normal({ x: (first.point.x + second.point.x) / 2, y: (first.point.y + second.point.y) / 2 })
+    }
 
     // The frame of the seam: along it, out of the parent, and up from its face.
     // Aligned on the first stretch of each side. The two far ends instead would
@@ -421,12 +468,15 @@ export function solveSeamDrivenPlacements(params: {
       x: (target[0].point.x + target[1].point.x) / 2,
       y: (target[0].point.y + target[1].point.y) / 2,
     })
+    const winding = windingOf(mesh)
     const parentWalk = join.opposed ? -1 : 1
     const inward = new Vector3().crossVectors(up, along)
       .multiplyScalar(-windingOf(pieceMeshesById.get(target[0].pieceId)!) * parentWalk)
-    const winding = windingOf(mesh)
-    // Towards the parent's front, or into the hollow of a parent that is bent.
-    const towards = up.clone().multiplyScalar(parentPlaced.concave || 1)
+    // Into the hollow of a parent that is bent. Behind a flat one, so that both
+    // fronts are outside, unless the seam holds the piece face up on it.
+    const parentWinding = windingOf(pieceMeshesById.get(target[0].pieceId)!)
+    const faceToFace = join.opposed === (parentWinding === winding)
+    const towards = up.clone().multiplyScalar(parentPlaced.concave || (faceToFace ? -1 : 1))
 
     /** The child's front, when its leather leaves the seam in this direction. */
     const frontFor = (leaving: Vector3) => new Vector3().crossVectors(along, leaving).multiplyScalar(-winding)
@@ -438,15 +488,15 @@ export function solveSeamDrivenPlacements(params: {
         .setPosition(origin)
         .multiply(
           new Matrix4()
-            .makeBasis(childAlong, UP, new Vector3().crossVectors(childAlong, UP))
-            .setPosition(childStart)
+            .makeBasis(grip.along, grip.up, new Vector3().crossVectors(grip.along, grip.up))
+            .setPosition(grip.start)
             .invert(),
         )
 
     const wraps = wrapSeamIdByPieceId.get(pieceId) === join.seam.id
     const others = joinsOf(pieceId).filter((other) =>
       other !== join && other.seam.id !== join.seam.id && other.parent.pieceIds.every((id) => placed.has(id)))
-    const canBend = !options?.foldedPieceIds?.has(pieceId)
+    const canBend = !isFolded(pieceId)
 
     let angle = wraps || parentPlaced.concave !== 0 ? standingAngle : assemblyAngle
     let front = frontFor(leavingAt(angle))
@@ -484,7 +534,7 @@ export function solveSeamDrivenPlacements(params: {
         angle = 0
         liftMm = 0
         front = frontFor(leavingAt(0))
-        const outward = front.dot(up) > 0 ? -1 : 1
+        const outward = front.dot(towards) > 0 ? -1 : 1
         const half = archHalfAngle(1 - bentShare * (1 - strap.chordMm / strap.lengthMm)) * outward
         const quarter = strap.lengthMm / 4
         if (bentShare > 0) {
@@ -518,7 +568,8 @@ export function solveSeamDrivenPlacements(params: {
     const seated: Placed = {
       matrix: seat(front),
       bend,
-      concave: bend ? Math.sign(bend.spans.reduce((sum, { turn }) => sum + turn, 0)) : 0,
+      concave: bend ? Math.sign(bend.spans.reduce((sum, { turn }) => sum + turn, 0)) : own.concave,
+      regions: own.regions,
     }
     // Off the parent's face, along its normal, so a chain of pieces stacks: the
     // child lands on a seam the parent's own lift already raised, and adds its
