@@ -117,35 +117,36 @@ export function detectOutlines(
   for (let startIdx = 0; startIdx < entries.length; startIdx++) {
     if (used.has(startIdx)) continue
 
-    const shapeIds: string[] = [entries[startIdx].shapeId]
-    const chain: Point[] = [...entries[startIdx].pts]
-    const segments: OutlineChainSegment[] = [
-      {
-        shapeId: entries[startIdx].shapeId,
-        startIndex: 0,
-        endIndex: chain.length - 1,
-        reversed: false,
-      },
-    ]
+    const links = [{ index: startIdx, reversed: false }]
     used.add(startIdx)
+    const linkEnd = ({ index, reversed }: (typeof links)[number], end: 'start' | 'end') =>
+      entries[index][(end === 'start') === reversed ? 'end' : 'start']
 
-    // Chain forward
-    let iterations = 0
-    while (iterations < entries.length) {
-      const next = findNext(chain[chain.length - 1], used)
+    // Chain forward, then back from the first shape: a run may be drawn from its middle.
+    for (;;) {
+      const next = findNext(linkEnd(links[links.length - 1], 'end'), used)
       if (!next) break
       used.add(next.index)
-      shapeIds.push(entries[next.index].shapeId)
-      const pl = next.reversed ? [...entries[next.index].pts].reverse() : entries[next.index].pts
-      const startIndex = chain.length - 1
-      chain.push(...pl.slice(1))
-      segments.push({
-        shapeId: entries[next.index].shapeId,
-        startIndex,
-        endIndex: chain.length - 1,
-        reversed: next.reversed,
-      })
-      iterations++
+      links.push(next)
+    }
+    for (;;) {
+      const start = linkEnd(links[0], 'start')
+      if (dist(start, linkEnd(links[links.length - 1], 'end')) <= tolerance) break
+      const previous = findNext(start, used)
+      if (!previous) break
+      used.add(previous.index)
+      links.unshift({ index: previous.index, reversed: !previous.reversed })
+    }
+
+    const shapeIds: string[] = []
+    const chain: Point[] = []
+    const segments: OutlineChainSegment[] = []
+    for (const { index, reversed } of links) {
+      const pl = reversed ? [...entries[index].pts].reverse() : entries[index].pts
+      const startIndex = Math.max(0, chain.length - 1)
+      chain.push(...(chain.length === 0 ? pl : pl.slice(1)))
+      shapeIds.push(entries[index].shapeId)
+      segments.push({ shapeId: entries[index].shapeId, startIndex, endIndex: chain.length - 1, reversed })
     }
 
     const first = chain[0]

@@ -59,6 +59,7 @@ import {
   parseBackdrop,
   parseAvatarSpec,
 } from './editor-parsers'
+import { remapSeamConnection } from './assembly/seam-spans'
 import { DEFAULT_SNAP_SETTINGS, DEFAULT_THREE_PREVIEW_SETTINGS } from './editor-constants'
 import { normalizeStitchHoleSequences, parseStitchHole } from './ops/stitch-hole-ops'
 import { sanitizeSketchGroupLinks } from './ops/sketch-link-ops'
@@ -436,6 +437,10 @@ export function parseImportedJsonDocument(raw: string, options: { preserveShapeI
     ? parsed.pieceInterfaces
         .map(parsePieceInterface)
         .filter((entry): entry is PieceInterface => entry !== null && nextPatternPieceIdSet.has(entry.pieceId))
+        .map((entry) => ({
+          ...entry,
+          spans: entry.spans.map((span) => (span.boundaryShapeId ? { ...span, boundaryShapeId: shapeIdMap.get(span.boundaryShapeId) } : span)),
+        }))
     : []
   const nextPieceInterfaceIdSet = new Set(nextPieceInterfaces.map((entry) => entry.id))
   const nextAssemblyConnections = Array.isArray(parsed.assemblyConnections)
@@ -477,6 +482,7 @@ export function parseImportedJsonDocument(raw: string, options: { preserveShapeI
             nextPatternPieceIdSet.has(connection.from.pieceId) &&
             nextPatternPieceIdSet.has(connection.to.pieceId),
         )
+        .map((connection) => remapSeamConnection(connection, shapeIdMap))
     : []
   const nextPieceNotches = Array.isArray(parsed.pieceNotches)
     ? parsed.pieceNotches
@@ -535,7 +541,7 @@ export function parseImportedJsonDocument(raw: string, options: { preserveShapeI
         .filter((fill): fill is LeatherImageFill => fill !== null)
         .map((fill) => ({
           ...fill,
-          assignedShapeIds: fill.assignedShapeIds.filter((shapeId) => nextShapeIdSet.has(shapeId)),
+          assignedShapeIds: fill.assignedShapeIds.flatMap((shapeId) => shapeIdMap.get(shapeId) ?? []),
         }))
     : []
   const nextActiveLeatherImageFillId =

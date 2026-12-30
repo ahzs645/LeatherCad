@@ -54,6 +54,28 @@ export function resolveSeamSides(connection: SeamConnection) {
   }
 }
 
+/** The same seam on copies of its pieces and drawn edges, whose ids have changed. */
+export function remapSeamConnection(
+  connection: SeamConnection,
+  shapeIds: ReadonlyMap<string, string>,
+  pieceIds?: ReadonlyMap<string, string>,
+): SeamConnection {
+  const remap = <T extends PieceEdgeRef>(edge: T): T => ({
+    ...edge,
+    pieceId: pieceIds?.get(edge.pieceId) ?? edge.pieceId,
+    ...(edge.boundaryShapeId ? { boundaryShapeId: shapeIds.get(edge.boundaryShapeId) } : {}),
+  })
+  return {
+    ...connection,
+    from: remap(connection.from),
+    to: remap(connection.to),
+    ...(connection.fromSpan ? { fromSpan: remap(connection.fromSpan) } : {}),
+    ...(connection.toSpan ? { toSpan: remap(connection.toSpan) } : {}),
+    ...(connection.fromSpans ? { fromSpans: connection.fromSpans.map(remap) } : {}),
+    ...(connection.toSpans ? { toSpans: connection.toSpans.map(remap) } : {}),
+  }
+}
+
 /** Full length in mm of the edge under each span, for showing seam ends as distances. */
 export function spanLengthsMm(
   connection: SeamConnection,

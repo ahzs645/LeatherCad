@@ -12,6 +12,7 @@ import type {
 } from '../cad/cad-types'
 import { isNativeCurve, transformNativeCurve } from '../cad/native-curve-ops'
 import { uid } from '../cad/cad-geometry'
+import { remapSeamConnection } from '../assembly/seam-spans'
 import { normalizeLineTypes, resolveActiveLineTypeId, resolveShapeLineTypeId } from '../cad/line-types'
 import { withEditorLocalDataClient } from '../localdb/editor-local-data-client'
 import { safeLocalStorageGet, safeLocalStorageSet } from '../ops/safe-storage'
@@ -530,35 +531,10 @@ export function insertTemplateDocIntoCurrent(
 
   const insertedSeamConnections = (templateDoc.seamConnections ?? [])
     .flatMap((connection): SeamConnection[] => {
-      const fromPieceId = pieceMap.get(connection.from.pieceId)
-      const toPieceId = pieceMap.get(connection.to.pieceId)
-      if (!fromPieceId || !toPieceId) {
+      if (!pieceMap.has(connection.from.pieceId) || !pieceMap.has(connection.to.pieceId)) {
         return []
       }
-      return [{
-        ...connection,
-        id: uid(),
-        from: {
-          ...connection.from,
-          pieceId: fromPieceId,
-        },
-        to: {
-          ...connection.to,
-          pieceId: toPieceId,
-        },
-        fromSpan: connection.fromSpan
-          ? {
-              ...connection.fromSpan,
-              pieceId: fromPieceId,
-            }
-          : undefined,
-        toSpan: connection.toSpan
-          ? {
-              ...connection.toSpan,
-              pieceId: toPieceId,
-            }
-          : undefined,
-      }]
+      return [{ ...remapSeamConnection(connection, shapeMap, pieceMap), id: uid() }]
     })
 
   const insertedHardwareMarkers = (templateDoc.hardwareMarkers ?? [])

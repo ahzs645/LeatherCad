@@ -32,6 +32,8 @@ export type StitchRunSettings = {
 /** Sides meeting at less than this get a hole of their own. */
 const CORNER_ANGLE_DEG = 150
 const MAX_HOLES = 20_000
+/** Joined lines may miss each other by less than this; the step across is not part of the path. */
+const JOIN_STEP_MM = 1e-3
 
 type PathPoint = { point: Point; at: number; shapeId: string; angle: number }
 type Path = { points: PathPoint[]; length: number }
@@ -49,7 +51,7 @@ function buildPath(chain: OutlineChain, shapesById: Map<string, Shape>): Path {
       const from = samples[index - 1]
       const to = samples[index]
       const step = distance(from, to)
-      if (step < 1e-9) continue
+      if (step < JOIN_STEP_MM) continue
       const angle = Math.atan2(to.y - from.y, to.x - from.x)
       points.push({ point: from, at, shapeId: shape.id, angle })
       at += step
@@ -93,13 +95,13 @@ function placeAt(path: Path, at: number): PathPoint {
 }
 
 /** Hole distances between two fixed points, without the far end. */
-function spaceSection(from: number, to: number, settings: StitchRunSettings): number[] {
+function spaceSection(from: number, to: number, settings: StitchRunSettings, openEnd = false): number[] {
   const length = to - from
   if (settings.spacing === 'exact') {
     const steps = Math.floor(length / settings.pitchMm + 1e-6)
     const holes = Array.from({ length: Math.min(steps, MAX_HOLES) + 1 }, (_, index) => from + index * settings.pitchMm)
     // The next fixed point has its own hole; one crowding it would tear the leather.
-    while (holes.length > 1 && to - holes[holes.length - 1] < settings.pitchMm / 2) holes.pop()
+    while (!openEnd && holes.length > 1 && to - holes[holes.length - 1] < settings.pitchMm / 2) holes.pop()
     return holes
   }
   const gaps = Math.min(MAX_HOLES, Math.max(1, Math.round(length / settings.pitchMm)))
@@ -136,8 +138,8 @@ export function stitchRun(
       spaceSection(corner.at, corners[index + 1]?.at ?? corners[0].at + path.length, settings))
   } else {
     const stops = [0, ...corners.map((corner) => corner.at), path.length]
-    distances = stops.slice(1).flatMap((stop, index) => spaceSection(stops[index], stop, settings))
-    if (!closed && (settings.spacing === 'fit' || path.length - distances[distances.length - 1] >= settings.pitchMm - 1e-6)) distances.push(path.length)
+    distances = stops.slice(1).flatMap((stop, index) => spaceSection(stops[index], stop, settings, !closed && index === stops.length - 2))
+    if (!closed && settings.spacing === 'fit') distances.push(path.length)
   }
 
   const cornerAngles = new Map(corners.map((corner) => [corner.at, corner.angle]))

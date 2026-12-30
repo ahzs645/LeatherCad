@@ -35,6 +35,29 @@ describe('stitchRun', () => {
   it('keeps the pitch exact and leaves the remainder at the far end', () => {
     const result = run([line('a', p(0, 0), p(50, 0))], { spacing: 'exact', pitchMm: 4 })
     expect(result.holes.map((hole) => hole.point.x)).toEqual([0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48])
+    // 1 mm left over is still left over: it once took the hole at 39 away and put one at 40.
+    const short = run([line('a', p(0, 0), p(40, 0))], { spacing: 'exact', pitchMm: 3 })
+    expect(short.holes.at(-1)!.point.x).toBe(39)
+    expect(short.pitchRangeMm).toEqual([3, 3])
+  })
+
+  it('sees no corner where joined lines miss by a rounding error', () => {
+    // An arc that starts 0.00007 mm behind the line's end reads as a U-turn there.
+    const shapes: Shape[] = [
+      line('a', p(3, 1), p(3, 41)),
+      { id: 'b', type: 'arc', layerId: 'l', lineTypeId: 's', start: p(3, 40.999931), mid: p(5.05025, 45.94975), end: p(10, 48) },
+    ]
+    const { holes, pitchRangeMm } = run(shapes, { spacing: 'exact', pitchMm: 3 })
+    expect(holes).toHaveLength(17)
+    expect(pitchRangeMm[1]).toBeCloseTo(3)
+  })
+
+  it('stitches the whole of a run that was drawn from its middle', () => {
+    const shapes = [line('foot', p(0, 40), p(60, 40)), line('left', p(0, 0), p(0, 40)), line('right', p(60, 0), p(60, 40))]
+    expect(detectOutlines(shapes, [])).toHaveLength(1)
+    const result = run(shapes)
+    expect(result.lengthMm).toBeCloseTo(140)
+    expect(result.holes).toHaveLength(36)
   })
 
   it('spreads a chosen number', () => {

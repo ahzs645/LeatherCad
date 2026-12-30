@@ -26,6 +26,7 @@ import { trimEdit, trimStitchHoles } from '../ops/trim-edit'
 import { getInterfacePreferences, useInterfacePreferences } from '../ops/interface-preferences'
 import { dragThresholdPx, pickNearestShape, pickRadiusPx, setHoveredShapeId, shapeMatchesBox } from '../ops/shape-picking'
 import { computeMandalaIntersectionCandidates, snapPointToContext } from '../ops/pattern-ops'
+import { SEAM_TOOLS } from '../tools/tool-session'
 import type { ToolRuntime } from '../tools/tool-types'
 import { useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
 import { useEditorToolActions, useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
@@ -410,6 +411,9 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
 
   /** Snapping for the active tool: a typed size wins over a snap, Ctrl turns snapping off. */
   const snapForTool = (point: Point, keys: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
+    // A seam takes the edge under the pointer. Snapping to a corner first picked
+    // whichever edge happened to share it.
+    if (SEAM_TOOLS.includes(tool)) return { point, reason: null }
     const snap = keys.ctrlKey || keys.metaKey ? { point, reason: null } : getSnappedPoint(point)
     if (keys.shiftKey) {
       const straight = constrainToShift(tool, draftPoints, snap.point)
