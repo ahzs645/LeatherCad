@@ -25,7 +25,8 @@ import { HISTORY_LIMIT } from '../editor-constants'
 import type { EditorSnapshot } from '../editor-types'
 import { saveTemplateRepository, type TemplateRepositoryEntry } from '../templates/template-repository'
 import { sanitizeSketchGroupLinks } from '../ops/sketch-link-ops'
-import { getPatternPieceChain, resolvePatternPieceChains } from '../ops/pattern-piece-ops'
+import { pruneSeamConnections } from '../assembly/seam-spans'
+import { resolvePatternPieceChains } from '../ops/pattern-piece-ops'
 import {
   useEditorHistoryActions,
   useEditorHistoryRefs,
@@ -263,26 +264,11 @@ export function useEditorConsistencyEffects(params: UseEditorConsistencyEffectsP
         return previous
       }
 
-      const pieceChains = resolvePatternPieceChains(currentSnapshot.shapes, currentSnapshot.lineTypes)
-      const edgeCountByPieceId = new Map(
-        currentSnapshot.patternPieces.map((piece) => [
-          piece.id,
-          Math.max(0, (getPatternPieceChain(piece, pieceChains.byShapeId)?.polygon.length ?? 1) - 1),
-        ]),
-      )
-
-      const next = previous.filter((connection) => {
-        const fromEdgeCount = edgeCountByPieceId.get(connection.from.pieceId) ?? 0
-        const toEdgeCount = edgeCountByPieceId.get(connection.to.pieceId) ?? 0
-        return (
-          connection.from.edgeIndex >= 0 &&
-          connection.to.edgeIndex >= 0 &&
-          connection.from.edgeIndex < fromEdgeCount &&
-          connection.to.edgeIndex < toEdgeCount
-        )
+      return pruneSeamConnections({
+        seamConnections: previous,
+        patternPieces: currentSnapshot.patternPieces,
+        chainsByShapeId: resolvePatternPieceChains(currentSnapshot.shapes, currentSnapshot.lineTypes).byShapeId,
       })
-
-      return next.length === previous.length ? previous : next
     })
   }, [currentSnapshot.patternPieces, currentSnapshot.shapes, currentSnapshot.lineTypes, setSeamConnections])
 

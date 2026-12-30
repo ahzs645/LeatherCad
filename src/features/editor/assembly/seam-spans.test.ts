@@ -3,6 +3,7 @@ import type { PatternPiece, SeamConnection } from '../cad/cad-types'
 import type { OutlineChain } from '../ops/outline-detection'
 import {
   describeSeamConnection,
+  pruneSeamConnections,
   reconcileSeamConnections,
   resolveSeamSpans,
   seamPieceIds,
@@ -226,5 +227,44 @@ describe('seam naming and order', () => {
     const ordered = seamsInSewOrder([make('c'), make('a', 2), make('d'), make('b', 1)])
 
     expect(ordered.map((seam) => seam.id)).toEqual(['b', 'a', 'c', 'd'])
+  })
+})
+
+describe('pruneSeamConnections', () => {
+  const pieces = [piece('a', 'Front', 'top'), piece('b', 'Back', 'b-top')]
+  const other = curvedChain(['b-top', 'b-side', 'b-bottom', 'b-left'])
+  const seam: SeamConnection = {
+    id: 'seam-1',
+    from: { pieceId: 'a', edgeIndex: 49, boundaryShapeId: 'bottom' },
+    to: { pieceId: 'b', edgeIndex: 0, boundaryShapeId: 'b-top' },
+    kind: 'sewn',
+  }
+  const straight: OutlineChain = {
+    id: 'chain',
+    shapeIds: ['top', 'side', 'bottom', 'left'],
+    polygon: [{ x: 0, y: 0 }, { x: 60, y: 0 }, { x: 60, y: 40 }, { x: 0, y: 40 }, { x: 0, y: 0 }],
+    segments: ['top', 'side', 'bottom', 'left'].map((shapeId, index) => ({ shapeId, startIndex: index, endIndex: index + 1, reversed: false })),
+    isClosed: true,
+    area: 2400,
+  }
+  const prune = (chain: OutlineChain, connection = seam, patternPieces = pieces) => {
+    const seamConnections = [connection]
+    const chains = new Map([['top', chain], ['b-top', other]])
+    return { seamConnections, result: pruneSeamConnections({ seamConnections, patternPieces, chainsByShapeId: chains }) }
+  }
+
+  it('keeps a seam on an untouched side when another side is straightened', () => {
+    const { seamConnections, result } = prune(straight)
+    expect(result).toBe(seamConnections)
+  })
+
+  it('keeps the seams of an outline that is open for the moment', () => {
+    const { seamConnections, result } = prune({ ...straight, isClosed: false })
+    expect(result).toBe(seamConnections)
+  })
+
+  it('drops a seam whose piece is gone or whose edge no longer exists', () => {
+    expect(prune(straight, seam, [pieces[1]]).result).toEqual([])
+    expect(prune(straight, { ...seam, from: { pieceId: 'a', edgeIndex: 49, boundaryShapeId: 'deleted' } }).result).toEqual([])
   })
 })

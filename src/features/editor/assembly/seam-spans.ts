@@ -187,6 +187,36 @@ export function reconcileSeamConnections(params: {
   return { connections, repairedSeamIds }
 }
 
+/**
+ * Drop only the seams that can never be sewn again: a piece is gone, or its
+ * closed outline has no edge the seam could mean.
+ *
+ * An outline that is open right now says nothing about its seams. Moving one
+ * side of a rectangle opens it until the next side follows, and a seam deleted
+ * in between would not come back. Indices are checked after reconciling, since
+ * a side with fewer edges shifts every index behind it. The stored seams are
+ * returned as they were: repair happens on read, and must not make an undo step.
+ */
+export function pruneSeamConnections(params: {
+  seamConnections: SeamConnection[]
+  patternPieces: PatternPiece[]
+  chainsByShapeId: Map<string, OutlineChain>
+}): SeamConnection[] {
+  const pieceById = new Map(params.patternPieces.map((piece) => [piece.id, piece]))
+  const { connections: reconciled } = reconcileSeamConnections(params)
+
+  const next = params.seamConnections.filter((_, index) => {
+    const { from, to } = resolveSeamSides(reconciled[index])
+    return [...from, ...to].every((span) => {
+      const piece = pieceById.get(span.pieceId)
+      if (!piece) return false
+      const chain = getPatternPieceChain(piece, params.chainsByShapeId)
+      return !chain || (span.edgeIndex >= 0 && span.edgeIndex < chain.polygon.length - 1)
+    })
+  })
+  return next.length === params.seamConnections.length ? params.seamConnections : next
+}
+
 /** Human-readable seam label, used where a document tree or list needs a name. */
 export function describeSeamConnection(
   connection: SeamConnection,
