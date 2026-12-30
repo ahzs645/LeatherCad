@@ -488,25 +488,29 @@
   white-space: nowrap;
 }
 
-/* Several settings: they wrap, and the hint below them carries what the click does. */
+/* Several settings: they wrap, and a line of its own says what the click does. */
 .edit-command-piece {
   .tool-option-group:not(.edit-command-end) {
     display: contents;
   }
 
+  .tool-option-field input[type='text'] {
+    width: 56px;
+    min-width: 0;
+  }
+
+  /* Always two lines, so the drawing keeps its place while the text changes. */
   > .tool-option-note {
-    display: none;
+    flex: 1 1 100%;
+    order: 1;
+    min-height: 2.6em;
+    line-height: 1.3;
+    white-space: normal;
   }
 }
 
 :has(> .edit-command-piece) .canvas-tool-hint {
-  top: 48px;
-  max-width: min(640px, calc(100% - 60px));
-  white-space: normal;
-
-  strong {
-    flex: none;
-  }
+  display: none;
 }
 
 .tool-option-result {
@@ -988,12 +992,8 @@
       width: 100%;
     }
 
-    /* Always two lines, so the drawing keeps its place while the text changes. */
     &.edit-command-piece > .tool-option-note {
       display: block;
-      min-height: 2.6em;
-      line-height: 1.3;
-      white-space: normal;
     }
 
     &.edit-command-piece .tool-option-aside {

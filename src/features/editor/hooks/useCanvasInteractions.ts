@@ -558,6 +558,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
           reachMm: pickRadiusPx(pointerType) / viewport.scale,
           layerId: activeLayerId,
           lineTypeId: activeLineTypeId,
+          holeDefaults: stitchHoleDefaults,
           preferences,
         })
       : null

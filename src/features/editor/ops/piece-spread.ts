@@ -34,7 +34,7 @@ export type SpreadResult = {
   addedHoles: number
   removedHoles: number
   /** What happened to each piece sewn along the edge. */
-  partners: Array<{ name: string; changed: boolean; reason?: string }>
+  partners: SeamPartner[]
   /** A piece this one now lies over on the drawing. */
   overlaps: string | null
 }
@@ -108,7 +108,7 @@ function spreadCuts(outline: PieceOutline, exit: Point, pivot: Point, count: num
 type Spread = { document: PieceDocument; gainMm: number; backGainMm: number; angleRad: number; addedHoles: number; removedHoles: number; move: (point: Point) => Point }
 
 /** One cut after another along the edge, each turning all that comes after it. */
-function openCuts(document: PieceDocument, outline: PieceOutline, cuts: Cut[], amount: SpreadRequest['amount'], moves: SpreadMoves): Spread | SwingFailure {
+export function openCuts(document: PieceDocument, outline: PieceOutline, cuts: Cut[], amount: SpreadRequest['amount'], moves: SpreadMoves): Spread | SwingFailure {
   const id = outline.piece?.boundaryShapeId ?? outline.chain.shapeIds[0]
   const each = 'gainMm' in amount ? { gainMm: amount.gainMm / cuts.length } : { angleDeg: amount.angleDeg / cuts.length }
   let turns: 'after' | 'before' = 'after'
@@ -208,7 +208,7 @@ function placeAlong(runs: SeamRun[], share: number): { owner: PieceOutline; s: n
 }
 
 /** Straight across a piece from its edge. */
-function cutAcross({ path }: PieceOutline, s: number): Cut | null {
+export function cutAcross({ path }: PieceOutline, s: number): Cut | null {
   const exit = path.at(s)
   const inward = path.inward(s)
   const far = path.crossings(exit, { x: exit.x + inward.x, y: exit.y + inward.y }).filter(({ along }) => along > 0.5).sort((a, b) => a.along - b.along)[0]
@@ -228,6 +228,49 @@ function followSeam(document: PieceDocument, runs: SeamRun[], shares: number[], 
     .flatMap(({ s }) => cutAcross(owner, s) ?? [])
   const attempt = openCuts(document, owner, cuts, { gainMm }, moves)
   return 'reason' in attempt ? attempt : { document: attempt.document }
+}
+
+export type SeamPartner = { name: string; changed: boolean; reason?: string }
+
+/** Changes what is sewn to a piece where its edges became longer or shorter, if that is wanted. */
+export function followSeams(
+  before: PieceDocument,
+  changed: PieceDocument,
+  outline: PieceOutline,
+  changes: Array<{ s: number; gainMm: number }>,
+  moves: SpreadMoves,
+  wanted: boolean,
+): { document: PieceDocument; partners: SeamPartner[] } {
+  /** What each seam has to follow. Several cuts may lie in different seams. */
+  const sewn = new Map<string, { seam: SeamConnection; other: SeamSide; shares: number[]; gainMm: number }>()
+  for (const { s, gainMm } of changes) {
+    for (const { seam, other, share } of seamsAt(before, outline, s)) {
+      const key = `${seam.id}:${other}`
+      const entry = sewn.get(key) ?? { seam, other, shares: [], gainMm: 0 }
+      entry.shares.push(share)
+      entry.gainMm += gainMm
+      sewn.set(key, entry)
+    }
+  }
+  let document = changed
+  const partners: SeamPartner[] = []
+  for (const { seam, other, shares, gainMm } of sewn.values()) {
+    // The piece may be this one, sewn to itself, or changed already by another seam.
+    const now = document.seamConnections.find((entry) => entry.id === seam.id)
+    const runs = now && seamRuns(document, now, other)
+    const name = runs?.[0].owner.piece?.name ?? ''
+    if (!wanted) {
+      partners.push({ name, changed: false })
+      continue
+    }
+    const followed = runs ? followSeam(document, runs, shares, gainMm, moves) : { reason: 'its edge cannot be found' }
+    if ('reason' in followed) partners.push({ name, changed: false, reason: followed.reason })
+    else {
+      document = followed.document
+      partners.push({ name, changed: true })
+    }
+  }
+  return { document, partners }
 }
 
 const cutLine = ({ exit, pivot }: Cut, index: number): LineShape => ({ id: `spread-cut-${index}`, type: 'line', layerId: '', lineTypeId: '', start: pivot, end: exit })
@@ -264,36 +307,10 @@ export function spreadPiece(request: SpreadRequest): SpreadResult | SpreadFailur
     const found = cutThrough(outline, cut.exit, cut.pivot)
     return 'cut' in found ? [found.cut.back] : []
   })
-  /** What each seam has to follow. Several cuts may lie in different seams. */
-  const sewn = new Map<string, { seam: SeamConnection; other: SeamSide; shares: number[]; gain: number }>()
-  for (const { s, gain } of [...places.map((s) => ({ s, gain: main.gainMm / places.length })), ...behind.map((s) => ({ s, gain: main.backGainMm / behind.length }))]) {
-    for (const { seam, other, share } of seamsAt(document, outline, s)) {
-      const key = `${seam.id}:${other}`
-      const entry = sewn.get(key) ?? { seam, other, shares: [], gain: 0 }
-      entry.shares.push(share)
-      entry.gain += gain
-      sewn.set(key, entry)
-    }
-  }
-
-  let after = main.document
-  const partners: SpreadResult['partners'] = []
-  for (const { seam, other, shares, gain } of sewn.values()) {
-    // The piece may be this one, sewn to itself, or changed already by another seam.
-    const now = after.seamConnections.find((entry) => entry.id === seam.id)
-    const runs = now && seamRuns(after, now, other)
-    const name = runs?.[0].owner.piece?.name ?? ''
-    if (!request.partner) {
-      partners.push({ name, changed: false })
-      continue
-    }
-    const followed = runs ? followSeam(after, runs, shares, gain, moves) : { reason: 'its edge cannot be found' }
-    if ('reason' in followed) partners.push({ name, changed: false, reason: followed.reason })
-    else {
-      after = followed.document
-      partners.push({ name, changed: true })
-    }
-  }
+  const { document: after, partners } = followSeams(document, main.document, outline, [
+    ...places.map((s) => ({ s, gainMm: main.gainMm / places.length })),
+    ...behind.map((s) => ({ s, gainMm: main.backGainMm / behind.length })),
+  ], moves, request.partner)
 
   const edge = edgeAround(outline, places[0])
   return {
@@ -311,7 +328,7 @@ export function spreadPiece(request: SpreadRequest): SpreadResult | SpreadFailur
 }
 
 /** Name of a piece that another one has grown over on the drawing. */
-function newOverlap(before: PieceDocument, after: PieceDocument): string | null {
+export function newOverlap(before: PieceDocument, after: PieceDocument): string | null {
   const pairs = (document: PieceDocument) => {
     const pieces = documentOutlines(document).closed.filter((entry) => entry.piece)
     return pieces.flatMap((first, index) => pieces.slice(index + 1)

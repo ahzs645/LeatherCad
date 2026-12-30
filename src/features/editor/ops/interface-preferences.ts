@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { DESKTOP_TOOL_ICON_ITEMS } from '../editor-constants'
-import { bounded, normalizeSpreadSettings, type SpreadSettings } from './piece-command-settings'
+import { bounded, normalizeDartSettings, normalizeSpreadSettings, type DartSettings, type SpreadSettings } from './piece-command-settings'
 import type { DisplayUnit } from './unit-ops'
 import { safeLocalStorageGet, safeLocalStorageSet } from './safe-storage'
 
@@ -59,6 +59,7 @@ export type InterfacePreferences = {
   /** Keep only the part of the circle between the touch points. */
   tangentArcOnly: boolean
   spread: SpreadSettings
+  dart: DartSettings
 }
 const defaultOrder = DESKTOP_TOOL_ICON_ITEMS.map(item => item.value)
 export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
@@ -69,7 +70,7 @@ export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
   offsetDistanceMm: 3, cornerAmountMm: 5, cornerStyle: 'round', areaMode: 'outline', rectangleCornerMm: 0,
   stitchSpacing: 'fit', stitchCount: 20, stitchCorners: true,
   mirrorKeep: true, tangentMode: 'line', tangentRadiusMm: 5, tangentArcOnly: false,
-  spread: normalizeSpreadSettings(null),
+  spread: normalizeSpreadSettings(null), dart: normalizeDartSettings(null),
 }
 const listeners = new Set<() => void>()
 let snapshot: InterfacePreferences | undefined
@@ -107,6 +108,7 @@ export function normalizeInterfacePreferences(value: unknown): InterfacePreferen
     tangentRadiusMm: bounded(input.tangentRadiusMm, 5, 0.01, 10000),
     tangentArcOnly: input.tangentArcOnly === true,
     spread: normalizeSpreadSettings(input.spread),
+    dart: normalizeDartSettings(input.dart),
   }
 }
 export function getInterfacePreferences() {

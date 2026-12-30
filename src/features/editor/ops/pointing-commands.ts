@@ -1,4 +1,5 @@
-import type { FoldLine, Point, Shape, StitchHole } from '../cad/cad-types'
+import type { FoldLine, Point, Shape, StitchHole, StitchHoleDefaults } from '../cad/cad-types'
+import { aimDart } from './dart-command'
 import type { InterfacePreferences } from './interface-preferences'
 import { aimMirror } from './mirror-command'
 import type { PieceWorkspace } from './piece-change'
@@ -12,7 +13,7 @@ import { aimTangent } from './tangent-command'
  * pointer and what the click does cannot differ. To add one: write its aim
  * function, list it here, and give it a label and hint in tool-shortcuts.ts.
  */
-export const POINTING_COMMANDS = { mirror: aimMirror, tangent: aimTangent, spread: aimSpread }
+export const POINTING_COMMANDS = { mirror: aimMirror, tangent: aimTangent, spread: aimSpread, dart: aimDart }
 
 export type PointingCommand = keyof typeof POINTING_COMMANDS
 
@@ -35,6 +36,8 @@ export type PointingContext = {
   reachMm: number
   layerId: string
   lineTypeId: string
+  /** Kind and size of new stitch holes. */
+  holeDefaults: StitchHoleDefaults
   preferences: InterfacePreferences
 }
 

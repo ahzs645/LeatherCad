@@ -19,7 +19,7 @@ const document = (more: Partial<PieceDocument> = {}): PieceDocument => ({
 function aim(command: PointingCommand, doc: PieceDocument, point: Point | null, picks: PointingPick[] = [], preferences: Partial<InterfacePreferences> = {}, locked: string[] = []): PointingAim {
   return POINTING_COMMANDS[command]({
     shapes: doc.shapes, editable: doc.shapes, foldLines: doc.foldLines, stitchHoles: doc.stitchHoles, workspace: { document: doc, lockedIds: new Set(locked) },
-    selectedShapeIds: [], picks, point, snapped: point, reachMm: 8, ...base, preferences: normalizeInterfacePreferences(preferences),
+    selectedShapeIds: [], picks, point, snapped: point, reachMm: 8, ...base, holeDefaults: { holeType: 'round' }, preferences: normalizeInterfacePreferences(preferences),
   })
 }
 const spread = normalizeInterfacePreferences(null).spread
@@ -57,5 +57,41 @@ describe('slash and spread by pointing', () => {
     const aimed = aim('spread', document(), { x: 80, y: 0 }, [{ point: { x: 80, y: 100 }, shapeId: 'side-0' }], {}, ['side-3'])
     expect(aimed).toMatchObject({ message: expect.stringContaining('locked') as string })
     expect(aimed.change).toBeUndefined()
+  })
+})
+
+describe('darts by pointing', () => {
+  const { dart } = normalizeInterfacePreferences(null)
+
+  it('shows the dart under the pointer and cuts it with one click', () => {
+    expect(aim('dart', document(), null).message).toBe('Point at the edge of a piece, where the dart goes')
+    const aimed = aim('dart', document(), { x: 60, y: 1 })
+    expect(aimed.pick).toBeUndefined()
+    expect(aimed.message).toBe('Cut a dart: edge 200 mm becomes 188 mm once sewn. 6 holes on each side')
+    const { before, after } = aimed.change!.document!
+    expect(before.shapes).toBe(sides)
+    expect(after.seamConnections).toHaveLength(1)
+    expect(aimed.previewHoles).toEqual(after.stitchHoles)
+    expect(aimed.done).toBe(aimed.message)
+  })
+
+  it('shows several spread along the edge, wherever on it the pointer is', () => {
+    const several = { dart: { ...dart, count: 4, widthMm: 8, holes: false } }
+    const tips = [20, 170].map((x) => aim('dart', document(), { x, y: 0 }, [], several).change!.document!.after.shapes
+      .flatMap((shape) => (shape.type === 'arc' ? [Math.round(shape.mid.x)] : [])))
+    expect(tips).toEqual([[40, 80, 120, 160], [40, 80, 120, 160]])
+  })
+
+  it('says what would work, and leaves a locked piece alone', () => {
+    const deep = aim('dart', document(), { x: 60, y: 0 }, [], { dart: { ...dart, depthMm: 140 } })
+    expect(deep.change).toBeUndefined()
+    expect(deep.message).toBe('The dart would reach the other side of the piece. The most that works here is 98.9 mm deep')
+    expect(aim('dart', document(), { x: 60, y: 0 }, [], {}, ['side-3'])).toMatchObject({ message: 'Part of this piece is locked. Unlock it first' })
+    const open = document({ shapes: sides.slice(0, 3), patternPieces: [] })
+    expect(aim('dart', open, { x: 60, y: 0 }).message).toBe('This outline is open. Close it first, so there is a piece to cut')
+  })
+
+  it('says a loose outline has to be a piece before its darts are sewn', () => {
+    expect(aim('dart', document({ patternPieces: [] }), { x: 60, y: 0 }).message).toContain('Make this outline a piece')
   })
 })

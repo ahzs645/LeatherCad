@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { DocFile, FoldLine } from '../cad/cad-types'
+import type { DocFile, FoldLine, LineShape } from '../cad/cad-types'
 import { sanitizePiecePlacement3d } from '../editor-preview-parsers'
 import { HARD_SEAM_PATTERNS } from '../data/hard-seam-patterns'
 import { SEAMED_PATTERN_PRESETS } from '../data/seamed-sample-patterns'
+import { normalizeDartSettings } from '../ops/piece-command-settings'
+import { addDarts } from '../ops/piece-darts'
+import type { PieceDocument } from '../ops/piece-outline'
 import { resolvePatternPieceChains } from '../ops/pattern-piece-ops'
 import { closeSeams, findClosingAngle, gapsForPlacements, type Assembly } from './close-seams'
 import { EASY_STRAIN } from './leather-limits'
@@ -121,6 +124,36 @@ describe('closeSeams', () => {
     })
     const { strain } = closeSeams({ ...assembly, pieceMeshes })
     expect(Math.max(strain!.stretched.ratio - 1, 1 - strain!.gathered.ratio)).toBeGreaterThan(EASY_STRAIN)
+  })
+
+  it('shuts darts cut into a flat panel, and the leather domes without folding', () => {
+    const panel = docOf('card-case')
+    const document = { pieceInterfaces: [], pieceNotches: [], piecePlacementLabels: [], seamAllowances: [], hardwareMarkers: [], dimensionLines: [], stitchHoles: [], ...panel, shapes: panel.objects } as unknown as PieceDocument
+    const [piece] = document.patternPieces
+    const edge = document.shapes.find((shape) => shape.id === piece.boundaryShapeId) as LineShape
+    for (const tip of ['point', 'round', 'drilled'] as const) {
+      for (const count of [1, 3]) {
+        const cut = addDarts({
+          document: { ...document, patternPieces: [piece], seamConnections: [] }, shapeId: edge.id, holeDefaults: { holeType: 'round' },
+          at: { x: (edge.start.x + edge.end.x) / 2, y: (edge.start.y + edge.end.y) / 2 },
+          settings: { ...normalizeDartSettings(null), count, tip, widthMm: 8, depthMm: 25 },
+        })
+        if (!cut.ok) throw new Error(cut.reason)
+        const assembly = assemblyOf({ ...panel, objects: cut.document.shapes, patternPieces: cut.document.patternPieces, seamConnections: cut.document.seamConnections })
+        const { gaps, by, strain, tangled, placements } = closeSeams(assembly)
+        expect(gaps.map((gap) => gap.closed)).toEqual(Array(count).fill(true))
+        expect(by).toBe('shaping')
+        expect(tangled).toBe(false)
+        // The pucker at an open tip is not counted: the piece itself hardly gives.
+        expect(Math.max(strain!.stretched.ratio - 1, 1 - strain!.gathered.ratio)).toBeLessThan(EASY_STRAIN)
+        const heights = placements[0].fit!.shape!.positionsMm.filter((_, index) => index % 3 === 1)
+        expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(8)
+        // A fold drawn by hand says nothing about a dart, so that shuts all the same.
+        const { x, y } = edge.start
+        const fold: FoldLine = { id: 'fold', name: 'Fold', pieceId: piece.id, start: { x, y: y + 50 }, end: { x: edge.end.x, y: y + 50 }, angleDeg: 30, maxAngleDeg: 180 }
+        if (tip === 'round') expect(closeSeams({ ...assembly, drawnFolds: new Map([[piece.id, [fold]]]) }).gaps.every((gap) => gap.closed)).toBe(true)
+      }
+    }
   })
 
   it('gives the same answer twice', () => {
