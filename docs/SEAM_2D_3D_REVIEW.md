@@ -478,9 +478,10 @@ The dice cup is where the rigid solve reaches its limit, and says so:
 |---|---|---|
 | ![Dice cup laid flat](images/dice-cup-assembled-000.jpg) | ![Dice cup at 90 degrees](images/dice-cup-assembled-090.jpg) | ![Dice cup folded closed](images/dice-cup-assembled-180.jpg) |
 
-A straight wall cannot wrap a circle without bending, so the seam guides stay
-warm-coloured through the sweep and the solver reports `requiresCrease`. The
-boxed pouch and the tote bag are in `images/` too.
+Those pictures predate bends. The solver now rolls a piece sewn to itself, wraps
+one sewn round another and arches a strap (`PiecePlacement3D.bend`, over
+atelier's `sheetBend`), so the cup closes at 90°. The boxed pouch and the tote
+bag are in `images/` too.
 
 ### The seams closing, one stitch at a time
 
@@ -548,14 +549,13 @@ Typecheck, lint, unit and e2e all green.
 
 ### Still open
 
-**Nothing from the plan.** What is left is the ceiling the plan deliberately
-chose not to raise: the seam-driven placement is **rigid**, so it satisfies one
-seam per piece and lets the rest gape. That is the right answer for a card case
-or a boxed pouch, whose panels really are stiff. It is visibly not the answer
-for the dice cup, where a straight wall has to wrap a circular base — the
-`requiresCrease` diagnostic says so rather than pretending otherwise, and the
-pictures below show it. Closing that gap means relaxing the pieces, which is
-Stage 5 work and a different argument.
+**Nothing from the plan.** The placement is still kinematic, not a relaxation:
+pieces fold flat about their seams, or bend along straight rulings. Whether a
+seam then meets is **measured on the drawn leather** (`assembly/seam-gaps.ts`),
+not inferred from the stitch count, and "Close seams" (`three/close-seams.ts`)
+picks the assembly angle that leaves the least open. All four sample patterns
+close to under a millimetre. A seam that needs a double curve, or a crease the
+document does not have, stays open and is named with its gap.
 
 ### Defects found while building
 

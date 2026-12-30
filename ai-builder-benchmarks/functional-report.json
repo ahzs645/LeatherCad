@@ -79,7 +79,7 @@
       "parsed": true,
       "preflightErrors": 0,
       "preflightWarnings": 0,
-      "functionalScore": 14,
+      "functionalScore": 20,
       "functionalMax": 20,
       "checks": [
         {
@@ -120,15 +120,15 @@
         },
         {
           "name": "folds-within-leather",
-          "points": 0,
+          "points": 3,
           "max": 3,
-          "note": "worst stress 1.000"
+          "note": "worst stress 0.011"
         },
         {
           "name": "folds-clear-other-pieces",
-          "points": 0,
+          "points": 3,
           "max": 3,
-          "note": "worst clash 1.800mm"
+          "note": "worst clash 0.000mm"
         },
         {
           "name": "folds-reach-cut-edges",
@@ -142,8 +142,8 @@
         "askedPieces": 1,
         "solvedPieces": 1,
         "settledPieces": 1,
-        "worstStress": 1,
-        "worstClashMm": 1.7999999523162842,
+        "worstStress": 0.010599111206829548,
+        "worstClashMm": 0,
         "measurable": true
       }
     },
@@ -820,7 +820,7 @@
           "name": "folds-within-leather",
           "points": 3,
           "max": 3,
-          "note": "worst stress 0.260"
+          "note": "worst stress 0.047"
         },
         {
           "name": "folds-clear-other-pieces",
@@ -840,7 +840,7 @@
         "askedPieces": 1,
         "solvedPieces": 1,
         "settledPieces": 1,
-        "worstStress": 0.2601025700569153,
+        "worstStress": 0.04674946889281273,
         "worstClashMm": 1.7999999523162842,
         "measurable": true
       }

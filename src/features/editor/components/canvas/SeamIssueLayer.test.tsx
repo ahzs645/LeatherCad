@@ -57,10 +57,10 @@ describe('SeamIssueLayer', () => {
   it('opens on the message with its fix, and closes once the fix is used', () => {
     const container = mount()
     act(() => setAssemblyIssues([issue('a', 10)]))
-    click(container.querySelector('.seam-issue-pin')!)
+    click(container.querySelector('.seam-issue-pin'))
     const card = container.querySelector('.seam-issue-card')!
     expect(card.textContent).toContain('Problem a')
-    click(card.querySelector('button')!)
+    click(card.querySelector('button'))
     expect(container.querySelector('.seam-issue-card')).toBeNull()
     expect(new Set(seen).size).toBe(2)
   })

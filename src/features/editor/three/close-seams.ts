@@ -33,11 +33,12 @@ export function gapsForPlacements(params: {
   return measureSeamGaps({ ...params, place: (pieceId, point) => poses.get(pieceId)?.point(point) ?? null })
 }
 
-export function closingAngleDeg(params: {
+/** The angle that leaves the least open, and the seams it still cannot shut. */
+export function findClosingAngle(params: {
   pieceMeshes: PieceMeshData[]
   seamConnections: SeamConnection[]
   options: Omit<SeamDrivenPlacementOptions, 'assemblyAngleDeg'>
-}): number {
+}): { angleDeg: number; stillOpen: SeamGap[] } {
   const { pieceMeshes, seamConnections, options } = params
   const thicknessMm = options.materialThicknessMm ?? 0
   // Pieces with creases of their own close by those, which only the drape knows.
@@ -45,7 +46,7 @@ export function closingAngleDeg(params: {
     ![connection.from.pieceId, connection.to.pieceId].some((pieceId) => options.foldedPieceIds?.has(pieceId)))
   const measured = rigid.length > 0 ? rigid : seamConnections
 
-  let best = { angleDeg: 0, open: Infinity, widestMm: Infinity }
+  let best = { angleDeg: 0, stillOpen: [] as SeamGap[], widestMm: Infinity }
   for (let angleDeg = 0; angleDeg <= 180; angleDeg += ASSEMBLY_ANGLE_STEP_DEG) {
     const { placements } = solveSeamDrivenPlacements({
       pieceMeshes,
@@ -53,11 +54,12 @@ export function closingAngleDeg(params: {
       options: { ...options, assemblyAngleDeg: angleDeg },
     })
     const gaps = gapsForPlacements({ pieceMeshes, seamConnections: measured, thicknessMm, placements })
-    const open = gaps.filter((gap) => !gap.closed).length
+    const stillOpen = gaps.filter((gap) => !gap.closed)
     const widestMm = widestSeamGap(gaps)?.gapMm ?? 0
-    if (open < best.open || (open === best.open && widestMm < best.widestMm - 0.01)) {
-      best = { angleDeg, open, widestMm }
+    const fewer = stillOpen.length - best.stillOpen.length
+    if (best.widestMm === Infinity || fewer < 0 || (fewer === 0 && widestMm < best.widestMm - 0.01)) {
+      best = { angleDeg, stillOpen, widestMm }
     }
   }
-  return best.angleDeg
+  return { angleDeg: best.angleDeg, stillOpen: best.stillOpen }
 }

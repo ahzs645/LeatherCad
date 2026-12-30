@@ -31,7 +31,7 @@ import { seamPieceIds, withMirroredSingleRefs } from '../assembly/seam-spans'
 import { uid } from '../cad/cad-geometry'
 import type { FinalProductDiagnostic } from '../three/final-product-types'
 import { buildFoldTimelinePreview, retargetFoldTimeline } from '../three/fold-timeline'
-import { closingAngleDeg } from '../three/close-seams'
+import { findClosingAngle } from '../three/close-seams'
 import { pieceIsFolded } from '../three/assembled-fold-regions'
 import type { SeamGap } from '../assembly/seam-gaps'
 import { useUndoGesture } from './useUndoGesture'
@@ -783,11 +783,19 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
 
   /** Fold the pieces to the angle at which most of their seams meet. */
   const handleCloseSeams = () => {
-    handleSetAssemblyAngle(closingAngleDeg({
+    const { angleDeg, stillOpen } = findClosingAngle({
       pieceMeshes,
       seamConnections: effectiveSeamConnections,
       options: placementOptions,
-    }))
+    })
+    handleSetAssemblyAngle(angleDeg)
+    if (stillOpen.length > 0) {
+      const names = stillOpen.map((gap) => gap.name).join(', ')
+      setSeamPlacementStatus(
+        `Closest at ${angleDeg}°. Folding, rolling and wrapping cannot shut ${names}: ` +
+        'a piece needs a crease or bend of its own there, or an edge runs the wrong way.',
+      )
+    }
   }
 
   /** One drag of a 3D slider, whichever of these it moves, is one undo step. */
