@@ -1,3 +1,4 @@
+import { GridOptionsButton } from '../components/GridOptionsButton'
 import { GridStepSelect } from '../components/GridStepSelect'
 import { useTranslate } from '../hooks/useTranslate'
 import { updateDrawingCheck, useDrawingCheck } from '../ops/drawing-check-store'
@@ -95,6 +96,7 @@ export function WorkbenchStatusbar({
         </button>
       )}
       <GridStepSelect className="statusbar-grid-step" label="Step" />
+      <GridOptionsButton />
       {typeof shapeCount === 'number' && <span>{`${t('Shapes')} ${shapeCount}`}</span>}
       {faults.length > 0 && (
         <button

@@ -24,6 +24,7 @@ export function parseLeatherImageFill(value: unknown): LeatherImageFill | null {
   }
 
   const crop = candidate.crop && typeof candidate.crop === 'object' ? candidate.crop : undefined
+  const color = typeof candidate.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(candidate.color) ? candidate.color : undefined
   return clampLeatherImageFill({
     id: candidate.id,
     name: candidate.name,
@@ -62,5 +63,8 @@ export function parseLeatherImageFill(value: unknown): LeatherImageFill | null {
     visible: typeof candidate.visible === 'boolean' ? candidate.visible : true,
     opacity: typeof candidate.opacity === 'number' && Number.isFinite(candidate.opacity) ? candidate.opacity : 0.65,
     dpi: typeof candidate.dpi === 'number' && Number.isFinite(candidate.dpi) && candidate.dpi > 0 ? candidate.dpi : undefined,
+    ...(candidate.flipX === true ? { flipX: true } : {}),
+    ...(candidate.flipY === true ? { flipY: true } : {}),
+    ...(color ? { color } : {}),
   })
 }

@@ -715,6 +715,10 @@ export type LeatherImageFill = {
   visible: boolean
   opacity: number
   dpi?: number
+  flipX?: boolean
+  flipY?: boolean
+  /** A plain colour (hex) instead of the image. */
+  color?: string
 }
 
 export type DimensionLine = {

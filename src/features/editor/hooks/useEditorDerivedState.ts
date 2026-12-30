@@ -328,6 +328,18 @@ export function useEditorDerivedState(params: UseEditorDerivedStateParams) {
     [workspaceEditableShapes, workspaceLinkedShapes],
   )
 
+  /** What the pointer can pick and snap to: an ignored layer is only looked at. */
+  const pickableShapes = useMemo(() => {
+    const ignored = new Set(layers.filter((layer) => layer.ignored).map((layer) => layer.id))
+    return ignored.size === 0 ? workspaceShapes : workspaceShapes.filter((shape) => !ignored.has(shape.layerId))
+  }, [workspaceShapes, layers])
+  /** An independent layer snaps only to itself, and no other layer snaps to it. */
+  const snapShapes = useMemo(() => {
+    if (independentLayerIdSet.size === 0) return pickableShapes
+    const activeStandsAlone = activeLayer !== null && independentLayerIdSet.has(activeLayer.id)
+    return pickableShapes.filter((shape) => activeStandsAlone ? shape.layerId === activeLayer.id : !independentLayerIdSet.has(shape.layerId))
+  }, [pickableShapes, independentLayerIdSet, activeLayer])
+
   const visibleShapeIdSet = useMemo(() => new Set(visibleShapes.map((shape) => shape.id)), [visibleShapes])
   const workspaceEditableShapeIdSet = useMemo(
     () => new Set(workspaceEditableShapes.map((shape) => shape.id)),
@@ -653,6 +665,8 @@ export function useEditorDerivedState(params: UseEditorDerivedStateParams) {
     visibleStitchHoles,
     visibleLayerIdSet,
     visibleHardwareMarkers,
+    pickableShapes,
+    snapShapes,
     workspaceShapes,
     workspaceEditableShapes,
     workspaceLinkedShapes,

@@ -4,6 +4,7 @@ import {
   buildLeatherImagePlacementBounds,
   clampLeatherImageFill,
   computeLeatherImageMmSize,
+  coverBox,
   createLeatherImageFillFromImage,
   fileToLeatherImageDataUrl,
   readLeatherImageNaturalSize,
@@ -116,12 +117,7 @@ export function useLeatherImageFillActions({
               ...fill,
               assignedShapeIds: Array.from(new Set([...fill.assignedShapeIds, ...assignedShapeIds])),
               ...(placementBounds && fill.assignedShapeIds.length === 0
-                ? {
-                    x: placementBounds.minX,
-                    y: placementBounds.minY,
-                    widthMm: placementBounds.width,
-                    heightMm: placementBounds.height,
-                  }
+                ? coverBox(fill, placementBounds)
                 : {}),
             })
           : fill,

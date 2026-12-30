@@ -14,7 +14,6 @@ import type {
   PieceSeamAllowance,
   SeamConnection,
   Shape,
-  SnapSettings,
   StitchHole,
 } from '../cad/cad-types'
 import type { DisplayUnit } from '../ops/unit-ops'
@@ -220,8 +219,6 @@ type BuildDocumentInspectorPropsInput = {
   setSketchWorkspaceMode: (mode: SketchWorkspaceMode) => void
   themeMode: ThemeMode
   handleSetThemeMode: (mode: ThemeMode) => void
-  snapSettings: SnapSettings
-  setSnapSettings: Dispatch<SetStateAction<SnapSettings>>
   projectMemo: string
   setProjectMemo: (value: string) => void
   activeLineType: LineType | null
@@ -249,11 +246,6 @@ type BuildDocumentInspectorPropsInput = {
   handleAssignSelectedToActiveLeatherImageFill: () => void
   handleClearSelectedFromActiveLeatherImageFill: () => void
   layers: Layer[]
-  activeLayer: Layer | null
-  handleShowAllLayers: () => void
-  handleHideOtherLayers: () => void
-  handleMergeActiveLayerIntoBelow: () => void
-  handleFlattenAllLayers: () => void
   layerColorsById: Record<string, string>
   layerColorOverrides: Record<string, string>
   frontLayerColor: string
@@ -279,8 +271,6 @@ export function buildDocumentInspectorProps({
   setSketchWorkspaceMode,
   themeMode,
   handleSetThemeMode,
-  snapSettings,
-  setSnapSettings,
   projectMemo,
   setProjectMemo,
   activeLineType,
@@ -308,11 +298,6 @@ export function buildDocumentInspectorProps({
   handleAssignSelectedToActiveLeatherImageFill,
   handleClearSelectedFromActiveLeatherImageFill,
   layers,
-  activeLayer,
-  handleShowAllLayers,
-  handleHideOtherLayers,
-  handleMergeActiveLayerIntoBelow,
-  handleFlattenAllLayers,
   layerColorsById,
   layerColorOverrides,
   frontLayerColor,
@@ -337,9 +322,6 @@ export function buildDocumentInspectorProps({
     onSetSketchWorkspaceMode: setSketchWorkspaceMode,
     themeMode,
     onSetThemeMode: handleSetThemeMode,
-    snapSettings,
-    onUpdateSnapSettings: (patch: Partial<SnapSettings>) =>
-      setSnapSettings((previous) => ({ ...previous, ...patch })),
     projectMemo,
     onProjectMemoChange: setProjectMemo,
     activeLineType,
@@ -372,11 +354,6 @@ export function buildDocumentInspectorProps({
     onAssignSelectedToActiveLeatherImageFill: handleAssignSelectedToActiveLeatherImageFill,
     onClearSelectedFromActiveLeatherImageFill: handleClearSelectedFromActiveLeatherImageFill,
     layers,
-    activeLayer,
-    onShowAllLayers: handleShowAllLayers,
-    onHideOtherLayers: handleHideOtherLayers,
-    onMergeActiveLayerIntoBelow: handleMergeActiveLayerIntoBelow,
-    onFlattenAllLayers: handleFlattenAllLayers,
     layerColorsById,
     layerColorOverrides,
     frontLayerColor,

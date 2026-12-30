@@ -1124,3 +1124,155 @@
     padding: 0 8px;
   }
 }
+
+.workbench-layer-toolbar button[aria-haspopup] {
+  min-width: 28px;
+}
+
+.workbench-tree-actions button svg {
+  width: 15px;
+  height: 15px;
+}
+
+.workbench-tree-actions button[aria-pressed='false'] {
+  opacity: 0.55;
+}
+
+.grid-options {
+  display: grid;
+  gap: 8px;
+  font-size: 12px;
+
+  .hint {
+    margin: 0;
+  }
+
+  .layer-toggle-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+.grid-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.grid-options-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.grid-options-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
+  padding-left: 20px;
+}
+
+.grid-options-popover {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--cad-chrome-border);
+  border-radius: 8px;
+  color: var(--cad-chrome-text);
+  background: var(--cad-chrome-bg);
+  box-shadow: var(--cad-shadow);
+  white-space: normal;
+}
+
+.workbench-layer-swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--cad-chrome-border);
+  border-radius: 4px;
+  background: none;
+  cursor: pointer;
+}
+
+.leather-panel {
+  display: grid;
+  gap: 10px;
+
+  .hint {
+    margin: 0;
+  }
+
+  details {
+    display: grid;
+    gap: 8px;
+  }
+
+  summary {
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  details[open] > summary {
+    margin-bottom: 8px;
+  }
+}
+
+.leather-color,
+.leather-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.leather-color input[type='color'] {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+.leather-panel .leather-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 6px;
+
+  button {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: stretch;
+    height: auto;
+    padding: 4px;
+    overflow: hidden;
+  }
+
+  img {
+    width: 100%;
+    height: 44px;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+
+  span {
+    overflow: hidden;
+    font-size: 11px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.leather-area {
+  fill: transparent;
+  stroke: var(--cad-accent);
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 4;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+
+  &:hover {
+    fill: color-mix(in srgb, var(--cad-accent) 22%, transparent);
+  }
+}

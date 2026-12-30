@@ -29,8 +29,7 @@ export function EditorMobileShell({
   precisionPanelProps,
   statusBarProps,
 }: EditorMobileShellProps) {
-  const mode = useOptionalEditorToolState()?.cadCommandMode
-  const commandMode = mode && mode !== 'trim' && mode !== 'extend' ? mode : null
+  const commandMode = useOptionalEditorToolState()?.cadCommandMode
   return (
     <>
       <EditorTopbar {...topbarProps} />

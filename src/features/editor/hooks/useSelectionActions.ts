@@ -52,6 +52,8 @@ type UseSelectionActionsParams = {
   seamAllowances: PieceSeamAllowance[]
   pieceNotches: PieceNotch[]
   activeLayerId: string | null
+  /** Layers that are only looked at: Select all leaves them out. */
+  ignoredLayerIds?: ReadonlySet<string>
   customRotationPivot: Point | null
   clipboardPayload: ClipboardPayload | null
   pasteCountRef: MutableRefObject<number>
@@ -96,6 +98,7 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
     seamAllowances,
     pieceNotches,
     activeLayerId,
+  ignoredLayerIds,
     customRotationPivot,
     clipboardPayload,
     pasteCountRef,
@@ -441,15 +444,16 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
   }
 
   const handleSelectAllShapes = () => {
-    if (shapes.length === 0) {
+    const wanted = ignoredLayerIds ? shapes.filter((shape) => !ignoredLayerIds.has(shape.layerId)) : shapes
+    if (wanted.length === 0) {
       setSelectedShapeIds([])
       setStatus('No shapes to select')
       return
     }
-    setSelectedShapeIds(shapes.map((shape) => shape.id))
+    setSelectedShapeIds(wanted.map((shape) => shape.id))
     setSelectedHardwareMarkerId(null)
     setSelectedStitchHoleId(null)
-    setStatus(`Selected all shapes (${shapes.length})`)
+    setStatus(`Selected all shapes (${wanted.length})`)
   }
 
   const handleGroupSelection = () => {

@@ -8,7 +8,8 @@ import type {
   WorkbenchInspectorTab,
   WorkbenchRibbonTab,
 } from './workbench-types'
-import { DocumentBrowserDock, type LayerCommands } from './DocumentBrowserDock'
+import { DocumentBrowserDock } from './DocumentBrowserDock'
+import type { LayerCommands } from './layer-menu'
 import { safeLocalStorageGet, safeLocalStorageSet } from '../ops/safe-storage'
 
 const RIBBON_COLLAPSED_KEY = 'leathercad.ribbon-collapsed'

@@ -881,13 +881,16 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   // on screen is worked out again; otherwise a click would land elsewhere.
   const magnified = useMagnified()
   const resnapRef = useRef<() => void>(() => {})
-  resnapRef.current = () => {
+  const resnap = () => {
     const point = lastRawPointRef.current
     if (tool === 'pan' || draftPoints.length === 0 || !point) return
     const snap = snapForTool(point, { shiftKey: false, ctrlKey: false, metaKey: false })
     setCursorPoint(snap.point)
     setSnapIndicator(snap.reason ? { point: snap.point, reason: snap.reason } : null)
   }
+  useEffect(() => {
+    resnapRef.current = resnap
+  })
   useEffect(() => resnapRef.current(), [magnified])
   useEffect(() => stopAiming, [tool, draftPoints.length])
 

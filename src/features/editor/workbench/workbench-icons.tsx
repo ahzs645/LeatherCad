@@ -302,6 +302,23 @@ function renderIcon(name: WorkbenchIconName) {
           <path {...STROKE_PROPS} strokeDasharray="1.5 2.5" d="M5 9V5h4" />
         </>
       )
+    case 'eye':
+    case 'eye-off':
+      return (
+        <>
+          <path {...STROKE_PROPS} d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6z" />
+          <circle {...STROKE_PROPS} cx="12" cy="12" r="2.6" />
+          {name === 'eye-off' && <path {...STROKE_PROPS} d="M4.5 19.5l15-15" />}
+        </>
+      )
+    case 'lock':
+    case 'unlock':
+      return (
+        <>
+          <rect {...STROKE_PROPS} x="5.5" y="11" width="13" height="8.5" rx="1.5" />
+          <path {...STROKE_PROPS} d={name === 'lock' ? 'M8.5 11V8a3.5 3.5 0 017 0v3' : 'M8.5 11V7a3.5 3.5 0 016.8-1.2'} />
+        </>
+      )
     case 'offset':
       return (
         <>

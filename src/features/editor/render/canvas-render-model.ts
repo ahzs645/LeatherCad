@@ -187,6 +187,8 @@ type BuildCanvasRenderModelParams = {
   strokeColors?: 'line-type' | 'layer'
   shapeStrokeOpacity: number
   highlightActiveLayerId?: string | null
+  /** Layers that are shown faintly and cannot be picked. */
+  ignoredLayerIds?: ReadonlySet<string>
   displayLayerColorsById: Record<string, string>
   fallbackLayerStroke: string
   stitchStrokeColor: string
@@ -326,6 +328,7 @@ function resolvePaint(
     | 'strokeColors'
     | 'shapeStrokeOpacity'
     | 'highlightActiveLayerId'
+    | 'ignoredLayerIds'
     | 'displayLayerColorsById'
     | 'fallbackLayerStroke'
     | 'stitchStrokeColor'
@@ -382,9 +385,10 @@ function resolvePaint(
     params.highlightActiveLayerId !== undefined &&
     params.highlightActiveLayerId !== null &&
     shape.layerId !== params.highlightActiveLayerId
+  const isIgnored = params.ignoredLayerIds?.has(shape.layerId) === true
   const opacity = previewSource
     ? Math.min(params.shapeStrokeOpacity, 0.2)
-    : isOffActiveLayer
+    : isOffActiveLayer || isIgnored
       ? Math.min(params.shapeStrokeOpacity, 0.35)
       : params.shapeStrokeOpacity
 
@@ -394,7 +398,7 @@ function resolvePaint(
     strokeDasharray,
     strokeWidthMm,
     opacity: opacity * (shape.opacity ?? 1),
-    interactive: true,
+    interactive: !isIgnored,
     selected,
     previewSource,
   }
@@ -880,6 +884,7 @@ export function buildCanvasRenderModel({
   strokeColors,
   shapeStrokeOpacity,
   highlightActiveLayerId,
+  ignoredLayerIds,
   displayLayerColorsById,
   fallbackLayerStroke,
   stitchStrokeColor,
@@ -922,6 +927,7 @@ export function buildCanvasRenderModel({
     strokeColors,
     shapeStrokeOpacity,
     highlightActiveLayerId,
+    ignoredLayerIds,
     displayLayerColorsById,
     fallbackLayerStroke,
     stitchStrokeColor,

@@ -1,8 +1,9 @@
 import { GridStepSelect } from '../components/GridStepSelect'
 import type { ChangeEvent } from 'react'
-import type { Layer, LeatherImageFill, LineTypeRole, LineTypeStyle, SnapSettings } from '../cad/cad-types'
+import type { Layer, LeatherImageFill, LineTypeRole, LineTypeStyle } from '../cad/cad-types'
 import type { DisplayUnit } from '../ops/unit-ops'
 import type { SketchWorkspaceMode, ThemeMode } from '../editor-types'
+import { GridOptions } from '../components/GridOptions'
 import { LayerColorSettingsSection } from '../components/LayerColorSettingsSection'
 import { LeatherImageFillSection } from '../components/LeatherImageFillSection'
 import { LineTypeManagerSection } from '../components/LineTypeManagerSection'
@@ -35,8 +36,6 @@ export type DocumentInspectorPanelProps = {
   onSetSketchWorkspaceMode: (mode: SketchWorkspaceMode) => void
   themeMode: ThemeMode
   onSetThemeMode: (mode: ThemeMode) => void
-  snapSettings: SnapSettings
-  onUpdateSnapSettings: (patch: Partial<SnapSettings>) => void
   projectMemo: string
   onProjectMemoChange: (value: string) => void
   activeLineType: import('../cad/cad-types').LineType | null
@@ -64,11 +63,6 @@ export type DocumentInspectorPanelProps = {
   onAssignSelectedToActiveLeatherImageFill: () => void
   onClearSelectedFromActiveLeatherImageFill: () => void
   layers: Layer[]
-  activeLayer: Layer | null
-  onShowAllLayers: () => void
-  onHideOtherLayers: () => void
-  onMergeActiveLayerIntoBelow: () => void
-  onFlattenAllLayers: () => void
   layerColorsById: Record<string, string>
   layerColorOverrides: Record<string, string>
   frontLayerColor: string
@@ -94,8 +88,6 @@ export function DocumentInspectorPanel({
   onSetSketchWorkspaceMode,
   themeMode,
   onSetThemeMode,
-  snapSettings,
-  onUpdateSnapSettings,
   projectMemo,
   onProjectMemoChange,
   activeLineType,
@@ -123,11 +115,6 @@ export function DocumentInspectorPanel({
   onAssignSelectedToActiveLeatherImageFill,
   onClearSelectedFromActiveLeatherImageFill,
   layers,
-  activeLayer,
-  onShowAllLayers,
-  onHideOtherLayers,
-  onMergeActiveLayerIntoBelow,
-  onFlattenAllLayers,
   layerColorsById,
   layerColorOverrides,
   frontLayerColor,
@@ -188,41 +175,8 @@ export function DocumentInspectorPanel({
       </div>
 
       <div className="control-block">
-        <h3>Snap</h3>
-        <div className="pattern-toggle-grid">
-          <label className="layer-toggle-item">
-            <input type="checkbox" checked={snapSettings.enabled} onChange={(event) => onUpdateSnapSettings({ enabled: event.target.checked })} />
-            <span>Enable snapping</span>
-          </label>
-          <label className="layer-toggle-item">
-            <input type="checkbox" checked={snapSettings.grid} onChange={(event) => onUpdateSnapSettings({ grid: event.target.checked })} />
-            <span>Grid</span>
-          </label>
-          <label className="layer-toggle-item">
-            <input type="checkbox" checked={snapSettings.endpoints} onChange={(event) => onUpdateSnapSettings({ endpoints: event.target.checked })} />
-            <span>Endpoints</span>
-          </label>
-          <label className="layer-toggle-item">
-            <input type="checkbox" checked={snapSettings.midpoints} onChange={(event) => onUpdateSnapSettings({ midpoints: event.target.checked })} />
-            <span>Midpoints</span>
-          </label>
-          <label className="layer-toggle-item">
-            <input
-              type="checkbox"
-              checked={snapSettings.quarterPoints ?? false}
-              onChange={(event) => onUpdateSnapSettings({ quarterPoints: event.target.checked })}
-            />
-            <span>Quarter points (1/4 &amp; 3/4)</span>
-          </label>
-          <label className="layer-toggle-item">
-            <input type="checkbox" checked={snapSettings.guides} onChange={(event) => onUpdateSnapSettings({ guides: event.target.checked })} />
-            <span>Guides</span>
-          </label>
-          <label className="layer-toggle-item">
-            <input type="checkbox" checked={snapSettings.hardware} onChange={(event) => onUpdateSnapSettings({ hardware: event.target.checked })} />
-            <span>Hardware</span>
-          </label>
-        </div>
+        <h3>Grid and snapping</h3>
+        <GridOptions />
       </div>
 
       <div className="control-block">
@@ -285,7 +239,7 @@ export function DocumentInspectorPanel({
       </div>
 
       <div className="control-block">
-        <h3>Leather Images</h3>
+        <h3>Leather</h3>
         <LeatherImageFillSection
           leatherImageFills={leatherImageFills}
           activeLeatherImageFill={activeLeatherImageFill}
@@ -297,24 +251,6 @@ export function DocumentInspectorPanel({
           onAssignSelectedToActiveLeatherImageFill={onAssignSelectedToActiveLeatherImageFill}
           onClearSelectedFromActiveLeatherImageFill={onClearSelectedFromActiveLeatherImageFill}
         />
-      </div>
-
-      <div className="control-block">
-        <h3>Layer Commands</h3>
-        <div className="button-row">
-          <button type="button" onClick={onShowAllLayers} disabled={layers.length === 0}>
-            Show All
-          </button>
-          <button type="button" onClick={onHideOtherLayers} disabled={!activeLayer || layers.length < 2}>
-            Hide Others
-          </button>
-          <button type="button" onClick={onMergeActiveLayerIntoBelow} disabled={!activeLayer || layers.length < 2}>
-            Merge Below
-          </button>
-          <button type="button" onClick={onFlattenAllLayers} disabled={layers.length < 2}>
-            Flatten All
-          </button>
-        </div>
       </div>
 
       <div className="control-block">

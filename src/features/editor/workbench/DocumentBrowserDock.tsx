@@ -1,16 +1,10 @@
 import { useTranslate, type Translator } from '../hooks/useTranslate'
-import { useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { CanvasContextMenu } from '../components/CanvasContextMenu'
+import { buildLayerMenu, buildMergeMenu, type LayerCommands } from './layer-menu'
+import { useInterfacePreferences } from '../ops/interface-preferences'
+import { WorkbenchIcon } from './workbench-icons'
 import type { DocumentBrowserNode } from './workbench-types'
-
-/** They act on the active layer, the highlighted one. */
-export type LayerCommands = {
-  add: () => void
-  rename: (layerId: string, name: string) => void
-  move: (direction: -1 | 1) => void
-  remove: () => void
-  count: number
-  activeIndex: number
-}
 
 type DocumentBrowserDockProps = {
   nodes: DocumentBrowserNode[]
@@ -28,9 +22,10 @@ function activeLayerId(section: DocumentBrowserNode): string | null {
   return layers.find((layer) => layer.selected)?.id.split(':')[1] ?? null
 }
 
-function LayerToolbar({ commands, onRename }: { commands: LayerCommands; onRename: () => void }) {
+function LayerToolbar({ commands, onRename, onMenu }: { commands: LayerCommands; onRename: () => void; onMenu: (x: number, y: number) => void }) {
   const t = useTranslate()
-  const { count, activeIndex } = commands
+  const count = commands.layers.length
+  const activeIndex = commands.layers.findIndex((layer) => layer.id === commands.activeLayerId)
   return (
     <div className="workbench-layer-toolbar" role="toolbar" aria-label={t('Layer commands')}>
       <button type="button" data-testid="layer-add" onClick={commands.add}>{t('Add')}</button>
@@ -38,11 +33,23 @@ function LayerToolbar({ commands, onRename }: { commands: LayerCommands; onRenam
       <button type="button" data-testid="layer-up" onClick={() => commands.move(-1)} disabled={activeIndex <= 0} aria-label={t('Move layer up')} title={t('Move layer up')}>↑</button>
       <button type="button" data-testid="layer-down" onClick={() => commands.move(1)} disabled={activeIndex < 0 || activeIndex >= count - 1} aria-label={t('Move layer down')} title={t('Move layer down')}>↓</button>
       <button type="button" data-testid="layer-delete" onClick={commands.remove} disabled={count < 2} title={t('Delete the active layer; its shapes move to the next one')}>{t('Delete')}</button>
+      <button
+        type="button"
+        data-testid="layer-more"
+        disabled={activeIndex < 0}
+        aria-haspopup="menu"
+        aria-label={t('More layer commands')}
+        title={t('More layer commands (right-click a layer for the same list)')}
+        onClick={(event) => {
+          const box = event.currentTarget.getBoundingClientRect()
+          onMenu(box.left, box.bottom + 4)
+        }}
+      >⋯</button>
     </div>
   )
 }
 
-type LayerRename = { layerId: string | null; start: (layerId: string | null) => void }
+type LayerUi = { colorsShown: boolean; layerId: string | null; start: (layerId: string | null) => void; openMenu: (layerId: string, x: number, y: number) => void }
 
 function LayerNameField({ name, onDone }: { name: string; onDone: (name: string | null) => void }) {
   const t = useTranslate()
@@ -65,13 +72,28 @@ function LayerNameField({ name, onDone }: { name: string; onDone: (name: string 
   )
 }
 
+/** One change when the picker closes, not one for every colour passed over. */
+function LayerSwatch({ name, color, onChange }: { name: string; color: string; onChange: (color: string) => void }) {
+  const t = useTranslate()
+  const inputRef = useRef<HTMLInputElement | null>(null)
+  useEffect(() => {
+    const input = inputRef.current
+    if (!input) return
+    input.value = color
+    const commit = () => onChange(input.value)
+    input.addEventListener('change', commit)
+    return () => input.removeEventListener('change', commit)
+  }, [color, onChange])
+  return <input ref={inputRef} type="color" className="workbench-layer-swatch" data-testid="layer-swatch" defaultValue={color} aria-label={`${t('Layer colour')}: ${name}`} title={t('Layer colour')} />
+}
+
 function renderNode(
   node: DocumentBrowserNode,
   props: DocumentBrowserDockProps,
   branchOpenState: Record<string, boolean>,
   onToggleBranch: (nodeId: string) => void,
   t: Translator,
-  rename: LayerRename,
+  rename: LayerUi,
   depth = 0,
 ) {
   const isSection = node.kind === 'section'
@@ -111,7 +133,7 @@ function renderNode(
           {(node.children ?? []).map((child) => renderNode(child, props, branchOpenState, onToggleBranch, t, rename, depth + 1))}
         </div>
         {node.id === 'section-layers' && props.layerCommands && (
-          <LayerToolbar commands={props.layerCommands} onRename={() => rename.start(activeLayerId(node))} />
+          <LayerToolbar commands={props.layerCommands} onRename={() => rename.start(activeLayerId(node))} onMenu={(x, y) => rename.openMenu(props.layerCommands?.activeLayerId ?? '', x, y)} />
         )}
       </details>
     )
@@ -178,6 +200,10 @@ function renderNode(
       className={`workbench-tree-node depth-${depth}${node.selected ? ' selected' : ''}${node.dimmed ? ' dimmed' : ''}`}
       data-node-kind={node.kind}
       style={depth > 3 ? { marginInlineStart: 8 } : undefined}
+      onContextMenu={showLayerActions && props.layerCommands ? (event) => {
+        event.preventDefault()
+        rename.openMenu(targetId, event.clientX, event.clientY)
+      } : undefined}
     >
       {showLayerActions && rename.layerId === targetId ? (
         <LayerNameField
@@ -190,17 +216,20 @@ function renderNode(
       ) : (
         <button type="button" className="workbench-tree-node-button" data-testid={`browser-node-${node.id}`} onClick={handleClick} onDoubleClick={showLayerActions && props.layerCommands ? () => rename.start(targetId) : undefined} onKeyDown={node.kind === 'sketch' ? handleBranchKey : undefined}>
           <span>{isSection ? t(node.label) : node.label}</span>
-          {node.locked && <span role="img" aria-label={t('Locked group')}>🔒</span>}
+          {node.locked && !showLayerActions && <span role="img" aria-label={t('Locked group')}>🔒</span>}
           {node.meta && <span className="workbench-tree-meta">{node.meta}</span>}
         </button>
       )}
       {showLayerActions && (
         <div className="workbench-tree-actions">
-          <button type="button" onClick={() => props.onToggleLayerVisibility(targetId)} title={t('Toggle layer visibility')}>
-            V
+          {rename.colorsShown && props.layerCommands?.colors[targetId] && (
+            <LayerSwatch name={node.label} color={props.layerCommands.colors[targetId]} onChange={(color) => props.layerCommands?.setColor(targetId, color)} />
+          )}
+          <button type="button" aria-pressed={!node.dimmed} onClick={() => props.onToggleLayerVisibility(targetId)} aria-label={`${t(node.dimmed ? 'Show layer' : 'Hide layer')}: ${node.label}`} title={t('Toggle layer visibility')}>
+            <WorkbenchIcon name={node.dimmed ? 'eye-off' : 'eye'} />
           </button>
-          <button type="button" onClick={() => props.onToggleLayerLock(targetId)} title={t('Toggle layer lock')}>
-            L
+          <button type="button" aria-pressed={node.locked === true} onClick={() => props.onToggleLayerLock(targetId)} aria-label={`${t(node.locked ? 'Unlock layer' : 'Lock layer')}: ${node.label}`} title={t('Toggle layer lock')}>
+            <WorkbenchIcon name={node.locked ? 'lock' : 'unlock'} />
           </button>
         </div>
       )}
@@ -229,6 +258,11 @@ export function DocumentBrowserDock(props: DocumentBrowserDockProps) {
 
   const [renamingLayerId, setRenamingLayerId] = useState<string | null>(null)
 
+  const [menu, setMenu] = useState<{ layerId: string; x: number; y: number; merging: boolean } | null>(null)
+  const colorsShown = useInterfacePreferences().strokeColors === 'layer'
+  const closeMenu = useCallback(() => setMenu(null), [])
+  const menuLayer = props.layerCommands?.layers.find((layer) => layer.id === menu?.layerId)
+
   const handleToggleBranch = (nodeId: string) => {
     setBranchOpenState((previous) => ({
       ...previous,
@@ -243,8 +277,26 @@ export function DocumentBrowserDock(props: DocumentBrowserDockProps) {
         <p>{t('Pieces, layers, sketches, tracing, and 3D assets')}</p>
       </div>
       <div className="workbench-browser-tree">
-        {props.nodes.map((node) => renderNode(node, props, branchOpenState, handleToggleBranch, t, { layerId: renamingLayerId, start: setRenamingLayerId }))}
+        {props.nodes.map((node) => renderNode(node, props, branchOpenState, handleToggleBranch, t, { layerId: renamingLayerId, start: setRenamingLayerId, colorsShown, openMenu: (layerId, x, y) => setMenu({ layerId, x, y, merging: false }) }))}
       </div>
+      {menu && menuLayer && props.layerCommands && (
+        <CanvasContextMenu
+          key={menu.merging ? 'merge' : 'layer'}
+          open
+          x={menu.x}
+          y={menu.y}
+          label={menu.merging ? 'Merge into' : 'Layer commands'}
+          items={menu.merging
+            ? buildMergeMenu(props.layerCommands, menuLayer)
+            : buildLayerMenu({
+                commands: props.layerCommands,
+                layer: menuLayer,
+                onRename: () => setRenamingLayerId(menuLayer.id),
+                onChooseMerge: () => setMenu({ ...menu, merging: true }),
+              })}
+          onClose={closeMenu}
+        />
+      )}
     </aside>
   )
 }

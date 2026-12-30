@@ -8,14 +8,14 @@ import { ExpressionField } from './ExpressionField'
 import { StitchRunFields } from './StitchRunFields'
 
 type EditCommandBarProps = {
-  mode: 'offset' | 'corner' | 'stitch'
+  mode: keyof typeof COMMAND_HINTS
   displayUnit: DisplayUnit
   selectionCount: number
   /** Runs a command-line command; returns the status text. */
   onRunCommand: (command: string) => string
 }
 
-/** Settings for the offset, corner and stitch commands, above the drawing while they are on. */
+/** The running command above the drawing: its settings, if it has any, what to click, and Done. */
 export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand }: EditCommandBarProps) {
   const t = useTranslate()
   const preferences = useInterfacePreferences()
@@ -33,35 +33,34 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
   return (
     <div className="tool-options-bar" role="toolbar" aria-label={t('Tool options')} data-testid="edit-command-bar">
       <span className="tool-options-name">{t(COMMAND_LABELS[mode])}</span>
-      <div className="tool-option-group">
-        {mode === 'stitch' ? <StitchRunFields displayUnit={displayUnit} /> : (
-          <>
-            {mode === 'corner' && (
-              <label className="tool-option-field">
-                <span>{t('Style')}</span>
-                <select
-                  value={preferences.cornerStyle}
-                  data-testid="corner-style"
-                  onChange={(event) => updateInterfacePreferences({ cornerStyle: event.target.value === 'straight' ? 'straight' : 'round' })}
-                >
-                  <option value="round">{t('Round')}</option>
-                  <option value="straight">{t('Straight cut')}</option>
-                </select>
-              </label>
-            )}
-            <ExpressionField
-              label={mode === 'offset' ? 'Distance' : preferences.cornerStyle === 'round' ? 'Radius' : 'Cut'}
-              value={toDisplayValue(size, displayUnit)}
-              unit={unit}
-              lengthUnit={displayUnit}
-              min={0.01}
-              testId={`${mode}-size`}
-              onLiveChange={setSize}
-              onCommit={setSize}
-            />
-          </>
-        )}
-      </div>
+      {mode === 'stitch' && <div className="tool-option-group"><StitchRunFields displayUnit={displayUnit} /></div>}
+      {(mode === 'offset' || mode === 'corner') && (
+        <div className="tool-option-group">
+          {mode === 'corner' && (
+            <label className="tool-option-field">
+              <span>{t('Style')}</span>
+              <select
+                value={preferences.cornerStyle}
+                data-testid="corner-style"
+                onChange={(event) => updateInterfacePreferences({ cornerStyle: event.target.value === 'straight' ? 'straight' : 'round' })}
+              >
+                <option value="round">{t('Round')}</option>
+                <option value="straight">{t('Straight cut')}</option>
+              </select>
+            </label>
+          )}
+          <ExpressionField
+            label={mode === 'offset' ? 'Distance' : preferences.cornerStyle === 'round' ? 'Radius' : 'Cut'}
+            value={toDisplayValue(size, displayUnit)}
+            unit={unit}
+            lengthUnit={displayUnit}
+            min={0.01}
+            testId={`${mode}-size`}
+            onLiveChange={setSize}
+            onCommit={setSize}
+          />
+        </div>
+      )}
       {mode === 'corner' && selectionCount >= 2 && (
         <div className="tool-option-group">
           <button type="button" data-testid="corner-apply" onClick={() => run(`corner ${size} ${preferences.cornerStyle}`)}>

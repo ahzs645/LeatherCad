@@ -30,6 +30,7 @@ function buildLayerChildren(
     meta: `z${layer.stackLevel ?? index}`,
     selected: activeLayerId === layer.id,
     dimmed: !layer.visible,
+    locked: layer.locked,
   }))
 }
 

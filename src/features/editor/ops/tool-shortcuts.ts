@@ -75,9 +75,10 @@ export const COMMAND_HINTS = {
   offset: 'Click inside a closed outline, or click a line and then the side',
   corner: 'Click where two lines meet',
   stitch: 'Click a line to put holes along it',
+  leather: 'Click an outline to cover or bare it, drag to move the leather',
 }
 
-export const COMMAND_LABELS = { trim: 'Trim', extend: 'Extend', offset: 'Offset', corner: 'Corner', stitch: 'Stitch' }
+export const COMMAND_LABELS = { trim: 'Trim', extend: 'Extend', offset: 'Offset', corner: 'Corner', stitch: 'Stitch', leather: 'Leather' }
 
 /** Keys that start a modify command. */
 export const COMMAND_KEYS: ReadonlyArray<{ key: string; label: string; command: keyof typeof COMMAND_HINTS }> = [

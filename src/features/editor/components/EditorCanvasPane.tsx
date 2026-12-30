@@ -33,6 +33,7 @@ import { CanvasAnnotationLayer } from './canvas/CanvasAnnotationLayer'
 import { CanvasHardwareLayer } from './canvas/CanvasHardwareLayer'
 import { CanvasInteractionOverlay } from './canvas/CanvasInteractionOverlay'
 import { CanvasLeatherImageFillLayer } from './canvas/CanvasLeatherImageFillLayer'
+import { LeatherAreas } from './canvas/LeatherAreas'
 import { CanvasShapeLayer } from './canvas/CanvasShapeLayer'
 import { CanvasStitchLayer } from './canvas/CanvasStitchLayer'
 import { CanvasViewportChrome } from './canvas/CanvasViewportChrome'
@@ -40,6 +41,7 @@ import { CanvasEdgeRulers } from './canvas/CanvasEdgeRulers'
 import { CanvasToolHint } from './canvas/CanvasToolHint'
 import { CanvasTouchPad } from './canvas/CanvasTouchPad'
 import { resolveGridStep } from '../ops/reference-grid'
+import type { EditorToolState } from '../state/editor-domain-types'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 import { useDrawingCheckRunner } from '../hooks/useDrawingCheckRunner'
 import { DrawingCheckBar, DrawingCheckMarkers } from './canvas/DrawingCheck'
@@ -162,6 +164,9 @@ export type EditorCanvasPaneProps = {
 const ESTIMATED_CANVAS_WIDTH_PX = 2600
 const ESTIMATED_CANVAS_HEIGHT_PX = 1800
 
+const NO_GUIDES: EditorToolState['angleGuideLines'] = []
+const NO_POINTS: EditorToolState['markedSnapPoints'] = []
+
 export function EditorCanvasPane({
   hideCanvasPane,
   svgRef,
@@ -245,10 +250,11 @@ export function EditorCanvasPane({
     commandPreviewHoles: state.commandPreviewHoles,
     commandPreviewNote: state.commandPreviewNote,
     commandPreviewCut: state.commandPreviewCut,
-    angleGuideLines: state.angleGuideLines,
+    // Leather is placed by area, so nothing about points is shown then.
+    angleGuideLines: state.cadCommandMode === 'leather' ? NO_GUIDES : state.angleGuideLines,
     commandPreviewShapes: state.commandPreviewShapes,
-    markedSnapPoints: state.markedSnapPoints,
-    snapIndicator: state.snapIndicator,
+    markedSnapPoints: state.cadCommandMode === 'leather' ? NO_POINTS : state.markedSnapPoints,
+    snapIndicator: state.cadCommandMode === 'leather' ? null : state.snapIndicator,
     activeTool: state.tool,
     cursorPoint: state.cursorPoint,
     draftPoints: state.draftPoints,
@@ -296,6 +302,7 @@ export function EditorCanvasPane({
     }
   }, [detailPadding, viewport.scale, viewport.x, viewport.y])
 
+  const ignoredLayerIds = useMemo(() => new Set(layers.filter((layer) => layer.ignored).map((layer) => layer.id)), [layers])
   const renderModel = useMemo(
     () =>
       buildCanvasRenderModel({
@@ -309,6 +316,7 @@ export function EditorCanvasPane({
         strokeColors: interfacePreferences.strokeColors,
         shapeStrokeOpacity,
         highlightActiveLayerId,
+        ignoredLayerIds,
         displayLayerColorsById,
         fallbackLayerStroke,
         stitchStrokeColor,
@@ -351,6 +359,7 @@ export function EditorCanvasPane({
       foldLines,
       foldStrokeColor,
       highlightActiveLayerId,
+      ignoredLayerIds,
       interactionPreview,
       layerStackLevels,
       linkedShapes,
@@ -505,11 +514,11 @@ export function EditorCanvasPane({
             constraintGlyphEntities={renderModel.entities.constraintGlyphs}
           />
 
-          <CanvasLeatherImageFillLayer
+          {!interfacePreferences.leatherHidesLines && <CanvasLeatherImageFillLayer
             leatherImageFills={leatherImageFills}
             editableShapeEntities={renderModel.shapeLayers.editable}
             lineTypesById={lineTypesById}
-          />
+          />}
 
           <CanvasShapeLayer
             linkedShapeEntities={renderModel.layers.linkedShapes}
@@ -529,6 +538,16 @@ export function EditorCanvasPane({
             normalizeTextShape={normalizeTextShape}
             textBaselineAngleDeg={textBaselineAngleDeg}
           />
+
+          {interfacePreferences.leatherHidesLines && <CanvasLeatherImageFillLayer
+            hidesLines
+            leatherImageFills={leatherImageFills}
+            editableShapeEntities={renderModel.shapeLayers.editable}
+            lineTypesById={lineTypesById}
+          />}
+          {cadCommandMode === 'leather' && (
+            <LeatherAreas editableShapeEntities={renderModel.shapeLayers.editable} lineTypesById={lineTypesById} scale={viewport.scale} />
+          )}
 
           <CanvasInteractionOverlay
             previewShapeEntities={renderModel.layers.previewShapes.filter((entry) =>
@@ -618,7 +637,7 @@ export function EditorCanvasPane({
           <HoveredShapeOutline shapes={visibleShapes} selectedShapeIdSet={selectedShapeIdSet} viewportScale={viewport.scale} />
           {commandPreviewCut && <ShapeOutline shape={commandPreviewCut} className="canvas-trim-cut" widthPx={3} viewportScale={viewport.scale} />}
           <DrawingCheckMarkers viewportScale={viewport.scale} />
-          {interfacePreferences.snapDots && <SnapDots viewportScale={viewport.scale} />}
+          {interfacePreferences.snapDots && cadCommandMode !== 'leather' && <SnapDots viewportScale={viewport.scale} />}
           <LinkedPointMarker viewportScale={viewport.scale} />
         </g>
         <AimMagnifier

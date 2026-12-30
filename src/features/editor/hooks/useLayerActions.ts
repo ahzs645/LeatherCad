@@ -40,28 +40,16 @@ export function useLayerActions(params: UseLayerActionsParams) {
     setStatus,
   } = params
 
-  const handleAddLayer = () => {
-    const nextLayerId = uid()
-    setLayers((previous) => [
-      ...previous,
-      {
-        id: nextLayerId,
-        name: newLayerName(previous.length),
-        visible: true,
-        locked: false,
-        stackLevel:
-          previous.reduce(
-            (maximum, layer, index) =>
-              Math.max(
-                maximum,
-                typeof layer.stackLevel === 'number' && Number.isFinite(layer.stackLevel) ? layer.stackLevel : index,
-              ),
-            -1,
-          ) + 1,
-      },
-    ])
-    setActiveLayerId(nextLayerId)
+  const handleAddLayer = (): Layer => {
+    const highest = layers.reduce(
+      (maximum, layer, index) => Math.max(maximum, typeof layer.stackLevel === 'number' && Number.isFinite(layer.stackLevel) ? layer.stackLevel : index),
+      -1,
+    )
+    const layer: Layer = { id: uid(), name: newLayerName(layers.length), visible: true, locked: false, stackLevel: highest + 1 }
+    setLayers((previous) => [...previous, layer])
+    setActiveLayerId(layer.id)
     setStatus('Layer added')
+    return layer
   }
 
   const handleRenameLayer = (layerId: string, name: string) => {
@@ -285,47 +273,39 @@ export function useLayerActions(params: UseLayerActionsParams) {
     setStatus('All layers shown')
   }
 
+  const handleShowOnlyLayer = (layerId: string) => {
+    const layer = layers.find((entry) => entry.id === layerId)
+    if (!layer) return
+    setLayers((previous) => previous.map((entry) => ({ ...entry, visible: entry.id === layerId })))
+    setStatus(`Showing only "${layer.name}"`)
+  }
+
   const handleHideOtherLayers = () => {
-    if (!activeLayer) {
-      setStatus('No active layer to isolate')
+    if (activeLayer) handleShowOnlyLayer(activeLayer.id)
+    else setStatus('No active layer to isolate')
+  }
+
+  const handleMergeLayerInto = (sourceLayerId: string, targetLayerId: string) => {
+    const source = layers.find((layer) => layer.id === sourceLayerId)
+    const target = layers.find((layer) => layer.id === targetLayerId)
+    if (!source || !target || source === target) return
+    if (source.locked || target.locked) {
+      setStatus(`Unlock "${(source.locked ? source : target).name}" before merging`)
       return
     }
-
-    setLayers((previous) =>
-      previous.map((layer) => ({
-        ...layer,
-        visible: layer.id === activeLayer.id,
-      })),
-    )
-    setStatus(`Showing only "${activeLayer.name}"`)
+    retargetLayerContents(source.id, target.id)
+    setLayers((previous) => previous.filter((layer) => layer.id !== source.id))
+    if (activeLayer?.id === source.id) setActiveLayerId(target.id)
+    setStatus(`Merged "${source.name}" into "${target.name}"`)
   }
 
   const handleMergeActiveLayerIntoBelow = () => {
-    if (!activeLayer) {
-      setStatus('No active layer to merge')
-      return
-    }
-
-    if (layers.length < 2) {
-      setStatus('Need at least two layers to merge')
-      return
-    }
-
     const targetLayer = findLayerBelow(activeLayer)
-    if (!targetLayer) {
+    if (!activeLayer || !targetLayer) {
       setStatus('No layer below the active one to merge into')
       return
     }
-
-    if (activeLayer.locked || targetLayer.locked) {
-      setStatus('Unlock the active layer and layer below before merging')
-      return
-    }
-
-    retargetLayerContents(activeLayer.id, targetLayer.id)
-    setLayers((previous) => previous.filter((layer) => layer.id !== activeLayer.id))
-    setActiveLayerId(targetLayer.id)
-    setStatus(`Merged "${activeLayer.name}" into "${targetLayer.name}"`)
+    handleMergeLayerInto(activeLayer.id, targetLayer.id)
   }
 
   const handleFlattenAllLayers = () => {
@@ -439,22 +419,44 @@ export function useLayerActions(params: UseLayerActionsParams) {
     setStatus(`Moved ${selectedShapeIdSet.size} shape${selectedShapeIdSet.size === 1 ? '' : 's'} to "${activeLayer.name}"`)
   }
 
-  const handleMoveSelectedShapesToLayer = (targetLayerId: string) => {
+  const putSelectionOn = (target: Layer, copy: boolean) => {
     if (selectedShapeIdSet.size === 0) {
-      setStatus('Select one or more shapes to move')
+      setStatus(`Select one or more shapes to ${copy ? 'copy' : 'move'}`)
       return
     }
-    const targetLayer = layers.find((layer) => layer.id === targetLayerId)
-    if (!targetLayer) {
-      setStatus('Target layer not found')
+    if (target.locked) {
+      setStatus(`Unlock "${target.name}" first`)
       return
     }
-    setShapes((previous) =>
-      previous.map((shape) =>
-        selectedShapeIdSet.has(shape.id) ? { ...shape, layerId: targetLayer.id } : shape,
-      ),
-    )
-    setStatus(`Moved ${selectedShapeIdSet.size} shape${selectedShapeIdSet.size === 1 ? '' : 's'} to "${targetLayer.name}"`)
+    const count = selectedShapeIdSet.size
+    const amount = `${count} shape${count === 1 ? '' : 's'}`
+    if (!copy) {
+      setShapes((previous) => previous.map((shape) => (selectedShapeIdSet.has(shape.id) ? { ...shape, layerId: target.id } : shape)))
+      setStatus(`Moved ${amount} to "${target.name}"`)
+      return
+    }
+    const copies: Shape[] = shapes
+      .filter((shape) => selectedShapeIdSet.has(shape.id))
+      .map((shape) => ({ ...shape, id: uid(), layerId: target.id, groupId: undefined }))
+    setShapes((previous) => [...previous, ...copies])
+    setSelectedShapeIds(copies.map((shape) => shape.id))
+    setStatus(`Copied ${amount} to "${target.name}"`)
+  }
+
+  const handlePutSelectionOnLayer = (layerId: string, copy: boolean) => {
+    const target = layers.find((layer) => layer.id === layerId)
+    if (target) putSelectionOn(target, copy)
+    else setStatus('Target layer not found')
+  }
+
+  const handleMoveSelectedShapesToLayer = (targetLayerId: string) => handlePutSelectionOnLayer(targetLayerId, false)
+
+  const handlePutSelectionOnNewLayer = (copy: boolean) => {
+    if (selectedShapeIdSet.size === 0) {
+      setStatus(`Select one or more shapes to ${copy ? 'copy' : 'move'}`)
+      return
+    }
+    putSelectionOn(handleAddLayer(), copy)
   }
 
   const handleMoveSelectedShapesToAnotherLayer = () => {
@@ -484,50 +486,49 @@ export function useLayerActions(params: UseLayerActionsParams) {
     handleMoveSelectedShapesToLayer(target.id)
   }
 
+  const handleSelectLayerShapes = (layerId: string) => {
+    const layer = layers.find((entry) => entry.id === layerId)
+    if (!layer) return
+    const ids = shapes.filter((shape) => shape.layerId === layerId).map((shape) => shape.id)
+    setSelectedShapeIds(ids)
+    setStatus(ids.length === 0 ? `"${layer.name}" is empty` : `Selected ${ids.length} shape${ids.length === 1 ? '' : 's'} on "${layer.name}"`)
+  }
+
   const handleHighlightShapesOnCurrentLayer = () => {
-    if (!activeLayer) {
-      setStatus('No active layer to highlight')
-      return
+    if (activeLayer) handleSelectLayerShapes(activeLayer.id)
+    else setStatus('No active layer to highlight')
+  }
+
+  const handleSetLayerIgnored = (layerId: string, ignored: boolean) => {
+    const layer = layers.find((entry) => entry.id === layerId)
+    if (!layer) return
+    setLayers((previous) => previous.map((entry) => (entry.id === layerId ? { ...entry, ignored } : entry)))
+    if (ignored) {
+      const onLayer = new Set(shapes.filter((shape) => shape.layerId === layerId).map((shape) => shape.id))
+      setSelectedShapeIds((previous) => previous.filter((id) => !onLayer.has(id)))
     }
-    const layerShapeIds = shapes.filter((shape) => shape.layerId === activeLayer.id).map((shape) => shape.id)
-    if (layerShapeIds.length === 0) {
-      setStatus(`"${activeLayer.name}" has no shapes to highlight`)
-      return
-    }
-    setSelectedShapeIds(layerShapeIds)
-    setStatus(`Highlighted ${layerShapeIds.length} shape${layerShapeIds.length === 1 ? '' : 's'} on "${activeLayer.name}"`)
+    setStatus(ignored ? `"${layer.name}" stays in view but cannot be picked or snapped to` : `"${layer.name}" can be picked and snapped to again`)
   }
 
   const handleToggleLayerIgnored = () => {
-    if (!activeLayer) {
-      setStatus('No active layer to ignore')
-      return
-    }
-    const nextIgnored = !(activeLayer.ignored === true)
-    setLayers((previous) =>
-      previous.map((layer) =>
-        layer.id === activeLayer.id ? { ...layer, ignored: nextIgnored } : layer,
-      ),
+    if (activeLayer) handleSetLayerIgnored(activeLayer.id, activeLayer.ignored !== true)
+    else setStatus('No active layer to ignore')
+  }
+
+  const handleSetLayerIndependent = (layerId: string, independent: boolean) => {
+    const layer = layers.find((entry) => entry.id === layerId)
+    if (!layer) return
+    setLayers((previous) => previous.map((entry) => (entry.id === layerId ? { ...entry, independent } : entry)))
+    setStatus(
+      independent
+        ? `Layer "${layer.name}" stands alone: it does not snap to or follow other layers`
+        : `Layer "${layer.name}" snaps to and follows other layers again`,
     )
-    setStatus(nextIgnored ? `Ignoring layer "${activeLayer.name}"` : `Layer "${activeLayer.name}" no longer ignored`)
   }
 
   const handleToggleIndependentLayer = () => {
-    if (!activeLayer) {
-      setStatus('No active layer to toggle')
-      return
-    }
-    const nextIndependent = !(activeLayer.independent === true)
-    setLayers((previous) =>
-      previous.map((layer) =>
-        layer.id === activeLayer.id ? { ...layer, independent: nextIndependent } : layer,
-      ),
-    )
-    setStatus(
-      nextIndependent
-        ? `Layer "${activeLayer.name}" marked independent`
-        : `Layer "${activeLayer.name}" rejoined linked-group transforms`,
-    )
+    if (activeLayer) handleSetLayerIndependent(activeLayer.id, activeLayer.independent !== true)
+    else setStatus('No active layer to toggle')
   }
 
   return {
@@ -540,6 +541,13 @@ export function useLayerActions(params: UseLayerActionsParams) {
     handleDeleteLayer,
     handleShowAllLayers,
     handleHideOtherLayers,
+    handleShowOnlyLayer,
+    handleMergeLayerInto,
+    handlePutSelectionOnLayer,
+    handlePutSelectionOnNewLayer,
+    handleSelectLayerShapes,
+    handleSetLayerIgnored,
+    handleSetLayerIndependent,
     handleMergeActiveLayerIntoBelow,
     handleFlattenAllLayers,
     handleActivateLayerOfSelectedShape,

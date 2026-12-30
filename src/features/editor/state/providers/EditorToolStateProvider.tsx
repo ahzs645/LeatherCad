@@ -177,3 +177,8 @@ export function useEditorToolStateApi(): EditorToolStateApi {
 export function useOptionalEditorToolState() {
   return useContext(EditorToolStateContext)
 }
+
+/** Tool actions inside the editor providers, otherwise null (standalone UI and tests). */
+export function useOptionalEditorToolActions() {
+  return useContext(EditorToolActionsContext)
+}

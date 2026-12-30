@@ -22,6 +22,8 @@ export type InterfacePreferences = {
   /** Dots on nearby points a drawing tool can snap to. */
   snapDots: boolean
   /** Resting the pointer near a snap point while drawing enlarges the spot. */
+  /** Leather hides the lines under it. */
+  leatherHidesLines: boolean
   magnifier: boolean
   /** The first-run screen tour has been finished or dismissed. */
   tourCompleted: boolean
@@ -51,7 +53,7 @@ const defaultOrder = DESKTOP_TOOL_ICON_ITEMS.map(item => item.value)
 export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
   wheelMode: 'auto', trackpadSensitivity: 1, toolOrder: defaultOrder,
   toolLabels: false, displayUnit: 'mm', edgePickRadiusPx: 12, touchPickRadiusPx: 24,
-  edgeRulers: true, invertYAxis: false, toolHints: true, snapDots: true, magnifier: true, tourCompleted: false, modifierPad: 'left',
+  edgeRulers: true, invertYAxis: false, toolHints: true, snapDots: true, magnifier: true, leatherHidesLines: false, tourCompleted: false, modifierPad: 'left',
   canvasSurface: 'theme', strokeColors: 'line-type',
   offsetDistanceMm: 3, cornerAmountMm: 5, cornerStyle: 'round', rectangleCornerMm: 0,
   stitchSpacing: 'fit', stitchCount: 20, stitchCorners: true,
@@ -77,6 +79,7 @@ export function normalizeInterfacePreferences(value: unknown): InterfacePreferen
     toolHints: input.toolHints !== false,
     snapDots: input.snapDots !== false,
     magnifier: input.magnifier !== false,
+    leatherHidesLines: input.leatherHidesLines === true,
     tourCompleted: input.tourCompleted === true,
     modifierPad: input.modifierPad === 'right' || input.modifierPad === 'off' ? input.modifierPad : 'left',
     canvasSurface: input.canvasSurface === 'light' || input.canvasSurface === 'dark' ? input.canvasSurface : 'theme',

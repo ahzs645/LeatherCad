@@ -266,7 +266,7 @@ export type EditorToolState = {
   snapIndicator: { point: import('../cad/cad-types').Point; reason: string } | null
   markedSnapPoints: Array<{ point: import('../cad/cad-types').Point; reason: string; markedAt: number }>
   angleGuideLines: Array<{ id: string; start: import('../cad/cad-types').Point; end: import('../cad/cad-types').Point }>
-  cadCommandMode: 'trim' | 'extend' | 'offset' | 'corner' | 'stitch' | null
+  cadCommandMode: 'trim' | 'extend' | 'offset' | 'corner' | 'stitch' | 'leather' | null
   commandPreviewShapes: import('../cad/cad-types').Shape[]
   commandPreviewHoles: import('../cad/cad-types').StitchHole[]
   /** The part a trim would take away. */

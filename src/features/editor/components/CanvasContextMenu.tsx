@@ -18,10 +18,12 @@ type CanvasContextMenuProps = {
   x: number
   y: number
   items: ContextMenuItem[]
+  /** Name read out for the menu. */
+  label?: string
   onClose: () => void
 }
 
-export function CanvasContextMenu({ open, x, y, items, onClose }: CanvasContextMenuProps) {
+export function CanvasContextMenu({ open, x, y, items, label = 'Shape actions', onClose }: CanvasContextMenuProps) {
   const t = useTranslate()
   const rootRef = useRef<HTMLDivElement | null>(null)
   const [position, setPosition] = useState({ left: x, top: y })
@@ -77,7 +79,7 @@ export function CanvasContextMenu({ open, x, y, items, onClose }: CanvasContextM
     <div
       ref={rootRef}
       role="menu"
-      aria-label={t('Shape actions')}
+      aria-label={t(label)}
       className="canvas-context-menu"
       style={{ left: position.left, top: position.top }}
     >
@@ -89,8 +91,9 @@ export function CanvasContextMenu({ open, x, y, items, onClose }: CanvasContextM
             role="menuitem"
             disabled={item.disabled}
             onClick={() => {
-              item.onSelect()
+              // Closing first lets an action open another menu in this one's place.
               onClose()
+              item.onSelect()
             }}
           >
             <span>{t(item.label)}</span>

@@ -1,3 +1,4 @@
+import { EditCommandButtons } from './topbar/EditCommandButtons'
 import type { EditorTopbarProps } from './topbar/EditorTopbar.types'
 import { DesktopRibbonStrip } from './topbar/DesktopRibbonStrip'
 import {
@@ -52,6 +53,7 @@ export function EditorTopbar(props: EditorTopbarProps) {
           <TopbarCommandGroup section={editSection} className="group edit-controls ribbon-section" />
         )}
 
+        {showEditSection && <EditCommandButtons />}
         {showEditSection && <TransformSection {...props} />}
 
         {showLineTypeSection && <LineTypeSection {...props} />}

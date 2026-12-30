@@ -51,29 +51,81 @@ export function createLeatherImageFillFromImage(params: {
   placementBounds?: { minX: number; minY: number; width: number; height: number } | null
 }): LeatherImageFill {
   const size = computeLeatherImageMmSize(params.bitmapWidth, params.bitmapHeight, params.dpi)
-  const placement = params.placementBounds
+  const crop = { x: 0, y: 0, width: params.bitmapWidth, height: params.bitmapHeight }
+  const placement = params.placementBounds ? coverBox({ crop, rotationDeg: 0 }, params.placementBounds) : { x: 0, y: 0, ...size }
   return {
     id: uid(),
     name: params.name,
     imageDataUrl: params.imageDataUrl,
     bitmapWidth: params.bitmapWidth,
     bitmapHeight: params.bitmapHeight,
-    x: placement?.minX ?? 0,
-    y: placement?.minY ?? 0,
-    widthMm: placement?.width ?? size.widthMm,
-    heightMm: placement?.height ?? size.heightMm,
+    ...placement,
     rotationDeg: 0,
-    crop: {
-      x: 0,
-      y: 0,
-      width: params.bitmapWidth,
-      height: params.bitmapHeight,
-    },
+    crop,
     assignedShapeIds: [],
     visible: true,
     opacity: 0.65,
     dpi: params.dpi,
   }
+}
+
+type Box = { minX: number; minY: number; width: number; height: number }
+
+/** Size and place that cover `box` without stretching the picture. */
+export function coverBox(fill: Pick<LeatherImageFill, 'crop' | 'rotationDeg'>, box: Box) {
+  const angle = (fill.rotationDeg * Math.PI) / 180
+  const cos = Math.abs(Math.cos(angle))
+  const sin = Math.abs(Math.sin(angle))
+  // What the picture must span along its own sides once it is turned.
+  const across = box.width * cos + box.height * sin
+  const down = box.width * sin + box.height * cos
+  const mmPerPixel = Math.max(across / fill.crop.width, down / fill.crop.height)
+  const widthMm = fill.crop.width * mmPerPixel
+  const heightMm = fill.crop.height * mmPerPixel
+  return {
+    x: box.minX + (box.width - widthMm) / 2,
+    y: box.minY + (box.height - heightMm) / 2,
+    widthMm,
+    heightMm,
+  }
+}
+
+export function scaleLeather(fill: LeatherImageFill, factor: number): Partial<LeatherImageFill> {
+  const widthMm = Math.max(1, fill.widthMm * factor)
+  const heightMm = Math.max(1, fill.heightMm * factor)
+  return { widthMm, heightMm, x: fill.x + (fill.widthMm - widthMm) / 2, y: fill.y + (fill.heightMm - heightMm) / 2 }
+}
+
+export function createColorLeather(name: string, color: string): LeatherImageFill {
+  const picture = `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="${color}"/></svg>`
+  return {
+    ...createLeatherImageFillFromImage({ name, imageDataUrl: `data:image/svg+xml,${encodeURIComponent(picture)}`, bitmapWidth: 10, bitmapHeight: 10 }),
+    color,
+  }
+}
+
+/** Covers the area with a leather, or bares it when it already has that one. An area carries one leather. */
+export function toggleLeatherArea(fills: LeatherImageFill[], fillId: string, areaShapeIds: string[], box: Box | null): LeatherImageFill[] {
+  const area = new Set(areaShapeIds)
+  const has = (fill: LeatherImageFill) => fill.assignedShapeIds.some((id) => area.has(id))
+  return fills.map((fill) => {
+    if (fill.id !== fillId) return has(fill) ? { ...fill, assignedShapeIds: fill.assignedShapeIds.filter((id) => !area.has(id)) } : fill
+    if (has(fill)) return { ...fill, assignedShapeIds: fill.assignedShapeIds.filter((id) => !area.has(id)) }
+    return {
+      ...fill,
+      visible: true,
+      assignedShapeIds: [...fill.assignedShapeIds, ...areaShapeIds],
+      ...(fill.assignedShapeIds.length === 0 && box && !fill.color ? coverBox(fill, box) : {}),
+    }
+  })
+}
+
+/** Later leathers are drawn over earlier ones. */
+export function reorderLeather(fills: LeatherImageFill[], fillId: string, to: 'front' | 'back'): LeatherImageFill[] {
+  const fill = fills.find((entry) => entry.id === fillId)
+  if (!fill) return fills
+  const rest = fills.filter((entry) => entry !== fill)
+  return to === 'front' ? [...rest, fill] : [fill, ...rest]
 }
 
 export function resolveSelectedClosedOutlineShapeIds(
