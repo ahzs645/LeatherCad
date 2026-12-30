@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { encodeFilm } from '../three/film-encoder'
-import { FILM_FPS, FILM_SIZES, filmFrames, type FilmLook, type FilmShape } from '../three/opening-film'
+import { FILM_SIZES, filmFrames, filmSeconds, type FilmSettings } from '../three/opening-film'
 import type { ThreeBridge } from '../three/three-bridge'
 import type { OpenClose } from './useOpening'
+
+export const filmName = (shape: string) => `leathercad-opening-${shape}`
 
 export type FilmState = { share: number | null; message: string | null }
 
@@ -14,8 +16,9 @@ export function useOpeningFilm(bridgeRef: RefObject<ThreeBridge | null>, openClo
   // A film of one drawing must not go on with another, nor without a view to draw in.
   useEffect(() => stop, [drawing, stop])
 
-  const { opening, player, opened } = openClose
-  const make = async (shape: FilmShape, look: FilmLook) => {
+  const { opening, player, opened, openedAt } = openClose
+  const make = async (settings: FilmSettings, name: string) => {
+    const { shape, fps, quality } = settings
     const bridge = bridgeRef.current
     if (!bridge || !opening || running.current) return
     const abort = new AbortController()
@@ -23,31 +26,27 @@ export function useOpeningFilm(bridgeRef: RefObject<ThreeBridge | null>, openClo
     player.setClosed(player.position().closed)
     setState({ share: 0, message: null })
     const { width, height } = FILM_SIZES[shape]
-    const frames = filmFrames(opening.steps.length)
+    const frames = filmFrames(opening.steps.length, settings)
     // Lets the notice be drawn first: placing the camera takes a moment.
     await new Promise((resolve) => setTimeout(resolve, 30))
     const film = bridge.startFilm({
-      frames, width, height, look,
-      openedAt: (closed) => {
-        if (closed >= 1) return null
-        const { foldLines, placements } = opening.at(closed)
-        return { foldLines, placements, releasedJoinIds: opening.releasedJoinIds }
-      },
+      frames, width, height, settings,
+      openedAt,
     })
     let said: string | null = null
     try {
       if (!film) throw new Error('The 3D view is not ready')
       const { blob } = await encodeFilm({
-        canvas: film.canvas, width, height, fps: FILM_FPS, count: frames.length, draw: film.draw, signal: abort.signal,
+        canvas: film.canvas, width, height, fps, quality, count: frames.length, draw: film.draw, signal: abort.signal,
         onProgress: (done) => setState({ share: done, message: null }),
       })
       const url = URL.createObjectURL(blob)
       const link = document.createElement('a')
       link.href = url
-      link.download = `leathercad-opening-${shape}.mp4`
+      link.download = `${name.trim().replace(/\.mp4$/i, '').replace(/[\\/:*?"<>|]+/g, '-') || filmName(shape)}.mp4`
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
-      said = `Saved ${link.download}: ${Math.round(frames.length / FILM_FPS)} seconds, ${width} × ${height}, ${(blob.size / 1e6).toFixed(1)} MB.`
+      said = `Saved ${link.download}: ${Math.round(frames.length / fps)} seconds, ${width} × ${height}, ${(blob.size / 1e6).toFixed(1)} MB.`
     } catch (error) {
       said = abort.signal.aborted ? 'Stopped. No video was saved.' : `No video was saved. ${error instanceof Error ? error.message : 'Something went wrong'}.`
     } finally {
@@ -57,7 +56,8 @@ export function useOpeningFilm(bridgeRef: RefObject<ThreeBridge | null>, openClo
       setState({ share: null, message: said })
     }
   }
-  return { canFilm: opening !== null, share, message, make, stop }
+  const secondsOf = (settings: FilmSettings) => filmSeconds(opening?.steps.length ?? 1, settings)
+  return { canFilm: opening !== null, secondsOf, share, message, make, stop }
 }
 
 export type OpeningFilm = ReturnType<typeof useOpeningFilm>

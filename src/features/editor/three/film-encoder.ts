@@ -1,4 +1,5 @@
 import type { VideoCodec } from 'mediabunny'
+import type { FilmSettings } from './opening-film'
 
 /** Shops and phones take H.264. The others are for browsers that cannot make that. */
 const CODECS: VideoCodec[] = ['avc', 'hevc', 'vp9', 'av1']
@@ -9,7 +10,7 @@ export type Filmed = { blob: Blob; codec: VideoCodec }
  * Turns pictures drawn on a canvas into an MP4. Each is given its own moment in the
  * film, so a slow computer takes longer over it and the film runs just as smoothly.
  */
-export async function encodeFilm({ canvas, width, height, fps, count, draw, signal, onProgress }: {
+export async function encodeFilm({ canvas, width, height, fps, count, draw, signal, onProgress, quality }: {
   canvas: HTMLCanvasElement
   width: number
   height: number
@@ -18,13 +19,15 @@ export async function encodeFilm({ canvas, width, height, fps, count, draw, sign
   draw: (index: number) => void
   signal: AbortSignal
   onProgress: (share: number) => void
+  quality: FilmSettings['quality']
 }): Promise<Filmed> {
-  const { BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, getFirstEncodableVideoCodec } = await import('mediabunny')
-  const codec = typeof VideoEncoder === 'undefined' ? null : await getFirstEncodableVideoCodec(CODECS, { width, height, bitrate: QUALITY_HIGH })
+  const { BufferTarget, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_MEDIUM, QUALITY_VERY_HIGH, getFirstEncodableVideoCodec } = await import('mediabunny')
+  const bitrate = { small: QUALITY_MEDIUM, good: QUALITY_HIGH, best: QUALITY_VERY_HIGH }[quality]
+  const codec = typeof VideoEncoder === 'undefined' ? null : await getFirstEncodableVideoCodec(CODECS, { width, height, bitrate })
   if (!codec) throw new Error('This browser cannot make videos. Use a current Chrome, Edge or Safari')
   const target = new BufferTarget()
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target })
-  const source = new CanvasSource(canvas, { codec, bitrate: QUALITY_HIGH })
+  const source = new CanvasSource(canvas, { codec, bitrate })
   output.addVideoTrack(source, { frameRate: fps })
   try {
     await output.start()

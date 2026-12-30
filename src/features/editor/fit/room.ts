@@ -8,7 +8,7 @@
  * stretch where it closes and bulges; how long that is depends on the leather.
  */
 
-import { meshSheet } from '@atelier/geometry'
+import { meshSheet, pointInPolygon } from '@atelier/geometry'
 import { Vector3 } from 'three'
 import type { FoldLine, PieceFace, Point, SeamConnection } from '../cad/cad-types'
 import { splitPieceByFolds } from '../three/assembled-fold-regions'
@@ -58,6 +58,7 @@ export function backOnto(onto: (point: Point) => Point, target: Point): Point {
 
 type Panel = { pieceId: string; region: number; corners: Vector3[] }
 
+/** Sees the leather once, and then says for any contents whether it closes round them. */
 export function closingRoom(params: {
   pieceMeshes: readonly PieceMeshData[]
   leatherOf: (pieceId: string) => ClosedLeather | null
@@ -66,10 +67,9 @@ export function closingRoom(params: {
   /** Pieces that lie on others. They fill room and do not make any. */
   laid: ReadonlySet<string>
   pockets: readonly Pocket[]
-  stacks: readonly Stack[]
   thicknessMm: number
-}): ClosingReport {
-  const { pieceMeshes, leatherOf, foldLinesOf, laid, pockets, stacks, thicknessMm } = params
+}): (stacks: readonly Stack[]) => ClosingReport {
+  const { pieceMeshes, leatherOf, foldLinesOf, laid, pockets, thicknessMm } = params
   const nameOf = new Map(pieceMeshes.map(({ pieceId, name }) => [pieceId, name]))
   const panels: Panel[] = []
   const regionsOf = new Map<string, ReturnType<typeof splitPieceByFolds>>()
@@ -120,65 +120,103 @@ export function closingRoom(params: {
   const bodies = bodiesOf(pieceMeshes, params.seamConnections)
   const bodyOf = (pieceId: string) => bodies.get(pieceId)
 
-  const rooms = new Map<string, Room>()
-  for (const pocket of pockets) {
-    const carrier = leatherOf(pocket.ontoPieceId)
-    if (!carrier) continue
-    const own = stacks.filter((stack) => stack.pocket === pocket)
-    const areas = own.length > 0 ? own.map(({ from, to }) => [from, to] as const) : [[{ x: 0, y: -pocket.widthMm * 0.35 }, { x: pocket.mouthMm[0], y: pocket.widthMm * 0.35 }] as const]
-    for (const [from, to] of areas) {
-      for (const s of [0.12, 0.3, 0.5, 0.7, 0.88]) {
-        for (const w of [0.15, 0.5, 0.85]) {
-          const on = onCarrier(pocket, { x: from.x + (to.x - from.x) * s, y: from.y + (to.y - from.y) * w })
-          const [start, way] = [carrier.point(on), carrier.normal(on)]
-          const hits = panels.flatMap((panel) => {
-            const height = crossing(panel.corners, start, way)
-            return height === null ? [] : [{ panel, height }]
-          }).sort((a, b) => a.height - b.height)
-          if (!hits.some(({ height }) => Math.abs(height) < 0.01)) continue
-          // Every stack this line goes through, at the height it lies.
-          const fill = stacks.flatMap((stack) => {
-            const beside = stackOnLine(stack, start, way, leatherOf, heightOf.get(stack.pocket.id)!, thicknessMm)
-            return beside === null ? [] : [{ height: beside, thickMm: stack.thickMm }]
-          })
-          hits.forEach((low, first) => hits.slice(first + 1).forEach((high, past) => {
-            const between = hits.slice(first + 1, first + 1 + past)
-            const strip = heldApart(low.panel, high.panel, between.map(({ panel }) => panel), hits.map(({ panel }) => panel))
-            if (!strip) return
-            const airMm = high.height - low.height - thicknessMm * (between.length + 1)
-            const filledMm = fill.reduce((sum, { height, thickMm }) => sum + (height > low.height && height < high.height ? thickMm : 0), 0)
-            const names = [...new Set([low, high].map(({ panel }) => nameOf.get(panel.pieceId) ?? ''))]
-            const key = strip === true ? `${[low, high].map(({ panel }) => `${panel.pieceId}#${panel.region}`).sort().join('|')}` : [...strip.foldLineIds].sort().join('|')
-            const before = rooms.get(key)
-            if (!before || filledMm - airMm > before.filledMm - before.airMm + 1e-6) rooms.set(key, { airMm, filledMm, between: names, ...(strip === true ? {} : { spine: strip }) })
-          }))
+  /** Every panel a line out of the leather goes through. The leather stays put whatever is in it. */
+  const hitsFrom = (on: Point, pieceId: string, start: Vector3, way: Vector3) => {
+    const key = `${pieceId}|${on.x.toFixed(3)}|${on.y.toFixed(3)}`
+    const before = seen.get(key)
+    if (before) return before
+    const hits = panels.flatMap((panel) => {
+      const height = crossing(panel.corners, start, way)
+      return height === null ? [] : [{ panel, height }]
+    }).sort((a, b) => a.height - b.height)
+    seen.set(key, hits)
+    return hits
+  }
+  const seen = new Map<string, Array<{ panel: (typeof panels)[number]; height: number }>>()
+  return (stacks) => {
+    // A bill that goes over a crease lies on both sides of it, and takes up room on both.
+    const partsOf = new Map(stacks.map((stack) => [stack, partsAcross(stack, regionsOf.get(stack.pocket.ontoPieceId) ?? [], foldLinesOf(stack.pocket.ontoPieceId))]))
+    const rooms = new Map<string, Room>()
+    for (const pocket of pockets) {
+      const carrier = leatherOf(pocket.ontoPieceId)
+      if (!carrier) continue
+      const own = stacks.filter((stack) => stack.pocket === pocket)
+      const areas = own.length > 0 ? own.map(({ from, to }) => [from, to] as const) : [[{ x: 0, y: -pocket.widthMm * 0.35 }, { x: pocket.mouthMm[0], y: pocket.widthMm * 0.35 }] as const]
+      for (const [from, to] of areas) {
+        for (const s of [0.12, 0.3, 0.5, 0.7, 0.88]) {
+          for (const w of [0.15, 0.5, 0.85]) {
+            const on = onCarrier(pocket, { x: from.x + (to.x - from.x) * s, y: from.y + (to.y - from.y) * w })
+            const [start, way] = [carrier.point(on), carrier.normal(on)]
+            const hits = hitsFrom(on, pocket.ontoPieceId, start, way)
+            if (!hits.some(({ height }) => Math.abs(height) < 0.01)) continue
+            // Every stack this line goes through, at the height it lies.
+            const fill = stacks.flatMap((stack) => {
+              return heightsOnLine(stack, start, way, leatherOf, heightOf.get(stack.pocket.id)!, thicknessMm, partsOf.get(stack)!)
+                .map((height) => ({ height, thickMm: stack.thickMm }))
+            })
+            hits.forEach((low, first) => hits.slice(first + 1).forEach((high, past) => {
+              const between = hits.slice(first + 1, first + 1 + past)
+              const strip = heldApart(low.panel, high.panel, between.map(({ panel }) => panel), hits.map(({ panel }) => panel))
+              if (!strip) return
+              const airMm = high.height - low.height - thicknessMm * (between.length + 1)
+              const filledMm = fill.reduce((sum, { height, thickMm }) => sum + (height > low.height && height < high.height ? thickMm : 0), 0)
+              const names = [...new Set([low, high].map(({ panel }) => nameOf.get(panel.pieceId) ?? ''))]
+              const key = strip === true ? `${[low, high].map(({ panel }) => `${panel.pieceId}#${panel.region}`).sort().join('|')}` : [...strip.foldLineIds].sort().join('|')
+              const before = rooms.get(key)
+              if (!before || filledMm - airMm > before.filledMm - before.airMm + 1e-6) rooms.set(key, { airMm, filledMm, between: names, ...(strip === true ? {} : { spine: strip }) })
+            }))
+          }
         }
       }
     }
+    const all = [...rooms.values()].sort((a, b) => b.filledMm - b.airMm - (a.filledMm - a.airMm))
+    const overMm = all.length > 0 ? all[0].filledMm - all[0].airMm : -Infinity
+    return { verdict: overMm <= 0.05 ? 'flat' : overMm <= GIVE_MM ? 'bulges' : 'open', overMm, rooms: all }
   }
-  const all = [...rooms.values()].sort((a, b) => b.filledMm - b.airMm - (a.filledMm - a.airMm))
-  const overMm = all.length > 0 ? all[0].filledMm - all[0].airMm : -Infinity
-  return { verdict: overMm <= 0.05 ? 'flat' : overMm <= GIVE_MM ? 'bulges' : 'open', overMm, rooms: all }
 }
 
-/** Height along the line at which it goes through a stack, or null where it passes it by. */
-function stackOnLine(stack: Stack, start: Vector3, way: Vector3, leatherOf: (pieceId: string) => ClosedLeather | null, pocketMm: number, thicknessMm: number) {
+type Part = { middle: Point; polygon: Point[] | null }
+
+/** The parts of a stack that lie on different sides of a crease running up the pocket. */
+function partsAcross(stack: Stack, regions: ReturnType<typeof splitPieceByFolds>, folds: readonly FoldLine[]): Part[] {
+  const { pocket, from, to } = stack
+  const nextCrease = pocket.creasesMm.find((reach) => reach > from.x + 1) ?? Infinity
+  // Past a crease across the pocket contents go on flat, near enough to say what they are over.
+  const x = (from.x + Math.min(to.x, nextCrease)) / 2
+  const whole = [{ middle: onCarrier(pocket, { x, y: (from.y + to.y) / 2 }), polygon: null }]
+  const isCrossed = turningFolds(folds).some(({ start, end }) => {
+    const [along, up] = [(end.x - start.x) * pocket.across.x + (end.y - start.y) * pocket.across.y, (end.x - start.x) * pocket.out.x + (end.y - start.y) * pocket.out.y]
+    const off = (start.x - pocket.floor.x) * pocket.across.x + (start.y - pocket.floor.y) * pocket.across.y
+    return Math.abs(up) > Math.abs(along) * 3 && off > from.y + 1 && off < to.y - 1
+  })
+  if (!isCrossed) return whole
+  const steps = 60
+  const inside = Array.from({ length: steps }, (_, index) => from.y + ((to.y - from.y) * (index + 0.5)) / steps)
+  const parts = regions.flatMap(({ polygon }): Part[] => {
+    const here = inside.filter((y) => pointInPolygon(onCarrier(pocket, { x, y }), polygon))
+    return here.length === 0 ? [] : [{ middle: onCarrier(pocket, { x, y: (here[0] + here[here.length - 1]) / 2 }), polygon }]
+  })
+  return parts.length > 0 ? parts : whole
+}
+
+/** Heights along the line at which it goes through a stack: none where it passes it by, two where that is folded over. */
+function heightsOnLine(stack: Stack, start: Vector3, way: Vector3, leatherOf: (pieceId: string) => ClosedLeather | null, pocketMm: number, thicknessMm: number, parts: readonly Part[]) {
   const { pocket } = stack
   const carrier = leatherOf(pocket.ontoPieceId)
-  if (!carrier) return null
-  const middle = onCarrier(pocket, { x: (stack.from.x + Math.min(stack.to.x, pocket.creasesMm.find((reach) => reach > stack.from.x + 1) ?? Infinity)) / 2, y: 0 })
-  // Contents lie flat on the panel they start on, near enough to say what they are over.
-  const [origin, normal] = [carrier.point(middle), carrier.normal(middle)]
-  const slope = way.dot(normal)
-  if (Math.abs(slope) < 0.5) return null
-  const reach = origin.clone().sub(start).dot(normal) / slope
-  const foot = start.clone().addScaledVector(way, reach)
-  const step = 1
-  const [alongX, alongY] = [{ x: middle.x + step, y: middle.y }, { x: middle.x, y: middle.y + step }].map((point) => carrier.point(point).sub(origin))
-  const off = foot.sub(origin)
-  const flat = { x: middle.x + off.dot(alongX) / alongX.lengthSq(), y: middle.y + off.dot(alongY) / alongY.lengthSq() }
-  if (outsideStack(stack, flat) > 0) return null
-  return reach + Math.sign(slope) * (pocket.side === 'front' ? 1 : -1) * (pocketMm - thicknessMm / 2)
+  if (!carrier) return []
+  return parts.flatMap(({ middle, polygon }) => {
+    const [origin, normal] = [carrier.point(middle), carrier.normal(middle)]
+    const slope = way.dot(normal)
+    if (Math.abs(slope) < 0.5) return []
+    const reach = origin.clone().sub(start).dot(normal) / slope
+    const foot = start.clone().addScaledVector(way, reach)
+    const step = 1
+    const [alongX, alongY] = [{ x: middle.x + step, y: middle.y }, { x: middle.x, y: middle.y + step }].map((point) => carrier.point(point).sub(origin))
+    const off = foot.sub(origin)
+    const flat = { x: middle.x + off.dot(alongX) / alongX.lengthSq(), y: middle.y + off.dot(alongY) / alongY.lengthSq() }
+    if (outsideStack(stack, flat) > 0 || (polygon && !pointInPolygon(flat, polygon))) return []
+    return [reach + Math.sign(slope) * (pocket.side === 'front' ? 1 : -1) * (pocketMm - thicknessMm / 2)]
+  })
 }
 
 function crossing(corners: readonly Vector3[], start: Vector3, way: Vector3): number | null {

@@ -18,7 +18,7 @@ export const MAGNET_REACH_MM = 3
 const POST_TURN_DEG = 5
 const EDGE_SLACK_MM = 0.5
 /** Room for the awl and the leather's turn beside a hidden plate. A judgement, not a measured value. */
-const PLATE_CLEARANCE_MM = 2
+export const PLATE_CLEARANCE_MM = 2
 /** A window cut this near where it should be is that window. */
 const SAME_WINDOW_MM = 1.5
 

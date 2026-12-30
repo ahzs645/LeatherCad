@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { ItemFit, Pocket } from '../fit/pockets'
 import type { ClosingReport } from '../fit/room'
-import { describeClosing, describeFit, describePocket } from './what-fits-text'
+import { describeCapacity, describeClosing, describeFit, describePocket } from './what-fits-text'
 
 const fit = (over: Partial<ItemFit>): ItemFit => ({
-  itemId: 'usd', fits: true, layers: 1, acrossMm: 78, alongMm: 66, fromFloorMm: 0, sideRoomMm: 10, showsMm: 0, pastLeatherMm: 0, overCreases: 0, ...over,
+  itemId: 'usd', fits: true, layers: 1, acrossMm: 78, alongMm: 66, fromFloorMm: 0, asideMm: 0, sideRoomMm: 10, showsMm: 0, pastLeatherMm: 0, overCreases: 0, ...over,
 })
 const closing = (verdict: ClosingReport['verdict'], overMm: number, airMm = 6): ClosingReport => ({
   verdict, overMm, rooms: [{ airMm, filledMm: airMm + overMm, between: ['Body'], spine: { pieceId: 'body', foldNames: ['Fold 1', 'Fold 2'], foldLineIds: ['a', 'b'], widthMm: 14 } }],
@@ -28,5 +28,16 @@ describe('what fits, in words', () => {
     expect(describeClosing(closing('bulges', 0.2), false, 'mm')[1]).toBe('It would lie flat with 0.5 mm more between Fold 1 and Fold 2 (now 14.0 mm).')
     expect(describeClosing(closing('open', 4), false, 'mm')[0]).toBe('Does not close: 4.0 mm too thick.')
     expect(describeClosing({ verdict: 'flat', overMm: 0, rooms: [] }, true, 'mm')).toHaveLength(1)
+  })
+})
+
+describe('how many go in', () => {
+  const capacity = (flat: number, bulging: number) => describeCapacity({ itemId: 'usd', flat, bulging, limit: 'closing' })
+  it('says what still closes flat and what makes it bulge', () => {
+    expect(capacity(26, 34)).toBe('Up to 26 flat, 34 bulging')
+    expect(capacity(8, 8)).toBe('Up to 8')
+    expect(capacity(48, 60)).toBe('Up to 48 flat, 60 or more bulging')
+    expect(capacity(0, 3)).toBe('Up to 3, and it bulges')
+    expect(capacity(0, 0)).toBe('No room left for one')
   })
 })

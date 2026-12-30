@@ -151,6 +151,7 @@ export function addFixingCaps(group: Group, params: {
       const stand = (name: string, facing: number, height: number, ...parts: Object3D[]) => {
         const holder = new Group()
         holder.name = `${name}-${join.id}`
+        holder.userData.stiff = true
         holder.add(...parts)
         holder.position.copy(drawnAt(model, point, facing * height))
         holder.quaternion.setFromUnitVectors(UP, drawnAt(model, point, facing * model.halfThickness).sub(drawnAt(model, point, 0)).normalize())

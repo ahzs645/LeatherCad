@@ -35,4 +35,6 @@ export const JAPANESE_CUTTING_LIST: TranslationMap = {
   'Burnish the edges, then seal them with clear acrylic': 'コバを磨く、透明アクリルで仕上げる',
   Black: '黒', 'Dark brown': '焦げ茶', Chestnut: '栗色', Tan: 'タン', Red: '赤', Navy: '紺', Green: '緑', White: '白',
   'Glue under what is sewn over it, on {pieces}: {fitting}': '{pieces}に、上に縫う革の下へ接着する：{fitting}',
+  'Fold {piece} round it and glue it shut: {fitting}': '{piece}で包んで接着する：{fitting}',
+  'Glue {piece} round it, so that no edge shows: {fitting}': '縁が表に出ないよう、まわりに{piece}を接着する：{fitting}',
 }

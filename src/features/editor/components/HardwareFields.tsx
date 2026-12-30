@@ -4,7 +4,7 @@ import { HARDWARE_PRESETS } from '../editor-constants'
 import { useSelectedPart } from '../hooks/useSelectedPart'
 import { useTranslate } from '../hooks/useTranslate'
 import { useClosureFits } from '../ops/closure-fits'
-import { HALF_NAMES, HARDWARE_SIZES, isBar, isPart, MAGNET_CARD_HINT, partOf, type HardwarePartSettings } from '../ops/hardware-parts'
+import { HALF_NAMES, HARDWARE_SIZES, isBar, isMetal, isPart, MAGNET_CARD_HINT, METALS, partOf, type HardwarePartSettings } from '../ops/hardware-parts'
 import { setHardwareSettings, useHardwareSettings } from '../ops/hardware-settings'
 import { useEditorPanelActions, useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
 import { ExpressionField } from './ExpressionField'
@@ -13,8 +13,8 @@ const Group = ({ children }: { children: ReactNode }) => <div className="tool-op
 
 /** Half, size and turn of a clasp, a magnet or a trim. */
 export function HardwarePartFields({ value, onChange, withHalf = true }: {
-  value: Pick<HardwareMarker, 'kind'> & Partial<HardwarePartSettings>
-  onChange: (patch: Partial<HardwarePartSettings>) => void
+  value: Pick<HardwareMarker, 'kind' | 'metal'> & Partial<HardwarePartSettings>
+  onChange: (patch: Partial<HardwarePartSettings & Pick<HardwareMarker, 'metal'>>) => void
   withHalf?: boolean
 }) {
   const t = useTranslate()
@@ -58,6 +58,18 @@ export function HardwarePartFields({ value, onChange, withHalf = true }: {
       {free && kind === 'magnet' && number('lengthMm', 'Diameter', (mm) => ({ lengthMm: mm, widthMm: mm }))}
       {free && kind !== 'magnet' && number('lengthMm', 'Length')}
       {free && kind !== 'magnet' && number('widthMm', 'Width')}
+      {isBar(kind) && (
+        <label className="tool-option-field">
+          <span>{t('Made of')}</span>
+          <select value={value.metal ?? ''} data-testid="hardware-metal" onChange={(event) => {
+            const metal = event.target.value
+            onChange(isMetal(metal) ? { metal, ...(kind === 'plate' ? { thicknessMm: METALS[metal].usualMm } : {}) } : { metal: undefined })
+          }}>
+            <option value="">{t('Any metal')}</option>
+            {Object.entries(METALS).map(([metal, { label }]) => <option key={metal} value={metal}>{t(label)}</option>)}
+          </select>
+        </label>
+      )}
       {kind !== 'clasp' && number('thicknessMm', 'Thickness')}
       {kind === 'clasp' && part.half !== 'lining' && number('reachMm', 'Post goes through')}
       {kind !== 'magnet' && (

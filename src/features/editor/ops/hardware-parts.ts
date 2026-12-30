@@ -3,7 +3,7 @@
  * leather or only marks on it. The drawing, the exports and the 3D view all ask here.
  */
 
-import type { HardwareHalf, HardwareKind, HardwareMarker, Point, Shape } from '../cad/cad-types'
+import type { HardwareHalf, HardwareKind, HardwareMarker, HardwareMetal, Point, Shape } from '../cad/cad-types'
 import { HARDWARE_PRESETS } from '../editor-constants'
 import { HARDWARE_HOLE_PREFIX } from './cutter-plan'
 
@@ -32,6 +32,22 @@ export const HARDWARE_PART_DEFAULTS: Record<PartKind, HardwarePartSettings> = {
   plate: { half: 'flap', lengthMm: 50, widthMm: 8, thicknessMm: 0.5, reachMm: 0, rotationDeg: 0, face: 'back' },
 }
 
+/**
+ * Metals for a bar or a hidden plate. How stiff one is goes with its elastic modulus
+ * (GPa, textbook values). The thickness to start from is a judgement: softer ones thicker.
+ */
+export const METALS: Record<HardwareMetal, { label: string; modulus: number; usualMm: number; color: string }> = {
+  stainless: { label: 'Stainless steel', modulus: 193, usualMm: 0.5, color: '#c9ccd1' },
+  steel: { label: 'Steel', modulus: 205, usualMm: 0.5, color: '#b3b7bd' },
+  aluminium: { label: 'Aluminium', modulus: 69, usualMm: 0.8, color: '#d8dadd' },
+  brass: { label: 'Brass', modulus: 100, usualMm: 0.6, color: '#c9a24b' },
+  plastic: { label: 'Plastic sheet', modulus: 2.5, usualMm: 1, color: '#e6e4de' },
+}
+export const isMetal = (value: unknown): value is HardwareMetal => typeof value === 'string' && Object.hasOwn(METALS, value)
+/** Stiffness beside that of half a millimetre of steel: it goes with the thickness cubed. */
+export const stiffnessOf = ({ metal, thicknessMm }: { metal?: HardwareMetal; thicknessMm: number }) =>
+  (METALS[metal ?? 'stainless'].modulus / METALS.stainless.modulus) * (thicknessMm / 0.5) ** 3
+
 export const partOf = (marker: Pick<HardwareMarker, 'kind'> & Partial<HardwarePartSettings>): HardwarePartSettings => {
   const base = HARDWARE_PART_DEFAULTS[isPart(marker.kind) ? marker.kind : 'clasp']
   return {
@@ -54,10 +70,12 @@ export function kindPatch(kind: HardwareKind, was: HardwareMarker): Partial<Hard
   const part: Partial<HardwarePartSettings> = isPart(kind)
     ? HARDWARE_PART_DEFAULTS[kind]
     : { half: undefined, lengthMm: undefined, widthMm: undefined, thicknessMm: undefined, reachMm: undefined, rotationDeg: undefined, face: undefined }
+  const metal = isBar(kind) ? {} : { metal: undefined }
   const holeless = isPart(kind) || isPart(was.kind)
   return {
     kind,
     ...(isPart(kind) || isPart(was.kind) ? part : {}),
+    ...(was.metal ? metal : {}),
     ...(holeless ? { holeDiameterMm: preset?.holeDiameterMm ?? 4 } : {}),
     // A name of the maker's own stays.
     ...(was.label === oldName ? { label: preset?.label ?? 'Hardware' } : {}),
@@ -81,8 +99,9 @@ export function parsePart(candidate: Record<string, unknown>, kind: HardwareKind
     const value = candidate[key]
     return typeof value === 'number' && Number.isFinite(value) ? [[key, Math.min(most, Math.max(least, value))]] : []
   }))
-  const { half, face, rotationDeg } = candidate
+  const { half, face, rotationDeg, metal } = candidate
   return {
+    ...(isBar(kind) && isMetal(metal) ? { metal } : {}),
     ...partOf({
       kind,
       ...numbers,
@@ -227,7 +246,8 @@ export function footprintOf(marker: HardwareMarker): Point[] {
 export function hardwareLabel(marker: HardwareMarker, t: (text: string) => string = (text) => text): string {
   if (!isPart(marker.kind)) return `${marker.label} (${marker.holeDiameterMm.toFixed(1)}mm)`
   const { lengthMm, widthMm, thicknessMm, half } = partOf(marker)
-  const size = marker.kind === 'magnet' ? `⌀${lengthMm} × ${thicknessMm} mm` : `${lengthMm} × ${widthMm} mm`
+  const size = marker.kind === 'magnet' ? `⌀${lengthMm} × ${thicknessMm} mm`
+    : `${lengthMm} × ${widthMm}${marker.metal ? ` × ${thicknessMm}` : ''} mm${marker.metal ? `, ${t(METALS[marker.metal].label)}` : ''}`
   return `${marker.label}${isPair(marker.kind) ? `, ${t(HALF_NAMES[marker.kind === 'magnet' ? 'magnet' : 'clasp'][half])}` : ''} (${size})`
 }
 

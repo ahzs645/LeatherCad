@@ -267,3 +267,27 @@ export function trifoldWallet(foldDeg = 0): DocFile {
     fixings: [fixing({ id: 'snap', kind: 'snap', piece: 'body', at: [51, 23], onto: 'card-pocket', on: [191, 25]})],
   })
 }
+
+/**
+ * A billfold: bills lie full length behind the lining and bend round the spine with
+ * the leather, and a card slot sits on the lining to either side of it.
+ */
+export function billfold(foldDeg = 90, spineMm = 14): DocFile {
+  const [wide, half] = [95, 104]
+  const long = half * 2 + spineMm
+  const slot = (id: string, name: string, x: number, from: number) => ({
+    outline: rectangle(id, name, x, 0, 58, 94),
+    lines: [line(`${id}-near`, [143, from], [201, from]), line(`${id}-floor`, [143, from + 94], [143, from]), line(`${id}-far`, [201, from + 94], [143, from + 94])],
+    sewing: sewn(`${id} seam`, id, [`${id}-0`, `${id}-3`, `${id}-2`], 'lining', [`${id}-near`, `${id}-floor`, `${id}-far`]),
+  })
+  const slots = [slot('left-slot', 'Left card slot', 280, 4), slot('right-slot', 'Right card slot', 360, long - 98)]
+  return document('Billfold', 1.2, {
+    outlines: [rectangle('body', 'Outside', 0, 0, wide, long), rectangle('lining', 'Bill lining', 140, 0, wide, long), ...slots.map((entry) => entry.outline)],
+    lines: slots.flatMap((entry) => entry.lines),
+    folds: [fold('spine-1', [0, half], [wide, half], foldDeg, 'mountain'), fold('spine-2', [0, half + spineMm], [wide, half + spineMm], foldDeg, 'mountain')],
+    sewings: [
+      sewn('lining seam', 'lining', ['lining-0', 'lining-3', 'lining-2'], 'body', ['body-0', 'body-3', 'body-2']),
+      ...slots.map((entry) => entry.sewing),
+    ],
+  })
+}

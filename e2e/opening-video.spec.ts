@@ -9,7 +9,7 @@ async function openWallet(page: Page) {
   await expect(page.getByLabel('How far closed')).toBeVisible()
   await page.getByTestId('inspector-tab-preview3d').click()
   await page.locator('.film-panel > summary').click()
-  await page.getByLabel('Picture').selectOption('small')
+  await page.getByLabel('Picture', { exact: true }).selectOption('small')
 }
 const said = (page: Page) => page.locator('.film-panel [role="status"]')
 

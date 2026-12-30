@@ -7,7 +7,7 @@ import { buildPieceMeshes } from './piece-mesh'
 import { posedPiece, poseFromPlacement } from './piece-pose'
 import { unplaced } from './shaped-placement'
 import { findOpening } from './opening'
-import { pouchWithFlap, pouchWithTab, toteWithHandles, trifoldWallet } from './face-join-fixtures'
+import { billfold, pouchWithFlap, pouchWithTab, toteWithHandles, trifoldWallet } from './face-join-fixtures'
 
 function openingOf(doc: DocFile) {
   const pieceMeshes = buildPieceMeshes(doc.patternPieces!, resolvePatternPieceChains(doc.objects, doc.lineTypes).byShapeId)
@@ -30,6 +30,15 @@ function openingOf(doc: DocFile) {
   return { opening, place }
 }
 
+describe('a billfold with a lining over its spine', () => {
+  it('rolls as one strip and lies on one of its halves, not on its spine', () => {
+    const { roll } = openingOf(billfold()).opening!
+    expect(roll).toMatchObject({ pieceId: 'body', stepCount: 1 })
+    expect(roll!.folds.map(({ turn }) => Math.sign(turn))).toEqual([1, 1])
+    expect(Math.abs(roll!.still - (roll!.folds[0].at + roll!.folds[1].at) / 2)).toBeGreaterThan(40)
+  })
+})
+
 describe('a wallet that folds round what is in it', () => {
   const { opening, place } = openingOf(trifoldWallet(90))
 
@@ -42,6 +51,16 @@ describe('a wallet that folds round what is in it', () => {
     expect(opening!.at(0).foldLines.map(({ angleDeg }) => angleDeg)).toEqual([0, 0, 0, 0])
     expect(opening!.at(1).foldLines).toEqual(trifoldWallet(90).foldLines)
     expect(place(0, 'body', { x: 51, y: 5 }).y).toBeCloseTo(place(0, 'body', { x: 51, y: 200 }).y, 6)
+  })
+
+  it('rolls along one strip, every fold turning to the front', () => {
+    const { roll } = opening!
+    expect(roll).toMatchObject({ pieceId: 'body', stepCount: 2, joinIds: ['snap'] })
+    expect(roll!.folds).toHaveLength(4)
+    expect(new Set(roll!.folds.map(({ turn }) => Number(turn.toFixed(4))))).toEqual(new Set([Number((Math.sign(roll!.folds[0].turn) * Math.PI / 2).toFixed(4))]))
+    // The back is what the others close onto.
+    expect(roll!.still).toBeGreaterThan(roll!.folds[1].at)
+    expect(roll!.still).toBeLessThan(roll!.folds[2].at)
   })
 
   it('has the panel shut and the flap still out half way', () => {

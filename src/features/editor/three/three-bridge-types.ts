@@ -17,6 +17,7 @@ import type { OutlineChainSegment } from '../ops/outline-detection'
 import type { LeatherCover } from '../ops/leather-cover'
 import type { DisplayUnit } from '../ops/unit-ops'
 import type { StitchPair } from './final-product-types'
+import type { RollPlan } from './opening'
 
 export type OutlinePolygon = {
   polygon: { x: number; y: number }[]
@@ -59,6 +60,8 @@ export type OpenedLeather = {
   placements: PiecePlacement3D[]
   /** Snaps and buckles that are undone. */
   releasedJoinIds: readonly string[]
+  /** Leather that bends: the rest of this then has it lying open, and `closed` says how far to roll it shut. */
+  roll?: { plan: RollPlan; closed: number; temper: number }
 }
 
 export type ThreeMaterialState = {

@@ -568,6 +568,10 @@ export type ThreePreviewSettings = {
    */
   sewnStitchCount?: number
   usePhysicsRelaxation: boolean
+  /** Whether finished leather is drawn bending as leather does, or in exact folds. Bending when not said. */
+  leatherFolds?: 'bending' | 'exact'
+  /** From 0 for soft to 1 for firm. */
+  leatherTemper?: number
   avatarId?: string
   /** What has been put into the pockets to see whether it fits. */
   contents?: PocketContent[]
@@ -617,7 +621,12 @@ export type PatternPiece = {
   color?: string
   fill?: string
   edgeFinish?: PieceEdgeFinish
+  /** It only goes round metal that is hidden between two other pieces. */
+  goesWith?: HiddenHelper
 }
+
+/** A filler lies round the metal and is as thick; a wrapper is folded over it. */
+export type HiddenHelper = { markerIds: string[]; as: 'filler' | 'wrapper' }
 
 export type PieceGrainline = {
   pieceId: string
@@ -707,6 +716,9 @@ export type HardwareKind = 'snap' | 'rivet' | 'buckle' | 'custom' | 'clasp' | 'm
  */
 export type HardwareHalf = 'flap' | 'body' | 'lining'
 
+/** What a bar or a hidden plate is made of. */
+export type HardwareMetal = 'stainless' | 'steel' | 'aluminium' | 'brass' | 'plastic'
+
 export type HardwareMarker = {
   id: string
   layerId: string
@@ -728,6 +740,7 @@ export type HardwareMarker = {
   widthMm?: number
   /** Of the metal, or of the magnet. */
   thicknessMm?: number
+  metal?: HardwareMetal
   /** How much leather the post of a clasp goes through. */
   reachMm?: number
   /** Clockwise on the page, from lying along the page. */

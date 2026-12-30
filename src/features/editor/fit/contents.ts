@@ -51,24 +51,26 @@ function flatStack(pocket: Pocket, item: PocketItem, count: number): Omit<Stack,
   const fit = item.soft ? once : fitItem(pocket, item, thickMm)
   return {
     pocket, item, count, fit, thickMm: count * item.thicknessMm * fit.layers,
-    from: { x: fit.fromFloorMm, y: -fit.acrossMm / 2 }, to: { x: fit.fromFloorMm + fit.alongMm, y: fit.acrossMm / 2 },
+    from: { x: fit.fromFloorMm, y: fit.asideMm - fit.acrossMm / 2 }, to: { x: fit.fromFloorMm + fit.alongMm, y: fit.asideMm + fit.acrossMm / 2 },
   }
 }
 
 function coins(pocket: Pocket, item: PocketItem, count: number): Omit<Stack, 'baseMm'> {
   const pitch = item.longMm + GAP_MM
-  const columns = Math.max(1, Math.floor((pocket.widthMm + GAP_MM) / pitch))
+  const fit = fitItem(pocket, item)
+  const wideMm = pocket.flat.toMm - pocket.flat.fromMm
+  const columns = Math.max(1, Math.floor((wideMm + GAP_MM) / pitch))
   const rows = Math.max(1, Math.floor((pocket.mouthMm[0] + GAP_MM) / pitch))
   const inRow = Math.min(columns, count)
-  const rise = pocket.riseMm(Math.min(pocket.widthMm, inRow * pitch - GAP_MM))
+  const rise = pocket.riseMm(Math.min(wideMm, inRow * pitch - GAP_MM))
   const places = Array.from({ length: count }, (_, index) => {
     const layer = Math.floor(index / (columns * rows))
     const [row, column] = [Math.floor((index % (columns * rows)) / columns), index % columns]
-    return { layer, at: { x: rise + pitch * row + item.longMm / 2, y: (column - (inRow - 1) / 2) * pitch } }
+    return { layer, at: { x: rise + pitch * row + item.longMm / 2, y: fit.asideMm + (column - (inRow - 1) / 2) * pitch } }
   })
   const half = item.longMm / 2
   return {
-    pocket, item, count, places, fit: fitItem(pocket, item),
+    pocket, item, count, places, fit,
     thickMm: Math.ceil(count / (columns * rows)) * item.thicknessMm,
     from: { x: rise, y: Math.min(...places.map(({ at }) => at.y)) - half },
     to: { x: Math.max(...places.map(({ at }) => at.x)) + half, y: Math.max(...places.map(({ at }) => at.y)) + half },

@@ -1,3 +1,5 @@
+import type { Capacity } from '../fit/capacity'
+import { MOST_OF_ONE } from '../fit/contents'
 import { MONEY_GROUPS, type MoneyGroup } from '../fit/pocket-items'
 import type { ItemFit, Pocket } from '../fit/pockets'
 import type { MoneySize, WidenedStrip } from '../fit/resize'
@@ -13,6 +15,7 @@ export function describeFit(fit: ItemFit, unit: DisplayUnit) {
   if (!fit.fits) {
     const over = sized(Math.max(0.1, fit.overMm ?? 0), unit)
     if (fit.blockedBy === 'width') return `Too wide by ${over}`
+    if (fit.blockedBy === 'spine') return `Too wide by ${over}: the spine would have to fold it`
     if (fit.blockedBy === 'depth') return 'Sticks out too far to stay in'
     return fit.blockedBy === 'fold' ? `Too long by ${over}: it would cross the fold` : `Too long by ${over}: stitches are in the way`
   }
@@ -21,6 +24,15 @@ export function describeFit(fit: ItemFit, unit: DisplayUnit) {
     fit.sideRoomMm < 3 ? 'snug' : '',
   ].filter(Boolean)
   return `Fits${FOLDED[fit.layers] ?? ''}${notes.length > 0 ? ` · ${notes.join(' · ')}` : ''}`
+}
+
+const many = (count: number) => (count >= MOST_OF_ONE ? `${MOST_OF_ONE} or more` : String(count))
+
+/** How many go in beside what is in there already. */
+export function describeCapacity({ flat, bulging }: Capacity): string {
+  if (bulging === 0) return 'No room left for one'
+  if (flat === 0) return `Up to ${many(bulging)}, and it bulges`
+  return bulging === flat ? `Up to ${many(flat)}` : `Up to ${many(flat)} flat, ${many(bulging)} bulging`
 }
 
 export function describePocket(pocket: Pocket, unit: DisplayUnit) {

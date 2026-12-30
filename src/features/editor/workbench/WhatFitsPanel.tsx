@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react'
 import { MOST_OF_ONE } from '../fit/contents'
 import { MONEY_GROUPS, POCKET_ITEMS, type MoneyGroup } from '../fit/pocket-items'
 import { fitItem } from '../fit/pockets'
+import { capacityKey, useCapacities } from '../hooks/useCapacities'
 import type { ResizeActions } from '../hooks/useResize'
 import type { WhatFitsState } from '../hooks/useWhatFits'
 import type { DisplayUnit } from '../ops/unit-ops'
-import { describeClosing, describeFit, describePocket } from './what-fits-text'
+import { describeCapacity, describeClosing, describeFit, describePocket } from './what-fits-text'
 
 const BUSINESS_CARD: Record<MoneyGroup, string> = {
   us: 'business-card-us', canada: 'business-card-us', euro: 'business-card-eu', uk: 'business-card-eu', japan: 'business-card-jp',
@@ -20,6 +21,8 @@ export function WhatFitsPanel({ whatFits, resize, unit }: { whatFits: WhatFitsSt
     MONEY_GROUPS.find(({ id }) => contents.some(({ itemId }) => POCKET_ITEMS.some((item) => item.id === itemId && item.group === id)))?.id ?? resize?.drawnFor ?? 'us')
   const items = useMemo(() => POCKET_ITEMS.filter((item) =>
     item.group === money || item.group === 'other' || item.id === 'card' || item.id === BUSINESS_CARD[money]), [money])
+  const itemIds = useMemo(() => items.map(({ id }) => id), [items])
+  const { capacities, isCounting } = useCapacities(enabled && isOpen ? fits : null, contents, itemIds)
   if (!enabled) {
     return null
   }
@@ -67,9 +70,19 @@ export function WhatFitsPanel({ whatFits, resize, unit }: { whatFits: WhatFitsSt
                 {items.map((item) => {
                   const fit = fits.stacks.find((stack) => stack.pocket === pocket && stack.item === item)?.fit ?? fitItem(pocket, item)
                   const count = contents.find((entry) => entry.pocketId === pocket.id && entry.itemId === item.id)?.count ?? 0
+                  const capacity = fit.fits ? capacities?.get(capacityKey(pocket.id, item.id)) : undefined
                   return (
                     <li key={item.id} className={fit.fits ? undefined : 'does-not-fit'}>
-                      <span>{item.label}<small>{describeFit(fit, unit)}</small></span>
+                      <span>{item.label}<small>{describeFit(fit, unit)}</small>
+                        {capacity && (
+                          <small className="what-fits-capacity" aria-busy={isCounting}>
+                            {describeCapacity(capacity)}
+                            {capacity.flat > 0 && capacity.flat !== count && (
+                              <button type="button" aria-label={`Put in ${capacity.flat} ${item.label}, ${pocket.name}`} onClick={() => setCount(pocket.id, item.id, capacity.flat)}>Put in {capacity.flat}</button>
+                            )}
+                          </small>
+                        )}
+                      </span>
                       <span className="what-fits-count">
                         <button type="button" aria-label={`Take out one ${item.label}, ${pocket.name}`} disabled={count === 0} onClick={() => setCount(pocket.id, item.id, count - 1)}>−</button>
                         <input

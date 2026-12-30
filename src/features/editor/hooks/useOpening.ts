@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { FoldInstructionNode, FoldLine, PatternPiece, PiecePlacement3D, SeamConnection } from '../cad/cad-types'
 import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import { foldLinesForPiece } from '../three/assembled-fold-regions'
-import { findOpening } from '../three/opening'
+import { findOpening, type Opening } from '../three/opening'
 import type { PieceMeshData } from '../three/piece-mesh-data'
 import type { OpenedLeather } from '../three/three-bridge-types'
 
@@ -72,8 +72,10 @@ export function useOpening(params: {
   seamConnections: SeamConnection[]
   faceJoins: ResolvedFaceJoin[]
   timeline?: FoldInstructionNode[]
+  /** How firm the leather is, or null for exact folds. */
+  temper: number | null
 }) {
-  const { enabled, patternPieces, pieceMeshes, foldLines, piecePlacements3d, seamConnections, faceJoins, timeline } = params
+  const { enabled, patternPieces, pieceMeshes, foldLines, piecePlacements3d, seamConnections, faceJoins, timeline, temper } = params
   const [player] = useState(createOpeningPlayer)
   useEffect(() => player.stop, [player])
 
@@ -88,17 +90,25 @@ export function useOpening(params: {
     })
   }, [enabled, faceJoins, foldLines, patternPieces, pieceMeshes, piecePlacements3d, seamConnections, timeline])
 
-  return useMemo(() => ({
-    opening,
-    player,
-    /** The leather as it stands now, or null when it is shut as drawn. */
-    opened: (): OpenedLeather | null => {
-      const { closed } = player.position()
-      if (!opening || closed >= 1) return null
-      const { foldLines: turned, placements } = opening.at(closed)
-      return { foldLines: turned, placements, releasedJoinIds: opening.releasedJoinIds }
-    },
-  }), [opening, player])
+  return useMemo(() => {
+    const plan = temper === null ? null : opening?.roll
+    let flat: OpenedLeather | null = null
+    /** The leather shut this far, or null when it is shut as drawn. */
+    const openedAt = (closed: number): OpenedLeather | null => {
+      if (!opening) return null
+      if (plan && temper !== null) {
+        flat ??= lying(opening, 0)
+        return { ...flat, roll: { plan, closed, temper } }
+      }
+      return closed >= 1 ? null : lying(opening, closed)
+    }
+    return { opening, player, openedAt, opened: () => openedAt(player.position().closed) }
+  }, [opening, player, temper])
+}
+
+function lying(opening: Opening, closed: number): OpenedLeather {
+  const { foldLines, placements } = opening.at(closed)
+  return { foldLines, placements, releasedJoinIds: opening.releasedJoinIds }
 }
 
 export type OpenClose = ReturnType<typeof useOpening>

@@ -287,7 +287,14 @@ export function parsePatternPiece(value: unknown): PatternPiece | null {
     color: typeof candidate.color === 'string' ? candidate.color : undefined,
     fill: typeof candidate.fill === 'string' ? candidate.fill : undefined,
     edgeFinish: parsePieceEdgeFinish(candidate.edgeFinish),
+    ...parseGoesWith(candidate.goesWith),
   }
+}
+
+function parseGoesWith(value: unknown): Pick<PatternPiece, 'goesWith'> {
+  const { markerIds, as } = (value ?? {}) as Partial<NonNullable<PatternPiece['goesWith']>>
+  if (!Array.isArray(markerIds) || (as !== 'filler' && as !== 'wrapper')) return {}
+  return { goesWith: { as, markerIds: markerIds.filter((id): id is string => typeof id === 'string') } }
 }
 
 function parsePieceEdgeFinish(value: unknown): PieceEdgeFinish | undefined {

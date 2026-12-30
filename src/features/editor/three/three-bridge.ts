@@ -1,5 +1,5 @@
 import type { PlacedHardware } from '../assembly/hardware-checks'
-import { Group, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial, Raycaster, SphereGeometry, Vector2, type Vector3 } from 'three'
+import { type BufferGeometry, Group, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial, Raycaster, SphereGeometry, Triangle, Vector2, Vector3, type Intersection } from 'three'
 import { pointInPolygon, polygonArea } from '@atelier/geometry'
 import { createSolveHost, createWorkerSteadySolverPlugin, type SolveHost } from '@atelier/sim'
 import { createNedoReferenceJob, type NedoReferenceJob } from '@atelier/sim/nedo-reference'
@@ -33,7 +33,7 @@ import { ThreeMaterialManager } from './material-manager'
 import type { PieceMeshData } from './piece-mesh'
 import { EngineRuntime, type CameraFitMode } from './engine-runtime'
 import { panelFrame, panelOnTable, type Panel } from './panel-on-table'
-import { FILM_LOOKS, filmViews, type FilmFrame, type FilmLook } from './opening-film'
+import { FILM_LOOKS, FILM_VIEWS, filmViews, type FilmFrame, type FilmSettings } from './opening-film'
 import {
   ASSEMBLED_DRAPE_MESH_NAME,
   captureCoupledLeatherSurface,
@@ -45,6 +45,10 @@ import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import type { FaceJoinGap } from './face-join-placement'
 import type { FilledPockets } from './contents-model'
 import type { LaidLeather } from './joined-models'
+import type { RollPlan } from './opening'
+import { poseFromPlacement } from './piece-pose'
+import { rollModel, type FlatLeather, type RolledModel } from './rolled-model'
+import { unplaced } from './shaped-placement'
 import { finalPanelAt, finalPanelPoint, outlineAt, pathSegments, selectionAt, selectionPaths } from './leather-selection'
 import { LINKED_POINT_COLOR } from '../ops/linked-pointer'
 import type { TickLadder } from '../ops/reference-grid'
@@ -155,6 +159,11 @@ export class ThreeBridge {
   private opened: OpenedLeather | null = null
   private filled: FilledPockets | null = null
   private readonly laidLeather: LaidLeather = new Map()
+  private readonly openLeather: LaidLeather = new Map()
+  private rolled: { plan: RollPlan; temper: number; isShut: boolean; model: RolledModel } | null = null
+  /** How far open every seam is with exact folds, and what that was read from. */
+  private exactGaps: SeamGap[] | null = null
+  private measuredFrom: readonly unknown[] = []
   /** Placements as drawn, with what is joined to a face where that has gone. */
   private drawnPlacements: PiecePlacement3D[] = []
   private stitchPairs: StitchPair[] = []
@@ -283,6 +292,7 @@ export class ThreeBridge {
     if (this.threePreviewSettings.mode !== 'assembled' && this.threePreviewSettings.mode !== 'avatar') {
       return
     }
+    this.measuredFrom = []
     this.rebuildInPlace()
   }
 
@@ -322,7 +332,7 @@ export class ThreeBridge {
     this.buildModeModel()
     this.placeGround()
     this.markSelection()
-    this.onSeamGapsChange?.(this.measureSeamGaps())
+    this.onSeamGapsChange?.(this.rolled ? this.exactGaps : this.measureSeamGaps())
   }
 
   /** Outline what is selected in the document on the leather it belongs to. */
@@ -367,10 +377,10 @@ export class ThreeBridge {
     const model = this.assembledGroup.visible
       ? (on.pieceId ? this.assembledPieces.get(on.pieceId) : null) ?? pieceModelAt(this.assembledPieces.values(), point)
       : null
-    return model && {
-      at: pieceFramePointWorld(
-        point, model.frames, model.pieceMesh, model.group, this.transform, model.drape, side * model.halfThickness,
-      ),
+    if (!model) return null
+    const at = pieceFramePointWorld(point, model.frames, model.pieceMesh, model.group, this.transform, model.drape, side * model.halfThickness)
+    return {
+      at: this.rolled ? this.assembledGroup.localToWorld(this.rolled.model.carry(this.assembledGroup.worldToLocal(at))) : at,
       part: model.pieceMesh.pieceId,
     }
   }
@@ -412,6 +422,7 @@ export class ThreeBridge {
     // The groups behind these are about to be disposed. The mark goes with them
     // and comes back with the next pointer move.
     this.assembledPieces.clear()
+    this.rolled = null
     this.linkedMarker.visible = false
 
     const { pieceMeshes, transform, documentBounds } = buildModelLayout({
@@ -470,54 +481,19 @@ export class ThreeBridge {
     this.finalProductSolveResult = null
 
     if (this.threePreviewSettings.mode === 'assembled' || this.threePreviewSettings.mode === 'avatar') {
-      const assembled = rebuildAssembledModel({
-        layers: this.layers,
-        lineTypes: this.lineTypes,
-        shapes: this.shapes,
-        foldLines: this.opened?.foldLines ?? this.foldLines,
-        stitchHoles: this.stitchHoles,
-        outlinePolygons: this.outlinePolygons,
-        patternPieces: this.patternPieces,
-        piecePlacements3d: this.opened?.placements ?? this.piecePlacements3d,
-        seamConnections: this.seamConnections,
-        stitchPairs: this.stitchPairs,
-        previewSettings: this.threePreviewSettings,
-        pieceMeshes: this.pieceMeshes,
-        transform: this.transform,
-        documentBounds,
-        threadColor: this.threadColor,
-        texturedShapeIdSet: this.texturedShapeIdSet,
-        hasActiveTexture: this.materialManager.currentAlbedo !== null,
-        materials: {
-          shared: this.materialManager.shared,
-          leftMaterial: this.materialManager.leftMaterial,
-          rightMaterial: this.materialManager.rightMaterial,
-          leftTextureMaterial: this.materialManager.leftTextureMaterial,
-          rightTextureMaterial: this.materialManager.rightTextureMaterial,
-          assembledFrontMaterial: this.materialManager.assembledFrontMaterial,
-          assembledBackMaterial: this.materialManager.assembledBackMaterial,
-          assembledSideMaterial: this.materialManager.assembledSideMaterial,
-          leather: this.materialManager.leather,
-        },
-        preservedMaterials: this.preservedMaterials,
-        fitControlsToModel: () => this.fitControlsToModel(),
-        assembledGroup: this.assembledGroup,
-        finalProductGroup: this.finalProductGroup,
-        staticSideGroup: this.staticSideGroup,
-        foldingSideGroup: this.foldingSideGroup,
-        foldGuideGroup: this.foldGuideGroup,
-        avatarGroup: this.avatarGroup,
-        rebuildAvatarModel: () => this.rebuildAvatarModel(),
-        foldDrape: this.opened ? NO_DRAPE : this.foldDrape,
-        faceJoins: this.faceJoins,
-        releasedJoinIds: this.opened?.releasedJoinIds,
-        filled: this.filled,
-        hardware: this.hardware,
-        laidLeather: this.laidLeather,
-      })
-      this.assembledPieces = assembled.pieces
-      this.faceJoinGaps = assembled.faceJoinGaps
-      this.drawnPlacements = assembled.placements
+      const roll = this.opened?.roll
+      const drawn = [this.layers, this.patternPieces, this.foldLines, this.piecePlacements3d, this.seamConnections, this.faceJoins, this.threePreviewSettings.thicknessMm]
+      if (roll && !drawn.every((value, index) => value === this.measuredFrom[index])) {
+        // Whether everything meets is read off the exact folds, never off leather that gives.
+        this.buildAssembled(documentBounds, null, () => {})
+        this.exactGaps = this.measureSeamGaps()
+        this.measuredFrom = drawn
+      }
+      this.buildAssembled(documentBounds, this.opened, roll ? () => {} : () => this.fitControlsToModel())
+      if (roll) {
+        this.roll(roll)
+        this.fitControlsToModel()
+      }
       return
     }
 
@@ -561,6 +537,81 @@ export class ThreeBridge {
       modelRoot: this.modelRoot,
       foldManager: this.foldManager,
     })
+  }
+
+  private buildAssembled(documentBounds: ReturnType<typeof buildModelLayout>['documentBounds'], opened: OpenedLeather | null, fit: () => void) {
+    this.assembledPieces.clear()
+    const assembled = rebuildAssembledModel({
+      layers: this.layers,
+      lineTypes: this.lineTypes,
+      shapes: this.shapes,
+      foldLines: opened?.foldLines ?? this.foldLines,
+      stitchHoles: this.stitchHoles,
+      outlinePolygons: this.outlinePolygons,
+      patternPieces: this.patternPieces,
+      piecePlacements3d: opened?.placements ?? this.piecePlacements3d,
+      seamConnections: this.seamConnections,
+      stitchPairs: this.stitchPairs,
+      previewSettings: this.threePreviewSettings,
+      pieceMeshes: this.pieceMeshes,
+      transform: this.transform,
+      documentBounds,
+      threadColor: this.threadColor,
+      texturedShapeIdSet: this.texturedShapeIdSet,
+      hasActiveTexture: this.materialManager.currentAlbedo !== null,
+      materials: {
+        shared: this.materialManager.shared,
+        leftMaterial: this.materialManager.leftMaterial,
+        rightMaterial: this.materialManager.rightMaterial,
+        leftTextureMaterial: this.materialManager.leftTextureMaterial,
+        rightTextureMaterial: this.materialManager.rightTextureMaterial,
+        assembledFrontMaterial: this.materialManager.assembledFrontMaterial,
+        assembledBackMaterial: this.materialManager.assembledBackMaterial,
+        assembledSideMaterial: this.materialManager.assembledSideMaterial,
+        leather: this.materialManager.leather,
+      },
+      preservedMaterials: this.preservedMaterials,
+      fitControlsToModel: fit,
+      assembledGroup: this.assembledGroup,
+      finalProductGroup: this.finalProductGroup,
+      staticSideGroup: this.staticSideGroup,
+      foldingSideGroup: this.foldingSideGroup,
+      foldGuideGroup: this.foldGuideGroup,
+      avatarGroup: this.avatarGroup,
+      rebuildAvatarModel: () => this.rebuildAvatarModel(),
+      foldDrape: opened ? NO_DRAPE : this.foldDrape,
+      faceJoins: this.faceJoins,
+      releasedJoinIds: opened?.releasedJoinIds,
+      filled: this.filled,
+      latchedJoinIds: opened?.roll && opened.roll.closed >= 1 && !this.isOverfull() ? opened.releasedJoinIds : [],
+      hardware: this.hardware,
+      laidLeather: opened?.roll ? this.openLeather : this.laidLeather,
+    })
+    this.assembledPieces = assembled.pieces
+    this.faceJoinGaps = assembled.faceJoinGaps
+    this.drawnPlacements = assembled.placements
+  }
+
+  /** With too much in it the two halves of a snap no longer meet. */
+  private isOverfull() {
+    return this.filled?.closing.verdict === 'open'
+  }
+
+  /** Bends what has just been built lying open. */
+  private roll({ plan, closed, temper }: NonNullable<OpenedLeather['roll']>) {
+    const mesh = this.pieceMeshes.find(({ pieceId }) => pieceId === plan.pieceId)
+    if (!mesh) return
+    this.modelRoot.updateMatrixWorld(true)
+    const toGroup = this.assembledGroup.matrixWorld.clone().invert()
+    const rolled = rollModel({
+      group: this.assembledGroup, plan, temper, models: this.assembledPieces, faceJoins: this.faceJoins, transform: this.transform,
+      pointOn: (model, point, height) =>
+        pieceFramePointWorld(point, model.frames, model.pieceMesh, model.group, this.transform, model.drape, height).applyMatrix4(toGroup),
+      matrix: poseFromPlacement(mesh, this.drawnPlacements.find(({ pieceId }) => pieceId === plan.pieceId) ?? unplaced(plan.pieceId)).matrix,
+      thicknessMm: this.threePreviewSettings.thicknessMm, isOverfull: this.isOverfull(),
+    })
+    rolled.pose(closed)
+    this.rolled = { plan, temper, isShut: closed >= 1, model: rolled }
   }
 
   /** Tells the leather laid on the pattern which pieces this mode draws. */
@@ -676,6 +727,13 @@ export class ThreeBridge {
     this.closeCoupledTrial()
     this.assemblyPresentationRevision += 1
     this.opened = opened
+    const { rolled } = this
+    if (rolled && opened?.roll && opened.roll.plan === rolled.plan && opened.roll.temper === rolled.temper && opened.roll.closed >= 1 === rolled.isShut) {
+      rolled.model.pose(opened.roll.closed)
+      this.linkedMarker.visible = false
+      this.markSelection()
+      return
+    }
     this.rebuildInPlace()
   }
 
@@ -683,12 +741,12 @@ export class ThreeBridge {
    * Readies the model for a film of it opening: no labels, marks or grid, and the camera
    * placed for every frame beforehand. `end` puts everything back but how far it is open.
    */
-  startFilm({ frames, openedAt, width, height, look }: {
+  startFilm({ frames, openedAt, width, height, settings: { look, view, fps, moves } }: {
     frames: readonly FilmFrame[]
     openedAt: (closed: number) => OpenedLeather | null
     width: number
     height: number
-    look: FilmLook
+    settings: FilmSettings
   }) {
     if (this.disposed || this.filming) return null
     const [settings, selection] = [this.threePreviewSettings, this.selection]
@@ -729,7 +787,8 @@ export class ThreeBridge {
     const film = this.runtimeManager.startFilm({
       width, height, mode: look, color: FILM_LOOKS[look].color, floorY: Math.min(...[...known.values()].flat().map(({ y }) => y)),
     })
-    const views = film && filmViews(frames, cornersAt, film.toCamera, film.fovDeg, film.aspect)
+    const { from } = FILM_VIEWS[view]
+    const views = film && filmViews(frames, cornersAt, from ? new Vector3(...from).normalize() : film.toCamera, film.fovDeg, film.aspect, { fps, moves })
     const end = () => {
       if (!this.filming) return
       stand(stood)
@@ -1097,6 +1156,20 @@ export class ThreeBridge {
     this.runtimeManager.invalidate()
   }
 
+  /** Where a spot on bent leather is while that lies flat, for the frames of the pieces to read. */
+  private flatPoint({ point, face, object }: Intersection) {
+    const { rolledFrom } = object.userData as FlatLeather
+    if (!rolledFrom || !face || !(object instanceof Mesh)) return point
+    const position = (object.geometry as BufferGeometry).getAttribute('position')
+    const [corners, flat] = [
+      [face.a, face.b, face.c].map((index) => object.localToWorld(new Vector3().fromBufferAttribute(position, index))),
+      [face.a, face.b, face.c].map((index) => new Vector3().fromArray(rolledFrom, index * 3)),
+    ]
+    const share = Triangle.getBarycoord(point, corners[0], corners[1], corners[2], new Vector3())
+    if (!share) return point
+    return this.assembledGroup.localToWorld(flat[0].multiplyScalar(share.x).addScaledVector(flat[1], share.y).addScaledVector(flat[2], share.z))
+  }
+
   private pickLeatherAt(
     clientX: number,
     clientY: number,
@@ -1145,7 +1218,7 @@ export class ThreeBridge {
         point: hit.object.name === ASSEMBLED_DRAPE_MESH_NAME && documentUv
           ? documentUv
           : worldPointToDocument(
-              hit.point,
+              this.flatPoint(hit),
               // The region group the hit landed in, so a click on a folded flap
               // maps back through the fold rather than the piece's flat pose.
               pieceFrameForObject(hit.object) ?? model.group,

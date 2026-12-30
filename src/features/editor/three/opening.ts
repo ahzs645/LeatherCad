@@ -16,12 +16,17 @@ import { seamPieceIds } from '../assembly/seam-spans'
 import { regionContains, type AssembledFoldRegion } from './assembled-fold-regions'
 import { compileFoldTimeline, foldOrderRankFromTimeline } from './fold-timeline'
 import type { PieceMeshData } from './piece-mesh-data'
+import type { RollFold } from './leather-roll'
 import { currentFit, hingeMatrix, poseFromPlacement, turningFolds } from './piece-pose'
 import { movePlacement, unplaced } from './shaped-placement'
 
 /** Two creases of one spine lie no further apart than this. */
 const SPINE_MM = 45
 const PARALLEL = Math.sin(MathUtils.degToRad(8))
+/** Leaning less than two degrees, and no higher than what is sewn onto a wallet. */
+const [ROLL_FLAT, ROLL_HIGH_MM] = [Math.cos(MathUtils.degToRad(2)), 15]
+const SPINE_SHARE = 0.4
+const ROLL_PARALLEL = Math.sin(MathUtils.degToRad(1.5))
 
 export type OpeningStep = { name: string; pieceId: string; foldLineIds: string[] }
 
@@ -30,8 +35,23 @@ export type Opening = {
   steps: OpeningStep[]
   /** Snaps and buckles that come undone. */
   releasedJoinIds: string[]
+  /** How it bends as leather does, where one strip carries all the rest. */
+  roll: RollPlan | null
   /** The folds and placements with the leather shut this far, from 0 for open to 1. */
   at(closed: number): { foldLines: FoldLine[]; placements: PiecePlacement3D[]; steps: number[] }
+}
+
+/** One strip of leather that folds along lines side by side, with everything else lying on it. */
+export type RollPlan = {
+  pieceId: string
+  /** Across the folds, on the page. */
+  along: Point
+  start: number
+  end: number
+  still: number
+  folds: RollFold[]
+  stepCount: number
+  joinIds: readonly string[]
 }
 
 type Node = { pieceId: string; region: number }
@@ -233,7 +253,75 @@ export function findOpening(params: {
     return { foldLines: foldLines.map(opened), placements: [...placements.values()], steps: stepShares }
   }
 
-  return { steps: steps.map((step) => ({ ...step, name: step.name || foldById.get(step.foldLineIds[0])?.name || 'Fold' })), releasedJoinIds, at }
+  const roll = rollPlan({ meshes: [...meshById.values()], laid, regionsOf, steps, foldsOf, lying: at(0).placements, joinIds: releasedJoinIds })
+  return { roll, steps: steps.map((step) => ({ ...step, name: step.name || foldById.get(step.foldLineIds[0])?.name || 'Fold' })), releasedJoinIds, at }
+}
+
+/** Null where the leather is held in some other way, and folds have to do. */
+function rollPlan({ meshes, laid, regionsOf, steps, foldsOf, lying, joinIds }: {
+  meshes: readonly PieceMeshData[]
+  laid: ReadonlySet<string>
+  regionsOf: ReadonlyMap<string, readonly AssembledFoldRegion[]>
+  steps: readonly OpeningStep[]
+  foldsOf: (pieceId: string) => FoldLine[]
+  /** Where everything is when it is all open. */
+  lying: readonly PiecePlacement3D[]
+  joinIds: readonly string[]
+}): RollPlan | null {
+  const folding = meshes.filter(({ pieceId }) => foldsOf(pieceId).length > 0)
+  if (folding.length !== 1 || laid.has(folding[0].pieceId)) return null
+  const [{ pieceId, outer }] = folding
+  const poseOf = (mesh: PieceMeshData) => {
+    const placement = lying.find((entry) => entry.pieceId === mesh.pieceId) ?? unplaced(mesh.pieceId)
+    return placement.fit?.shape || placement.bend ? null : poseFromPlacement(mesh, placement).matrix
+  }
+  const strip = poseOf(folding[0])
+  if (!strip) return null
+  // Whatever is sewn on by its edges has to lie flat on it too, or it could not bend along.
+  const toStrip = strip.clone().invert()
+  if (meshes.some((mesh) => {
+    if (mesh === folding[0] || laid.has(mesh.pieceId)) return false
+    const matrix = poseOf(mesh)?.premultiply(toStrip)
+    return !matrix || Math.abs(matrix.elements[5]) < ROLL_FLAT || mesh.outer.some(({ x, y }) => Math.abs(new Vector3(x, 0, y).applyMatrix4(matrix).y) > ROLL_HIGH_MM)
+  })) return null
+  const regions = regionsOf.get(pieceId)!
+  const stepOf = new Map(steps.flatMap(({ foldLineIds }, index) => foldLineIds.map((id) => [id, index] as const)))
+  const folds = foldsOf(pieceId)
+  if (folds.some(({ id }) => !stepOf.has(id))) return null
+  const way = ({ start, end }: Pick<FoldLine, 'start' | 'end'>) => {
+    const length = Math.hypot(end.x - start.x, end.y - start.y) || 1
+    return { x: (end.y - start.y) / length, y: -(end.x - start.x) / length }
+  }
+  const along = way(folds[0])
+  if (folds.some((fold) => { const other = way(fold); return Math.abs(along.x * other.y - along.y * other.x) > ROLL_PARALLEL })) return null
+  const reach = (point: Point) => point.x * along.x + point.y * along.y
+  const middle = (polygon: readonly Point[]) => (Math.min(...polygon.map(reach)) + Math.max(...polygon.map(reach))) / 2
+  const found = new Map<string, RollFold>()
+  for (const { polygon, hinges } of regions) {
+    const hinge = hinges[hinges.length - 1]
+    if (!hinge) continue
+    const at = (reach(hinge.start) + reach(hinge.end)) / 2
+    const away = Math.sign(middle(polygon) - at)
+    const lifted = new Vector3(along.x * away, 0, along.y * away)
+      .transformDirection(hingeMatrix({ start: { x: 0, y: 0 }, end: { x: hinge.end.x - hinge.start.x, y: hinge.end.y - hinge.start.y }, angleDeg: Math.sign(hinge.angleDeg) * 10 }))
+    // A line drawn over two flaps side by side is no fold of one strip.
+    if (found.has(hinge.foldLineId)) return null
+    found.set(hinge.foldLineId, { at, turn: Math.sign(lifted.y) * Math.abs(MathUtils.degToRad(hinge.angleDeg)), step: stepOf.get(hinge.foldLineId)! })
+  }
+  if (found.size !== folds.length) return null
+  const reaches = outer.map(reach)
+  const [start, end] = [Math.min(...reaches), Math.max(...reaches)]
+  // The part that has least hanging off it on either side is what the others close onto.
+  const wide = (polygon: readonly Point[]) => Math.max(...polygon.map(reach)) - Math.min(...polygon.map(reach))
+  const widest = Math.max(...regions.map(({ polygon }) => wide(polygon)))
+  // A spine is no part to lie on.
+  const middles = regions.filter(({ polygon }) => wide(polygon) > widest * SPINE_SHARE).map(({ polygon }) => middle(polygon))
+  const hanging = (at: number) => Math.max(at - start, end - at)
+  const still = middles.reduce((best, at) => (hanging(at) < hanging(best) - 1 ? at : best))
+  return {
+    pieceId, along, start, end, still,
+    folds: [...found.values()].sort((a, b) => a.at - b.at), stepCount: steps.length, joinIds,
+  }
 }
 
 /**

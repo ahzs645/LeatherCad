@@ -237,6 +237,8 @@ export function sanitizeThreePreviewSettings(value: ThreePreviewSettings): Three
         ? Math.max(0, Math.round(value.sewnStitchCount))
         : undefined,
     contents: parsePocketContents(value.contents),
+    ...(value.leatherFolds === 'exact' ? { leatherFolds: 'exact' as const } : {}),
+    ...(typeof value.leatherTemper === 'number' && Number.isFinite(value.leatherTemper) ? { leatherTemper: clamp(value.leatherTemper, 0, 1) } : {}),
     drawnFor: MONEY_GROUPS.find(({ id }) => id === value.drawnFor)?.id,
     avatarId: typeof value.avatarId === 'string' && value.avatarId.trim().length > 0 ? value.avatarId.trim() : undefined,
   }
@@ -268,6 +270,8 @@ export function parseThreePreviewSettings(value: unknown): ThreePreviewSettings 
     sewnStitchCount: typeof candidate.sewnStitchCount === 'number' ? candidate.sewnStitchCount : undefined,
     avatarId: typeof candidate.avatarId === 'string' ? candidate.avatarId : undefined,
     contents: candidate.contents,
+    leatherFolds: candidate.leatherFolds,
+    leatherTemper: candidate.leatherTemper,
     drawnFor: candidate.drawnFor,
   })
 }

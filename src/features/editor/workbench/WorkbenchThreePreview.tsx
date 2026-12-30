@@ -3,6 +3,7 @@ import type { PiecePlacement3D, ThreePreviewSettings } from '../cad/cad-types'
 import { useIsOpened } from '../hooks/useOpening'
 import { EdgePanel } from './EdgePanel'
 import { FilmPanel } from './FilmPanel'
+import { LeatherBendingFields } from './LeatherBendingFields'
 import { LeatherThicknessField } from './LeatherThicknessField'
 import { OpenCloseBar } from './OpenCloseBar'
 import { SeamGapReport } from './SeamGapReport'
@@ -486,6 +487,9 @@ export function WorkbenchThreePreviewInspector({
         )}
         {shows('thicknessMm') && (
           <LeatherThicknessField value={threePreviewSettings.thicknessMm} onCommit={setLeatherThickness} />
+        )}
+        {threePreviewSettings.mode === 'assembled' && controller.openClose.opening && (
+          <LeatherBendingFields settings={threePreviewSettings} canBend={controller.openClose.opening.roll !== null} onChange={(patch) => onSetThreePreviewSettings((previous) => ({ ...previous, ...patch }))} />
         )}
         {shows('showSeams') && (
           <label className="layer-toggle-item">

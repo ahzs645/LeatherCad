@@ -95,6 +95,8 @@ export type RebuildAssembledModelParams = CommonRebuildParams & {
   faceJoins?: ResolvedFaceJoin[]
   /** Snaps and buckles that are undone: shown, but holding nothing. */
   releasedJoinIds?: readonly string[]
+  /** Those of them to be drawn shut all the same. */
+  latchedJoinIds?: readonly string[]
   /** Bills, cards and coins in the pockets. */
   filled?: FilledPockets | null
   /** Clasps, magnets and trim, with the piece each is on. */

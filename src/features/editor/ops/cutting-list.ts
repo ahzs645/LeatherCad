@@ -136,7 +136,7 @@ export function buildCuttingList(document: CuttingListDocument, thicknessMm: num
   return {
     pieces, unmeasured: patternPieces.filter(({ id }) => !pieces.some((piece) => piece.id === id)).map(({ name }) => name || 'Piece'),
     leather: [...leather].map(([material, areaMm2]) => ({ material, areaMm2 })), sewing, threadMm: sewing.reduce((sum, row) => sum + row.threadMm, 0),
-    fittings, edges, punches: [...punches.values()], folds, steps: stepsFor({ sewing, spots, folds, edges, nameOf }),
+    fittings, edges, punches: [...punches.values()], folds, steps: stepsFor({ sewing, spots, folds, edges, nameOf, helpers: patternPieces.filter(({ goesWith }) => goesWith) }),
   }
 }
 
@@ -303,7 +303,7 @@ export function edgeSaid(finish: PieceEdgeFinish): Said {
 }
 
 /** One place a fitting is set in, and the pieces it goes through there. */
-type Spot = { pieceIds: string[]; label: string; isHidden: boolean }
+type Spot = { pieceIds: string[]; label: string; isHidden: boolean; markerIds: string[] }
 
 /** A cap over a facing goes through both, and a snap is a top and a bottom: each is one thing to buy. */
 function fittingsOf({ faceJoins, hardwareMarkers }: CuttingListDocument, contents: Contents, placed: Placed, countOf: (id: string) => number): { fittings: Fitting[]; spots: Spot[] } {
@@ -330,12 +330,12 @@ function fittingsOf({ faceJoins, hardwareMarkers }: CuttingListDocument, content
   }
   return {
     fittings: [...fittings.values()],
-    spots: spots.map((set) => ({ label: labelOf(main(set)), isHidden: main(set).kind === 'plate', pieceIds: [...new Set(set.flatMap(({ pieceId }) => pieceId ?? []))] })),
+    spots: spots.map((set) => ({ label: labelOf(main(set)), isHidden: main(set).kind === 'plate', markerIds: set.map(({ marker }) => marker.id), pieceIds: [...new Set(set.flatMap(({ pieceId }) => pieceId ?? []))] })),
   }
 }
 
 /** From the flat pieces to the finished thing: what is easier while a piece lies flat comes first. */
-function stepsFor({ sewing, spots, folds, edges, nameOf }: { sewing: SewnRow[]; spots: Spot[]; folds: number; edges: FinishedEdge[]; nameOf: (id: string) => string }): Said[] {
+function stepsFor({ sewing, spots, folds, edges, nameOf, helpers }: { sewing: SewnRow[]; spots: Spot[]; folds: number; edges: FinishedEdge[]; nameOf: (id: string) => string; helpers: PatternPiece[] }): Said[] {
   const set = (through: boolean, isHidden = false) => {
     const labels = new Map<string, { label: string; pieceIds: Set<string> }>()
     for (const { label, pieceIds, ...spot } of spots) {
@@ -352,10 +352,17 @@ function stepsFor({ sewing, spots, folds, edges, nameOf }: { sewing: SewnRow[]; 
         : say(through ? 'Set through {pieces}: {fitting}' : 'Set on {pieces}: {fitting}', { fitting: label, pieces })
     })
   }
+  // Wrapped first, and then let into its filler.
+  const hiding = (['wrapper', 'filler'] as const).flatMap((as) => helpers.filter(({ goesWith }) => goesWith!.as === as).flatMap(({ name, goesWith }) => {
+    const labels = [...new Set(spots.filter(({ markerIds }) => markerIds.some((id) => goesWith!.markerIds.includes(id))).map(({ label }) => label))]
+    if (labels.length === 0) return []
+    return [say(as === 'wrapper' ? 'Fold {piece} round it and glue it shut: {fitting}' : 'Glue {piece} round it, so that no edge shows: {fitting}', { piece: name, fitting: labels })]
+  }))
   return [
     say('Cut the pieces and punch the holes'),
     ...(folds > 0 ? [folds === 1 ? say('Crease the fold') : say('Crease the {count} folds', { count: String(folds) })] : []),
     ...set(false),
+    ...hiding,
     ...set(false, true),
     ...sewing.map(({ pieceNames, rows, stitches, isDrawn }) => {
       const values = { pieces: pieceNames, stitches: String(stitches), rows: String(rows) }

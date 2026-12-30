@@ -6,6 +6,7 @@ import { NativeCurveInspectorControls } from './NativeCurveInspectorControls'
 import { isNativeCurve } from '../cad/native-curve-ops'
 import { SelectionGeometryControls } from './SelectionGeometryControls'
 import { HardwarePartFields, HardwarePositionFields } from '../components/HardwareFields'
+import { HiddenMetalFields } from '../components/HiddenMetalFields'
 import { isPart } from '../ops/hardware-parts'
 
 export type SelectionInspectorPanelProps = {
@@ -450,6 +451,7 @@ export function SelectionInspectorPanel({
           </div>
           <HardwarePartFields key={selectedHardwareMarker.id} value={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} />
           <HardwarePositionFields key={`${selectedHardwareMarker.id}-at`} marker={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} />
+          <HiddenMetalFields key={`${selectedHardwareMarker.id}-hidden`} marker={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} />
           <div className="button-row">
             <button onClick={onDeleteSelectedHardwareMarker}>Delete Marker</button>
           </div>

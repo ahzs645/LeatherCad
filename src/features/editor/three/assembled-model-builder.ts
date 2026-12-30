@@ -1820,6 +1820,7 @@ export function rebuildAssembledModel({
   foldDrape,
   faceJoins = [],
   releasedJoinIds = [],
+  latchedJoinIds = [],
   filled = null,
   hardware = [],
   laidLeather = new Map(),
@@ -1927,7 +1928,7 @@ export function rebuildAssembledModel({
       assembledGroup.add(group)
     }
     // A flap folded right over stands off by the turn of its fold, and is fastened all the same.
-    const shutJoinIds = new Set(faceJoinGaps.filter(({ gapMm }) => gapMm <= LATCHED_MM).map(({ joinId }) => joinId))
+    const shutJoinIds = new Set([...faceJoinGaps.filter(({ gapMm }) => gapMm <= LATCHED_MM).map(({ joinId }) => joinId), ...latchedJoinIds])
     addFixingCaps(assembledGroup, { faceJoins: shownJoins, models, drawnAt, scale: transform.scale, metal: materials.shared.metal(), hardware, shutJoinIds })
     addHardwareParts(assembledGroup, {
       hardware, faceJoins: shownJoins, models, drawnAt, scale: transform.scale, metal: materials.shared.metal(), steel: materials.shared.steel(),

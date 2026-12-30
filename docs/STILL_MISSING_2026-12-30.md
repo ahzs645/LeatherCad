@@ -275,6 +275,16 @@ the settings. The markers of a file are the same list as before, with optional `
 pair, because each belongs to a piece of its own and moves, copies and is deleted with it. An older
 version of the app opens such a file and shows these markers as snaps with a 0.1 mm hole.
 
+**Working with hidden metal.** Pick a hidden plate or a magnet with leather over it, and the inspector
+says how large a one goes in there: 2 mm clear of stitch holes and other metal, 5 mm of the edges, and
+not over a fold. One click makes it that long. *Made of* sets the metal; it starts at a usual thickness
+for it and changes how stiff the plate is in 3D. *Cut a filler* makes a piece as thick as the metal, in the
+shape of the leather over it, with the metal cut out, so that no ridge shows. *Cut a wrapper* makes a piece of
+thin leather to fold round it. Both are real pieces: they are drawn, exported, and on the cutting list with
+a step of their own. They are not drawn in 3D, and the filler does not follow the plate: cut it again after
+moving the metal. The clearances, the starting thicknesses and the 0.4 mm from which a ridge is warned of are
+judgements. `assembly/hidden-metal.ts`, `components/HiddenMetalFields.tsx`.
+
 **Hidden plate.** A flat piece of metal between two layers of leather, so that a flap stays straight.
 *Lies on* is the face that something is sewn over. It cuts nothing, stays unseen in 3D, and in the cutting
 list is glued in before that seam. A pin says when nothing is sewn over it, or when a stitch hole on either

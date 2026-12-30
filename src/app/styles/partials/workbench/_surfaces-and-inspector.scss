@@ -533,6 +533,29 @@
   }
 }
 
+.what-fits-capacity button {
+  min-height: 0;
+  margin-left: 6px;
+  padding: 0 6px;
+  font-size: inherit;
+}
+
+.hidden-metal-fields {
+  display: grid;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color);
+
+  h4,
+  p {
+    margin: 0;
+  }
+
+  h4 {
+    font-size: 13px;
+  }
+}
+
 .what-fits-count {
   display: flex;
   flex: none;

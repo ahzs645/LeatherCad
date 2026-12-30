@@ -11,16 +11,30 @@ import { BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, Group, M
 import type { PieceFace, PiecePlacement3D, Point } from '../cad/cad-types'
 import { liftOf, onCarrier, type Stack } from '../fit/contents'
 import type { Pocket } from '../fit/pockets'
+import type { ClosingReport } from '../fit/room'
 import type { PieceMeshData } from './piece-mesh-data'
 import { shapedPlacement } from './shaped-placement'
 
-export type FilledPockets = { pockets: readonly Pocket[]; stacks: readonly Stack[]; heightsMm: ReadonlyMap<string, number> }
+export type FilledPockets = {
+  pockets: readonly Pocket[]
+  stacks: readonly Stack[]
+  heightsMm: ReadonlyMap<string, number>
+  closing: Pick<ClosingReport, 'verdict'>
+}
 
 /** Where a flat point of the carrying leather is in the assembly, in mm, some way above its middle. */
 export type OnLeather = (pieceId: string, point: Point, heightMm: number) => Vector3 | null
 
 const SHEETS_SHOWN = 14
+/** A plastic card is about as stiff as so many separate layers of leather. */
+const CARD_AS_LAYERS = 15
 const outward = (side: PieceFace) => (side === 'front' ? 1 : -1)
+
+/** Whether a pocket's leather has its front the way the leather under it has: 1, or -1 where it is turned over. */
+function facingOf({ onto }: Pocket) {
+  const [o, a, b] = [onto({ x: 0, y: 0 }), onto({ x: 1, y: 0 }), onto({ x: 0, y: 1 })]
+  return Math.sign((a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x))
+}
 
 /**
  * Follow the leather, and go straight on where a thing sticks out past its edge.
@@ -49,17 +63,31 @@ export function beyondEdge({ outer }: Pick<PieceMeshData, 'outer'>, place: (poin
 
 /** Placements for the leather above what is in the pockets, lifted off it. */
 export function liftedPlacements(filled: FilledPockets, meshes: ReadonlyMap<string, PieceMeshData>, onLeather: OnLeather): PiecePlacement3D[] {
+  const heightOf = (pocket: Pocket) => filled.heightsMm.get(pocket.id) ?? 0
+  const liftsUnder = new Map(filled.pockets.map((pocket) => [pocket.id, filled.stacks.filter(({ pocket: other }) =>
+    other.ontoPieceId === pocket.ontoPieceId && other.side === pocket.side && heightOf(other) <= heightOf(pocket) + 1e-6).map(liftOf)]))
+  /** How far a lining is pushed up, towards its own front, and with it all that is sewn to it. */
+  const raised = (pieceId: string, point: Point, depth = 0): number => {
+    const lining = filled.pockets.find((pocket) => pocket.pieceId === pieceId)
+    if (!lining || depth > 8) return 0
+    const on = lining.onto(point)
+    const lift = outward(lining.side) * liftsUnder.get(lining.id)!.reduce((sum, liftAt) => sum + liftAt(on), 0)
+    return facingOf(lining) * (lift + raised(lining.ontoPieceId, on, depth + 1))
+  }
+  const isRaised = (pieceId: string, depth = 0): boolean => {
+    const lining = filled.pockets.find((pocket) => pocket.pieceId === pieceId)
+    return lining !== undefined && depth <= 8 && (liftsUnder.get(lining.id)!.length > 0 || isRaised(lining.ontoPieceId, depth + 1))
+  }
   return filled.pockets.flatMap((pocket) => {
     const mesh = meshes.get(pocket.pieceId)
-    const height = filled.heightsMm.get(pocket.id) ?? 0
-    const lifts = filled.stacks.filter(({ pocket: other }) =>
-      other.ontoPieceId === pocket.ontoPieceId && other.side === pocket.side && (filled.heightsMm.get(other.id) ?? 0) <= height + 1e-6).map(liftOf)
-    if (!mesh || lifts.length === 0) return []
+    const height = heightOf(pocket)
+    const lifts = liftsUnder.get(pocket.id)!
+    if (!mesh || (lifts.length === 0 && !isRaised(pocket.ontoPieceId))) return []
     const { rest, triangles } = meshSheet({ outer: mesh.outer, holes: mesh.holes, spacing: Math.max(2.5, Math.min(mesh.bounds.width, mesh.bounds.height) / 14) })
     const positions = new Float64Array((rest.length / 2) * 3)
     for (let index = 0; index < rest.length / 2; index += 1) {
       const on = pocket.onto({ x: rest[index * 2], y: rest[index * 2 + 1] })
-      const at = onLeather(pocket.ontoPieceId, on, outward(pocket.side) * (height + lifts.reduce((sum, lift) => sum + lift(on), 0)))
+      const at = onLeather(pocket.ontoPieceId, on, outward(pocket.side) * (height + lifts.reduce((sum, lift) => sum + lift(on), 0)) + raised(pocket.ontoPieceId, on))
       if (!at) return []
       positions.set([at.x, at.y, at.z], index * 3)
     }
@@ -91,6 +119,7 @@ export function addContents(group: Group, filled: FilledPockets, params: { onLea
         const [low, high] = [0, item.thicknessMm].map((up) => at(place.at, place.layer * item.thicknessMm + up))
         if (!low || !high) continue
         const coin = new Mesh(shape, material)
+        coin.userData.stiff = true
         coin.position.copy(low).lerp(high, 0.5)
         coin.quaternion.copy(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), high.clone().sub(low).normalize()))
         holder.add(coin)
@@ -105,7 +134,11 @@ export function addContents(group: Group, filled: FilledPockets, params: { onLea
       for (let sheet = 0; sheet < sheets; sheet += 1) {
         const [low, high] = [sheet, sheet + 0.94].map((step) => (stack.thickMm * step) / sheets)
         const geometry = slab(stack, low, high, at)
-        if (geometry) holder.add(new Mesh(geometry, materials[sheet % 2]))
+        if (!geometry) continue
+        const drawn = new Mesh(geometry, materials[sheet % 2])
+        // Cards stay flat and hold the leather flat with them. Paper goes along with it.
+        if (!item.soft) drawn.userData.stiffAs = (CARD_AS_LAYERS * stack.count * stack.fit.layers) / sheets
+        holder.add(drawn)
       }
     }
     group.add(holder)

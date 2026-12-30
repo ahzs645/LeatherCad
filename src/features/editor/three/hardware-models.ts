@@ -1,13 +1,13 @@
 /** Clasps, magnets and metal trim in the assembled view, at the size they are. */
 
 import {
-  BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, Path, Shape as ThreeShape, Vector2, Vector3,
+  BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, Path, Shape as ThreeShape, Vector2, Vector3,
   type Material,
 } from 'three'
 import { coversAt, type PlacedHardware } from '../assembly/hardware-checks'
 import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import type { PieceFace, Point } from '../cad/cad-types'
-import { claspSizes, isBar, oblongPoints, partOf } from '../ops/hardware-parts'
+import { claspSizes, isBar, METALS, oblongPoints, partOf, stiffnessOf } from '../ops/hardware-parts'
 import type { AssembledPieceModel } from './assembled-model-builder'
 import { touching } from './face-join-placement'
 
@@ -20,6 +20,14 @@ const LET_IN_SHARE = 0.6
 /** Between two layers a disc hides in both. */
 const HIDDEN_SHARE = 1.6
 const TRIM_STEP_MM = 3
+/** Half a millimetre of steel bends no more than hundreds of layers of leather would. */
+const STEEL_AS_LAYERS = 300
+
+const tinted = (material: Material, color: string) => {
+  const own = material.clone()
+  if ('color' in own && own.color instanceof Color) own.color.set(color)
+  return own
+}
 
 type DrawnAt = (model: AssembledPieceModel, point: Point, height: number) => Vector3
 
@@ -61,6 +69,7 @@ export function addHardwareParts(group: Group, params: {
       along.addScaledVector(out, -along.dot(out)).normalize()
       const holder = new Group()
       holder.name = `hardware-${marker.kind}-${marker.id}`
+      holder.userData.stiff = true
       holder.applyMatrix4(new Matrix4().makeBasis(along, out, along.clone().cross(out)).scale(new Vector3(scale, scale, scale)).setPosition(at(0, 0, outward(face) * heightMm)))
       group.add(holder)
       return holder
@@ -92,8 +101,10 @@ export function addHardwareParts(group: Group, params: {
       const face = outward(part.face)
       // Real leather swells over a plate. Drawn leather does not, so the plate stays within it.
       const thicknessMm = covers(part.face) > 0 ? Math.min(part.thicknessMm, HIDDEN_SHARE * 2 * halfMm) : part.thicknessMm
-      const bar = new Mesh(barOver({ ...part, thicknessMm }, (x, y, height) => at(x, y, face * (halfMm + height))), metal)
+      const bar = new Mesh(barOver({ ...part, thicknessMm }, (x, y, height) => at(x, y, face * (halfMm + height))), marker.metal ? tinted(metal, METALS[marker.metal].color) : metal)
       bar.name = `hardware-${marker.kind}-${marker.id}`
+      bar.userData.stiff = true
+      bar.userData.stiffAs = STEEL_AS_LAYERS * stiffnessOf({ metal: marker.metal, thicknessMm: part.thicknessMm })
       group.add(bar)
     }
   }

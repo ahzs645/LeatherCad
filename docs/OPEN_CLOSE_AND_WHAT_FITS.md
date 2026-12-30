@@ -14,8 +14,31 @@ model and never the pattern: nothing is saved and there is nothing to undo.
 - Snaps and buckles let go as soon as it is not fully closed.
 - The position is kept outside React, so that a step rebuilds the model only.
 
-Not covered: folds that must move at the same time to pass one another, and
-leather that gets in the way of itself while it moves.
+Not covered: folds that must move at the same time to pass one another.
+
+## Leather that bends instead of creasing
+
+While it opens and closes, and when it is shut, the leather rolls round its folds
+the way wallet leather does, with no sharp corners. **Folds** in the 3D settings
+goes back to the exact folds as drawn, and **Leather is** sets how firm it is:
+soft leather turns tightly, firm leather stands off more.
+
+- `three/leather-roll.ts` works out the shape from the side, as a chain of short
+  lengths that resist bending, keep out of each other, lie on the table and are
+  held by a snap or a clasp once it is shut. The length of the leather never
+  changes. It remembers part of each fold, as used leather does.
+- `three/rolled-model.ts` puts the model on that shape. Thread, edges, bills and
+  linings bend along. Snaps, coins and clasps move as one piece. Cards and hidden
+  plates hold the leather flat where they are, by how stiff they are.
+- With more in it than it closes round, the snap does not reach and the flap
+  stops on what is in its way.
+- `opening.ts` decides where this works: one strip with its folds side by side,
+  and everything else sewn flat onto it. Other patterns keep their exact folds,
+  and the settings say so. Seam gaps are always measured on the exact folds.
+
+It is calculated on the processor, once per pattern, in well under a second. It
+does not use NeDO. How stiff cards (15 layers of leather) and steel (300) count,
+and how much of a fold is remembered (0.3), are judgements, not measurements.
 
 ## A video of it opening
 
@@ -37,6 +60,12 @@ so the inside comes into view.
 The MP4 is written by [mediabunny](https://github.com/Vanilagy/mediabunny)
 (MPL-2.0, [license](../public/licenses/mediabunny-LICENSE.txt)), unmodified and
 loaded only when a video is made. Nothing leaves the browser.
+
+### Settings for it
+
+Shape, background, what it does, speed, how long it stays open, viewpoint,
+turning camera, frame rate, quality and file name are set in the same panel and
+kept for next time. **Usual settings** goes back.
 
 ## What fits
 
@@ -89,6 +118,21 @@ The thicknesses are for new bills. Used ones, wrinkled, take up more. The
 2.5 mm is a rule of thumb for leather of 1 to 1.5 mm and has not been checked
 against finished pieces. The panel is in English, like the rest of the 3D
 inspector.
+
+### How many go in
+
+Under each thing stands how many go into that pocket beside what is in there
+already: how many with which it still closes flat, and how many with which it
+closes and bulges. **Put in 26** puts them in. `fit/capacity.ts` tries counts
+until the next one no longer fits, up to 60.
+
+Bills go across a spine and are counted on both sides of it. Cards, coins,
+passports and phones lie beside the spine, never over it. A lining sewn across a
+spine bends with the leather under it (`fit/billfold.test.ts`, and
+`docs/fixtures/billfold.doc.json` to try it).
+
+These are estimates: they add up thicknesses and allow 2.5 mm of bulging. Real
+leather stretches with use and bills are rarely flat.
 
 ## Cutting list
 

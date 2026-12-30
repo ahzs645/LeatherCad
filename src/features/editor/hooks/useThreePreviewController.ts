@@ -1,3 +1,4 @@
+import { bendingTemper } from '../ops/leather-bending'
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type {
   AvatarSpec,
@@ -266,6 +267,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     seamConnections: effectiveSeamConnections,
     faceJoins: resolvedFaceJoins,
     timeline: threePreviewSettings.foldTimeline,
+    temper: bendingTemper(threePreviewSettings),
   })
   const whatFits = useWhatFits({
     enabled: threePreviewSettings.mode === 'assembled',
@@ -366,7 +368,8 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   )
 
   const visiblePatternPieces = useMemo(
-    () => patternPieces.filter((piece) => visible3dLayerIdSet.has(piece.layerId)),
+    // What only goes round hidden metal is as hidden as the metal.
+    () => patternPieces.filter((piece) => visible3dLayerIdSet.has(piece.layerId) && !piece.goesWith),
     [patternPieces, visible3dLayerIdSet],
   )
 
