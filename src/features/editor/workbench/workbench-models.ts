@@ -503,6 +503,7 @@ export function buildRibbonModel(params: {
           { id: 'import-svg', label: 'SVG In', icon: 'import' },
           { id: 'import-dxf', label: 'DXF In', icon: 'import' },
           { id: 'import-pattern-pdf', label: 'Pattern PDF', icon: 'import' },
+          { id: 'photo-trace', label: 'Photo In', icon: 'tracing' },
         ],
       },
       {

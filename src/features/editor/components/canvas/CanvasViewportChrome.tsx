@@ -223,7 +223,7 @@ export function CanvasViewportChrome({
         {tracingOverlays
           .filter((overlay) => overlay.visible)
           .map((overlay) => {
-            const scale = Number(overlay.scale.toFixed(4))
+            const scale = Number(overlay.scale.toFixed(7))
             const liveOffsetX =
               tracingDrag && tracingDrag.overlayId === overlay.id ? tracingDrag.offsetX : overlay.offsetX
             const liveOffsetY =

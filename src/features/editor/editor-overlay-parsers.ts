@@ -72,7 +72,7 @@ export function parseTracingOverlay(value: unknown): TracingOverlay | null {
     visible: typeof candidate.visible === 'boolean' ? candidate.visible : true,
     locked: typeof candidate.locked === 'boolean' ? candidate.locked : true,
     opacity: typeof candidate.opacity === 'number' ? clamp(candidate.opacity, 0.05, 1) : 0.75,
-    scale: typeof candidate.scale === 'number' ? clamp(candidate.scale, 0.05, 20) : 1,
+    scale: typeof candidate.scale === 'number' ? clamp(candidate.scale, 0.001, 20) : 1,
     rotationDeg: typeof candidate.rotationDeg === 'number' ? candidate.rotationDeg : 0,
     offsetX: typeof candidate.offsetX === 'number' ? candidate.offsetX : 0,
     offsetY: typeof candidate.offsetY === 'number' ? candidate.offsetY : 0,

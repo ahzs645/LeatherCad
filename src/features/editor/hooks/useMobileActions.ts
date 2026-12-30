@@ -1,5 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { MobileFileAction, MobileLayerAction } from '../editor-types'
+import { openPhotoTrace } from '../ops/photo-trace/photo-trace-store'
 
 type UseMobileActionsParams = {
   mobileLayerAction: MobileLayerAction
@@ -206,6 +207,11 @@ export function useMobileActions(params: UseMobileActionsParams) {
 
     if (mobileFileAction === 'import-tracing') {
       tracingInputRef.current?.click()
+      return
+    }
+
+    if (mobileFileAction === 'photo-trace') {
+      openPhotoTrace()
       return
     }
 

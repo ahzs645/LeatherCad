@@ -5,6 +5,7 @@ import { SHELL_DICTIONARIES } from './locale-shell-dictionaries'
 import { RECOVERY_DICTIONARIES } from './locale-recovery'
 import { SPECIALIST_CONTROL_DICTIONARIES } from './locale-specialist-controls'
 import { JAPANESE_SPECIALIST } from './locale-ja-specialist'
+import { JAPANESE_PHOTO_TRACE } from './locale-photo-trace'
 import { NATIVE_EDITOR_DICTIONARIES } from './locale-native-editor'
 
 export const EDITOR_LANGUAGES = [
@@ -43,6 +44,7 @@ export const JAPANESE_UI: TranslationMap = {
   ...JAPANESE_INTERFACE,
   ...RECOVERY_DICTIONARIES.ja,
   ...SPECIALIST_CONTROL_DICTIONARIES.ja,
+  ...JAPANESE_PHOTO_TRACE,
   ...JAPANESE_SPECIALIST,
   ...NATIVE_EDITOR_DICTIONARIES.ja,
   Language: '言語',

@@ -80,6 +80,7 @@ export type MobileFileAction =
   | 'template-repository'
   | 'pattern-tools'
   | 'import-tracing'
+  | 'photo-trace'
   | 'import-pattern-pdf'
   | 'print-preview'
   | 'undo'
