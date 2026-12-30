@@ -6,7 +6,7 @@ import { useExportActions } from './useExportActions'
 import { downloadFile } from '../editor-utils'
 import type { AnnotationLabel } from '../editor-types'
 import type { DocumentTransferReview } from '../components/DocumentTransferReviewModal'
-import type { FoldLine, LineShape, LineType, StitchHole } from '../cad/cad-types'
+import type { FoldLine, HardwareMarker, LineShape, LineType, StitchHole } from '../cad/cad-types'
 
 vi.mock('../editor-utils', async importOriginal => ({ ...await importOriginal<typeof import('../editor-utils')>(), downloadFile: vi.fn() }))
 let rendered: ReturnType<typeof renderForTest> | null = null
@@ -70,6 +70,19 @@ describe('folds and labels in DXF and PDF', () => {
     expect(dxf.match(/\nLINE\n/g)).toHaveLength(2)
     expect(dxf).toContain('DASHED')
     expect(dxf).toMatch(/\nTEXT\n[\s\S]*\n1\nCard slot\n/)
+  })
+
+  it('puts folds, labels, holes and cuts on layers named after the job', async () => {
+    const hole = { id: 'h', shapeId: 'line', point: { x: 4, y: 2 }, angleDeg: 0, holeType: 'round', sequence: 0 } as StitchHole
+    const rivet = { id: 'r', layerId: 'layer', point: { x: 8, y: 2 }, kind: 'rivet', label: 'Rivet', holeDiameterMm: 3, spacingMm: 0, visible: true } as HardwareMarker
+    const api = setup({ foldLines: [fold], showAnnotations: true, annotationLabels: [label], stitchHoles: [hole], hardwareMarkers: [rivet, { ...rivet, id: 'off', visible: false }], layers: [{ id: 'layer', name: 'Front', visible: true, locked: false }] })
+    act(() => api.getActions().handleExportDxf())
+    await vi.waitFor(() => expect(api.getReview()).toBeDefined())
+    act(() => api.getReview()?.onApply())
+    const dxf = vi.mocked(downloadFile).mock.lastCall?.[1] as string
+    const layers = [...dxf.slice(dxf.indexOf('ENTITIES')).matchAll(/\n0\n([A-Z]+)\n(?:5\n\S+\n)?(?:100\n\S+\n)*8\n(\S+)/g)].map((match) => `${match[1]} ${match[2]}`)
+    expect(layers.sort()).toEqual(['CIRCLE HOLES', 'CIRCLE HOLES', 'LINE CUTS', 'LINE FOLDS', 'TEXT LABELS'])
+    for (const name of ['HOLES', 'CUTS', 'FOLDS', 'LABELS']) expect(dxf.slice(0, dxf.indexOf('ENTITIES'))).toContain(`\nLAYER\n2\n${name}\n`)
   })
 
   it('does the same in PDF', async () => {

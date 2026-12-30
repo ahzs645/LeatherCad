@@ -20,6 +20,7 @@ type ExportModalProps = {
   onExportPdf: () => void
   onExportDxf: () => void
   onExportLaserSvg: () => void
+  onCopySvg: (kind: 'drawing' | 'cutter') => void
 }
 
 const FORMAT_OPTIONS: Array<{ value: ExportFormat; label: string; description: string }> = [
@@ -31,7 +32,7 @@ const FORMAT_OPTIONS: Array<{ value: ExportFormat; label: string; description: s
   { value: 'svg', label: 'SVG', description: 'Vector export for editing, plotting, and browser preview.' },
   { value: 'pdf', label: 'PDF', description: 'Print-friendly export for sharing and archive workflows.' },
   { value: 'dxf', label: 'DXF', description: 'CAD export for CAM/CNC workflows with DXF options.' },
-  { value: 'laser-svg', label: 'Laser SVG', description: 'Laser-cut optimized SVG with black stroke geometry.' },
+  { value: 'laser-svg', label: 'SVG for a cutter', description: 'Hairlines at true size with a layer and colour for each job: labels, marks, folds, holes, then cuts from the inside out.' },
 ]
 
 export function ExportModal({
@@ -50,6 +51,7 @@ export function ExportModal({
   onExportPdf,
   onExportDxf,
   onExportLaserSvg,
+  onCopySvg,
 }: ExportModalProps) {
   const t = useTranslate()
   const dialogRef = useRef<HTMLDivElement>(null)
@@ -155,6 +157,9 @@ export function ExportModal({
 
         <div className="line-type-modal-actions">
           <button onClick={handleRunExport}>{t(`export.run.${format}`, primaryActionLabel)}</button>
+          {(format === 'svg' || format === 'laser-svg') && (
+            <button data-testid="copy-svg" onClick={() => { onCopySvg(format === 'svg' ? 'drawing' : 'cutter'); onClose() }}>{t('Copy SVG')}</button>
+          )}
           <button onClick={handleOpenExportOptions}>Export Options</button>
           <button onClick={handleOpenPrintPreview}>Print Preview</button>
           <button onClick={onTogglePrintAreas}>{showPrintAreas ? 'Hide Print Areas' : 'Show Print Areas'}</button>

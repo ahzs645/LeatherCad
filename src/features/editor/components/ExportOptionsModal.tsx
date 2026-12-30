@@ -16,6 +16,7 @@ type ExportOptionsModalProps = {
   exportRoleFilters: ExportRoleFilters
   dxfVersion: DxfVersion
   dxfFlipY: boolean
+  dxfLayersBy: 'purpose' | 'drawing'
   onExportOnlySelectedShapesChange: (enabled: boolean) => void
   onExportOnlyVisibleLineTypesChange: (enabled: boolean) => void
   onExportForceSolidStrokesChange: (enabled: boolean) => void
@@ -26,6 +27,7 @@ type ExportOptionsModalProps = {
   onExportRoleFilterChange: (role: LineTypeRole, enabled: boolean) => void
   onDxfVersionChange: (version: DxfVersion) => void
   onDxfFlipYChange: (enabled: boolean) => void
+  onDxfLayersByChange: (value: 'purpose' | 'drawing') => void
   onResetDefaults: () => void
 }
 
@@ -45,6 +47,7 @@ export function ExportOptionsModal({
   exportRoleFilters,
   dxfVersion,
   dxfFlipY,
+  dxfLayersBy,
   onExportOnlySelectedShapesChange,
   onExportOnlyVisibleLineTypesChange,
   onExportForceSolidStrokesChange,
@@ -55,6 +58,7 @@ export function ExportOptionsModal({
   onExportRoleFilterChange,
   onDxfVersionChange,
   onDxfFlipYChange,
+  onDxfLayersByChange,
   onResetDefaults,
 }: ExportOptionsModalProps) {
   const t = useTranslate()
@@ -178,6 +182,13 @@ export function ExportOptionsModal({
             </select>
           </label>
           {dxfVersion !== 'r2004' && <p role="status">{t('R12/R14 use indexed colors and omit lineweights. Choose R2004 to retain RGB colors and lineweights.')}</p>}
+          <label className="field-row">
+            <span>{t('Layers')}</span>
+            <select className="action-select" value={dxfLayersBy} data-testid="dxf-layers-by" onChange={(event) => onDxfLayersByChange(event.target.value === 'drawing' ? 'drawing' : 'purpose')}>
+              <option value="purpose">{t('By job: cuts, holes, folds, marks, labels')}</option>
+              <option value="drawing">{t('As in the drawing')}</option>
+            </select>
+          </label>
           <label className="layer-toggle-item">
             <input type="checkbox" checked={dxfFlipY} onChange={(event) => onDxfFlipYChange(event.target.checked)} />
             <span>{t('Use CAD Y-up coordinates (recommended)')}</span>

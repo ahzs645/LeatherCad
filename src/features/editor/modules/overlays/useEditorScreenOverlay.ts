@@ -252,7 +252,7 @@ export function useEditorScreenOverlay({
     handleUpdateSelectedShapePoint,
     handleResetExportOptions,
   } = documentCommands
-  const { handleExportSvg, handleExportPdf, handleExportDxf, handleExportLaserSvg } = exportActions
+  const { handleExportSvg, handleExportPdf, handleExportDxf, handleExportLaserSvg, handleCopySvg } = exportActions
   const {
     handleSaveJson,
     handleSaveLcad,
@@ -442,6 +442,7 @@ export function useEditorScreenOverlay({
       handleExportPdf,
       handleExportDxf,
       handleExportLaserSvg,
+      handleCopySvg,
       activeExportRoleCount,
       handleResetExportOptions,
       templateRepository: repositoryState.templateRepository,

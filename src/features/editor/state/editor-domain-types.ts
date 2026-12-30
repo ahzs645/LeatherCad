@@ -211,6 +211,8 @@ export type EditorPanelState = {
   exportStitchHoleRenderMode: StitchHoleExportRenderMode
   exportStitchDotRadiusMm: number
   dxfFlipY: boolean
+  /** DXF layers named after what a machine does, or the layers of the drawing. */
+  dxfLayersBy: 'purpose' | 'drawing'
   dxfVersion: DxfVersion
   showTracingModal: boolean
   showPatternToolsModal: boolean
