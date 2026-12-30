@@ -1,0 +1,352 @@
+/*
+ * One frame for every window: ModalWindow draws it, docs/INTERFACE_STANDARD.md
+ * says how it is used. Loaded last, so nothing below overrides it by accident.
+ *
+ *   --gap      between rows of one group        8px
+ *   --gap-l    between groups, and the padding  16px
+ *   type       title 16, group heading 13 bold, text and controls 13, hints 12
+ */
+
+.app-shell .window {
+  --gap: 8px;
+  --gap-l: 16px;
+  --window-ctl-h: 32px;
+  --window-font: 13px;
+
+  box-sizing: border-box;
+  width: min(600px, 100%);
+  max-height: min(88dvh, 900px);
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--surface-modal);
+  color: var(--app-text);
+  font-size: var(--window-font);
+  line-height: 1.45;
+  overflow: hidden;
+
+  &:focus {
+    outline: none;
+  }
+
+  &.window-s { width: min(440px, 100%); }
+  &.window-l { width: min(900px, 100%); }
+  &.window-xl { width: min(1240px, 100%); }
+
+  /* ---- Frame ---- */
+  .window-header,
+  .window-footer {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+    padding: 12px var(--gap-l);
+  }
+
+  .window-header {
+    border-bottom: 1px solid var(--border-soft);
+  }
+
+  .window-title {
+    flex: 1;
+    min-width: 0;
+
+    h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      line-height: 1.3;
+      overflow-wrap: anywhere;
+    }
+
+    p {
+      margin: 2px 0 0;
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+  }
+
+  .window-close {
+    flex: none;
+    width: var(--window-ctl-h);
+    padding: 0;
+    border-color: transparent;
+    background: transparent;
+    font-size: 20px;
+    line-height: 1;
+
+    &:hover {
+      border-color: var(--border-color);
+    }
+  }
+
+  .window-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap-l);
+    padding: var(--gap-l);
+    overflow: auto;
+
+    &:focus {
+      outline: none;
+    }
+
+    > * {
+      flex: none;
+      min-width: 0;
+    }
+  }
+
+  .window-footer {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    border-top: 1px solid var(--border-soft);
+  }
+
+  .window-footer-start {
+    margin-right: auto;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--gap);
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  /* ---- What goes in it ---- */
+  p,
+  ul,
+  ol,
+  h3,
+  h4,
+  h5,
+  fieldset {
+    margin: 0;
+  }
+
+  h3,
+  h4,
+  legend {
+    padding: 0;
+    color: var(--app-text);
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: normal;
+    text-transform: none;
+  }
+
+  ul,
+  ol {
+    padding-left: 18px;
+  }
+
+  .window-section {
+    display: grid;
+    gap: var(--gap);
+    min-width: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .hint {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  .window-notice {
+    padding: 8px 12px;
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent-border);
+    border-radius: var(--ctl-radius);
+    background: var(--surface-secondary);
+
+    &.is-problem {
+      border-left-color: var(--cad-danger);
+    }
+  }
+
+  /* ---- Controls: one height, one type size ---- */
+  button,
+  .button-like-file-input,
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+  select {
+    box-sizing: border-box;
+    height: var(--window-ctl-h);
+    min-height: var(--window-ctl-h);
+    border-radius: var(--ctl-radius);
+    font-size: var(--window-font);
+    line-height: 1.2;
+  }
+
+  button,
+  .button-like-file-input {
+    padding: 0 14px;
+    white-space: nowrap;
+  }
+
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']):not([type='color']),
+  select,
+  textarea {
+    padding: 0 8px;
+    border: 1px solid var(--cad-field-border);
+    background: var(--cad-field-bg);
+    color: var(--app-text);
+  }
+
+  textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: 72px;
+    padding: 8px;
+    border-radius: var(--ctl-radius);
+    font: inherit;
+    resize: vertical;
+  }
+
+  input[type='color'] {
+    width: 48px;
+    padding: 3px;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    min-height: 0;
+    margin: 0;
+  }
+
+  /* The action of the window; at most one. */
+  .button-primary {
+    border-color: var(--cad-accent);
+    background: var(--cad-accent);
+    color: var(--cad-accent-text);
+    font-weight: 600;
+
+    &:disabled {
+      border-color: var(--border-color);
+      background: var(--cad-button-bg);
+      color: var(--text-muted);
+    }
+  }
+
+  .button-danger {
+    color: var(--cad-danger);
+  }
+
+  .button-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--gap);
+  }
+
+  /* A label with its field to the right, all fields in one line. */
+  .field-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 220px);
+    align-items: center;
+    gap: 4px var(--gap-l);
+    margin: 0;
+    font-size: var(--window-font);
+
+    > :is(input, select, .length-input, .segmented) {
+      width: 100%;
+    }
+
+    > input[type='color'] {
+      width: 48px;
+      justify-self: end;
+    }
+
+    small {
+      color: var(--text-muted);
+      font-size: 12px;
+    }
+  }
+
+  /* A label over its field, for columns and long values. */
+  .field-stack {
+    display: grid;
+    gap: 4px;
+    font-size: var(--window-font);
+
+    > :is(input, select, textarea) {
+      width: 100%;
+    }
+  }
+
+  .field-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    align-items: end;
+    gap: 12px;
+  }
+
+  /* A tick box and what it means, on one line. */
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: var(--gap);
+    margin: 0;
+    font-size: var(--window-font);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--window-font);
+  }
+
+  th,
+  td {
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border-soft);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  th {
+    font-weight: 700;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .app-shell .window {
+    --window-ctl-h: 44px;
+
+    input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']),
+    select,
+    textarea {
+      /* Under 16px iPhones zoom in on a field. */
+      font-size: 16px;
+    }
+
+    .check-row {
+      min-height: 44px;
+    }
+  }
+}
+
+@media (max-width: 560px) {
+  .app-shell .window {
+    --gap-l: 12px;
+
+    max-height: 94dvh;
+
+    .field-row {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 150px);
+    }
+
+    .window-footer > button {
+      flex: 1 1 auto;
+    }
+  }
+}
