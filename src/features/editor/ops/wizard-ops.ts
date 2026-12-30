@@ -1,3 +1,4 @@
+import { fitWatchStrapLength } from './watch-strap-fit'
 import type { Point, Shape, LineShape } from '../cad/cad-types'
 import { uid, round } from '../cad/cad-geometry'
 import { computeFrustumUnroll } from './frustum-ops'
@@ -44,10 +45,10 @@ export function generateWatchStrap(params: WatchStrapParams): WizardResult {
 
   const shapes: Shape[] = []
   const groupId = uid()
-  const fittedTotalLength = wristCircumference > 0
-    ? Math.max(50, wristCircumference - Math.max(0, watchLength) - Math.max(0, buckleLength) + holeStartOffset)
+  // A wrist measurement decides the length, shorter or longer than totalLength.
+  const workingTotalLength = wristCircumference > 0
+    ? fitWatchStrapLength({ watchLength, wristCircumference, buckleLength, holeStartOffset })
     : totalLength
-  const workingTotalLength = Math.max(totalLength, fittedTotalLength)
   const workingWidth = lugInnerWidth > 0 ? lugInnerWidth : width
   const workingBuckleWidth = buckleInnerWidth > 0 ? buckleInnerWidth : buckleEndWidth
   const halfW = workingWidth / 2
@@ -727,8 +728,12 @@ export function generateDiceCup(params: DiceCupParams): WizardResult {
     // Truncated cone: unfolds to annular sector.
     const { innerRadius, outerRadius, sectorAngleRad } = unroll
     const segAngle = sectorAngleRad / segments
-    const stitchInnerR = innerRadius + stitchOffsetTopRim
-    const stitchOuterR = outerRadius - stitchOffsetBottomRim
+    // The inner arc is whichever rim is smaller, so a cup that widens upward has
+    // its bottom rim there and one that narrows upward has its top rim there.
+    const bottomIsInner = rBottom < rTop
+    const stitchBottomR = bottomIsInner ? innerRadius + stitchOffsetBottomRim : outerRadius - stitchOffsetBottomRim
+    const stitchTopR = bottomIsInner ? outerRadius - stitchOffsetTopRim : innerRadius + stitchOffsetTopRim
+    const isOnPanel = (radius: number) => radius > innerRadius && radius < outerRadius
 
     let angleOffset = 0
     for (let i = 0; i < segments; i++) {
@@ -756,19 +761,19 @@ export function generateDiceCup(params: DiceCupParams): WizardResult {
       shapes.push(makeLine(innerStart, outerStart, layerId, lineTypeId, groupId))
       shapes.push(makeLine(innerEnd, outerEnd, layerId, lineTypeId, groupId))
 
-      if (stitchOffsetBottomRim > 0 && stitchOuterR > innerRadius) {
+      if (stitchOffsetBottomRim > 0 && isOnPanel(stitchBottomR)) {
         shapes.push(makeArc(
-          pointAt(stitchOuterR, a0),
-          pointAt(stitchOuterR, aMid),
-          pointAt(stitchOuterR, a1),
+          pointAt(stitchBottomR, a0),
+          pointAt(stitchBottomR, aMid),
+          pointAt(stitchBottomR, a1),
           layerId, lineTypeId, groupId,
         ))
       }
-      if (stitchTopRim && stitchOffsetTopRim > 0 && stitchInnerR < outerRadius) {
+      if (stitchTopRim && stitchOffsetTopRim > 0 && isOnPanel(stitchTopR)) {
         shapes.push(makeArc(
-          pointAt(stitchInnerR, a0),
-          pointAt(stitchInnerR, aMid),
-          pointAt(stitchInnerR, a1),
+          pointAt(stitchTopR, a0),
+          pointAt(stitchTopR, aMid),
+          pointAt(stitchTopR, a1),
           layerId, lineTypeId, groupId,
         ))
       }

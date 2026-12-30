@@ -8,6 +8,7 @@ import type {
   DiceCupParams,
   CapPatternParams,
 } from '../ops/wizard-ops'
+import { fitWatchStrapLength } from '../ops/watch-strap-fit'
 
 type WizardTab = {
   type: WizardType
@@ -52,7 +53,8 @@ export function WizardModal({
   const isGeneratingRef = useRef(false)
 
   // Watch Strap
-  const [strapTotalLength, setStrapTotalLength] = useState(220)
+  // null follows the wrist fit; a typed Total Length holds until the fit inputs change.
+  const [strapLengthOverride, setStrapLengthOverride] = useState<number | null>(null)
   const [watchLength, setWatchLength] = useState(44)
   const [wristCircumference, setWristCircumference] = useState(170)
   const [lugInnerWidth, setLugInnerWidth] = useState(22)
@@ -143,6 +145,9 @@ export function WizardModal({
     return null
   }
 
+  const strapTotalLength = strapLengthOverride
+    ?? fitWatchStrapLength({ watchLength, wristCircumference, buckleLength, holeStartOffset })
+
   function handleGenerate() {
     if (isGeneratingRef.current) {
       return
@@ -155,7 +160,7 @@ export function WizardModal({
         onGenerate('watch-strap', {
           totalLength: strapTotalLength,
           watchLength,
-          wristCircumference,
+          wristCircumference: strapLengthOverride === null ? wristCircumference : undefined,
           lugInnerWidth,
           buckleInnerWidth,
           buckleLength,
@@ -292,22 +297,22 @@ export function WizardModal({
             <div className="button-row">
               <button
                 type="button"
-                onClick={() => setStrapTotalLength(Math.max(50, wristCircumference - watchLength - buckleLength + holeStartOffset))}
+                onClick={() => setStrapLengthOverride(null)}
               >
                 Calc Fit
               </button>
             </div>
             <label className="field-row">
               <span>Total Length (mm)</span>
-              <input type="number" min={50} step={1} value={strapTotalLength} onChange={(e) => setStrapTotalLength(Number(e.target.value))} />
+              <input type="number" min={50} step={1} value={strapTotalLength} onChange={(e) => setStrapLengthOverride(Number(e.target.value))} />
             </label>
             <label className="field-row">
               <span>Watch Length (mm)</span>
-              <input type="number" min={0} step={1} value={watchLength} onChange={(e) => setWatchLength(Number(e.target.value))} />
+              <input type="number" min={0} step={1} value={watchLength} onChange={(e) => { setWatchLength(Number(e.target.value)); setStrapLengthOverride(null) }} />
             </label>
             <label className="field-row">
               <span>Wrist Circumference (mm)</span>
-              <input type="number" min={80} step={1} value={wristCircumference} onChange={(e) => setWristCircumference(Number(e.target.value))} />
+              <input type="number" min={80} step={1} value={wristCircumference} onChange={(e) => { setWristCircumference(Number(e.target.value)); setStrapLengthOverride(null) }} />
             </label>
             <label className="field-row">
               <span>Lug Inner Width (mm)</span>
@@ -319,7 +324,7 @@ export function WizardModal({
             </label>
             <label className="field-row">
               <span>Buckle Length (mm)</span>
-              <input type="number" min={0} step={1} value={buckleLength} onChange={(e) => setBuckleLength(Number(e.target.value))} />
+              <input type="number" min={0} step={1} value={buckleLength} onChange={(e) => { setBuckleLength(Number(e.target.value)); setStrapLengthOverride(null) }} />
             </label>
             <label className="field-row">
               <span>Width (mm)</span>

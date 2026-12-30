@@ -3,6 +3,7 @@ import type { ArcShape, BezierShape } from '../cad/cad-types'
 import {
   generateBoxJoint,
   generateCapPattern,
+  generateDiceCup,
   generateJigsaw,
   generatePassCase,
   generateWatchStrap,
@@ -347,5 +348,38 @@ describe('generator geometry invariants', () => {
       }
     }
     expect(circles.length).toBeGreaterThan(0)
+  })
+
+  it.each([[140, 138], [170, 168], [200, 198], [240, 238]])('sizes the strap to a %imm wrist', (wristCircumference, expected) => {
+    const result = generateWatchStrap({
+      ...base, totalLength: 220, watchLength: 44, wristCircumference, buckleLength: 18,
+      width: 22, buckleEndWidth: 20, taperLength: 40, holeCount: 1, holeSpacing: 5,
+      holeStartOffset: 60, holeDiameter: 2, tipShape: 'square', keeperWidth: 8,
+    })
+    expect(result.description).toContain(`${expected}mm total`)
+  })
+
+  it('keeps an explicit strap length when no wrist is given', () => {
+    const result = generateWatchStrap({
+      ...base, totalLength: 190, watchLength: 44, buckleLength: 18, width: 22, buckleEndWidth: 20, taperLength: 40,
+      holeCount: 1, holeSpacing: 5, holeStartOffset: 60, holeDiameter: 2, tipShape: 'square', keeperWidth: 8,
+    })
+    expect(result.description).toContain('190mm total')
+  })
+
+  it.each([[70, 50], [50, 70]])('puts each stitch line beside its own rim on a %i/%imm cup', (topDiameter, bottomDiameter) => {
+    const cup = (extra: object) => generateDiceCup({
+      ...base, topDiameter, bottomDiameter, height: 90, segments: 1, includeBottom: false, ...extra,
+    }).shapes.filter((shape): shape is ArcShape => shape.type === 'arc')
+    const radius = (arc: ArcShape) => Math.hypot(arc.start.x, arc.start.y)
+    // The unrolled rim of diameter d sits at a radius proportional to d.
+    const slant = Math.hypot(90, 10)
+    const rimRadius = (diameter: number) => (slant * diameter) / 20
+    const inward = (diameter: number) => (diameter === 50 ? 4 : -4)
+
+    const [, , bottomStitch] = cup({ stitchOffsetBottomRim: 4 })
+    expect(radius(bottomStitch)).toBeCloseTo(rimRadius(bottomDiameter) + inward(bottomDiameter), 1)
+    const [, , topStitch] = cup({ stitchTopRim: true, stitchOffsetTopRim: 4 })
+    expect(radius(topStitch)).toBeCloseTo(rimRadius(topDiameter) + inward(topDiameter), 1)
   })
 })
