@@ -18,6 +18,8 @@ import { computeBoundsFromShapes, translateShape } from '../ops/pattern-ops'
 import { SUB_SKETCH_COPY_OFFSET_MM } from '../editor-constants'
 import { newSketchGroupName } from '../editor-utils'
 import { clonePatternPieceSelection } from '../ops/pattern-piece-ops'
+import { copyFaceJoins } from '../ops/face-join-ops'
+import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 
 type SketchLinkMode = NonNullable<SketchGroup['linkMode']>
 
@@ -92,6 +94,7 @@ export function useSketchGroupActions(params: UseSketchGroupActionsParams) {
     setLayers,
     setStatus,
   } = params
+  const documentApi = useOptionalEditorDocumentApi()
 
   const handleCreateSketchGroupFromSelection = () => {
     if (selectedShapeIdSet.size === 0) {
@@ -417,8 +420,8 @@ export function useSketchGroupActions(params: UseSketchGroupActionsParams) {
       pieceNotches,
       shapeIdMap,
     )
-    const duplicatedHardware = hardwareMarkers
-      .filter((marker) => marker.groupId === activeSketchGroup.id)
+    const sourceHardware = hardwareMarkers.filter((marker) => marker.groupId === activeSketchGroup.id)
+    const duplicatedHardware = sourceHardware
       .map((marker) => ({
         ...marker,
         id: uid(),
@@ -427,6 +430,11 @@ export function useSketchGroupActions(params: UseSketchGroupActionsParams) {
           y: marker.point.y + SUB_SKETCH_COPY_OFFSET_MM,
         },
       }))
+
+    const duplicatedJoins = copyFaceJoins(
+      documentApi?.state.faceJoins ?? [], duplicatedPieceMetadata.pieceIds, shapeIdMap,
+      new Map(sourceHardware.map((marker, index) => [marker.id, duplicatedHardware[index].id])),
+    )
 
     setShapes((previous) => [...previous, ...duplicatedShapes])
     setStitchHoles((previous) => normalizeStitchHoleSequences([...previous, ...duplicatedHoles]))
@@ -437,6 +445,7 @@ export function useSketchGroupActions(params: UseSketchGroupActionsParams) {
     setSeamAllowances((previous) => [...previous, ...duplicatedPieceMetadata.seamAllowances])
     setPieceNotches((previous) => [...previous, ...duplicatedPieceMetadata.pieceNotches])
     setHardwareMarkers((previous) => [...previous, ...duplicatedHardware])
+    if (duplicatedJoins.length > 0) documentApi?.actions.setFaceJoins((previous) => [...previous, ...duplicatedJoins])
     setSelectedShapeIds(Array.from(duplicatedShapeIds))
     setStatus(`Placed ${duplicatedShapes.length} copied sub-sketch shape${duplicatedShapes.length === 1 ? '' : 's'}`)
   }

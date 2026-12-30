@@ -9,6 +9,7 @@ import type {
   AvatarSpec,
   CommunityPatternProvenance,
   Backdrop,
+  FaceJoin,
   FoldLine,
   HardwareMarker,
   Layer,
@@ -62,6 +63,7 @@ type UseEditorStateActionsParams = {
   setPiecePlacementLabels: Dispatch<SetStateAction<PiecePlacementLabel[]>>
   setPiecePlacements3d: Dispatch<SetStateAction<PiecePlacement3D[]>>
   setSeamConnections: Dispatch<SetStateAction<SeamConnection[]>>
+  setFaceJoins: Dispatch<SetStateAction<FaceJoin[]>>
   setSeamAllowances: Dispatch<SetStateAction<PieceSeamAllowance[]>>
   setPieceNotches: Dispatch<SetStateAction<PieceNotch[]>>
   setHardwareMarkers: Dispatch<SetStateAction<HardwareMarker[]>>
@@ -120,6 +122,7 @@ export function useEditorStateActions(params: UseEditorStateActionsParams) {
     setPiecePlacementLabels,
     setPiecePlacements3d,
     setSeamConnections,
+    setFaceJoins,
     setSeamAllowances,
     setPieceNotches,
     setHardwareMarkers,
@@ -171,6 +174,7 @@ export function useEditorStateActions(params: UseEditorStateActionsParams) {
     setPiecePlacementLabels(snapshot.piecePlacementLabels)
     setPiecePlacements3d(snapshot.piecePlacements3d)
     setSeamConnections(snapshot.seamConnections)
+    setFaceJoins(snapshot.faceJoins)
     setSeamAllowances(snapshot.seamAllowances)
     setPieceNotches(snapshot.pieceNotches)
     setHardwareMarkers(snapshot.hardwareMarkers)
@@ -217,6 +221,7 @@ export function useEditorStateActions(params: UseEditorStateActionsParams) {
     setPiecePlacementLabels,
     setPiecePlacements3d,
     setSeamConnections,
+    setFaceJoins,
     setSeamAllowances,
     setPieceNotches,
     setHardwareMarkers,
@@ -317,6 +322,7 @@ export function useEditorStateActions(params: UseEditorStateActionsParams) {
     setPiecePlacementLabels([])
     setPiecePlacements3d([])
     setSeamConnections([])
+    setFaceJoins([])
     setSeamAllowances([])
     setPieceNotches([])
     setHardwareMarkers([])
@@ -368,6 +374,7 @@ export function useEditorStateActions(params: UseEditorStateActionsParams) {
     setPiecePlacementLabels,
     setPiecePlacements3d,
     setSeamConnections,
+    setFaceJoins,
     setSeamAllowances,
     setPieceNotches,
     setHardwareMarkers,

@@ -4,6 +4,7 @@ import type {
   CommunityPatternProvenance,
   Backdrop,
   DimensionLine,
+  FaceJoin,
   FoldLine,
   HardwareMarker,
   Layer,
@@ -69,6 +70,7 @@ export type EditorDocumentState = {
   piecePlacementLabels: PiecePlacementLabel[]
   piecePlacements3d: PiecePlacement3D[]
   seamConnections: SeamConnection[]
+  faceJoins: FaceJoin[]
   seamAllowances: PieceSeamAllowance[]
   pieceNotches: PieceNotch[]
   hardwareMarkers: HardwareMarker[]

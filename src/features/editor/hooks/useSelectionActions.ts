@@ -37,6 +37,8 @@ import {
 import { rotateSelectionAround, scaleSelectionNonUniform } from '../ops/transform-ops'
 import { safeLocalStorageGet, safeLocalStorageSet } from '../ops/safe-storage'
 import { normalizeStitchHoleSequences } from '../ops/stitch-hole-ops'
+import { joinsOnPieces } from '../ops/face-join-ops'
+import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 
 const SYSTEM_CLIPBOARD_STORAGE_KEY = 'leathercraft-system-clipboard-v1'
 
@@ -122,6 +124,11 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
     setStatus,
   } = params
 
+  const documentApi = useOptionalEditorDocumentApi()
+  const faceJoins = documentApi?.state.faceJoins
+  const hardwareMarkers = documentApi?.state.hardwareMarkers
+  const setFaceJoins = documentApi?.actions.setFaceJoins
+
   const writeClipboard = useCallback(async (payload: ClipboardPayload) => {
     const serialized = serializeClipboardPayload(payload)
     try {
@@ -166,8 +173,8 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
   }, [])
 
   const buildClipboardPayload = useCallback(
-    () =>
-      copySelectionToClipboard(
+    () => ({
+      ...copySelectionToClipboard(
         shapes,
         stitchHoles,
         patternPieces,
@@ -178,6 +185,8 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
         pieceNotches,
         selectedShapeIdSet,
       ),
+      ...joinsOnPieces(getSelectedBoundaryPieceIds(selectedShapeIdSet, patternPieces), faceJoins ?? [], hardwareMarkers ?? []),
+    }),
     [
       shapes,
       stitchHoles,
@@ -188,6 +197,8 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
       seamAllowances,
       pieceNotches,
       selectedShapeIdSet,
+      faceJoins,
+      hardwareMarkers,
     ],
   )
 
@@ -338,6 +349,8 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
       setPiecePlacementLabels((previous) => [...previous, ...pasted.piecePlacementLabels])
       setSeamAllowances((previous) => [...previous, ...pasted.seamAllowances])
       setPieceNotches((previous) => [...previous, ...pasted.pieceNotches])
+      if (pasted.hardwareMarkers.length > 0) setHardwareMarkers((previous) => [...previous, ...pasted.hardwareMarkers])
+      if (pasted.faceJoins.length > 0) setFaceJoins?.((previous) => [...previous, ...pasted.faceJoins])
       setSelectedShapeIds(pasted.shapeIds)
       setSelectedStitchHoleId(null)
       return pasted
@@ -352,6 +365,8 @@ export function useSelectionActions(params: UseSelectionActionsParams) {
       setPiecePlacementLabels,
       setSeamAllowances,
       setPieceNotches,
+      setHardwareMarkers,
+      setFaceJoins,
       setSelectedShapeIds,
       setSelectedStitchHoleId,
     ],

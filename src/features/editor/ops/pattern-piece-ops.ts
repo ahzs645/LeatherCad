@@ -445,6 +445,8 @@ export function clonePatternPieceSelection(
   piecePlacementLabels: PiecePlacementLabel[]
   seamAllowances: PieceSeamAllowance[]
   pieceNotches: PieceNotch[]
+  /** The copy of each piece, by the id of the original. */
+  pieceIds: Map<string, string>
 } {
   const sourcePieces = patternPieces.filter((piece) => shapeIdMap.has(piece.boundaryShapeId))
   const createdPieces = sourcePieces
@@ -461,6 +463,7 @@ export function clonePatternPieceSelection(
   const pieceIdMap = new Map(sourcePieces.map((piece, index) => [piece.id, createdPieces[index].id]))
 
   return {
+    pieceIds: pieceIdMap,
     patternPieces: createdPieces,
     pieceGrainlines: pieceGrainlines
       .filter((grainline) => pieceIdMap.has(grainline.pieceId))

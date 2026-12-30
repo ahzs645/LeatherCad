@@ -60,6 +60,8 @@ import {
   parseAvatarSpec,
 } from './editor-parsers'
 import { remapSeamConnection } from './assembly/seam-spans'
+import { parseFaceJoin } from './editor-face-join-parsers'
+import { keepSoundFaceJoins, renameFaceJoin } from './ops/face-join-ops'
 import { DEFAULT_SNAP_SETTINGS, DEFAULT_THREE_PREVIEW_SETTINGS } from './editor-constants'
 import { normalizeStitchHoleSequences, parseStitchHole } from './ops/stitch-hole-ops'
 import { sanitizeSketchGroupLinks } from './ops/sketch-link-ops'
@@ -85,6 +87,7 @@ type ImportedJsonCandidate = {
   piecePlacementLabels?: unknown[]
   piecePlacements3d?: unknown[]
   seamConnections?: unknown[]
+  faceJoins?: unknown[]
   pieceNotches?: unknown[]
   hardwareMarkers?: unknown[]
   sketchGroups?: unknown[]
@@ -523,6 +526,11 @@ export function parseImportedJsonDocument(raw: string, options: { preserveShapeI
         })
     : []
 
+  const nextFaceJoins = keepSoundFaceJoins(
+    (Array.isArray(parsed.faceJoins) ? parsed.faceJoins : []).map(parseFaceJoin).map((join) => join && renameFaceJoin(join, shapeIdMap)),
+    { patternPieces: nextPatternPieces, shapes: nextShapes, hardwareMarkers: nextHardwareMarkers },
+  )
+
   const nextSnapSettings = parseSnapSettings(parsed.snapSettings) ?? DEFAULT_SNAP_SETTINGS
   const nextShowAnnotations = typeof parsed.showAnnotations === 'boolean' ? parsed.showAnnotations : true
   const nextTracingOverlays = Array.isArray(parsed.tracingOverlays)
@@ -588,6 +596,7 @@ export function parseImportedJsonDocument(raw: string, options: { preserveShapeI
       piecePlacementLabels: nextPiecePlacementLabels,
       piecePlacements3d: nextPiecePlacements3d,
       seamConnections: nextSeamConnections,
+      faceJoins: nextFaceJoins,
       seamAllowances: nextSeamAllowances,
       pieceNotches: nextPieceNotches,
       hardwareMarkers: nextHardwareMarkers,

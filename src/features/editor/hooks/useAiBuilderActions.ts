@@ -7,6 +7,7 @@ import type {
   LineType,
   PatternPiece,
   PieceSeamAllowance,
+  FaceJoin,
   SeamConnection,
   Shape,
   StitchHole,
@@ -31,6 +32,7 @@ type UseAiBuilderActionsParams = {
   setPatternPieces: Dispatch<SetStateAction<PatternPiece[]>>
   setSeamAllowances: Dispatch<SetStateAction<PieceSeamAllowance[]>>
   setSeamConnections: Dispatch<SetStateAction<SeamConnection[]>>
+  setFaceJoins: Dispatch<SetStateAction<FaceJoin[]>>
   setHardwareMarkers: Dispatch<SetStateAction<HardwareMarker[]>>
   setSelectedShapeIds: Dispatch<SetStateAction<string[]>>
   setActiveLayerId: Dispatch<SetStateAction<string>>
@@ -59,6 +61,7 @@ export function useAiBuilderActions(params: UseAiBuilderActionsParams) {
     setPatternPieces,
     setSeamAllowances,
     setSeamConnections,
+    setFaceJoins,
     setHardwareMarkers,
     setSelectedShapeIds,
     setActiveLayerId,
@@ -96,6 +99,7 @@ export function useAiBuilderActions(params: UseAiBuilderActionsParams) {
     setSeamAllowances((previous) => [...previous, ...inserted.insertedSeamAllowances])
     setSeamConnections((previous) => [...previous, ...inserted.insertedSeamConnections])
     setHardwareMarkers((previous) => [...previous, ...inserted.insertedHardwareMarkers])
+    setFaceJoins((previous) => [...previous, ...inserted.insertedFaceJoins])
     setSelectedShapeIds(inserted.insertedShapeIds)
     if (inserted.insertedLayerIds.length > 0) {
       setActiveLayerId(inserted.insertedLayerIds[0])

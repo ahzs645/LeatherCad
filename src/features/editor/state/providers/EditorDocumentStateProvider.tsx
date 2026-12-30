@@ -5,6 +5,7 @@ import {
 } from '../../cad/line-types'
 import { DEFAULT_SNAP_SETTINGS, DEFAULT_THREE_PREVIEW_SETTINGS } from '../../editor-constants'
 import type { EditorDocumentState } from '../editor-domain-types'
+import { followFaceJoins } from '../../ops/face-join-ops'
 import { protectLockedShapeUpdates, protectLockedStitchUpdates } from '../../ops/shape-access'
 import { useOptionalEditorLayers } from './EditorLayerStateProvider'
 import {
@@ -33,6 +34,7 @@ const initialEditorDocumentState: EditorDocumentState = {
   piecePlacementLabels: [],
   piecePlacements3d: [],
   seamConnections: [],
+  faceJoins: [],
   seamAllowances: [],
   pieceNotches: [],
   hardwareMarkers: [],
@@ -98,6 +100,8 @@ function createEditorDocumentStateActions(dispatch: React.Dispatch<PropertyActio
       dispatch({ type: 'piecePlacements3d', value }),
     setSeamConnections: (value: React.SetStateAction<EditorDocumentState['seamConnections']>) =>
       dispatch({ type: 'seamConnections', value }),
+    setFaceJoins: (value: React.SetStateAction<EditorDocumentState['faceJoins']>) =>
+      dispatch({ type: 'faceJoins', value }),
     setSeamAllowances: (value: React.SetStateAction<EditorDocumentState['seamAllowances']>) =>
       dispatch({ type: 'seamAllowances', value }),
     setPieceNotches: (value: React.SetStateAction<EditorDocumentState['pieceNotches']>) =>
@@ -156,7 +160,12 @@ const EditorDocumentStateContext = createContext<EditorDocumentState | null>(nul
 const EditorDocumentActionsContext = createContext<EditorDocumentStateActions | null>(null)
 
 export function editorDocumentReducer(state: EditorDocumentState, action: PropertyAction<EditorDocumentState>, lockedLayers: ReadonlySet<string> = new Set()): EditorDocumentState {
-  const next = propertyStateReducer(state, action)
+  const next = protectLocked(state, action, propertyStateReducer(state, action), lockedLayers)
+  // Undo and opening set whole values that already agree with one another.
+  return typeof action.value === 'function' ? followFaceJoins(state, next) : next
+}
+
+function protectLocked(state: EditorDocumentState, action: PropertyAction<EditorDocumentState>, next: EditorDocumentState, lockedLayers: ReadonlySet<string>): EditorDocumentState {
   if (action.type === 'shapes' && typeof action.value === 'function') {
     return { ...next, shapes: protectLockedShapeUpdates(state.shapes, next.shapes, state.sketchGroups, lockedLayers) }
   }

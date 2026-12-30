@@ -21,6 +21,7 @@ import type {
   PieceNotch,
   PieceSeamAllowance,
   PrintArea,
+  FaceJoin,
   SeamConnection,
   Shape,
   SketchGroup,
@@ -33,6 +34,8 @@ import type {
 } from '../cad/cad-types'
 import { DEFAULT_SNAP_SETTINGS, DEFAULT_THREE_PREVIEW_SETTINGS } from '../editor-constants'
 import { parseSnapSettings } from '../editor-parsers'
+import { parseFaceJoin } from '../editor-face-join-parsers'
+import { keepSoundFaceJoins } from '../ops/face-join-ops'
 import {
   parseAssemblyConnection,
   parseAvatarSpec,
@@ -73,6 +76,7 @@ type UseLoadedDocumentActionsParams = {
   setPiecePlacementLabels: Dispatch<SetStateAction<PiecePlacementLabel[]>>
   setPiecePlacements3d: Dispatch<SetStateAction<PiecePlacement3D[]>>
   setSeamConnections: Dispatch<SetStateAction<SeamConnection[]>>
+  setFaceJoins: Dispatch<SetStateAction<FaceJoin[]>>
   setSeamAllowances: Dispatch<SetStateAction<PieceSeamAllowance[]>>
   setPieceNotches: Dispatch<SetStateAction<PieceNotch[]>>
   setHardwareMarkers: Dispatch<SetStateAction<HardwareMarker[]>>
@@ -149,6 +153,7 @@ export function useLoadedDocumentActions(params: UseLoadedDocumentActionsParams)
     setPiecePlacementLabels,
     setPiecePlacements3d,
     setSeamConnections,
+    setFaceJoins,
     setSeamAllowances,
     setPieceNotches,
     setHardwareMarkers,
@@ -289,6 +294,9 @@ export function useLoadedDocumentActions(params: UseLoadedDocumentActionsParams)
       }
       return sketchGroupIdSet.has(marker.groupId)
     })
+    const normalizedFaceJoins = keepSoundFaceJoins((doc.faceJoins ?? []).map(parseFaceJoin), {
+      patternPieces: normalizedPatternPieces, shapes: doc.objects, hardwareMarkers: normalizedHardwareMarkers,
+    })
     const normalizedActiveSketchGroupId =
       doc.activeSketchGroupId && sketchGroupIdSet.has(doc.activeSketchGroupId) ? doc.activeSketchGroupId : null
     const normalizedCommunityProvenance = parseCommunityProvenance(doc.communityProvenance)
@@ -345,6 +353,7 @@ export function useLoadedDocumentActions(params: UseLoadedDocumentActionsParams)
     setPiecePlacementLabels(normalizedPiecePlacementLabels)
     setPiecePlacements3d(normalizedPiecePlacements3d)
     setSeamConnections(normalizedSeamConnections)
+    setFaceJoins(normalizedFaceJoins)
     setSeamAllowances(normalizedSeamAllowances)
     setPieceNotches(normalizedPieceNotches)
     setHardwareMarkers(normalizedHardwareMarkers)
@@ -404,6 +413,7 @@ export function useLoadedDocumentActions(params: UseLoadedDocumentActionsParams)
     setPiecePlacementLabels,
     setPiecePlacements3d,
     setSeamConnections,
+    setFaceJoins,
     setSeamAllowances,
     setPieceNotches,
     setHardwareMarkers,
