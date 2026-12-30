@@ -16,11 +16,14 @@ export function turnOf({ start, end, angleDeg }: AssembledFoldRegion['hinges'][n
  * A fold in another place that still folds the same way. The smaller side is the one
  * that swings, so a fold taken past the middle of its piece would close to the other face.
  */
-export function keptTurning(fold: FoldLine, moved: Pick<FoldLine, 'start' | 'end'>, outer: Point[], folds: readonly FoldLine[]): Pick<FoldLine, 'start' | 'end'> {
-  const turn = (line: Pick<FoldLine, 'start' | 'end'>) => {
-    const part = splitPieceByFolds(outer, folds.map((entry) => (entry.id === fold.id ? { ...entry, ...line, angleDeg: 90 } : entry)))
+export function keptTurning(fold: FoldLine, moved: Pick<FoldLine, 'start' | 'end'>, outer: Point[], folds: readonly FoldLine[]): Partial<FoldLine> {
+  const turn = (change: Partial<FoldLine>) => {
+    const part = splitPieceByFolds(outer, folds.map((entry) => (entry.id === fold.id ? { ...entry, ...change, angleDeg: 90 } : entry)))
       .find(({ hinges }) => hinges.at(-1)?.foldLineId === fold.id)
     return part ? turnOf(part.hinges.at(-1)!, part.polygon) : 0
   }
-  return turn(fold) * turn(moved) < 0 ? { start: moved.end, end: moved.start } : moved
+  const was = turn(fold)
+  // Right in the middle it does not matter which way the line is drawn, only what the fold is called.
+  const other = fold.direction === 'mountain' ? 'valley' as const : 'mountain' as const
+  return [moved, { start: moved.end, end: moved.start }, { ...moved, direction: other }].find((change) => was * turn(change) >= 0) ?? moved
 }

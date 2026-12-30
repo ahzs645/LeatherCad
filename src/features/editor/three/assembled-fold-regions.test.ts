@@ -33,6 +33,11 @@ describe('splitPieceByFolds', () => {
     expect(regions[0].hinges).toEqual([])
   })
 
+  it('folds the same way whichever side of the middle the last decimal falls', () => {
+    const at = (y: number) => splitPieceByFolds(panel, [fold('middle', { x: 0, y }, { x: 100, y }, 180)]).map(({ hinges }) => hinges.length)
+    expect(at(60.0001)).toEqual(at(59.9999))
+  })
+
   it('hinges the smaller side and leaves the larger where the seams put it', () => {
     // Cut across at y = 40: a 40mm flap and an 80mm body.
     const regions = splitPieceByFolds(panel, [fold('flap', { x: 0, y: 40 }, { x: 100, y: 40 }, 180)])

@@ -22,6 +22,8 @@
 import type { FoldLine, PatternPiece, Point } from '../cad/cad-types'
 import type { PieceMeshData } from './piece-mesh-data'
 
+/** Sides that differ by less than this share of the whole are as large as each other. */
+const EVEN_SHARE = 0.002
 /** Smallest area worth treating as a region rather than a clipping artefact. */
 const MIN_REGION_AREA_MM2 = 0.5
 /** An outline corner this close to a crease is on it. */
@@ -156,7 +158,9 @@ export function splitPieceByFolds(outer: Point[], foldLines: FoldLine[]): Assemb
       const halves = cutAlong(part.polygon, fold.start, fold.end)
       if (!halves) return [part]
       const cut = cuts.push(fold) - 1
-      const [stays, swings] = area(halves[0]) >= area(halves[1]) - 1e-6 ? halves : [halves[1], halves[0]]
+      const [first, second] = halves.map(area)
+      // Folded in the middle neither side is smaller: the drawn line decides, not the last decimal.
+      const [stays, swings] = first >= second - (first + second) * EVEN_SHARE ? halves : [halves[1], halves[0]]
       return [
         ...divide({ polygon: stays, cuts: [...part.cuts, { cut, swings: false }] }),
         ...divide({ polygon: swings, cuts: [...part.cuts, { cut, swings: true }] }),

@@ -32,6 +32,7 @@ import {
   createDefaultLineTypes,
 } from '../../cad/line-types'
 import { DEFAULT_THREE_PREVIEW_SETTINGS } from '../../editor-constants'
+import { newFoldBend } from '../fold-line-ops'
 import { detectOutlines, edgeRangeForShape, type OutlineChain } from '../outline-detection'
 import { inferFoldLines } from './pattern-fold-inference'
 import { outlineSides } from './pattern-outline-sides'
@@ -303,6 +304,8 @@ export function buildPatternDoc(
       if (!pieceId) continue
       foldLines.push({
         ...inferred.fold,
+        // The leather it opens with, so the fold follows when that is changed.
+        ...newFoldBend(DEFAULT_THREE_PREVIEW_SETTINGS.thicknessMm),
         pieceId,
         start: translate(inferred.fold.start, offset),
         end: translate(inferred.fold.end, offset),
