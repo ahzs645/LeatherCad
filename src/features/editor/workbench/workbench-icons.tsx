@@ -310,6 +310,13 @@ function renderIcon(name: WorkbenchIconName) {
           <path {...STROKE_PROPS} d="M3 12.1L20.5 8.9" />
         </>
       )
+    case 'spread':
+      return (
+        <>
+          <path {...STROKE_PROPS} d="M12 20H4V7l6-2zM12 20h8V7l-6-2z" />
+          <path {...STROKE_PROPS} strokeDasharray="1.5 2" d="M10 5q2-.6 4 0" />
+        </>
+      )
     case 'eye':
     case 'eye-off':
       return (

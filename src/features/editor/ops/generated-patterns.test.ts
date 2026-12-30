@@ -84,7 +84,7 @@ describe('generated patterns', () => {
 
   it('drops the group with its last shape and moves it to another layer with all of them', () => {
     const shapes = make()
-    const state = { shapes, sketchGroups: [group], foldLines: [], hardwareMarkers: [], dimensionLines: [] } as unknown as EditorDocumentState
+    const state = { shapes, sketchGroups: [group], foldLines: [], hardwareMarkers: [], dimensionLines: [], faceJoins: [] } as unknown as EditorDocumentState
     expect(editorDocumentReducer(state, { type: 'shapes', value: (all) => all.slice(1) }).sketchGroups).toBe(state.sketchGroups)
     expect(editorDocumentReducer(state, { type: 'shapes', value: () => [] }).sketchGroups).toEqual([])
     expect(editorDocumentReducer(state, { type: 'shapes', value: (all) => all.map((shape) => ({ ...shape, layerId: 'm' })) }).sketchGroups[0].layerId).toBe('m')

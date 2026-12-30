@@ -154,7 +154,7 @@ describe('dimensions in a document', () => {
 
   it('follows through the document reducer, whatever changes the shapes', () => {
     const a = line('a', 0, 0, 100, 0)
-    let state = editorDocumentReducer({ shapes: [], foldLines: [], hardwareMarkers: [], dimensionLines: [], sketchGroups: [] } as unknown as EditorDocumentState, { type: 'shapes', value: [a] })
+    let state = editorDocumentReducer({ shapes: [], foldLines: [], hardwareMarkers: [], dimensionLines: [], sketchGroups: [], faceJoins: [] } as unknown as EditorDocumentState, { type: 'shapes', value: [a] })
     state = editorDocumentReducer(state, { type: 'dimensionLines', value: [between(a.start, a.end, [a])] })
     state = editorDocumentReducer(state, { type: 'shapes', value: (shapes) => shapes.map((shape) => ({ ...shape, end: { x: 60, y: 0 } }) as Shape) })
     expect(state.dimensionLines[0].end).toEqual({ x: 60, y: 0 })

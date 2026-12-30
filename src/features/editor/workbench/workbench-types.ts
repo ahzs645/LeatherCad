@@ -57,6 +57,7 @@ export type WorkbenchIconName =
   | 'unlock'
   | 'corner'
   | 'tangent'
+  | 'spread'
   | 'paste'
   | 'pdf'
   | 'peek'

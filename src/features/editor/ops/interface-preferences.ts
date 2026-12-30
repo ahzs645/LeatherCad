@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { DESKTOP_TOOL_ICON_ITEMS } from '../editor-constants'
+import { bounded, normalizeSpreadSettings, type SpreadSettings } from './piece-command-settings'
 import type { DisplayUnit } from './unit-ops'
 import { safeLocalStorageGet, safeLocalStorageSet } from './safe-storage'
 
@@ -57,6 +58,7 @@ export type InterfacePreferences = {
   tangentRadiusMm: number
   /** Keep only the part of the circle between the touch points. */
   tangentArcOnly: boolean
+  spread: SpreadSettings
 }
 const defaultOrder = DESKTOP_TOOL_ICON_ITEMS.map(item => item.value)
 export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
@@ -67,12 +69,10 @@ export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
   offsetDistanceMm: 3, cornerAmountMm: 5, cornerStyle: 'round', areaMode: 'outline', rectangleCornerMm: 0,
   stitchSpacing: 'fit', stitchCount: 20, stitchCorners: true,
   mirrorKeep: true, tangentMode: 'line', tangentRadiusMm: 5, tangentArcOnly: false,
+  spread: normalizeSpreadSettings(null),
 }
 const listeners = new Set<() => void>()
 let snapshot: InterfacePreferences | undefined
-function bounded(value: unknown, fallback: number, min: number, max: number) {
-  return typeof value === 'number' && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback
-}
 export function normalizeInterfacePreferences(value: unknown): InterfacePreferences {
   const input = value && typeof value === 'object' ? value as Partial<InterfacePreferences> : {}
   const order = Array.isArray(input.toolOrder) ? input.toolOrder.filter((id): id is string => typeof id === 'string' && defaultOrder.includes(id as typeof defaultOrder[number])) : []
@@ -106,6 +106,7 @@ export function normalizeInterfacePreferences(value: unknown): InterfacePreferen
     tangentMode: input.tangentMode === 'radius' || input.tangentMode === 'three' ? input.tangentMode : 'line',
     tangentRadiusMm: bounded(input.tangentRadiusMm, 5, 0.01, 10000),
     tangentArcOnly: input.tangentArcOnly === true,
+    spread: normalizeSpreadSettings(input.spread),
   }
 }
 export function getInterfacePreferences() {
