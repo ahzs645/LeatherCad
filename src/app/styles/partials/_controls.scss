@@ -139,15 +139,20 @@
   line-height: 1;
 }
 
+.app-shell .workbench-inspector-dock {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .app-shell .workbench-inspector-tabs {
+  flex-wrap: wrap;
   gap: 4px;
 
   /* Tabs take the width of their own name, so a long one is not cut by the next. */
-  button {
+  button[role='tab'] {
     flex: 1 1 auto;
     width: auto;
     min-width: max-content;
-    padding: 0 6px;
+    padding: 0 2px;
   }
 }
 

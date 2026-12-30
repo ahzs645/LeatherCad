@@ -14,6 +14,14 @@ const initialEditorSelectionState: EditorSelectionState = {
   clipboardPayload: null,
 }
 
+/** Selecting other shapes lets go of the seam. To select a seam, set its shapes first, then the seam. */
+export function selectionReducer(state: EditorSelectionState, action: PropertyAction<EditorSelectionState>): EditorSelectionState {
+  const next = propertyStateReducer(state, action)
+  if (action.type !== 'selectedShapeIds' || next.selectedSeamId === null) return next
+  const same = next.selectedShapeIds.length === state.selectedShapeIds.length && next.selectedShapeIds.every((id, index) => id === state.selectedShapeIds[index])
+  return same ? next : { ...next, selectedSeamId: null }
+}
+
 function createEditorSelectionStateActions(dispatch: React.Dispatch<PropertyAction<EditorSelectionState>>) {
   return {
     setSelectedShapeIds: (value: React.SetStateAction<EditorSelectionState['selectedShapeIds']>) =>
@@ -36,7 +44,7 @@ const EditorSelectionStateContext = createContext<EditorSelectionState | null>(n
 const EditorSelectionActionsContext = createContext<EditorSelectionStateActions | null>(null)
 
 export function EditorSelectionStateProvider({ children }: { children: ReactNode }) {
-  const [state, dispatch] = useReducer(propertyStateReducer<EditorSelectionState>, initialEditorSelectionState)
+  const [state, dispatch] = useReducer(selectionReducer, initialEditorSelectionState)
   const actions = useMemo(() => createEditorSelectionStateActions(dispatch), [dispatch])
 
   return (

@@ -373,8 +373,8 @@ export function useEditorScreenTopbarProps({
     },
     onSelectSeam: (seamId: string) => {
       const seam = seamConnections.find((entry) => entry.id === seamId)
-      setSelectedSeamId(seamId)
       if (!seam) {
+        setSelectedSeamId(seamId)
         return
       }
       const boundaryShapeIds = Array.from(
@@ -385,6 +385,7 @@ export function useEditorScreenTopbarProps({
         ),
       )
       setSelectedShapeIds(boundaryShapeIds)
+      setSelectedSeamId(seamId)
     },
     onDeleteSeamConnection: (seamId: string) => {
       setSeamConnections((previous) => previous.filter((entry) => entry.id !== seamId))

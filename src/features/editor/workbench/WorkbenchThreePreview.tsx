@@ -818,6 +818,7 @@ export function WorkbenchThreePreviewInspector({
           <p className="hint">Create pattern pieces in 2D to unlock assembled 3D placement.</p>
         ) : !shows('placement') ? (
           <>
+            <p className="hint">{`${visiblePatternPieces.length} piece${visiblePatternPieces.length === 1 ? '' : 's'} in the current 3D view.`}</p>
             <p className="hint">Pieces are placed and sewn together in Assembled mode.</p>
             <button
               type="button"

@@ -225,6 +225,11 @@
   gap: 6px;
 }
 
+/* Below the row, not squeezed in beside its name. */
+.workbench-tree-node > .workbench-tree-children {
+  grid-column: 1 / -1;
+}
+
 .workbench-tree-node.depth-1 {
   margin-left: 8px;
 }

@@ -354,7 +354,8 @@
 /* ---- Tool options bar ---- */
 .tool-options-bar {
   position: relative;
-  z-index: 5;
+  /* Above the rulers, which a second row covers. */
+  z-index: 6;
   flex: none;
   display: flex;
   align-items: center;

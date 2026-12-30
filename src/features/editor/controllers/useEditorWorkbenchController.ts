@@ -627,7 +627,6 @@ export function useEditorWorkbenchController({
         if (!seam) {
           return
         }
-        setSelectedSeamId(seamId)
         const boundaryShapeIds = Array.from(
           new Set(
             [...resolveSeamSpans(seam, 'from'), ...resolveSeamSpans(seam, 'to')]
@@ -638,6 +637,7 @@ export function useEditorWorkbenchController({
         setSelectedShapeIds((previous) =>
           multi ? Array.from(new Set([...previous, ...boundaryShapeIds])) : boundaryShapeIds,
         )
+        setSelectedSeamId(seamId)
         setActiveInspectorTab('piece')
         break
       }

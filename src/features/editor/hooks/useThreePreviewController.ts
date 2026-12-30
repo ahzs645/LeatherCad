@@ -519,7 +519,6 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     if (extend && !picked) {
       return
     }
-    setSelectedSeamId(picked?.seamId ?? null)
     setSelectedShapeIds((previous) => {
       const shapeIds = picked?.shapeIds ?? []
       if (!extend) {
@@ -529,6 +528,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
         ? previous.filter((shapeId) => !shapeIds.includes(shapeId))
         : [...new Set([...previous, ...shapeIds])]
     })
+    setSelectedSeamId(picked?.seamId ?? null)
   }
 
   /** Select a seam the way the document list does: with the pieces it joins. */
@@ -538,8 +538,8 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       return
     }
     const joined = seamPieceIds(seam)
-    setSelectedSeamId(seamId)
     setSelectedShapeIds(patternPieces.filter((piece) => joined.includes(piece.id)).map((piece) => piece.boundaryShapeId))
+    setSelectedSeamId(seamId)
   }
 
   const lastTextureSyncRef = useRef('')
