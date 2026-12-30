@@ -1,4 +1,5 @@
-import { Group, Material, Raycaster, Vector2 } from 'three'
+import { Group, InstancedMesh, Material, Mesh, MeshBasicMaterial, Raycaster, SphereGeometry, Vector2 } from 'three'
+import { pointInPolygon, polygonArea } from '@atelier/geometry'
 import { createSolveHost, createWorkerSteadySolverPlugin, type SolveHost } from '@atelier/sim'
 import { createNedoReferenceJob, type NedoReferenceJob } from '@atelier/sim/nedo-reference'
 import type { NedoBrowserState } from '@atelier/sim-nedo'
@@ -9,6 +10,7 @@ import type {
   LineType,
   PatternPiece,
   PiecePlacement3D,
+  Point,
   SeamConnection,
   Shape,
   StitchHole,
@@ -29,7 +31,13 @@ import {
 import { ThreeMaterialManager } from './material-manager'
 import type { PieceMeshData } from './piece-mesh'
 import { EngineRuntime, type CameraFitMode } from './engine-runtime'
-import { ASSEMBLED_DRAPE_MESH_NAME, captureCoupledLeatherSurface } from './assembled-model-builder'
+import {
+  ASSEMBLED_DRAPE_MESH_NAME,
+  captureCoupledLeatherSurface,
+  pieceFramePointWorld,
+  type AssembledPieceModel,
+} from './assembled-model-builder'
+import { LINKED_POINT_COLOR } from '../ops/linked-pointer'
 import { createFoldDrapeStore } from './fold-drape-store'
 import { createFoldDrapeWorkerSolver } from './fold-drape-worker-solver'
 import { renderCoupledLeatherTrial } from './coupled-leather-preview'
@@ -88,6 +96,9 @@ export function isOnlyScrubChange(previous: ThreePreviewSettings, next: ThreePre
     SCRUB_SETTING_KEYS.some((key) => previous[key] !== next[key])
   )
 }
+
+/** Marker radius as a share of its distance to the camera, so it keeps its size on screen. */
+const LINKED_MARKER_SIZE = 0.009
 
 export class ThreeBridge {
   private runtimeManager: EngineRuntime
@@ -149,7 +160,10 @@ export class ThreeBridge {
     onSettled: () => this.redrawSettledDrape(),
   })
   private disposed = false
-  private readonly seamPickRaycaster = new Raycaster()
+  private readonly pieceRaycaster = new Raycaster()
+  /** The pieces of the assembled model as last built, by piece id. */
+  private assembledPieces = new Map<string, AssembledPieceModel>()
+  private readonly linkedMarker = createLinkedMarker()
   private fitAfterRebuild = true
   private transform: ModelTransform = {
     scale: 1,
@@ -189,6 +203,7 @@ export class ThreeBridge {
     this.modelRoot.add(this.assembledGroup)
     this.modelRoot.add(this.avatarGroup)
     this.modelRoot.add(this.finalProductGroup)
+    this.modelRoot.add(this.linkedMarker)
     this.modelRoot.position.set(0, -0.08, 0.1)
     // Not tilted. Every mode but `final` used to lean the whole model 40
     // degrees (-0.7 rad) so a flat pattern was not seen edge-on by a camera
@@ -254,9 +269,16 @@ export class ThreeBridge {
     clearGroup(this.avatarGroup, this.preservedMaterials)
     clearGroup(this.finalProductGroup, this.preservedMaterials)
     this.finalProductSolveResult = null
+    this.assembledPieces.clear()
+    this.linkedMarker.visible = false
   }
 
   private rebuildModel() {
+    // The groups behind these are about to be disposed. The mark goes with them
+    // and comes back with the next pointer move.
+    this.assembledPieces.clear()
+    this.linkedMarker.visible = false
+
     const { pieceMeshes, transform, documentBounds } = buildModelLayout({
       patternPieces: this.patternPieces,
       outlinePolygons: this.outlinePolygons,
@@ -311,7 +333,7 @@ export class ThreeBridge {
     this.finalProductSolveResult = null
 
     if (this.threePreviewSettings.mode === 'assembled' || this.threePreviewSettings.mode === 'avatar') {
-      rebuildAssembledModel({
+      this.assembledPieces = rebuildAssembledModel({
         layers: this.layers,
         lineTypes: this.lineTypes,
         shapes: this.shapes,
@@ -742,6 +764,8 @@ export class ThreeBridge {
     this.foldDrape.dispose()
     this.avatarManager.invalidate()
     this.clearAllGroups()
+    this.linkedMarker.geometry.dispose()
+    this.linkedMarker.material.dispose()
     this.materialManager.dispose()
     this.runtimeManager.dispose()
   }
@@ -753,9 +777,45 @@ export class ThreeBridge {
    * model: both views feed the same seam-tool state machine.
    */
   pickSeamEdgeAt(clientX: number, clientY: number): PickedSeamEdge | null {
+    const hit = this.pickPiecePointAt(clientX, clientY)
+    return hit ? nearestBoundaryEdge(hit.pieceMesh, hit.point) : null
+  }
+
+  /** The flat document point under the pointer, or null when it is over no piece. */
+  documentPointAt(clientX: number, clientY: number): Point | null {
+    return this.pickPiecePointAt(clientX, clientY)?.point ?? null
+  }
+
+  /**
+   * Mark where a flat document point sits on the assembled model, or clear the
+   * mark. It shows through the leather, since the point may be on the far side.
+   */
+  setLinkedPoint(point: Point | null) {
+    const model = point && this.assembledGroup.visible ? pieceModelAt(this.assembledPieces.values(), point) : null
+    if (!point || !model) {
+      if (this.linkedMarker.visible) {
+        this.linkedMarker.visible = false
+        this.runtimeManager.invalidate()
+      }
+      return
+    }
+    this.modelRoot.updateMatrixWorld(true)
+    const eye = this.runtimeManager.camera.position
+    const [front, back] = [model.halfThickness, -model.halfThickness].map((height) =>
+      pieceFramePointWorld(point, model.frames, model.pieceMesh, model.group, this.transform, model.drape, height),
+    )
+    // The face turned to the camera is the one being looked at.
+    const world = eye.distanceToSquared(front) <= eye.distanceToSquared(back) ? front : back
+    this.linkedMarker.scale.setScalar(eye.distanceTo(world) * LINKED_MARKER_SIZE)
+    this.linkedMarker.position.copy(this.modelRoot.worldToLocal(world))
+    this.linkedMarker.visible = true
+    this.runtimeManager.invalidate()
+  }
+
+  private pickPiecePointAt(clientX: number, clientY: number): { pieceMesh: PieceMeshData; point: Point } | null {
     const camera = this.runtimeManager.camera
     const canvas = this.runtimeManager.renderer.domElement
-    if (!camera || this.assembledGroup.children.length === 0) {
+    if (!camera || !this.assembledGroup.visible || this.assembledPieces.size === 0) {
       return null
     }
 
@@ -769,40 +829,60 @@ export class ThreeBridge {
     )
 
     this.modelRoot.updateMatrixWorld(true)
-    this.seamPickRaycaster.setFromCamera(pointer, camera)
-    const hits = this.seamPickRaycaster.intersectObject(this.assembledGroup, true)
-
-    for (const hit of hits) {
+    this.pieceRaycaster.setFromCamera(pointer, camera)
+    for (const hit of this.pieceRaycaster.intersectObject(this.assembledGroup, true)) {
       const pieceId = pieceIdForObject(hit.object)
-      if (!pieceId) {
-        continue
-      }
-      const pieceMesh = this.pieceMeshes.find((entry) => entry.pieceId === pieceId)
-      const pieceGroup = this.assembledGroup.children.find(
-        (child) => child.userData?.pieceId === pieceId,
-      )
-      if (!pieceMesh || !pieceGroup) {
+      const model = pieceId ? this.assembledPieces.get(pieceId) : undefined
+      // Only the leather itself. A line counts as hit from a whole world unit
+      // away, which is most of a piece, and thread stands clear of the surface.
+      if (!model || !(hit.object instanceof Mesh) || hit.object instanceof InstancedMesh) {
         continue
       }
       // A drape shell is deformed geometry — no frame matrix can undo a
       // bend — so it carries the document coordinates in its second uv
       // channel and the raycaster interpolates them at the hit.
       const drapeUv = hit.object.name === ASSEMBLED_DRAPE_MESH_NAME ? hit.uv1 : undefined
-      const documentPoint = drapeUv
-        ? { x: drapeUv.x, y: drapeUv.y }
-        : worldPointToDocument(
-            hit.point,
-            // The region group the hit landed in, so a click on a folded flap
-            // maps back through the fold rather than the piece's flat pose.
-            pieceFrameForObject(hit.object) ?? pieceGroup,
-            this.transform,
-          )
-      const edge = nearestBoundaryEdge(pieceMesh, documentPoint)
-      if (edge) {
-        return edge
+      return {
+        pieceMesh: model.pieceMesh,
+        point: drapeUv
+          ? { x: drapeUv.x, y: drapeUv.y }
+          : worldPointToDocument(
+              hit.point,
+              // The region group the hit landed in, so a click on a folded flap
+              // maps back through the fold rather than the piece's flat pose.
+              pieceFrameForObject(hit.object) ?? model.group,
+              this.transform,
+            ),
       }
     }
     return null
   }
+}
 
+/** The piece a document point lies on: the smallest, where one is drawn inside another. */
+export function pieceModelAt(models: Iterable<AssembledPieceModel>, point: Point): AssembledPieceModel | null {
+  let found: AssembledPieceModel | null = null
+  let foundArea = Infinity
+  for (const model of models) {
+    const { outer, holes } = model.pieceMesh
+    if (!pointInPolygon(point, outer) || holes.some((hole) => pointInPolygon(point, hole))) {
+      continue
+    }
+    const area = Math.abs(polygonArea(outer))
+    if (area < foundArea) {
+      found = model
+      foundArea = area
+    }
+  }
+  return found
+}
+
+function createLinkedMarker() {
+  const marker = new Mesh(
+    new SphereGeometry(1, 20, 14),
+    new MeshBasicMaterial({ color: LINKED_POINT_COLOR, depthTest: false, transparent: true }),
+  )
+  marker.renderOrder = 1000
+  marker.visible = false
+  return marker
 }

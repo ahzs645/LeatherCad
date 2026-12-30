@@ -22,7 +22,7 @@
  * screen.
  */
 
-import { triangulate } from '@atelier/geometry'
+import { SurfaceMap, triangulate } from '@atelier/geometry'
 import {
   buildClothConstraints,
   createAnchorConstraint,
@@ -212,6 +212,8 @@ export type FoldDrapeData = {
 }
 
 export type FoldDrapeResult = FoldDrapeData & {
+  /** The flat piece and its settled mid-surface, linked both ways. */
+  surface: SurfaceMap
   /** A flat document point carried onto the solved surface. */
   mapPoint(point: Point): { x: number; y: number; z: number }
   /** The solved surface normal under a flat document point. */
@@ -1341,61 +1343,20 @@ export function hydrateFoldDrape(data: FoldDrapeData): FoldDrapeResult {
   const { positions, restPositions, triangles, normals, creases } = data
   const fullPose = creaseChainPose(creases)
 
-  const locate = (point: Point) => {
-    let bestTriangle = -1
-    let bestBary: [number, number, number] = [1, 0, 0]
-    let bestOutside = Infinity
-    for (let index = 0; index < triangles.length; index += 3) {
-      const a = triangles[index] * 2
-      const b = triangles[index + 1] * 2
-      const c = triangles[index + 2] * 2
-      const v0x = restPositions[b] - restPositions[a]
-      const v0y = restPositions[b + 1] - restPositions[a + 1]
-      const v1x = restPositions[c] - restPositions[a]
-      const v1y = restPositions[c + 1] - restPositions[a + 1]
-      const v2x = point.x - restPositions[a]
-      const v2y = point.y - restPositions[a + 1]
-      const denominator = v0x * v1y - v1x * v0y
-      if (Math.abs(denominator) < 1e-12) continue
-      const v = (v2x * v1y - v1x * v2y) / denominator
-      const w = (v0x * v2y - v2x * v0y) / denominator
-      const u = 1 - v - w
-      const outside = Math.max(0, -u, -v, -w)
-      if (outside < bestOutside) {
-        bestOutside = outside
-        bestTriangle = index
-        bestBary = [u, v, w]
-        if (outside === 0) break
-      }
-    }
-    return { triangle: bestTriangle, bary: bestBary }
-  }
-
-  const interpolate = (source: Float32Array, point: Point) => {
-    const { triangle, bary } = locate(point)
-    if (triangle < 0) {
-      const [px, py, pz] = fullPose(point.x, point.y)
-      return { x: px, y: py, z: pz }
-    }
-    const a = triangles[triangle] * 3
-    const b = triangles[triangle + 1] * 3
-    const c = triangles[triangle + 2] * 3
-    return {
-      x: source[a] * bary[0] + source[b] * bary[1] + source[c] * bary[2],
-      y: source[a + 1] * bary[0] + source[b + 1] * bary[1] + source[c + 1] * bary[2],
-      z: source[a + 2] * bary[0] + source[b + 2] * bary[1] + source[c + 2] * bary[2],
-    }
-  }
+  const surface = new SurfaceMap({ rest: restPositions, triangles, positions, normals })
 
   return {
     ...data,
-    mapPoint: (point) => interpolate(positions, point),
+    surface,
+    mapPoint: (point) => {
+      const address = surface.locateNearest(point)
+      const [x, y, z] = address ? surface.frame(address).position : fullPose(point.x, point.y)
+      return { x, y, z }
+    },
     mapNormal: (point) => {
-      const normal = interpolate(normals, point)
-      const length = Math.hypot(normal.x, normal.y, normal.z)
-      return length > 1e-9
-        ? { x: normal.x / length, y: normal.y / length, z: normal.z / length }
-        : { x: 0, y: 1, z: 0 }
+      const address = surface.locateNearest(point)
+      const [x, y, z] = address ? surface.frame(address).normal : [0, 1, 0]
+      return { x, y, z }
     },
   }
 }

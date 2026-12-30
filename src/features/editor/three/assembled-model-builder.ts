@@ -287,6 +287,16 @@ export type AssembledPieceDrape = {
   toLocal(point: { x: number; y: number; z: number }): Vector3
 }
 
+/** A piece as built, with everything needed to find a flat point on it. */
+export type AssembledPieceModel = {
+  pieceMesh: PieceMeshData
+  group: Group
+  frames: AssembledPieceFrame[]
+  drape: AssembledPieceDrape | null
+  /** In world units, before any skive. */
+  halfThickness: number
+}
+
 /** The frame a flat point on a piece moves with, once the piece's folds are applied. */
 export function frameForPoint(frames: AssembledPieceFrame[], point: Point) {
   if (frames.length === 0) {
@@ -1026,7 +1036,8 @@ function addDrapedStitchHoles(
   const surfacePoint = (point: Point, extraLift: number) => {
     const solved = drape.mapPoint(point)
     const normal = drape.mapNormal(point)
-    const lift = halfThickness + extraLift
+    // A skived crease is thinner, and its holes sink with it.
+    const lift = halfThickness * (drape.surface.sample(drape.thicknessScale, point) ?? 1) + extraLift
     return new Vector3(
       (solved.x - transform.centerX) * scale + normal.x * lift,
       solved.y * scale + normal.y * lift,
@@ -1453,7 +1464,7 @@ function createAssembledPieceGroup({
   applyPlacementTransform(group, placement, index, total, previewSettings, transform, pivot)
   group.updateMatrixWorld(true)
 
-  return { group, frames, drape }
+  return { group, frames, drape, halfThickness }
 }
 
 /**
@@ -1471,9 +1482,10 @@ export function piecePointWorld(
   pieceMesh: PieceMeshData,
   group: Group,
   transform: ModelTransform,
+  height = 0,
 ) {
   const projected = projectPiecePoint(point, transform.scale, transform.centerX, transform.centerY)
-  return flatToWorld(projected, 0)
+  return flatToWorld(projected, height)
     .sub(pieceCentroidWorld(pieceMesh, transform))
     .applyMatrix4(group.matrixWorld)
 }
@@ -1496,16 +1508,24 @@ export function pieceFramePointWorld(
   group: Group,
   transform: ModelTransform,
   drape?: AssembledPieceDrape | null,
+  /** World units above the middle of the leather; half its thickness is the front face. */
+  height = 0,
 ) {
   if (drape) {
-    return drape.toLocal(drape.solve.mapPoint(point)).applyMatrix4(drape.object.matrixWorld)
+    const local = drape.toLocal(drape.solve.mapPoint(point))
+    if (height !== 0) {
+      const { x, y, z } = drape.solve.mapNormal(point)
+      const skive = drape.solve.surface.sample(drape.solve.thicknessScale, point) ?? 1
+      local.addScaledVector(new Vector3(x, y, z), height * skive)
+    }
+    return local.applyMatrix4(drape.object.matrixWorld)
   }
   const frame = frameForPoint(frames, point)
   if (!frame) {
-    return piecePointWorld(point, pieceMesh, group, transform)
+    return piecePointWorld(point, pieceMesh, group, transform, height)
   }
   const projected = projectPiecePoint(point, transform.scale, transform.centerX, transform.centerY)
-  return flatToWorld(projected, 0).applyMatrix4(frame.matrixWorld)
+  return flatToWorld(projected, height).applyMatrix4(frame.matrixWorld)
 }
 
 function edgeMidpointWorld(
@@ -1677,7 +1697,8 @@ export function rebuildAssembledModel({
   avatarGroup,
   rebuildAvatarModel,
   foldDrape,
-}: RebuildAssembledModelParams) {
+}: RebuildAssembledModelParams): Map<string, AssembledPieceModel> {
+  const models = new Map<string, AssembledPieceModel>()
   clearGroup(assembledGroup, preservedMaterials)
   clearGroup(finalProductGroup, preservedMaterials)
   clearGroup(avatarGroup, preservedMaterials)
@@ -1701,7 +1722,7 @@ export function rebuildAssembledModel({
       if (!pieceMesh) {
         return
       }
-      const { group, frames, drape } = createAssembledPieceGroup({
+      const { group, frames, drape, halfThickness } = createAssembledPieceGroup({
         piece,
         pieces,
         pieceMesh,
@@ -1720,6 +1741,7 @@ export function rebuildAssembledModel({
         threadColor,
         foldDrape,
       })
+      models.set(piece.id, { pieceMesh, group, frames, drape, halfThickness })
       pieceGroupById.set(piece.id, group)
       pieceFramesById.set(piece.id, frames)
       pieceDrapeById.set(piece.id, drape)
@@ -1792,4 +1814,5 @@ export function rebuildAssembledModel({
   // fallback is added synchronously, which keeps the fit below framing the mannequin.
   void rebuildAvatarModel()
   fitControlsToModel()
+  return models
 }

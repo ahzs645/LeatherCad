@@ -33,6 +33,7 @@ import type { FinalProductDiagnostic } from '../three/final-product-types'
 import { buildFoldTimelinePreview } from '../three/fold-timeline'
 import { LEATHER_PRESETS } from '../three/material-presets'
 import { useThreeAssemblyModel } from './useThreeAssemblyModel'
+import { getLinkedPointer, setLinkedPointer, subscribeLinkedPointer } from '../ops/linked-pointer'
 import type { OutlinePolygon, ThreeBridge as ThreeBridgeClass } from '../three/three-bridge'
 import type { ThreeBridgeDocument, ThreeBridgePresentationState, ThreeMaterialState } from '../three/three-bridge-types'
 
@@ -452,6 +453,42 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       bridgeRef.current = null
     }
   }, [])
+
+  // Pointing at one view marks the same place on the leather in the other.
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas || !isBridgeReady) {
+      return
+    }
+    let frame = 0
+    let pending: { x: number; y: number } | null = null
+    const report = () => {
+      frame = 0
+      setLinkedPointer('3d', pending && (bridgeRef.current?.documentPointAt(pending.x, pending.y) ?? null))
+    }
+    const onMove = (event: PointerEvent) => {
+      // A held button is turning the model, not pointing at it.
+      pending = event.buttons === 0 ? { x: event.clientX, y: event.clientY } : null
+      frame ||= requestAnimationFrame(report)
+    }
+    const onLeave = () => {
+      pending = null
+      frame ||= requestAnimationFrame(report)
+    }
+    const unsubscribe = subscribeLinkedPointer(() => {
+      const pointer = getLinkedPointer()
+      bridgeRef.current?.setLinkedPoint(pointer?.view === '2d' ? pointer.point : null)
+    })
+    canvas.addEventListener('pointermove', onMove)
+    canvas.addEventListener('pointerleave', onLeave)
+    return () => {
+      canvas.removeEventListener('pointermove', onMove)
+      canvas.removeEventListener('pointerleave', onLeave)
+      cancelAnimationFrame(frame)
+      unsubscribe()
+      setLinkedPointer('3d', null)
+    }
+  }, [isBridgeReady])
 
   useEffect(() => {
     if (!isBridgeReady) {

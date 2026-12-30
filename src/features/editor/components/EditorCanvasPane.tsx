@@ -36,6 +36,8 @@ import { CanvasViewportChrome } from './canvas/CanvasViewportChrome'
 import { CanvasEdgeRulers } from './canvas/CanvasEdgeRulers'
 import { CanvasToolHint } from './canvas/CanvasToolHint'
 import { CanvasTouchPad } from './canvas/CanvasTouchPad'
+import { LinkedPointMarker } from './canvas/LinkedPointMarker'
+import { setLinkedPointer } from '../ops/linked-pointer'
 import { getToolHint } from '../tools/tool-executor'
 import { useInterfacePreferences } from '../ops/interface-preferences'
 import { lineTypeColorForSurface } from '../cad/line-types'
@@ -433,7 +435,15 @@ export function EditorCanvasPane({
         ref={svgRef}
         className="canvas"
         onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
+        onPointerMove={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect()
+          setLinkedPointer('2d', {
+            x: (event.clientX - rect.left - viewport.x) / viewport.scale,
+            y: (event.clientY - rect.top - viewport.y) / viewport.scale,
+          })
+          onPointerMove(event)
+        }}
+        onPointerLeave={() => setLinkedPointer('2d', null)}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onContextMenu={(event) => {
@@ -575,6 +585,8 @@ export function EditorCanvasPane({
             viewportScale={viewport.scale}
             onHardwarePointerDown={onHardwarePointerDown}
           />
+
+          <LinkedPointMarker viewportScale={viewport.scale} />
         </g>
       </svg>
 
