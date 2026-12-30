@@ -29,7 +29,7 @@ export function HardwarePartFields({ value, onChange, withHalf = true }: {
     <ExpressionField label={label} value={part[key]} unit="mm" min={key === 'lengthMm' || key === 'widthMm' ? 2 : 0.2} testId={`hardware-${key}`} onCommit={(mm) => mm !== null && onChange(patchOf(mm))} />
   )
   return (
-    <Group>
+    <div className="tool-option-group hardware-part-fields">
       {withHalf && kind !== 'trim' && (
         <label className="tool-option-field">
           <span>{t('Half')}</span>
@@ -72,7 +72,7 @@ export function HardwarePartFields({ value, onChange, withHalf = true }: {
           </select>
         </label>
       )}
-    </Group>
+    </div>
   )
 }
 
@@ -118,7 +118,7 @@ export function SelectedHardwareFields() {
       <span className="tool-option-note" data-testid="hardware-selected"><strong>{marker.label}</strong></span>
       <HardwarePartFields key={marker.id} value={marker} onChange={update} />
       {joinId && <ClosureNote joinId={joinId} />}
-      {!joinId && marker.kind === 'magnet' && <span className="tool-option-note">{t(MAGNET_CARD_HINT)}</span>}
+      {!joinId && marker.kind === 'magnet' && <span className="tool-option-note closure-note">{t(MAGNET_CARD_HINT)}</span>}
     </>
   )
 }
@@ -130,7 +130,7 @@ export function ClosureNote({ joinId }: { joinId: string }) {
   if (!fit) return null
   const numbers = (text: string) => t(text).replace('{leather}', fit.leatherMm.toFixed(1)).replace('{layers}', String(fit.layers)).replace('{most}', fit.allowedMm.toFixed(1))
   return (
-    <span className={`tool-option-note${fit.fits ? '' : ' tool-option-warning'}`} data-testid="closure-fit">
+    <span className={`tool-option-note closure-note${fit.fits ? '' : ' tool-option-warning'}`} data-testid="closure-fit">
       {fit.kind === 'clasp'
         ? numbers(fit.fits ? 'Flap {leather} mm thick here; the post goes through {most} mm.' : 'Flap {leather} mm thick here, more than the {most} mm the post goes through.')
         : `${numbers(fit.fits ? '{leather} mm of leather between the magnets ({layers} layers).' : '{leather} mm of leather between the magnets. Over about {most} mm they hardly hold.')} ${t(MAGNET_CARD_HINT)}`}

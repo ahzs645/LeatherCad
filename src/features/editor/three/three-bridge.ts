@@ -390,8 +390,8 @@ export class ThreeBridge {
           : null
       },
     })
-    return [...seams, ...this.faceJoinGaps.map(({ joinId, name, gapMm, closed, postRotationDeg, meets }) =>
-      ({ seamId: joinId, name, gapMm, swappedGapMm: gapMm, closed, onFace: true, ...(postRotationDeg === undefined ? {} : { postRotationDeg }), ...(meets ? { meets } : {}) }))]
+    return [...seams, ...this.faceJoinGaps.map(({ joinId, name, gapMm, closed, postRotationDeg, meets, landsAt }) =>
+      ({ seamId: joinId, name, gapMm, swappedGapMm: gapMm, closed, onFace: true, ...(postRotationDeg === undefined ? {} : { postRotationDeg }), ...(meets ? { meets } : {}), ...(landsAt ? { landsAt } : {}) }))]
   }
 
   private placeGround() {

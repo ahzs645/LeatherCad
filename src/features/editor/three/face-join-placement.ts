@@ -62,6 +62,7 @@ const ONE_SPOT_MM = 1
 const KEPT_TURN = 0.15
 const MOST_PINS = 24
 const COVER_MM = 0.6
+const LANDED_MM = 0.05
 
 const vec = (vector: Vector3): Vec3 => [vector.x, vector.y, vector.z]
 const outward = (side: PieceFace) => (side === 'front' ? 1 : -1)
@@ -549,6 +550,8 @@ export type FaceJoinGap = {
   postRotationDeg?: number
   /** The faces that really meet, where the join names others. */
   meets?: MeetingFaces
+  /** For a closure that misses: where on the page of the other piece it comes down. */
+  landsAt?: Point
 }
 
 /** Measure every join on leather as it stands. The rule for closed is the one seams have. */
@@ -567,13 +570,34 @@ export function measureFaceJoinGaps(params: {
     const gapMm = Math.max(...gaps)
     const closed = gapMm <= SEAM_CLOSED_TOLERANCE_MM
     const [plate, post] = join.markers ?? []
-    const meets = join.kind === 'fixing' && closed ? facesMeeting(piece, onto, join.spots[0], thicknessMm) : null
+    const meets = join.kind === 'fixing' ? facesMeeting(piece, onto, join.spots[0], thicknessMm) : null
+    // Named wrongly, the faces are a layer or two out. Named rightly, they close.
+    const misnamed = meets && (meets.side !== join.side || meets.faceDown !== (join.faceDown === true)) &&
+      (closed || (join.opens && landing(piece, onto, join, meets.side, thicknessMm) !== null))
+    const landsAt = join.opens && !closed && !misnamed ? landing(piece, onto, join, join.side, thicknessMm * (1 + (layers.get(join.id)?.[0] ?? 0))) : null
     return [{
       joinId: join.id, name: join.name, gapMm, worst: join.spots[gaps.indexOf(gapMm)], closed,
-      ...(meets && (meets.side !== join.side || meets.faceDown !== (join.faceDown === true)) ? { meets } : {}),
+      ...(landsAt ? { landsAt } : {}),
+      ...(misnamed ? { meets } : {}),
       ...(plate?.kind === 'clasp' && post?.kind === 'clasp' ? { postRotationDeg: directionAcross(piece, plate, onto, post) } : {}),
     }]
   })
+}
+
+/** The spot under the first half of a closure, where the other half would meet it. Null when it hangs in the air. */
+function landing(piece: Leather, onto: Leather, join: ResolvedFaceJoin, side: PieceFace, awayMm: number): Point | null {
+  const { at, on } = join.spots[0]
+  const target = piece.point(at)
+  const height = outward(side) * awayMm
+  let spot = on
+  for (let step = 0; step < 6; step += 1) {
+    const off = target.clone().sub(onto.point(spot, height))
+    if (off.length() <= LANDED_MM) return { x: Math.round(spot.x * 100) / 100, y: Math.round(spot.y * 100) / 100 }
+    const along = (dx: number, dy: number) =>
+      off.dot(onto.point({ x: spot.x + dx, y: spot.y + dy }).sub(onto.point({ x: spot.x - dx, y: spot.y - dy })))
+    spot = { x: spot.x + along(0.5, 0), y: spot.y + along(0, 0.5) }
+  }
+  return target.distanceTo(onto.point(spot, height)) <= SEAM_CLOSED_TOLERANCE_MM ? { x: Math.round(spot.x * 100) / 100, y: Math.round(spot.y * 100) / 100 } : null
 }
 
 /** Which face of each piece looks at the other where they lie on each other. Null where that cannot be told. */

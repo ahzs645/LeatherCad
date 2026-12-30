@@ -51,6 +51,12 @@ export function assemblyFixEdit(diagnostic: AssemblyDiagnostic, action: Assembly
         ? { target: 'hardware', update: change<HardwareMarker>([markerId], { rotationDeg }) }
         : null
     }
+    case 'move-mate': {
+      const { x, y, markerId } = diagnostic.metrics ?? {}
+      return typeof x === 'number' && typeof y === 'number' && typeof markerId === 'string'
+        ? { target: 'hardware', update: change<HardwareMarker>([markerId], { point: { x, y } }) }
+        : null
+    }
     case 'swap-join-faces': {
       const { side, faceDown } = diagnostic.metrics ?? {}
       return side === 'front' || side === 'back'

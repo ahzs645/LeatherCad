@@ -490,14 +490,47 @@
   color: var(--cad-danger);
 }
 
-.tool-option-warning {
-  color: #b45309;
-}
-
 .tool-option-note {
   flex: none;
   color: var(--cad-chrome-muted);
   white-space: nowrap;
+}
+
+.tool-option-note.closure-note {
+  flex: 0 1 auto;
+  white-space: normal;
+}
+
+.tool-option-note.tool-option-warning {
+  color: #b45309;
+}
+
+/* Half, size and turn of a clasp: a row that wraps above the drawing, a list in the inspector. */
+.hardware-part-fields {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+}
+
+.control-block > .hardware-part-fields {
+  display: grid;
+  padding-left: 0;
+  border-left: 0;
+
+  .tool-option-field {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 110px auto;
+    align-items: center;
+
+    select {
+      grid-column: 2 / -1;
+      width: 100%;
+      min-width: 0;
+    }
+
+    input {
+      width: 100%;
+    }
+  }
 }
 
 /* Several settings: they wrap, and a line of its own says what the click does. */
@@ -522,6 +555,15 @@
 }
 
 :has(> .edit-command-piece) .canvas-tool-hint {
+  display: none;
+}
+
+/* Three rows in a narrow pane reach down to the hint. Only a tool in use needs it. */
+.canvas-pane-frame:has(> .tool-options-bar .hardware-part-fields) .canvas-tool-hint {
+  top: 76px;
+}
+
+.canvas-pane-frame:has(> .tool-options-bar [data-testid='hardware-selected']) .canvas-tool-hint {
   display: none;
 }
 
@@ -979,6 +1021,11 @@
 
   .app-shell .legend-collapsed .legend-expand {
     min-height: 44px;
+  }
+
+  /* No keys to press here, and little room. */
+  .canvas-tool-hint kbd {
+    display: none;
   }
 
   .canvas-tool-hint {

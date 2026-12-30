@@ -1,11 +1,13 @@
 import type { HardwareMarker, Point } from '../cad/cad-types'
 import { HARDWARE_PRESETS } from '../editor-constants'
-import { isPart, type HardwarePartSettings } from '../ops/hardware-parts'
+import { footprintOf, isPart, type HardwarePartSettings } from '../ops/hardware-parts'
 import { getHardwareSettings } from '../ops/hardware-settings'
 import { findNearestPatternPieceEdge, getPatternPieceChain, resolvePatternPieceChains } from '../ops/pattern-piece-ops'
 import { pointInPolygon } from '../ops/outline-detection'
 import { clamp, edgePickOptions, uid } from './tool-helpers'
 import type { ToolRuntime } from './tool-types'
+
+const MOST_INSET_MM = 10
 
 /** A marker as the tool bar is set, not yet in the document. */
 export function freshMarker(runtime: ToolRuntime, point: Point, layerId: string, patch: Partial<HardwarePartSettings> = {}): HardwareMarker {
@@ -43,5 +45,11 @@ function alongEdge(marker: HardwareMarker, runtime: ToolRuntime): HardwareMarker
   const turned = (Math.atan2(along.y, along.x) * 180) / Math.PI
   // The same bar either way round, so the smaller number is shown.
   const rotationDeg = Math.round((turned > 90 ? turned - 180 : turned <= -90 ? turned + 180 : turned) * 100) / 100
-  return { ...marker, point: aside((inwards * (marker.widthMm ?? 0)) / 2), rotationDeg }
+  const lying = (inMm: number): HardwareMarker => ({ ...marker, point: aside(inwards * ((marker.widthMm ?? 0) / 2 + inMm)), rotationDeg })
+  // Along an arched edge a straight bar has to come in a little for its ends to lie on leather.
+  for (let inMm = 0; inMm <= MOST_INSET_MM; inMm += 0.5) {
+    const laid = lying(inMm)
+    if (footprintOf(laid).every((corner) => pointInPolygon({ x: corner.x + (laid.point.x - corner.x) * 0.01, y: corner.y + (laid.point.y - corner.y) * 0.01 }, outline))) return laid
+  }
+  return lying(0)
 }

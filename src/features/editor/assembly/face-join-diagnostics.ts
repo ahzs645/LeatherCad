@@ -1,3 +1,4 @@
+import type { Point } from '../cad/cad-types'
 import type { AssemblyDiagnostic } from './assembly-diagnostics'
 import type { ResolvedFaceJoin } from './face-join-spots'
 import type { SeamGap } from './seam-gaps'
@@ -43,10 +44,14 @@ export function buildFaceGapDiagnostics(
   joins: readonly ResolvedFaceJoin[],
   gaps: readonly SeamGap[],
   placedPieceIds: ReadonlySet<string>,
+  /** Whether a spot is on a piece. */
+  fits: (point: Point, pieceId: string) => boolean = () => true,
 ): AssemblyDiagnostic[] {
   return joins.flatMap((join): AssemblyDiagnostic[] => {
     const gap = gaps.find(({ seamId, onFace }) => onFace && seamId === join.id)
-    if (!gap || gap.closed || !placedPieceIds.has(join.pieceId) || !placedPieceIds.has(join.ontoPieceId)) return []
+    if (!gap || gap.closed) return []
+    // A closure that comes down beside its other half says so by itself: its pieces have been laid.
+    if (!gap.landsAt && !(placedPieceIds.has(join.pieceId) && placedPieceIds.has(join.ontoPieceId))) return []
     return [{
       ...pinned(join),
       id: `face_join.gap:${join.id}`,
@@ -55,7 +60,12 @@ export function buildFaceGapDiagnostics(
       gate: 'assembly-preflight',
       blocking: false,
       message: `${join.name}: ${join.kind === 'fixing' ? 'the two spots stay' : 'the lines stay up to'} ${gap.gapMm.toFixed(1)} mm further apart in 3D than the leather is thick.`,
-      metrics: { gapMm: gap.gapMm },
+      ...(gap.landsAt && join.markerIds && fits(gap.landsAt, join.ontoPieceId)
+        ? {
+            metrics: { gapMm: gap.gapMm, ...gap.landsAt, markerId: join.markerIds[1] },
+            suggestedFixes: [{ action: 'move-mate' as const, label: 'Move the lower half to where the upper one comes down', confidence: 0.9 }],
+          }
+        : { metrics: { gapMm: gap.gapMm } }),
     }]
   })
 }

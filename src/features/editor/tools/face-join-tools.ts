@@ -174,7 +174,8 @@ const fixingTool: ToolDefinition = {
     const sizes = isPart(laid.kind) || laid.holeDiameterMm === under.holeDiameterMm
       ? ''
       : ` The holes differ: ${laid.holeDiameterMm.toFixed(1)} and ${under.holeDiameterMm.toFixed(1)} mm.`
-    runtime.setStatus(`${top} is fixed to ${bottom}${count > 1 ? ` in ${count} places` : '. It can still turn about that point; a second fixing holds it.'}${isLining ? ` ${top} is sewn down by its back, so its front meets ${bottom}.` : ''}${sizes}`)
+    const isHeld = joins.some((entry) => entry.kind === 'sewn' && entry.pieceId === draft.pieceId)
+    runtime.setStatus(`${top} is fixed to ${bottom}${count > 1 ? ` in ${count} places` : isHeld ? '.' : '. It can still turn about that point; a second fixing holds it.'}${isLining ? ` ${top} is sewn down by its back, so its front meets ${bottom}.` : ''}${sizes}`)
   },
   getHint() {
     return getFaceJoinDraft()?.kind === 'fixing' ? 'Click the matching spot on the other piece' : null

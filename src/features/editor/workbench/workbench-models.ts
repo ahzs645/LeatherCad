@@ -487,6 +487,7 @@ export function buildRibbonModel(params: {
           { id: 'tool-face-fixing', label: 'Rivet', icon: 'face-fixing' },
           { id: 'tool-face-sew', label: 'Sew onto', icon: 'stitch' },
           { id: 'find-face-joins', label: 'By holes', icon: 'inspect' },
+          { id: 'tool-hardware', label: 'Hardware', icon: 'hardware' },
         ],
       },
       {

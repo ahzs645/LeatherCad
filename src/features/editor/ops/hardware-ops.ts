@@ -3,7 +3,7 @@ import { isPair, isPart, kindPatch, otherHalf, sharedSizes } from './hardware-pa
 
 /**
  * Change a marker. The other half of a clasp or a pair of magnets is bought with it,
- * so it takes the same kind and size.
+ * so it takes the same kind and size, and is the half this one is not.
  */
 export function updateMarker(markers: HardwareMarker[], joins: readonly FaceJoin[], id: string, patch: Partial<HardwareMarker>): HardwareMarker[] {
   const was = markers.find((marker) => marker.id === id)
@@ -22,7 +22,10 @@ export function updateMarker(markers: HardwareMarker[], joins: readonly FaceJoin
       const changed = { ...marker, ...kindPatch(now.kind, marker) }
       return isPair(now.kind) ? { ...changed, ...sharedSizes(now), half: otherHalf(now.half) } : changed
     }
-    const shared = isPair(now.kind) ? sharedSizes(rest) : {}
+    const shared: Partial<HardwareMarker> = !isPair(now.kind) ? {} : {
+      ...sharedSizes(rest),
+      ...(rest.half && rest.half !== 'lining' ? { half: otherHalf(rest.half) } : {}),
+    }
     return Object.keys(shared).length > 0 ? { ...marker, ...shared } : marker
   })
 }

@@ -145,3 +145,42 @@ describe('magnets and trim in 3D', () => {
     }
   }, 30_000)
 })
+
+describe('the faces a fixing names', () => {
+  const pouch = (change: Partial<DocFile['faceJoins'] extends (infer T)[] | undefined ? T : never>) => {
+    const doc = pouchWithTab()
+    return drawnClosed({ ...doc, faceJoins: doc.faceJoins!.map((join) => (join.id === 'snap' ? { ...join, ...change } as typeof join : join)) })
+  }
+
+  it('says nothing when they are the ones that meet', () => {
+    expect(pouch({}).faceJoinGaps.filter(({ meets }) => meets)).toEqual([])
+  }, 30_000)
+
+  it('says which ones do when a lined flap is said to close with its hidden side', () => {
+    const doc = trifoldWallet()
+    const [facing, pocket] = doc.hardwareMarkers!
+    const facingJoin = (faceDown: boolean) => drawnClosed({
+      ...doc,
+      hardwareMarkers: [{ ...facing, point: { x: 191, y: 218 } }, pocket],
+      faceJoins: doc.faceJoins!.map((join) => (join.id === 'snap' ? { ...join, pieceId: 'facing', faceDown } : join)),
+    }).faceJoinGaps.find(({ joinId }) => joinId === 'snap')!
+    expect(facingJoin(true)).toMatchObject({ closed: true })
+    expect(facingJoin(true).meets).toBeUndefined()
+    const wrong = facingJoin(false)
+    expect(wrong).toMatchObject({ closed: true, meets: { side: 'front', faceDown: true } })
+  }, 60_000)
+})
+
+describe('a closure that misses its other half', () => {
+  it('says where on the other piece it comes down, and closes once that is put there', () => {
+    const doc = trifoldWallet()
+    const shut = (x: number) => drawnClosed({
+      ...doc, hardwareMarkers: doc.hardwareMarkers!.map((marker) => (marker.id === 'snap-b' ? { ...marker, point: { ...marker.point, x } } : marker)),
+    }).faceJoinGaps.find(({ joinId }) => joinId === 'snap')!
+    expect(shut(191).landsAt).toBeUndefined()
+    const missed = shut(196)
+    expect(missed.closed).toBe(false)
+    expect(missed.landsAt!.x).toBeCloseTo(191, 0)
+    expect(shut(missed.landsAt!.x).closed).toBe(true)
+  }, 60_000)
+})

@@ -68,6 +68,10 @@ import type { StitchPair } from './final-product-types'
 import { buildThreadSegments, saddleStitchSegments } from './stitch-thread'
 
 const DEFAULT_THICKNESS_WORLD = 0.005
+
+/** A clasp still turns with its halves this far out. */
+const LATCHED_MM = 2
+
 /**
  * Outline colours for the piece highlight, cycled by piece order.
  *
@@ -1836,6 +1840,7 @@ export function rebuildAssembledModel({
 
     const drawnMeshes = pieces.flatMap((piece) => pieceMeshById.get(piece.id) ?? [])
     const shownJoins = faceJoins.filter((join) => [join.pieceId, join.ontoPieceId].every((id) => drawnMeshes.some(({ pieceId }) => pieceId === id)))
+    const closesOnItself = new Set(shownJoins.flatMap((join) => (join.pieceId === join.ontoPieceId ? [join.pieceId] : [])))
     const drawnJoins = shownJoins.filter(({ id }) => !releasedJoinIds.includes(id))
     const neighbours = drawnJoins.length > 0 ? joinedNeighbours(drawnMeshes, seamConnections, drawnJoins) : null
     const build = (pieceId: string, placed: PiecePlacement3D[]): AssembledPieceModel => {
@@ -1859,7 +1864,8 @@ export function rebuildAssembledModel({
         stitchHoles,
         threadColor,
         foldDrape,
-        carried: neighbours?.get(pieceId),
+        // A flap that closes on its own piece is held by that, open or shut, and folds as joined leather does.
+        carried: new Set([...(neighbours?.get(pieceId) ?? []), ...(closesOnItself.has(pieceId) ? [pieceId] : [])]),
         openings: hardware.flatMap((entry) => (entry.pieceId === pieceId ? [windowOf(entry.marker) ?? []] : [])).filter((outline) => outline.length > 0),
       }) }
     }
@@ -1893,7 +1899,8 @@ export function rebuildAssembledModel({
     addFixingCaps(assembledGroup, { faceJoins: shownJoins, models, drawnAt, scale: transform.scale, metal: materials.shared.metal() })
     addHardwareParts(assembledGroup, {
       hardware, faceJoins: shownJoins, models, drawnAt, scale: transform.scale, metal: materials.shared.metal(), steel: materials.shared.steel(),
-      shutJoinIds: new Set(faceJoinGaps.filter(({ closed }) => closed).map(({ joinId }) => joinId)),
+      // A flap folded right over stands off by the turn of its fold, and is fastened all the same.
+      shutJoinIds: new Set(faceJoinGaps.filter(({ gapMm }) => gapMm <= LATCHED_MM).map(({ joinId }) => joinId)),
     })
 
     if (previewSettings.showSeams) {

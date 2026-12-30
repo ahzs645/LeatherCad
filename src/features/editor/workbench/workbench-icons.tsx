@@ -166,6 +166,13 @@ function renderIcon(name: WorkbenchIconName) {
           <path {...STROKE_PROPS} d="M8.5 7.75a3.5 3 0 0 1 7 0zM12 8v9.5M9 18.25h6" />
         </>
       )
+    case 'hardware':
+      return (
+        <>
+          <rect {...STROKE_PROPS} x="3.5" y="7" width="17" height="10" rx="5" />
+          <rect {...STROKE_PROPS} x="8" y="9.75" width="8" height="4.5" rx="2.25" />
+        </>
+      )
     case 'nest':
       return (
         <>

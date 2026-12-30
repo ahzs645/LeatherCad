@@ -90,6 +90,10 @@ describe('changing a marker', () => {
     expect(updateMarker(pair, [join], 'm', { lengthMm: 38, widthMm: 22, rotationDeg: 10 })[1]).toMatchObject({ lengthMm: 38, widthMm: 22, rotationDeg: 90, half: 'body' })
   })
 
+  it('swaps the halves over together', () => {
+    expect(updateMarker(pair, [join], 'm', { half: 'body' }).map(({ half }) => half)).toEqual(['body', 'flap'])
+  })
+
   it('makes both halves a magnet, one of each', () => {
     const changed = updateMarker(pair, [join], 'n', { kind: 'magnet' })
     expect(changed.map(({ kind }) => kind)).toEqual(['magnet', 'magnet'])

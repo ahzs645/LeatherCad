@@ -35,6 +35,8 @@ export type SeamGap = {
   postRotationDeg?: number
   /** The faces that really meet, where the join names others. */
   meets?: MeetingFaces
+  /** For a closure that misses: where on the page of the other piece it comes down. */
+  landsAt?: Point
 }
 
 function pointsAlong(side: ResolvedSeamSide) {

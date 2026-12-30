@@ -78,9 +78,9 @@ describe('halves that do not go together', () => {
     // 16 mm wide on a tab of 24 is fine lengthways; across it, 28 is not.
     expect(codes(check(closedWith(pouch(), 'clasp', [{ rotationDeg: 0 }])))).toEqual(['hardware.over_edge'])
     const doc = pouch()
-    const bar: HardwareMarker = { ...doc.hardwareMarkers![0], id: 'bar', kind: 'trim', point: { x: 20, y: 100 }, ...HARDWARE_PART_DEFAULTS.trim, rotationDeg: 90 }
-    expect(codes(check({ ...doc, hardwareMarkers: [...doc.hardwareMarkers!, bar] }))).toEqual(['hardware.over_fold'])
-    expect(codes(check({ ...doc, hardwareMarkers: [...doc.hardwareMarkers!, { ...bar, point: { x: 60, y: 90 }, rotationDeg: 0 }] }))).toEqual([])
+    const bar: HardwareMarker = { ...doc.hardwareMarkers[0], id: 'bar', kind: 'trim', point: { x: 20, y: 100 }, ...HARDWARE_PART_DEFAULTS.trim, rotationDeg: 90 }
+    expect(codes(check({ ...doc, hardwareMarkers: [...doc.hardwareMarkers, bar] }))).toEqual(['hardware.over_fold'])
+    expect(codes(check({ ...doc, hardwareMarkers: [...doc.hardwareMarkers, { ...bar, point: { x: 60, y: 90 }, rotationDeg: 0 }] }))).toEqual([])
   })
 })
 

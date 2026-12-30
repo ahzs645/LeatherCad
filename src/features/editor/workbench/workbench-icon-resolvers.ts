@@ -86,6 +86,8 @@ export function resolveRibbonCommandIcon(item: Pick<RibbonCommandItem, 'id' | 'i
       return 'inspect'
     case 'tool-face-fixing':
       return 'face-fixing'
+    case 'tool-hardware':
+      return 'hardware'
     case 'tool-face-sew':
       return 'stitch'
     case 'find-face-joins':

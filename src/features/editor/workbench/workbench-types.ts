@@ -77,6 +77,7 @@ export type WorkbenchIconName =
   | 'scale'
   | 'seam'
   | 'face-fixing'
+  | 'hardware'
   | 'settings'
   | 'simulator'
   | 'snap'

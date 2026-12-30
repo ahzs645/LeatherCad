@@ -19,6 +19,7 @@ import { buildFaceGapDiagnostics, buildMeetingFaceDiagnostics, buildFaceJoinDiag
 import type { SeamGap } from '../assembly/seam-gaps'
 import { resolveFaceJoins } from '../assembly/face-join-spots'
 import { buildHardwareDiagnostics, buildPostTurnDiagnostics, closureFits, placedHardware } from '../assembly/hardware-checks'
+import { contains } from '../three/face-join-placement'
 import { setClosureFits } from '../ops/closure-fits'
 import { compileExplicitSeams } from '../assembly/seam-stitch-compiler'
 import { reconcileSeamConnections } from '../assembly/seam-spans'
@@ -143,11 +144,12 @@ export function useThreeAssemblyModel(params: {
   const { seamGaps, piecePlacements3d } = params
   const gapDiagnostics = useMemo(
     () => [
-      ...buildFaceGapDiagnostics(resolvedFaceJoins, seamGaps ?? [], new Set(piecePlacements3d.map(({ pieceId }) => pieceId))),
+      ...buildFaceGapDiagnostics(resolvedFaceJoins, seamGaps ?? [], new Set(piecePlacements3d.map(({ pieceId }) => pieceId)),
+        (point, pieceId) => pieceMeshes.some((mesh) => mesh.pieceId === pieceId && contains(mesh.outer, point))),
       ...buildPostTurnDiagnostics(resolvedFaceJoins, seamGaps ?? []),
       ...buildMeetingFaceDiagnostics(resolvedFaceJoins, seamGaps ?? [], (pieceId) => pieceMeshes.find((mesh) => mesh.pieceId === pieceId)?.name ?? pieceId),
     ],
-    [piecePlacements3d, resolvedFaceJoins, seamGaps],
+    [pieceMeshes, piecePlacements3d, resolvedFaceJoins, seamGaps],
   )
   useEffect(() => {
     setAssemblyIssues([...assemblyDiagnostics, ...gapDiagnostics])

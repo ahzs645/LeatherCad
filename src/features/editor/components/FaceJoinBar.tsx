@@ -115,7 +115,7 @@ export function FaceJoinList() {
         <button type="button" onClick={find}>{t('Find by stitch holes')}</button>
       </div>
       {listed.length === 0 ? (
-        <p className="hint">{t('To lay a piece on the face of another, pick the tool Rivet or snap two pieces, or Sew onto a face.')}</p>
+        <p className="hint">{t('To lay a piece on the face of another, pick the tool Rivet, snap or clasp, or Sew onto a face.')}</p>
       ) : (
         <ul className="mobile-pieces-list">
           {listed.map(({ join, letter, name }) => (
