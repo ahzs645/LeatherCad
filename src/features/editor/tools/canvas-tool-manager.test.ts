@@ -238,6 +238,14 @@ describe('tool executor', () => {
       },
     ])
     expect(status).toContain('Seam start')
+
+    toolSession.resetForTool('pan')
+    toolSession.resetForTool('seam-multi')
+    executeToolPointerDown('seam-multi', { x: 5, y: 0 }, runtime)
+    executeToolCommand('seam-multi', 'next', runtime)
+    executeToolPointerDown('seam-multi', { x: 5, y: 80 }, runtime)
+    executeToolCommand('seam-multi', 'finish', runtime)
+    expect(seamConnections).toHaveLength(1)
   })
 
   it('parses typed circle radius commands through the tool executor', () => {

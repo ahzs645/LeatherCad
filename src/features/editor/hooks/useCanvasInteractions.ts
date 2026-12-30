@@ -646,9 +646,10 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     }
     const updatesById = new Map(previews.map((shape) => [shape.id, shape]))
     setShapes((previous) => previous.map((shape) => updatesById.get(shape.id) ?? shape))
-    setSelectedShapeIds(previews.map((shape) => shape.id))
+    // Stays on until Done like the other commands. A selection left behind would
+    // limit the next click to the line just extended.
+    setSelectedShapeIds([])
     setCommandPreviewShapes([])
-    setCadCommandMode(null)
     setStatus('Extended')
     return true
   }

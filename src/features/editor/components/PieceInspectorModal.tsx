@@ -9,11 +9,13 @@ import type {
   SeamConnection,
   Shape,
 } from '../cad/cad-types'
+import type { SeamSideLengths } from './SeamConnectionEditor'
 import { PieceInspectorContent } from './PieceInspectorContent'
 
 type PieceSeamConnectionEntry = {
   connection: SeamConnection
   counterpartPieceName: string
+  sideLengthsMm?: SeamSideLengths
 }
 
 export type PieceInspectorModalProps = {

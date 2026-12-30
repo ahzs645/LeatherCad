@@ -30,7 +30,10 @@ export function fitViewportToBounds(bounds: ViewportFitBounds, size: ViewportFit
   }
 }
 
-/** Fits the drawing's own extent; the margin (screen px) is the only padding, as in the reference editor. */
+/** Height of the zoom buttons over the drawing's lower left corner, beyond the margin. */
+const VIEW_CONTROLS_PX = 32
+
+/** Fits the drawing's own extent inside the margin (screen px), clear of the zoom buttons. */
 export function fitViewportToShapes(shapes: Shape[], size: ViewportFitSize, margin = 40): Viewport {
-  return fitViewportToBounds(getBounds(shapes, 0), size, margin)
+  return fitViewportToBounds(getBounds(shapes, 0), { width: size.width, height: size.height - VIEW_CONTROLS_PX }, margin)
 }

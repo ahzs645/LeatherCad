@@ -496,6 +496,7 @@ export function buildRibbonModel(params: {
         id: 'output-file',
         title: 'File',
         items: [
+          { id: 'new-drawing', label: 'New', icon: 'piece' },
           { id: 'save-json', label: 'Save', icon: 'save' },
           { id: 'local-projects', label: 'Projects', icon: 'open' },
           { id: 'load-json', label: 'Open', icon: 'open' },

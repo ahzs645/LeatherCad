@@ -68,7 +68,7 @@ export function executeToolCommand(tool: Tool, command: string, runtime: ToolRun
   }
 
   const definition = toolRegistry[tool]
-  if (normalized === 'finish' && tool !== 'freehand') {
+  if (normalized === 'finish' && tool !== 'freehand' && tool !== 'seam-multi') {
     runtime.setCadCommandMode(null)
     runtime.clearDraft()
     return 'Draft finished'

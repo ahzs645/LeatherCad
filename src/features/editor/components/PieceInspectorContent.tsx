@@ -12,11 +12,12 @@ import type {
 } from '../cad/cad-types'
 import { DEFAULT_EDGE_PAINT_COLOR } from '../editor-constants'
 import { AVAILABLE_PIECE_LABEL_TOKENS } from '../ops/pattern-piece-ops'
-import { SeamConnectionEditor } from './SeamConnectionEditor'
+import { SeamConnectionEditor, type SeamSideLengths } from './SeamConnectionEditor'
 
 type PieceSeamConnectionEntry = {
   connection: SeamConnection
   counterpartPieceName: string
+  sideLengthsMm?: SeamSideLengths
 }
 
 export type PieceInspectorContentProps = {
@@ -440,13 +441,14 @@ export function PieceInspectorContent({
           <p className="hint">Use the Seam tool to connect this piece edge to another piece edge.</p>
         ) : (
           <div className="pattern-toggle-grid">
-            {seamConnections.map(({ connection, counterpartPieceName }, index) => (
+            {seamConnections.map(({ connection, counterpartPieceName, sideLengthsMm }, index) => (
               <SeamConnectionEditor
                 key={connection.id}
                 piece={piece}
                 connection={connection}
                 counterpartPieceName={counterpartPieceName}
                 index={index}
+                sideLengthsMm={sideLengthsMm}
                 onUpdateSeamConnection={onUpdateSeamConnection}
                 onDeleteSeamConnection={onDeleteSeamConnection}
               />

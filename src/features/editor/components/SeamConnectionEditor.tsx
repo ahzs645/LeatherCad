@@ -1,4 +1,9 @@
-import type { PatternPiece, SeamConnection } from '../cad/cad-types'
+import type { PatternPiece, PieceEdgeSpan, SeamConnection } from '../cad/cad-types'
+import { resolveSeamSpans, withMirroredSingleRefs, type SeamSide } from '../assembly/seam-spans'
+import { LengthInput } from './LengthInput'
+
+/** Length in mm of each edge on the two sides of a seam, in span order. */
+export type SeamSideLengths = Record<SeamSide, number[]>
 
 function parseNumber(value: string, fallback: number) {
   const parsed = Number(value)
@@ -14,6 +19,7 @@ export function SeamConnectionEditor({
   connection,
   counterpartPieceName,
   index,
+  sideLengthsMm,
   onUpdateSeamConnection,
   onDeleteSeamConnection,
 }: {
@@ -21,23 +27,26 @@ export function SeamConnectionEditor({
   connection: SeamConnection
   counterpartPieceName: string
   index: number
+  sideLengthsMm?: SeamSideLengths
   onUpdateSeamConnection: (connectionId: string, patch: Partial<SeamConnection>) => void
   onDeleteSeamConnection: (connectionId: string) => void
 }) {
   const localRef = connection.from.pieceId === piece.id ? connection.from : connection.to
   const remoteRef = connection.from.pieceId === piece.id ? connection.to : connection.from
-  const localSpanKey = connection.from.pieceId === piece.id ? 'fromSpan' : 'toSpan'
-  const localSpan = connection[localSpanKey]
+  // A piece sewn to itself has no other piece to open, so both sides are listed.
+  const sides = (['from', 'to'] as const).filter((side) => connection[side].pieceId === piece.id)
 
-  const updateLocalSpan = (patch: { t0?: number; t1?: number }) => {
+  /** Moves where the seam starts (on its first edge) or stops (on its last). */
+  const setEnd = (side: SeamSide, end: 't0' | 't1', value: number) => {
+    const spans: Record<SeamSide, PieceEdgeSpan[]> = {
+      from: resolveSeamSpans(connection, 'from'),
+      to: resolveSeamSpans(connection, 'to'),
+    }
+    const at = end === 't0' ? 0 : spans[side].length - 1
+    spans[side] = spans[side].map((span, index) => (index === at ? { ...span, [end]: clamp01(value) } : span))
+    const next = withMirroredSingleRefs(connection, spans.from, spans.to)
     onUpdateSeamConnection(connection.id, {
-      [localSpanKey]: {
-        pieceId: localRef.pieceId,
-        edgeIndex: localRef.edgeIndex,
-        t0: patch.t0 ?? localSpan?.t0 ?? 0,
-        t1: patch.t1 ?? localSpan?.t1 ?? 1,
-        reversed: localSpan?.reversed,
-      },
+      from: next.from, to: next.to, fromSpan: next.fromSpan, toSpan: next.toSpan, fromSpans: next.fromSpans, toSpans: next.toSpans,
     })
   }
 
@@ -89,30 +98,29 @@ export function SeamConnectionEditor({
           }}
         />
       </label>
-      <div className="pattern-toggle-grid">
-        <label className="layer-field">
-          <span>Local start</span>
-          <input
-            type="number"
-            min={0}
-            max={1}
-            step={0.05}
-            value={localSpan?.t0 ?? 0}
-            onChange={(event) => updateLocalSpan({ t0: clamp01(parseNumber(event.target.value, 0)) })}
-          />
-        </label>
-        <label className="layer-field">
-          <span>Local end</span>
-          <input
-            type="number"
-            min={0}
-            max={1}
-            step={0.05}
-            value={localSpan?.t1 ?? 1}
-            onChange={(event) => updateLocalSpan({ t1: clamp01(parseNumber(event.target.value, 1)) })}
-          />
-        </label>
-      </div>
+      {sides.map((side) => {
+        const spans = resolveSeamSpans(connection, side)
+        const label = sides.length > 1 ? `Edge ${spans[0].edgeIndex + 1} ` : ''
+        return (
+          <div className="pattern-toggle-grid" key={side}>
+            {([['t0', 'starts at', spans[0], 0], ['t1', 'ends at', spans[spans.length - 1], spans.length - 1]] as const).map(([end, name, span, index]) => {
+              const length = sideLengthsMm?.[side][index] ?? 0
+              return (
+                <label className="layer-field" key={end}>
+                  <span>{length > 0 ? `${label}${name} (mm of ${length.toFixed(1)})` : `${label}${name} (0 to 1)`}</span>
+                  <LengthInput
+                    unit="mm"
+                    minMm={0}
+                    maxMm={length || 1}
+                    valueMm={span[end] * (length || 1)}
+                    onChangeMm={(value) => Number.isFinite(value) && setEnd(side, end, value / (length || 1))}
+                  />
+                </label>
+              )
+            })}
+          </div>
+        )
+      })}
       <label className="layer-toggle-item">
         <input
           type="checkbox"

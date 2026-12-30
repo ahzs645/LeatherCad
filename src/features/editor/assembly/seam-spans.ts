@@ -54,6 +54,27 @@ export function resolveSeamSides(connection: SeamConnection) {
   }
 }
 
+/** Full length in mm of the edge under each span, for showing seam ends as distances. */
+export function spanLengthsMm(
+  connection: SeamConnection,
+  chainFor: (pieceId: string) => OutlineChain | null,
+): Record<SeamSide, number[]> {
+  const lengths = (side: SeamSide) => resolveSeamSpans(connection, side).map((span) => {
+    const chain = chainFor(span.pieceId)
+    if (!chain) return 0
+    const range = (span.boundaryShapeId && edgeRangeForShape(chain, span.boundaryShapeId)) ||
+      { firstEdgeIndex: span.edgeIndex, lastEdgeIndex: span.edgeIndex }
+    let total = 0
+    for (let index = range.firstEdgeIndex; index <= range.lastEdgeIndex; index += 1) {
+      const start = chain.polygon[index % chain.polygon.length]
+      const end = chain.polygon[(index + 1) % chain.polygon.length]
+      if (start && end) total += Math.hypot(end.x - start.x, end.y - start.y)
+    }
+    return total
+  })
+  return { from: lengths('from'), to: lengths('to') }
+}
+
 /** Every piece a seam touches, in from-then-to order, without duplicates. */
 export function seamPieceIds(connection: SeamConnection): string[] {
   const seen = new Set<string>()

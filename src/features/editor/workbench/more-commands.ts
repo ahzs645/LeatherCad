@@ -50,6 +50,7 @@ export function moreCommandDisabled(selection: MoreCommand['selection'], selecte
 /** Run a More command, or hand anything else to the ribbon's own handler. */
 export function withMoreCommands(topbar: EditorTopbarProps, invoke: (commandId: string) => void) {
   return (commandId: string) => {
+    if (commandId === 'new-drawing') return topbar.onCloseProject()
     const command = MORE_COMMANDS.find((entry) => entry.id === commandId)
     if (command) topbar[command.handler]()
     else invoke(commandId)

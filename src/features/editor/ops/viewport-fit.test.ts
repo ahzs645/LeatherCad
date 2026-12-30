@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitViewportToBounds } from './viewport-fit'
+import { fitViewportToBounds, fitViewportToShapes } from './viewport-fit'
 
 describe('fitViewportToBounds', () => {
   it('centers bounds and scales them inside the viewport margin', () => {
@@ -8,5 +8,14 @@ describe('fitViewportToBounds', () => {
     expect(viewport.scale).toBeCloseTo(2.2)
     expect(viewport.x).toBeCloseTo(40)
     expect(viewport.y).toBeCloseTo(45)
+  })
+
+  it('keeps the drawing above the zoom buttons, given a DOM rectangle', () => {
+    // A DOMRect keeps its size in getters, so copying it with a spread loses it.
+    const rect = Object.create({ width: 600, height: 400 }) as { width: number; height: number }
+    const viewport = fitViewportToShapes([
+      { id: 'a', type: 'line', layerId: 'l', lineTypeId: 't', start: { x: 0, y: 0 }, end: { x: 100, y: 100 } },
+    ], rect)
+    expect(viewport.y + 100 * viewport.scale).toBeCloseTo(400 - 32 - 40)
   })
 })

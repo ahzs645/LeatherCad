@@ -40,4 +40,13 @@ describe('More commands', () => {
     expect(onSplitIntoN).toHaveBeenCalledOnce()
     expect(rest.mock.calls).toEqual([['undo']])
   })
+
+  it('starts an empty drawing from Output > File', () => {
+    const items = buildRibbonModel({ activeTab: 'output', canUndo: false, canRedo: false, canPaste: false, selectedShapeCount: 0, selectedPatternPiece: false, selectedStitchHole: false })
+      .flatMap((group) => group.items ?? [])
+    expect(items.map((item) => item.id)).toContain('new-drawing')
+    const onCloseProject = vi.fn()
+    withMoreCommands({ onCloseProject } as unknown as EditorTopbarProps, vi.fn())('new-drawing')
+    expect(onCloseProject).toHaveBeenCalledOnce()
+  })
 })
