@@ -110,3 +110,12 @@ export function keepLeatherOnShapes(fill: LeatherImageFill, exists: (shapeId: st
   const unchanged = assignedShapeIds.length === fill.assignedShapeIds.length && areas.every((area, index) => area === fill.areas?.[index]) && areas.length === (fill.areas?.length ?? 0)
   return unchanged ? fill : withAreas({ ...fill, assignedShapeIds }, areas)
 }
+
+/** The same leather on shapes that were given new ids, as opening a file gives them. */
+export function leatherOnRenamedShapes(fill: LeatherImageFill, newIds: ReadonlyMap<string, string>): LeatherImageFill {
+  const renamed = (shapeIds: string[]) => shapeIds.flatMap((shapeId) => newIds.get(shapeId) ?? [])
+  return withAreas(
+    { ...fill, assignedShapeIds: renamed(fill.assignedShapeIds) },
+    (fill.areas ?? []).map((area) => ({ ...area, shapeIds: renamed(area.shapeIds) })).filter((area) => area.shapeIds.length > 0),
+  )
+}

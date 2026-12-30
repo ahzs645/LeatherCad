@@ -3,7 +3,7 @@ import { DEFAULT_ACTIVE_LINE_TYPE_ID, createDefaultLineTypes } from '../cad/line
 import type { LineShape, Shape } from '../cad/cad-types'
 import { offsetEdit } from './edit-commands'
 import { pointableAreas, smallestAt } from './enclosed-areas'
-import { keepLeatherOnShapes, leatherCovers, toggleLeather, topCoverAt } from './leather-cover'
+import { keepLeatherOnShapes, leatherCovers, leatherOnRenamedShapes, toggleLeather, topCoverAt } from './leather-cover'
 import { createColorLeather, createLeatherImageFillFromImage } from './leather-image-fill-ops'
 import { polygonArea } from './polygon-ops'
 
@@ -128,6 +128,13 @@ describe('leather between lines', () => {
     const kept = on.map((fill) => keepLeatherOnShapes(fill, (id) => replaced.some((shape) => shape.id === id)))
     expect(shown(kept, replaced, 25, 20)).toBe('Tan')
     expect(keepLeatherOnShapes(on[0], () => false).areas).toBeUndefined()
+  })
+
+  it('stays on shapes that get new ids', () => {
+    const fill = { ...tan, assignedShapeIds: ['a', 'gone'], areas: [{ shapeIds: ['a', 'b'], at: { x: 1, y: 1 } }, { shapeIds: ['gone'], at: { x: 2, y: 2 } }] }
+    const moved = leatherOnRenamedShapes(fill, new Map([['a', 'a2'], ['b', 'b2']]))
+    expect(moved.assignedShapeIds).toEqual(['a2'])
+    expect(moved.areas).toEqual([{ shapeIds: ['a2', 'b2'], at: { x: 1, y: 1 } }])
   })
 
   it('places a picture over the first area it covers', () => {

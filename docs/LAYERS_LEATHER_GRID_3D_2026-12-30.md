@@ -46,4 +46,4 @@ See the [seam review](SEAM_2D_3D_REVIEW.md) for the geometry.
 ## Known limits
 
 - Leather laid on the drawing covers both sides of a piece in 3D, the back a little darker; the flesh side has no leather of its own. The 3D light makes upward faces paler than the picture.
-- Seams that curve both ways, or that need a crease nobody drew, stay open and are named.
+- A narrow, pointed piece folded flat on itself stays about 3 mm open at its tip, and is named. Seams that curve both ways, or that need a crease nobody drew, now close; see `SEAM_2D_3D_REVIEW.md`.

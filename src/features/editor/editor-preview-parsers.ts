@@ -1,5 +1,5 @@
 import { clamp } from './cad/cad-geometry'
-import type { AvatarSpec, FoldInstructionNode, FoldStepCommand, PieceBend, PiecePlacement3D, ThreePreviewSettings } from './cad/cad-types'
+import type { AvatarSpec, FoldInstructionNode, FoldStepCommand, PieceBend, PieceFit, PiecePlacement3D, ThreePreviewSettings } from './cad/cad-types'
 import { DEFAULT_THREE_PREVIEW_SETTINGS } from './editor-constants'
 
 function parseThreePreviewMode(value: unknown) {
@@ -109,9 +109,45 @@ function sanitizePieceBend(value: unknown): PieceBend | undefined {
   }
 }
 
+const areNumbers = (value: unknown): value is number[] => Array.isArray(value) && value.every(Number.isFinite)
+
+/** A fit is only of use whole: anything amiss and the piece is placed without one. */
+function sanitizePieceFit(value: unknown): PieceFit | undefined {
+  if (typeof value !== 'object' || value === null) {
+    return undefined
+  }
+  const { outlineKey, drawnFolds, suggestedFolds, shape } = value as Partial<PieceFit>
+  if (typeof outlineKey !== 'string' || typeof drawnFolds !== 'object' || drawnFolds === null || !Array.isArray(suggestedFolds)) {
+    return undefined
+  }
+  if (!areNumbers(Object.values(drawnFolds)) || !suggestedFolds.every((fold) =>
+    areNumbers([fold?.start?.x, fold?.start?.y, fold?.end?.x, fold?.end?.y, fold?.angleDeg]))) {
+    return undefined
+  }
+  const fit: PieceFit = {
+    outlineKey,
+    drawnFolds: { ...drawnFolds },
+    suggestedFolds: suggestedFolds.map(({ start, end, angleDeg }) => ({
+      start: { x: start.x, y: start.y }, end: { x: end.x, y: end.y }, angleDeg,
+    })),
+  }
+  if (shape === undefined) {
+    return fit
+  }
+  const { restMm, positionsMm, triangles } = shape ?? {}
+  if (!areNumbers(restMm) || !areNumbers(positionsMm) || !areNumbers(triangles)) {
+    return undefined
+  }
+  const count = restMm.length / 2
+  const whole = positionsMm.length === count * 3 && triangles.length > 0 && triangles.length % 3 === 0 &&
+    triangles.every((vertex) => Number.isInteger(vertex) && vertex >= 0 && vertex < count)
+  return whole ? { ...fit, shape: { restMm: [...restMm], positionsMm: [...positionsMm], triangles: [...triangles] } } : undefined
+}
+
 export function sanitizePiecePlacement3d(value: PiecePlacement3D): PiecePlacement3D {
   const numberOrZero = (candidate: unknown) => (typeof candidate === 'number' && Number.isFinite(candidate) ? candidate : 0)
   const bend = sanitizePieceBend(value.bend)
+  const fit = sanitizePieceFit(value.fit)
   return {
     pieceId: value.pieceId,
     translationMm: {
@@ -126,6 +162,7 @@ export function sanitizePiecePlacement3d(value: PiecePlacement3D): PiecePlacemen
     },
     flipped: value.flipped === true,
     ...(bend ? { bend } : {}),
+    ...(fit ? { fit } : {}),
   }
 }
 
@@ -153,6 +190,7 @@ export function parsePiecePlacement3d(value: unknown): PiecePlacement3D | null {
     },
     flipped: candidate.flipped === true,
     bend: candidate.bend,
+    fit: candidate.fit,
   })
 }
 

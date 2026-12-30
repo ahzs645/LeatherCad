@@ -66,7 +66,7 @@ import { migrateLegacySeamAllowances } from './ops/pattern-piece-ops'
 import { validateGroupHierarchy } from './ops/shape-access'
 import { parseManufacturingSettings } from './io/manufacturing/manufacturing-settings'
 import { parseCommunityProvenance } from './ops/community-provenance'
-import { keepLeatherOnShapes } from './ops/leather-cover'
+import { leatherOnRenamedShapes } from './ops/leather-cover'
 import { assertImportGeometryBudget, assertImportLayerBudget, assertImportTextBudget, assertImportTreeBudget } from './io/import-budget'
 
 type ImportedJsonCandidate = {
@@ -433,10 +433,16 @@ export function parseImportedJsonDocument(raw: string, options: { preserveShapeI
     : []
 
   const nextPatternPieceIdSet = new Set(nextPatternPieces.map((piece) => piece.id))
+  // A curved side is named only by its shape. Left on the old id, all but one of its
+  // 48 edges would be lost from the seam.
+  const onNextShape = <Edge extends { boundaryShapeId?: string }>(edge: Edge): Edge => (
+    edge.boundaryShapeId ? { ...edge, boundaryShapeId: shapeIdMap.get(edge.boundaryShapeId) } : edge
+  )
   const nextPieceInterfaces = Array.isArray(parsed.pieceInterfaces)
     ? parsed.pieceInterfaces
         .map(parsePieceInterface)
         .filter((entry): entry is PieceInterface => entry !== null && nextPatternPieceIdSet.has(entry.pieceId))
+        .map((entry) => ({ ...entry, spans: entry.spans.map(onNextShape) }))
     : []
   const nextPieceInterfaceIdSet = new Set(nextPieceInterfaces.map((entry) => entry.id))
   const nextAssemblyConnections = Array.isArray(parsed.assemblyConnections)
@@ -478,6 +484,15 @@ export function parseImportedJsonDocument(raw: string, options: { preserveShapeI
             nextPatternPieceIdSet.has(connection.from.pieceId) &&
             nextPatternPieceIdSet.has(connection.to.pieceId),
         )
+        .map((connection) => ({
+          ...connection,
+          from: onNextShape(connection.from),
+          to: onNextShape(connection.to),
+          fromSpan: connection.fromSpan && onNextShape(connection.fromSpan),
+          toSpan: connection.toSpan && onNextShape(connection.toSpan),
+          fromSpans: connection.fromSpans?.map(onNextShape),
+          toSpans: connection.toSpans?.map(onNextShape),
+        }))
     : []
   const nextPieceNotches = Array.isArray(parsed.pieceNotches)
     ? parsed.pieceNotches
@@ -534,7 +549,7 @@ export function parseImportedJsonDocument(raw: string, options: { preserveShapeI
     ? parsed.leatherImageFills
         .map(parseLeatherImageFill)
         .filter((fill): fill is LeatherImageFill => fill !== null)
-        .map((fill) => keepLeatherOnShapes(fill, (shapeId) => nextShapeIdSet.has(shapeId)))
+        .map((fill) => leatherOnRenamedShapes(fill, shapeIdMap))
     : []
   const nextActiveLeatherImageFillId =
     typeof parsed.activeLeatherImageFillId === 'string' &&

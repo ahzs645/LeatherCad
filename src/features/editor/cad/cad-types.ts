@@ -343,6 +343,35 @@ export type PieceBend = {
   spans: Array<{ lengthMm: number; turnDeg: number }>
 }
 
+/** A crease the assembly needs and the drawing does not have. */
+export type SuggestedFold = {
+  /** Ends on the outline, measured from the middle of the piece's corners. */
+  start: Point
+  end: Point
+  /** Signed as a fold line is: below 0 a mountain, above 0 a valley. */
+  angleDeg: number
+}
+
+/**
+ * How a piece was shaped to shut its seams, beyond one straight bend. It holds
+ * only for the outline and folds it was worked out for: change those and the
+ * piece lies as it otherwise would.
+ */
+export type PieceFit = {
+  outlineKey: string
+  /** Angle of every fold drawn on the piece at the time, by fold line id. */
+  drawnFolds: Record<string, number>
+  suggestedFolds: SuggestedFold[]
+  /** Leather that curves both ways: the flat piece as triangles, and where each corner went. */
+  shape?: {
+    /** xy from the middle of the piece's corners. */
+    restMm: number[]
+    /** x, height, y in the same frame, before the placement turns and moves it. */
+    positionsMm: number[]
+    triangles: number[]
+  }
+}
+
 export type PiecePlacement3D = {
   pieceId: string
   translationMm: {
@@ -358,6 +387,8 @@ export type PiecePlacement3D = {
   flipped: boolean
   /** Applied in the piece's own flat frame, before it is turned and moved. */
   bend?: PieceBend
+  /** Takes the place of `bend` where one straight bend is not enough. */
+  fit?: PieceFit
 }
 
 export type SeamConnectionKind = 'sewn' | 'aligned' | 'hinge'

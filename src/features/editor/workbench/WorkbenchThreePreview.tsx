@@ -58,18 +58,24 @@ function GroundGridScale({ controller }: { controller: WorkbenchThreePreviewCont
   )
 }
 
+const drawFoldsLabel = (count: number) => `Add ${count} fold line${count === 1 ? '' : 's'}`
+
 /** Whether the seams really meet, measured on the model, and the way to shut them. */
 function SeamClosure({ controller, interactive }: { controller: WorkbenchThreePreviewController; interactive: boolean }) {
-  const { seamGaps, displayUnit, handleCloseSeams } = controller
+  const { seamGaps, displayUnit, seamClosureNote, handleCloseSeams, isClosingSeams, undrawnFoldCount, handleDrawSuggestedFolds } = controller
   if (!seamGaps?.length) {
     return null
   }
   const closed = seamGaps.every((gap) => gap.closed)
   return (
-    <div className="workbench-three-seams">
-      <span className={closed ? 'seam-gap-closed' : 'seam-gap-open'}>{describeSeamGaps(seamGaps, displayUnit)}</span>
-      {interactive && !closed && <button type="button" onClick={handleCloseSeams}>Close seams</button>}
-    </div>
+    <>
+      <div className="workbench-three-seams">
+        <span className={closed ? 'seam-gap-closed' : 'seam-gap-open'}>{describeSeamGaps(seamGaps, displayUnit)}</span>
+        {interactive && !closed && <button type="button" disabled={isClosingSeams} onClick={handleCloseSeams}>{isClosingSeams ? 'Closing…' : 'Close seams'}</button>}
+        {interactive && undrawnFoldCount > 0 && <button type="button" onClick={handleDrawSuggestedFolds}>{drawFoldsLabel(undrawnFoldCount)}</button>}
+      </div>
+      {interactive && seamClosureNote && <p className="workbench-three-seam-note" role="status">{seamClosureNote}</p>}
+    </>
   )
 }
 
@@ -209,6 +215,10 @@ export function WorkbenchThreePreviewInspector({
     seamSewPlan,
     sewProgress,
     seamPlacementStatus,
+    seamClosureNote,
+    isClosingSeams,
+    undrawnFoldCount,
+    handleDrawSuggestedFolds,
     handleSolvePlacementFromSeams: onSolvePlacementFromSeams,
     handleSetAssemblyAngle: onSetAssemblyAngle,
     handleCloseSeams: onCloseSeams,
@@ -854,9 +864,14 @@ export function WorkbenchThreePreviewInspector({
               <p className="hint">{`${assemblyAngleDeg}°`}</p>
               <div className="button-row">
                 <button onClick={() => onSolvePlacementFromSeams()}>Solve From Seams</button>
-                <button onClick={onCloseSeams}>Close Seams</button>
+                <button onClick={onCloseSeams} disabled={isClosingSeams}>{isClosingSeams ? 'Closing…' : 'Close Seams'}</button>
               </div>
-              {seamPlacementStatus ? <p className="hint">{seamPlacementStatus}</p> : null}
+              {seamClosureNote ?? seamPlacementStatus ? <p className="hint">{seamClosureNote ?? seamPlacementStatus}</p> : null}
+              {undrawnFoldCount > 0 && (
+                <div className="button-row">
+                  <button onClick={handleDrawSuggestedFolds}>{drawFoldsLabel(undrawnFoldCount)}</button>
+                </div>
+              )}
               {seamGaps && <SeamGapReport gaps={seamGaps} unit={displayUnit} onSelectSeam={handleSelectSeam} />}
             </div>
 

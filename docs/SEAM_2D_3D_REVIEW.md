@@ -549,13 +549,32 @@ Typecheck, lint, unit and e2e all green.
 
 ### Still open
 
-**Nothing from the plan.** The placement is still kinematic, not a relaxation:
-pieces fold flat about their seams, or bend along straight rulings. Whether a
+**Nothing from the plan.** The placement is kinematic first: pieces fold flat about
+their seams, or bend along straight rulings. Whether a
 seam then meets is **measured on the drawn leather** (`assembly/seam-gaps.ts`),
 not inferred from the stitch count, and "Close seams" (`three/close-seams.ts`)
 picks the assembly angle that leaves the least open. All four sample patterns
-close to under a millimetre. A seam that needs a double curve, or a crease the
-document does not have, stays open and is named with its gap.
+close to under a millimetre.
+
+When no angle shuts every seam, Close seams goes on, in this order:
+
+1. **Creases nobody drew** (`three/crease-inference.ts`): lines that lay a piece's
+   seams on each other, or that turn a wall round the corner of the panel it is
+   sewn to. They are drawn dotted on the pattern and are not part of the document.
+   "Add fold lines" turns them into real ones, in one undo step.
+2. **Leather curved both ways** (`three/seam-join.ts`, on `joinSheets` in
+   `@atelier/sim`): the pieces are bent, and stretched as little as that takes,
+   until the seams meet. The most any piece has to stretch or gather is reported,
+   and called out above 10 % (`three/leather-limits.ts`). A form that passes
+   through itself is not accepted silently.
+
+It runs in a worker, and the result is kept on the placement (`PiecePlacement3D.fit`)
+until the outline or the folds of that piece change.
+
+Known limits: a narrow, pointed piece folded flat on itself stays about 3 mm open at
+its tip, because the fold drape rounds the crease there. A piece with fold lines
+drawn by hand keeps them as they are and is only placed. The curved form ignores
+gravity, grain and contact between pieces.
 
 ### Defects found while building
 
