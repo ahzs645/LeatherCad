@@ -17,7 +17,7 @@ import { resolveConnectionSide, sampleSide, stretchPoint } from '../assembly/sea
 import type { DrawnFolds } from './close-seams'
 import { signedArea } from './crease-inference'
 import type { PieceMeshData } from './piece-mesh-data'
-import { posedPiece, poseFromPlacement, turningFolds } from './piece-pose'
+import { currentFit, posedPiece, poseFromPlacement, turningFolds } from './piece-pose'
 import { outsideFaces } from './seam-join'
 import { matrixOf, movePlacement, shapedPlacement, unplaced } from './shaped-placement'
 
@@ -40,6 +40,8 @@ export type FaceJoinScene = {
   leatherOf?: (pieceId: string, placement: PiecePlacement3D) => Leather | null
   /** Leave straps as they are: for trying many angles, where only the folds matter. */
   rigidOnly?: boolean
+  /** Move leather that is bent already, where that still fits, rather than bend it afresh. */
+  keepShapes?: boolean
 }
 
 export type FaceJoinLayout = {
@@ -55,6 +57,8 @@ const RIGID_MM = 0.4
 const NORMAL_ARM_MM = 20
 /** Spots this close together are one, and leave the piece free to turn. */
 const ONE_SPOT_MM = 1
+/** How far bent leather may lean from the face it is kept on. */
+const KEPT_TURN = 0.15
 const MOST_PINS = 24
 const COVER_MM = 0.6
 
@@ -209,6 +213,7 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
       (motion?.get(pieceId) ?? flatLeather).point(at).applyMatrix4(turned).distanceTo(to)))
     // Off by the arm alone is a normal that cannot be met flat.
     if (!motion && !scene.rigidOnly && (off > RIGID_MM || rigid.worst > 2)) {
+      if (scene.keepShapes && moveAsBent()) return
       const shaped = bendOnto(members[0], held, binding[0].join)
       if (shaped) {
         put(shaped)
@@ -216,6 +221,21 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
       }
     }
     moveBody(turned)
+
+    /** Bent for this before, and only the way there has moved. */
+    function moveAsBent() {
+      const [mesh, placement] = [members[0], placementOf(members[0].pieceId)]
+      if (!currentFit(placement.fit, mesh, drawnFolds?.get(mesh.pieceId))?.shape) return false
+      const bent = posedPiece(poseFromPlacement(mesh, placement))
+      const kept = matrixOf(rigidFit(held.map(({ at, to }): [Vec3, Vec3] => [vec(bent.point(at)), vec(to)])))
+      const fits = held.every(({ at, to, front }) => {
+        const now = bent.point(at).applyMatrix4(kept)
+        return now.distanceTo(to) <= RIGID_MM &&
+          (!front || bent.point(at, NORMAL_ARM_MM).applyMatrix4(kept).sub(now).angleTo(front) < KEPT_TURN)
+      })
+      if (fits) put(movePlacement(mesh, placement, kept))
+      return fits
+    }
 
     function moveBody(matrix: Matrix4) {
       for (const mesh of members) {
@@ -321,7 +341,10 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
 }
 
 /** Pieces sewn edge to edge stand or move as one. */
-function bodiesOf(pieceMeshes: readonly PieceMeshData[], seamConnections: readonly SeamConnection[]): Map<string, string> {
+export function bodiesOf(
+  pieceMeshes: readonly Pick<PieceMeshData, 'pieceId'>[],
+  seamConnections: readonly { from: { pieceId: string }; to: { pieceId: string } }[],
+): Map<string, string> {
   const bodies = new Map(pieceMeshes.map(({ pieceId }) => [pieceId, pieceId]))
   for (const { from, to } of seamConnections) {
     const [a, b] = [bodies.get(from.pieceId), bodies.get(to.pieceId)]

@@ -27,7 +27,7 @@ export function SeamGapReport({
                 <span>{gap.name}</span>
                 <span>{gapLabel(gap, unit)}</span>
               </button>
-              {gap.swappedGapMm < gap.gapMm / 2 && (
+              {!gap.onFace && gap.swappedGapMm < gap.gapMm / 2 && (
                 <p className="hint">Its two sides run opposite ways here. Try “Reverse edge direction” on this seam.</p>
               )}
             </li>

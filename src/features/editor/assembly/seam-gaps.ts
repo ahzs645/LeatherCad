@@ -26,6 +26,8 @@ export type SeamGap = {
   /** The same if the second side were sewn from its other end. */
   swappedGapMm: number
   closed: boolean
+  /** This is a piece joined to a face, not a seam between edges. */
+  onFace?: boolean
 }
 
 function pointsAlong(side: ResolvedSeamSide) {

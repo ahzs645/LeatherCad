@@ -6,6 +6,7 @@
  * the model's business: `SurfacePlacer` is the one thing each mode supplies.
  */
 
+import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import { Vector3 } from 'three'
 import { pointInPolygon } from '@atelier/geometry'
 import type { PatternPiece, Point, SeamConnection, Shape } from '../cad/cad-types'
@@ -106,6 +107,7 @@ export function selectionPaths(params: SelectionContext & {
   pieceMeshes: readonly PieceMeshData[]
   selectedShapeIds: readonly string[]
   selectedSeamId: string | null
+  faceJoins?: readonly ResolvedFaceJoin[]
 }): { shapes: LeatherPath[]; seam: LeatherPath[] } {
   const { outlines, patternPieces, seamConnections, pieceMeshes, selectedSeamId } = params
   const selected = new Set(params.selectedShapeIds)
@@ -132,14 +134,29 @@ export function selectionPaths(params: SelectionContext & {
   const stretches = seam && touched
     ? (['from', 'to'] as const).flatMap((side) => resolveConnectionSide(meshById, seam, side)?.stretches ?? [])
     : []
+  const join = params.faceJoins?.find((entry) => entry.id === selectedSeamId)
+  const onFaces = join ? (['at', 'on'] as const).map((side): LeatherPath => {
+    const pieceId = side === 'at' ? join.pieceId : join.ontoPieceId
+    const layerId = patternPieces.find((piece) => piece.id === pieceId)?.layerId
+    return { points: spotPath(join.spots.map((spot) => spot[side])), pieceId, layerId }
+  }) : []
   return {
     shapes,
-    seam: stretches.map((stretch) => ({
+    seam: [...onFaces, ...stretches.map((stretch) => ({
       points: [stretchPoint(stretch, 0), stretchPoint(stretch, 1)],
       pieceId: stretch.pieceId,
       layerId: patternPieces.find((piece) => piece.id === stretch.pieceId)?.layerId,
-    })),
+    }))],
   }
+}
+
+/** Along the stitches, or a ring round the one hole. */
+function spotPath(spots: readonly Point[]): Point[] {
+  if (spots.length > 1) return [...spots]
+  return Array.from({ length: 25 }, (_, step) => {
+    const angle = (step * Math.PI) / 12
+    return { x: spots[0].x + 5 * Math.cos(angle), y: spots[0].y + 5 * Math.sin(angle) }
+  })
 }
 
 /** The paths as line segments in space, broken wherever the leather itself is. */

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { uid } from '../cad/cad-geometry'
+import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import type { FoldLine, PatternPiece, PiecePlacement3D, SeamConnection } from '../cad/cad-types'
 import { setSuggestedFolds } from '../ops/suggested-fold-store'
 import { useEditorDocumentActions } from '../state/providers/EditorDocumentStateProvider'
@@ -15,6 +16,8 @@ export function useSeamAssembly(params: {
   patternPieces: PatternPiece[]
   pieceMeshes: PieceMeshData[]
   seamConnections: SeamConnection[]
+  /** Pieces laid on the faces of others. */
+  faceJoins: ResolvedFaceJoin[]
   foldLines: FoldLine[]
   piecePlacements3d: PiecePlacement3D[]
   /** So a lining folded onto its panel stacks on it rather than into it. */
@@ -22,7 +25,7 @@ export function useSeamAssembly(params: {
   onSetPiecePlacements3d: Dispatch<SetStateAction<PiecePlacement3D[]>>
 }) {
   const {
-    patternPieces, pieceMeshes, seamConnections, foldLines, piecePlacements3d, thicknessMm, onSetPiecePlacements3d,
+    patternPieces, pieceMeshes, seamConnections, faceJoins, foldLines, piecePlacements3d, thicknessMm, onSetPiecePlacements3d,
   } = params
   const { setFoldLines } = useEditorDocumentActions()
   const [assemblyAngleDeg, setAssemblyAngleDeg] = useState(0)
@@ -90,13 +93,13 @@ export function useSeamAssembly(params: {
     const run = latestRun.current
     setIsClosingSeams(true)
     try {
-      const closure = await closeSeamsInWorker(assembly)
+      const closure = await closeSeamsInWorker({ ...assembly, faceJoins, standing: piecePlacements3d })
       // Something newer moved the pieces while this was being worked out.
       if (run !== latestRun.current) {
         return
       }
       if (closure.placements.length === 0) {
-        setSeamPlacementStatus('No seams connect the visible pieces yet.')
+        setSeamPlacementStatus('No seams or face joins connect the visible pieces yet.')
         return
       }
       setAssemblyAngleDeg(closure.angleDeg)

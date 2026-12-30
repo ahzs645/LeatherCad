@@ -221,11 +221,27 @@ function pairRuns(runs: Point[][], onto: Point[][], mirrored: boolean, turned: b
   const best = ways
     .filter(({ off }) => off <= least + ALIKE_MM)
     .reduce((a, b) => ((Math.abs(b.angle) < Math.abs(a.angle) - 1e-6) !== turned && Math.abs(Math.abs(b.angle) - Math.abs(a.angle)) > 1e-6 ? b : a))
+  if (left.length === 1 && isClosed(left[0]) && isClosed(best.onto[0])) best.onto = [slidRound(left[0], best.onto[0], mirrored)]
   return left.flatMap((run, index) => {
     const steps = Math.min(MOST_SPOTS, Math.max(2, Math.ceil(polylineLengthMm(run) / SPOT_STEP_MM)))
     const spots = pairAlong(run, best.onto[index], steps)
     return outline ? setIn(spots, outline, best.angle, mirrored) : spots
   })
+}
+
+/** Where a closed line begins was only tried in steps. Slide it round to where it fits best. */
+function slidRound(run: Point[], onto: Point[], mirrored: boolean): Point[] {
+  const length = polylineLengthMm(onto)
+  const offOf = (walk: Point[]) => fitFlat(pairAlong(run, walk, 32), mirrored).off
+  let best = { walk: onto, off: offOf(onto) }
+  for (let step = length / 48; step > 0.01; step /= 2) {
+    for (const from of [step, length - step]) {
+      const walk = begunAt(best.walk, from)
+      const off = offOf(walk)
+      if (off < best.off) best = { walk, off }
+    }
+  }
+  return best.walk
 }
 
 /** Move the spots of one run off its line, into the leather of the laid piece. */

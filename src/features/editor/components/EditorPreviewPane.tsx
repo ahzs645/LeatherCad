@@ -3,6 +3,7 @@ import type {
   AvatarSpec,
   AssemblyConnection,
   FoldLine,
+  FaceJoin,
   HardwareMarker,
   Layer,
   LineType,
@@ -39,6 +40,7 @@ type EditorPreviewPaneProps = {
   assemblyConnections: AssemblyConnection[]
   piecePlacements3d: PiecePlacement3D[]
   seamConnections: SeamConnection[]
+  faceJoins: FaceJoin[]
   hardwareMarkers: HardwareMarker[]
   threePreviewSettings: ThreePreviewSettings
   avatars: AvatarSpec[]
@@ -96,6 +98,7 @@ export function EditorPreviewPane({
   assemblyConnections,
   piecePlacements3d,
   seamConnections,
+  faceJoins,
   hardwareMarkers,
   threePreviewSettings,
   avatars,
@@ -202,6 +205,7 @@ export function EditorPreviewPane({
             assemblyConnections={assemblyConnections}
             piecePlacements3d={piecePlacements3d}
             seamConnections={seamConnections}
+            faceJoins={faceJoins}
             hardwareMarkers={hardwareMarkers}
             threePreviewSettings={threePreviewSettings}
             avatars={avatars}

@@ -132,18 +132,20 @@ const OPEN_FOLD_DEG = 135
  * Leather folded along creases that meet: flat plates, sharp where they join.
  *
  * The drape gives every crease a bend of its own to roll through, and where creases
- * meet those overlap and pull the corner apart. Null when none do.
+ * meet those overlap and pull the corner apart. Null when none do, unless `always`:
+ * what lies on the leather has to be laid on the same form that Close seams worked out.
  */
 export function creasedPlates(
   pieceMesh: Pick<PieceMeshData, 'outer' | 'holes'>,
   folds: readonly FoldLine[],
   thicknessMm: number,
+  always = false,
 ): SurfaceMap | null {
   const turning = turningFolds(folds)
   const near = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y) < MEETING_MM
   const meet = turning.some((a, index) => turning.slice(index + 1).some((b) =>
     [a.start, a.end].some((end) => near(end, b.start) || near(end, b.end))))
-  if (!meet || turning.some((fold) => Math.abs(fold.angleDeg) > OPEN_FOLD_DEG)) return null
+  if (turning.length === 0 || !(meet || always) || turning.some((fold) => Math.abs(fold.angleDeg) > OPEN_FOLD_DEG)) return null
 
   const regions = splitPieceByFolds(pieceMesh.outer, turning)
   const lines = regions.flatMap(({ polygon, hinges }) => {

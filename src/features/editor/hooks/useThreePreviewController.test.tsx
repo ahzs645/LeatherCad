@@ -100,6 +100,7 @@ function createHarness() {
       piecePlacements3d,
       seamConnections: [],
       hardwareMarkers: [],
+      faceJoins: [],
       threePreviewSettings,
       avatars,
       onSetPiecePlacements3d: setPiecePlacements3d,

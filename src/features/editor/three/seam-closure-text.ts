@@ -1,6 +1,27 @@
 import type { SeamClosure } from './close-seams'
 import { EASY_STRAIN } from './leather-limits'
 
+/** What came of the pieces joined to the faces of others. */
+function describeFaces({ faces, turnedFolds, angleDeg }: SeamClosure): string[] {
+  if (!faces || faces.gaps.length === 0) return []
+  const said: string[] = []
+  const turned = turnedFolds.filter((fold) => fold.angleDeg > 0)
+  if (turned.length > 0 && angleDeg === 0) {
+    const angles = turned.map((fold) => fold.angleDeg)
+    const [least, most] = [Math.min(...angles), Math.max(...angles)].map(Math.round)
+    const what = turned.length === 1 ? 'crease' : `${turned.length} creases`
+    said.push(`Turned your ${what} to ${least === most ? `${least}°` : `${least} to ${most}°`} so that the joins meet.`)
+  }
+  if (faces.placements.length > 0) {
+    said.push(`Laid ${faces.placements.length} ${faces.placements.length === 1 ? 'piece' : 'pieces'} on the faces they are joined to.`)
+  }
+  const open = faces.gaps.filter((gap) => !gap.closed)
+  if (open.length > 0) {
+    said.push(`${open.map(({ name, gapMm }) => `${name} stays ${gapMm.toFixed(1)} mm open`).join(', ')}.`)
+  }
+  return said
+}
+
 const percent = (share: number) => `${Math.max(1, Math.round(share * 100))}%`
 
 /**
@@ -12,7 +33,9 @@ export function describeSeamClosure(closure: SeamClosure, pieceName: (pieceId: s
   const open = gaps.filter((gap) => !gap.closed)
   const creases = placements.reduce((count, { fit }) => count + (fit?.suggestedFolds.length ?? 0), 0)
   const said: string[] = []
-  if (open.length === 0) {
+  if (gaps.length === 0 && closure.faces) {
+    // Nothing is sewn edge to edge, so there was nothing to fold for that.
+  } else if (open.length === 0) {
     said.push(by === 'shaping' ? 'Curved the leather both ways.' : `Folded the pieces to ${angleDeg}°.`)
   } else {
     const names = open.map((gap) => `${gap.name} (${gap.gapMm.toFixed(1)} mm)`).join(', ')
@@ -23,6 +46,7 @@ export function describeSeamClosure(closure: SeamClosure, pieceName: (pieceId: s
       ? `Turned your crease to ${angleDeg}°.`
       : `Turned your ${turnedFolds.length} creases to ${angleDeg}°.`)
   }
+  said.push(...describeFaces(closure))
   if (creases > 0) {
     said.push(creases === 1
       ? 'It needs a crease you have not drawn.'

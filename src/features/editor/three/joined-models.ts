@@ -1,0 +1,134 @@
+/**
+ * The assembled view with pieces lying on the faces of others.
+ *
+ * A piece that is joined to a face goes wherever that leather is drawn now, so it
+ * follows a fold while its slider is dragged. What it is laid on is therefore built
+ * first, and the joins read that, folds, bends and drape included.
+ */
+
+import { CylinderGeometry, Group, Mesh, Quaternion, SphereGeometry, Vector3, type Material } from 'three'
+import type { PiecePlacement3D, Point, SeamConnection } from '../cad/cad-types'
+import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
+import type { AssembledPieceModel } from './assembled-model-builder'
+import type { DrawnFolds } from './close-seams'
+import { bodiesOf, layOnFaces, measureFaceJoinGaps, type FaceJoinGap, type Leather } from './face-join-placement'
+import type { ModelTransform } from './model-builder-types'
+import type { PieceMeshData } from './piece-mesh-data'
+
+/** Leather bent for a face join last time, and the placement in the document it was bent from. */
+export type LaidLeather = Map<string, { from: PiecePlacement3D | undefined; placement: PiecePlacement3D }>
+
+export type JoinedModels = {
+  models: Map<string, AssembledPieceModel>
+  /** Every placement as drawn, what the joins moved included. */
+  placements: PiecePlacement3D[]
+  gaps: FaceJoinGap[]
+}
+
+export function buildJoinedModels(params: {
+  pieceMeshes: readonly PieceMeshData[]
+  seamConnections: readonly SeamConnection[]
+  faceJoins: readonly ResolvedFaceJoin[]
+  placements: readonly PiecePlacement3D[]
+  drawnFolds: DrawnFolds
+  thicknessMm: number
+  laid: LaidLeather
+  /** Build a piece at its place in these. */
+  build: (pieceId: string, placements: PiecePlacement3D[]) => AssembledPieceModel
+  /** Where a flat point is drawn, `height` world units above the middle of the leather. */
+  drawnAt: (model: AssembledPieceModel, point: Point, height: number) => Vector3
+  discard: (group: Group) => void
+  transform: ModelTransform
+}): JoinedModels {
+  const { pieceMeshes, seamConnections, faceJoins, drawnFolds, thicknessMm, laid, build, drawnAt, discard, transform } = params
+  const scale = transform.scale || 1
+  const own = new Map(params.placements.map((placement) => [placement.pieceId, placement]))
+  const current = new Map(own)
+  for (const [pieceId, { from, placement }] of laid) if (own.get(pieceId) === from) current.set(pieceId, placement)
+
+  const built = new Map<string, { from: PiecePlacement3D | undefined; model: AssembledPieceModel }>()
+  const modelOf = (pieceId: string, placement: PiecePlacement3D | undefined) => {
+    const found = built.get(pieceId)
+    if (found && found.from === placement) return found.model
+    if (found) discard(found.model.group)
+    if (placement) current.set(pieceId, placement)
+    const model = build(pieceId, [...current.values()])
+    built.set(pieceId, { from: placement, model })
+    return model
+  }
+  const leatherOf = (pieceId: string, placement: PiecePlacement3D): Leather => {
+    const model = modelOf(pieceId, placement)
+    const point = (at: Point, height = 0) => {
+      const { x, y, z } = drawnAt(model, at, height * scale).sub(model.exploded)
+      return new Vector3(x / scale + transform.centerX, y / scale, z / scale + transform.centerY)
+    }
+    return { point, normal: (at) => point(at, 1).sub(point(at)).normalize() }
+  }
+
+  const layout = layOnFaces({
+    pieceMeshes, seamConnections, faceJoins, thicknessMm, drawnFolds, leatherOf, keepShapes: true, placements: [...current.values()],
+  })
+  const gaps = measureFaceJoinGaps({ faceJoins, layers: layout.layers, thicknessMm, leatherOf: layout.leatherOf })
+  laid.clear()
+  for (const placement of layout.placements) laid.set(placement.pieceId, { from: own.get(placement.pieceId), placement })
+  const placements = new Map(own)
+  for (const placement of layout.placements) placements.set(placement.pieceId, placement)
+  const models = new Map(pieceMeshes.map(({ pieceId }) =>
+    [pieceId, modelOf(pieceId, placements.get(pieceId) ?? built.get(pieceId)?.from)]))
+  return { models, placements: [...placements.values()], gaps }
+}
+
+/**
+ * What each piece touches only because it is joined to it. A fold has nothing to
+ * land on there: whatever lies on its leather moves with it.
+ */
+export function joinedNeighbours(
+  pieceMeshes: readonly PieceMeshData[],
+  seamConnections: readonly SeamConnection[],
+  faceJoins: readonly ResolvedFaceJoin[],
+): Map<string, ReadonlySet<string>> {
+  const bodies = bodiesOf(pieceMeshes, seamConnections)
+  const links = faceJoins.map(({ pieceId, ontoPieceId }) => ({ from: { pieceId }, to: { pieceId: ontoPieceId } }))
+  const sets = bodiesOf(pieceMeshes, [...seamConnections, ...links])
+  return new Map(pieceMeshes.map(({ pieceId }) => [pieceId, new Set(pieceMeshes
+    .filter((other) => sets.get(other.pieceId) === sets.get(pieceId) && bodies.get(other.pieceId) !== bodies.get(pieceId))
+    .map((other) => other.pieceId))]))
+}
+
+const CAP_MM = 0.9
+const UP = new Vector3(0, 1, 0)
+
+/** The two heads of every fixing, each on the outer face of the piece it is set in. */
+export function addFixingCaps(group: Group, params: {
+  faceJoins: readonly ResolvedFaceJoin[]
+  models: ReadonlyMap<string, AssembledPieceModel>
+  drawnAt: (model: AssembledPieceModel, point: Point, height: number) => Vector3
+  scale: number
+  metal: Material
+}) {
+  const { faceJoins, models, drawnAt, scale, metal } = params
+  for (const join of faceJoins) {
+    if (join.kind !== 'fixing') continue
+    const [{ at, on }] = join.spots
+    // A head has to cover its hole.
+    const radius = Math.max(3.5, (Math.max(...(join.holeDiametersMm ?? [0])) / 2) * 1.8) * scale
+    const upper = (join.side === 'front' ? 1 : -1) * (join.faceDown ? -1 : 1)
+    for (const [pieceId, point, side] of [[join.pieceId, at, upper], [join.ontoPieceId, on, join.side === 'front' ? -1 : 1]] as const) {
+      const model = models.get(pieceId)
+      if (!model) continue
+      const face = drawnAt(model, point, side * model.halfThickness)
+      const out = face.clone().sub(drawnAt(model, point, 0)).normalize()
+      const cap = new Group()
+      cap.name = `fixing-cap-${join.id}`
+      const rim = new Mesh(new CylinderGeometry(radius, radius, CAP_MM * scale, 24), metal)
+      rim.position.y = (CAP_MM * scale) / 2
+      const dome = new Mesh(new SphereGeometry(radius, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2), metal)
+      dome.scale.y = 0.25
+      dome.position.y = CAP_MM * scale
+      cap.add(rim, dome)
+      cap.position.copy(face)
+      cap.quaternion.copy(new Quaternion().setFromUnitVectors(UP, out))
+      group.add(cap)
+    }
+  }
+}

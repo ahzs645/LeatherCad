@@ -15,6 +15,8 @@ import type { LeatherSkins } from './leather-skins'
 import type { SharedMaterials } from './shared-materials'
 import { ThreeFoldManager } from './fold-manager'
 import type { StitchPair } from './final-product-types'
+import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
+import type { LaidLeather } from './joined-models'
 import type { FoldDrapeStore } from './fold-drape-store'
 import type { OutlinePolygon } from './three-bridge-types'
 import type { Bounds2 } from './bridge/geometry-utils'
@@ -87,6 +89,9 @@ export type RebuildAssembledModelParams = CommonRebuildParams & {
    * wrong one for a slider.
    */
   foldDrape?: FoldDrapeStore
+  /** Pieces joined to the faces of others, and the leather bent for that last time. */
+  faceJoins?: ResolvedFaceJoin[]
+  laidLeather?: LaidLeather
   assembledGroup: Group
   finalProductGroup: Group
   staticSideGroup: Group

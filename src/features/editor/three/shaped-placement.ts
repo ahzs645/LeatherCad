@@ -1,6 +1,6 @@
 /** Leather that has been bent out of flat, written down as a placement and what shape it took. */
 
-import { Matrix4, Quaternion, Vector3 } from 'three'
+import { Matrix4 } from 'three'
 import { movePoint, rigidFit, type Vec3 } from '@atelier/geometry'
 import type { PieceFit, PiecePlacement3D } from '../cad/cad-types'
 import type { PieceMeshData } from './piece-mesh-data'
@@ -68,6 +68,3 @@ export function movePlacement(mesh: PieceMeshData, placement: PiecePlacement3D, 
   return { ...placement, translationMm, rotationDeg }
 }
 
-export function turnBetween(from: Vector3, to: Vector3) {
-  return new Matrix4().makeRotationFromQuaternion(new Quaternion().setFromUnitVectors(from, to))
-}

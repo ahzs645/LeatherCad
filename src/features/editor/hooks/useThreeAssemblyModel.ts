@@ -2,16 +2,19 @@ import { useEffect, useMemo } from 'react'
 import type {
   AssemblyConnection,
   FoldLine,
+  FaceJoin,
   HardwareMarker,
   Layer,
   PatternPiece,
   PieceInterface,
   SeamConnection,
   Shape,
+  StitchHole,
   ThreePreviewSettings,
 } from '../cad/cad-types'
 import { buildAssemblyDiagnostics } from '../assembly/assembly-diagnostics'
 import { compileAssemblyConnections, mergeCompiledSeams } from '../assembly/assembly-connection-compiler'
+import { resolveFaceJoins } from '../assembly/face-join-spots'
 import { compileExplicitSeams } from '../assembly/seam-stitch-compiler'
 import { reconcileSeamConnections } from '../assembly/seam-spans'
 import { buildOutlineDiagnostics } from '../assembly/outline-diagnostics'
@@ -27,6 +30,8 @@ export function useThreeAssemblyModel(params: {
   assemblyConnections: AssemblyConnection[]
   seamConnections: SeamConnection[]
   hardwareMarkers: HardwareMarker[]
+  faceJoins: FaceJoin[]
+  stitchHoles: StitchHole[]
   foldLines: FoldLine[]
   /** Outlines as drawn in 3D, small openings bridged, with every opening found. */
   outlines: { chains: OutlineChain[]; openings: OutlineOpening[] }
@@ -75,6 +80,17 @@ export function useThreeAssemblyModel(params: {
     params.seamConnections,
   ])
 
+  const resolvedFaceJoins = useMemo(
+    () => resolveFaceJoins(params.faceJoins, {
+      patternPieces: params.patternPieces,
+      shapes: params.shapesIn3dView,
+      hardwareMarkers: params.hardwareMarkers,
+      stitchHoles: params.stitchHoles,
+      outlines: new Map(pieceMeshes.map((mesh) => [mesh.pieceId, mesh.outer])),
+    }),
+    [params.faceJoins, params.hardwareMarkers, params.patternPieces, params.shapesIn3dView, params.stitchHoles, pieceMeshes],
+  )
+
   const explicitSeams = useMemo(
     () => compileExplicitSeams({ pieceMeshes, seamConnections: effectiveSeamConnections }),
     [effectiveSeamConnections, pieceMeshes],
@@ -110,6 +126,7 @@ export function useThreeAssemblyModel(params: {
   return {
     pieceMeshes,
     effectiveSeamConnections,
+    resolvedFaceJoins,
     repairedSeamIds,
     explicitSeams,
     assemblyDiagnostics,
