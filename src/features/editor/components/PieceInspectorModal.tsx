@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import type {
   PatternPiece,
   PieceGrainline,
@@ -9,7 +8,9 @@ import type {
   SeamConnection,
 } from '../cad/cad-types'
 import type { SeamSide, SeamSideMeasure } from '../assembly/seam-spans'
+import { ModalWindow } from './ModalWindow'
 import { PieceInspectorContent } from './PieceInspectorContent'
+import './PieceInspectorModal.css'
 import type { InternalPath } from '../ops/pattern-piece-ops'
 
 type PieceSeamConnectionEntry = {
@@ -75,68 +76,38 @@ export function PieceInspectorModal({
   onUpdatePlacementLabel,
   onDeletePlacementLabel,
 }: PieceInspectorModalProps) {
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
-
   if (!open || !piece) {
     return null
   }
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <section
-        className="project-memo-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Pattern piece inspector"
-        onMouseDown={(event) => event.stopPropagation()}
-      >
-        <div className="project-memo-modal-header">
-          <h2>Piece Inspector</h2>
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
-        </div>
-
-        <PieceInspectorContent
-          piece={piece}
-          grainline={grainline}
-          pieceLabel={pieceLabel}
-          patternLabel={patternLabel}
-          seamAllowance={seamAllowance}
-          seamConnections={seamConnections}
-          notches={notches}
-          placementLabels={placementLabels}
-          edgeCount={edgeCount}
-          internalPaths={internalPaths}
-          selectedInternalShapeIds={selectedInternalShapeIds}
-          autoFocusName
-          onUpdatePiece={onUpdatePiece}
-          onToggleInternalPath={onToggleInternalPath}
-          onUpdateGrainline={onUpdateGrainline}
-          onUpdatePieceLabel={onUpdatePieceLabel}
-          onUpdatePatternLabel={onUpdatePatternLabel}
-          onUpdateSeamAllowance={onUpdateSeamAllowance}
-          onUpdateSeamConnection={onUpdateSeamConnection}
-          onDeleteSeamConnection={onDeleteSeamConnection}
-          onUpdateNotch={onUpdateNotch}
-          onDeleteNotch={onDeleteNotch}
-          onAddPlacementLabel={onAddPlacementLabel}
-          onUpdatePlacementLabel={onUpdatePlacementLabel}
-          onDeletePlacementLabel={onDeletePlacementLabel}
-        />
-      </section>
-    </div>
+    <ModalWindow title="Pattern piece inspector" subtitle={piece.name} className="piece-inspector-window" onClose={onClose}>
+      <PieceInspectorContent
+        piece={piece}
+        grainline={grainline}
+        pieceLabel={pieceLabel}
+        patternLabel={patternLabel}
+        seamAllowance={seamAllowance}
+        seamConnections={seamConnections}
+        notches={notches}
+        placementLabels={placementLabels}
+        edgeCount={edgeCount}
+        internalPaths={internalPaths}
+        selectedInternalShapeIds={selectedInternalShapeIds}
+        onUpdatePiece={onUpdatePiece}
+        onToggleInternalPath={onToggleInternalPath}
+        onUpdateGrainline={onUpdateGrainline}
+        onUpdatePieceLabel={onUpdatePieceLabel}
+        onUpdatePatternLabel={onUpdatePatternLabel}
+        onUpdateSeamAllowance={onUpdateSeamAllowance}
+        onUpdateSeamConnection={onUpdateSeamConnection}
+        onDeleteSeamConnection={onDeleteSeamConnection}
+        onUpdateNotch={onUpdateNotch}
+        onDeleteNotch={onDeleteNotch}
+        onAddPlacementLabel={onAddPlacementLabel}
+        onUpdatePlacementLabel={onUpdatePlacementLabel}
+        onDeletePlacementLabel={onDeletePlacementLabel}
+      />
+    </ModalWindow>
   )
 }

@@ -1,0 +1,16 @@
+/* What is in it stands in the side panel too; here it gets the sizes of a window. */
+.app-shell .piece-inspector-window .control-block { gap: var(--gap); }
+.app-shell .piece-inspector-window .control-block + .control-block { padding-top: var(--gap-l); border-top: 1px solid var(--border-soft); }
+.app-shell .piece-inspector-window .control-block h3 { color: var(--app-text); }
+.app-shell .piece-inspector-window .layer-field { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 220px); align-items: center; gap: 4px var(--gap-l); font-size: var(--window-font); }
+.app-shell .piece-inspector-window .layer-field > :is(input, select, textarea) { width: 100%; min-width: 0; }
+.app-shell .piece-inspector-window .layer-toggle-item { gap: var(--gap); font-size: var(--window-font); }
+.app-shell .piece-inspector-window .line-type-modal-actions { position: static; margin: 0; padding: 0; background: none; }
+
+@media (max-width: 560px) {
+  .app-shell .piece-inspector-window .layer-field { grid-template-columns: minmax(0, 1fr) minmax(0, 150px); }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .app-shell .piece-inspector-window .layer-toggle-item { min-height: 44px; }
+}

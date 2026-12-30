@@ -1,0 +1,14 @@
+/* As tall for a short text as for a long one, so that the sections do not jump. */
+.app-shell .help-window .window-with-nav { min-height: 340px; }
+.app-shell .help-window ul { display: grid; gap: 6px; }
+.app-shell .help-window h4 { margin-top: var(--gap); }
+.app-shell .help-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.app-shell .help-wallets { display: grid; gap: var(--gap); }
+.app-shell .help-wallets > div { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; align-items: center; gap: 4px var(--gap-l); }
+.app-shell .help-wallets code { overflow-wrap: anywhere; font-size: 12px; }
+
+@media (max-width: 767px) {
+  .app-shell .help-window .window-with-nav { align-content: start; }
+  .app-shell .help-wallets > div { grid-template-columns: minmax(0, 1fr) auto; }
+  .app-shell .help-wallets span { grid-column: 1 / -1; }
+}

@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { ModalWindow } from './ModalWindow'
+import './HelpModal.css'
 
 type HelpLink = {
   label: string
@@ -60,9 +62,9 @@ type HelpModalProps = {
 const TABS: Array<{ id: HelpModalTab; label: string }> = [
   { id: 'about', label: 'About' },
   { id: 'shortcuts', label: 'Shortcuts' },
-  { id: 'release', label: 'Release Notes' },
+  { id: 'release', label: 'Release notes' },
   { id: 'parity', label: 'Parity' },
-  { id: 'readme', label: 'ReadMe' },
+  { id: 'readme', label: 'Read me' },
   { id: 'license', label: 'License' },
   { id: 'donation', label: 'Donation' },
   { id: 'links', label: 'Resources' },
@@ -121,44 +123,24 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
   }
 
   return (
-    <div
-      className="modal-backdrop"
-      onClick={onClose}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          onClose()
-        }
-      }}
-      role="presentation"
-    >
-      <div
-        className="help-modal"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="help-modal-title"
-      >
-        <div className="line-type-modal-header">
-          <h2 id="help-modal-title">Help & About</h2>
-          <button onClick={onClose}>Close</button>
-        </div>
-
-        <nav className="line-type-modal-actions" role="tablist" aria-label="Help sections">
+    <ModalWindow title="Help and about" size="l" className="help-window" onClose={onClose}>
+      <div className="window-with-nav">
+        <div className="window-nav" role="tablist" aria-label="Help sections" aria-orientation="vertical">
           {TABS.map((tab) => (
             <button
               key={tab.id}
+              type="button"
               role="tab"
               aria-selected={activeTab === tab.id}
-              className={activeTab === tab.id ? 'active' : ''}
               onClick={() => setActiveTab(tab.id)}
             >
               {tab.label}
             </button>
           ))}
-        </nav>
+        </div>
 
         {activeTab === 'about' && (
-          <section className="help-section">
+          <section className="window-section">
             <h3>About LeatherCad</h3>
             <p>
               LeatherCad is an open web reimplementation of Leathercraft CAD (Taiwan Studio, 2024).
@@ -168,9 +150,9 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
         )}
 
         {activeTab === 'shortcuts' && (
-          <section className="help-section">
+          <section className="window-section">
             <h3>Keyboard shortcuts</h3>
-            <ul className="help-list">
+            <ul>
               {SHORTCUTS.map((shortcut) => (
                 <li key={shortcut}>{shortcut}</li>
               ))}
@@ -179,9 +161,9 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
         )}
 
         {activeTab === 'release' && (
-          <section className="help-section">
-            <h3>Release Notes</h3>
-            <ul className="help-list">
+          <section className="window-section">
+            <h3>Release notes</h3>
+            <ul>
               {RELEASE_NOTES.map((note) => (
                 <li key={note}>{note}</li>
               ))}
@@ -190,9 +172,9 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
         )}
 
         {activeTab === 'parity' && (
-          <section className="help-section">
-            <h3>Source-App Parity</h3>
-            <ul className="help-list">
+          <section className="window-section">
+            <h3>Source-app parity</h3>
+            <ul>
               {PARITY_NOTES.map((note) => (
                 <li key={note}>{note}</li>
               ))}
@@ -201,27 +183,27 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
         )}
 
         {activeTab === 'readme' && (
-          <section className="help-section">
-            <h3>Read Me</h3>
-            <pre className="help-modal-pre">{README_TEXT}</pre>
+          <section className="window-section">
+            <h3>Read me</h3>
+            <pre className="help-text">{README_TEXT}</pre>
           </section>
         )}
 
         {activeTab === 'license' && (
-          <section className="help-section">
+          <section className="window-section">
             <h3>License agreement</h3>
-            <pre className="help-modal-pre">{LICENSE_TEXT}</pre>
+            <pre className="help-text">{LICENSE_TEXT}</pre>
           </section>
         )}
 
         {activeTab === 'donation' && (
-          <section className="help-section">
+          <section className="window-section">
             <h3>Support development</h3>
             <p>
               LeatherCad is free and open-source. If you find it useful, you can donate via the
               following methods.
             </p>
-            <ul className="help-list">
+            <ul>
               <li>
                 <a href="https://www.buymeacoffee.com/leathercraftcad" target="_blank" rel="noreferrer noopener">
                   Buy Me a Coffee
@@ -234,11 +216,11 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
               </li>
             </ul>
             <h4>Crypto wallets</h4>
-            <ul className="help-list">
+            <div className="help-wallets">
               {CRYPTO_WALLETS.map((wallet) => (
-                <li key={wallet.label}>
-                  <strong>{wallet.label}:</strong>{' '}
-                  <code>{wallet.address}</code>{' '}
+                <div key={wallet.label}>
+                  <span>{wallet.label}</span>
+                  <code>{wallet.address}</code>
                   <button
                     type="button"
                     onClick={() => copyToClipboard(wallet.address)}
@@ -246,9 +228,9 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
                   >
                     Copy
                   </button>
-                </li>
+                </div>
               ))}
-            </ul>
+            </div>
             <p className="hint">
               Wallet addresses shown are placeholders — replace with project owner's actual addresses.
             </p>
@@ -256,9 +238,9 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
         )}
 
         {activeTab === 'links' && (
-          <section className="help-section">
+          <section className="window-section">
             <h3>Resources</h3>
-            <ul className="help-list help-link-list">
+            <ul>
               {EXTERNAL_LINKS.map((link) => (
                 <li key={link.url}>
                   <a href={link.url} target="_blank" rel="noreferrer noopener">
@@ -270,6 +252,6 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
           </section>
         )}
       </div>
-    </div>
+    </ModalWindow>
   )
 }

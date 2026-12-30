@@ -1,0 +1,16 @@
+/* In a window. */
+.app-shell .precision-window .precision-form { flex-wrap: nowrap; gap: var(--gap); }
+.app-shell .precision-window .precision-form input { flex: 1; width: auto; min-width: 0; }
+.app-shell .precision-window :is(.precision-help, .precision-hint, .precision-log-line) { color: var(--text-muted); font-size: 12px; }
+.app-shell .precision-window .precision-log { gap: var(--gap); }
+
+/* Under the drawing: a panel, a size smaller than a window. */
+.app-shell .precision-drawer { gap: 6px; padding: 12px; font-size: var(--ctl-font); }
+.app-shell .precision-drawer p { margin: 0; color: var(--text-muted); font-size: var(--ctl-font-small); }
+.app-shell .precision-drawer-header { display: flex; align-items: center; justify-content: space-between; }
+.app-shell .precision-drawer .precision-form { flex-wrap: nowrap; gap: 6px; }
+.app-shell .precision-drawer .precision-form input { flex: 1; width: auto; min-width: 0; }
+.app-shell .precision-drawer :is(button, input) { box-sizing: border-box; height: var(--ctl-h); min-height: var(--ctl-h); border-radius: var(--ctl-radius); font-size: var(--ctl-font); line-height: 1; }
+.app-shell .precision-drawer button { padding: 0 var(--ctl-pad-x); }
+.app-shell .precision-drawer input { padding: 0 8px; border: 1px solid var(--cad-field-border); background: var(--cad-field-bg); color: var(--app-text); }
+.app-shell .precision-drawer-header button { width: var(--ctl-h); padding: 0; border-color: transparent; background: transparent; font-size: 16px; }

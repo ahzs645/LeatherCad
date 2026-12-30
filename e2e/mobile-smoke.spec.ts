@@ -38,7 +38,7 @@ test('mobile Options modal scrolls and closes', async ({ page }) => {
   await expect(heading).toBeVisible()
 
   // Modal should fit the viewport width.
-  const modal = page.locator('.precision-modal')
+  const modal = page.locator('.precision-window')
   await expect(modal).toBeVisible()
   const box = await modal.boundingBox()
   expect(box).not.toBeNull()

@@ -1,0 +1,16 @@
+/* Used in the window and in the document inspector; the heights come from where it stands. */
+.app-shell .layer-colors,
+.app-shell .layer-colors-ends,
+.app-shell .layer-colors-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.app-shell .layer-colors { gap: 12px; font-size: var(--ctl-font); }
+.app-shell .layer-colors-row { display: grid; grid-template-columns: minmax(0, 1fr) 40px 80px 56px; align-items: center; gap: 6px; }
+.app-shell .layer-colors-row > span { overflow-wrap: anywhere; }
+.app-shell .layer-colors-row small { display: inline-block; min-width: 14px; color: var(--text-muted); font-size: inherit; }
+.app-shell .layer-colors-row :is(input[type='color'], input[type='text']) { box-sizing: border-box; width: 100%; min-width: 0; }
+.app-shell .layer-colors-row input[type='color'] { padding: 3px; border: 1px solid var(--cad-field-border); border-radius: var(--ctl-radius); background: var(--cad-field-bg); }
+.app-shell .layer-colors-row button { padding: 0; }
+.app-shell .layer-colors-blend { height: 16px; border: 1px solid var(--border-color); border-radius: var(--ctl-radius); }
+
+.app-shell .window .layer-colors { gap: var(--gap-l); font-size: var(--window-font); }
+.app-shell .window :is(.layer-colors-ends, .layer-colors-list) { gap: var(--gap); }
+.app-shell .window .layer-colors-row { grid-template-columns: minmax(0, 1fr) 48px 96px 64px; gap: var(--gap); }

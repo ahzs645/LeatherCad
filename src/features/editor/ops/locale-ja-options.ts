@@ -85,7 +85,7 @@ export const JAPANESE_OPTIONS: TranslationMap = {
   'Reference length (mm)': '基準の長さ (mm)', 'Render Mode': '描画方式',
   'Reset Export Defaults': '書き出し設定を初期化', 'Reverse Path': 'パスを逆向きにする',
   'Reverse text orientation (180°)': '文字を 180° 反転', 'Rotate…': '回転…',
-  'SVG Export': 'SVG 書き出し', 'Scale X…': '横倍率…', 'Scale Y…': '縦倍率…', 'Scale…': '拡大・縮小…',
+  'SVG export': 'SVG 書き出し', 'Scale X…': '横倍率…', 'Scale Y…': '縦倍率…', 'Scale…': '拡大・縮小…',
   'Search distance (mm)': '探索距離 (mm)', 'Second thread color': '二本目の糸の色',
   'Second thread color (hex)': '二本目の糸の色（16 進数）', 'Select Chain': '縫い穴列を選択',
   'Select all shapes on the active layer': '編集中のレイヤーの図形をすべて選択', 'Selected hole': '選択した穴',
@@ -152,5 +152,5 @@ export const JAPANESE_OPTIONS: TranslationMap = {
   'Toggle tracing lock': '下絵の固定を切り替える',
   Sketches: 'スケッチ', Tracing: '下絵', '3D Assets': '3D 素材',
   'Mobile view mode': 'モバイル表示モード',
-  'Line Types': '線種', Files: 'ファイル',
+  'Line Types': '線種', 'Line types': '線種', Files: 'ファイル',
 }

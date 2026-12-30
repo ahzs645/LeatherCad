@@ -335,6 +335,63 @@
     font-size: var(--window-font);
   }
 
+  a {
+    color: var(--text-meta);
+  }
+
+  /* Names of groups at the left, the chosen one beside them. */
+  .window-with-nav {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    align-items: start;
+    gap: var(--gap-l) 24px;
+  }
+
+  .window-nav {
+    position: sticky;
+    top: 0;
+    display: grid;
+    gap: 12px;
+
+    &[role='tablist'],
+    nav {
+      display: grid;
+      gap: 2px;
+    }
+
+    button {
+      padding: 0 10px;
+      border-color: transparent;
+      background: transparent;
+      color: var(--app-text);
+      text-align: left;
+
+      &:hover {
+        background: var(--cad-button-hover);
+      }
+
+      &:is([aria-pressed='true'], [aria-selected='true']) {
+        background: var(--cad-accent-soft);
+        color: var(--cad-accent-strong);
+        font-weight: 600;
+      }
+    }
+  }
+
+  /* Columns that scroll each for itself; the window gives how wide they are. */
+  &.window-columns {
+    height: min(88dvh, 900px);
+
+    .window-body {
+      display: grid;
+      overflow: hidden;
+
+      > * {
+        overflow: auto;
+      }
+    }
+  }
+
   table {
     width: 100%;
     border-collapse: collapse;
@@ -392,6 +449,41 @@
 
     .window-footer > button {
       flex: 1 1 auto;
+    }
+  }
+}
+
+@media (max-width: 900px) {
+  .app-shell .window {
+    &.window-columns {
+      height: auto;
+
+      .window-body {
+        display: flex;
+        overflow: auto;
+
+        > * {
+          overflow: visible;
+        }
+      }
+    }
+  }
+}
+
+@media (max-width: 767px) {
+  .app-shell .window {
+    .window-with-nav {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .window-nav {
+      position: static;
+
+      &[role='tablist'],
+      nav {
+        display: flex;
+        flex-wrap: wrap;
+      }
     }
   }
 }

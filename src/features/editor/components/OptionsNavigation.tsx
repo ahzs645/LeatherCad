@@ -5,7 +5,7 @@ import './OptionsNavigation.css'
 
 export const OPTIONS_CATEGORIES = [
   ['all', 'All settings'], ['workspace', 'Workspace'], ['input', 'Input'], ['drawing', 'Drawing'],
-  ['stitch', 'Stitching'], ['output', 'Output / Print'], ['language', 'Language'],
+  ['stitch', 'Stitching'], ['output', 'Output / print'], ['language', 'Language'],
 ] as const
 export type OptionsCategory = typeof OPTIONS_CATEGORIES[number][0]
 const STORAGE_KEY = 'leathercad.options.category.v1'
@@ -32,24 +32,29 @@ export function OptionsNavigation({ children, onResetCategory }: { children: Rea
   const searchingAllCategories = query.trim().length > 0
   const matchingCount = Children.toArray(children).filter(child => isValidElement<SectionProps>(child) && sectionMatches(child.props, category, query)).length
   return <CategoryContext.Provider value={{ category, query }}>
-    <div className="options-navigation">
-      <label className="field-row"><span>{t('Search settings')}</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('Find a setting…')} /></label>
-      <nav aria-label={t('Settings categories')}>{OPTIONS_CATEGORIES.map(([id, label]) => <button type="button" key={id} aria-pressed={category === id} onClick={() => { setCategory(id); safeLocalStorageSet(STORAGE_KEY, id); setQuery('') }}>{t(label)}</button>)}</nav>
-      <p>{t('Changes apply immediately. Each section states where its settings are saved.')}</p>
-      {category !== 'all' && category !== 'language' && <>
-        <button type="button" disabled={searchingAllCategories} aria-describedby={searchingAllCategories ? 'options-reset-search-hint' : undefined} onClick={() => { if (!searchingAllCategories) onResetCategory(category) }}>{t('Reset this category')}</button>
-        {searchingAllCategories && <p id="options-reset-search-hint" className="options-reset-hint">{t('Clear the search to reset this category.')}</p>}
-      </>}
+    <div className="window-with-nav">
+      <div className="window-nav options-navigation">
+        <label className="field-stack"><span>{t('Search settings')}</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={t('Find a setting…')} /></label>
+        <nav aria-label={t('Settings categories')}>{OPTIONS_CATEGORIES.map(([id, label]) => <button type="button" key={id} aria-pressed={category === id} onClick={() => { setCategory(id); safeLocalStorageSet(STORAGE_KEY, id); setQuery('') }}>{t(label)}</button>)}</nav>
+      </div>
+      <div className="options-found">
+        <div className="options-found-line">
+          <p className="hint" role="status">{matchingCount === 0 ? t('No matching settings. Try another search.') : matchingCount === 1 ? t('1 settings section shown.') : t('{count} settings sections shown.').replace('{count}', String(matchingCount))}</p>
+          {category !== 'all' && category !== 'language' && <>
+            {searchingAllCategories && <p id="options-reset-search-hint" className="hint">{t('Clear the search to reset this category.')}</p>}
+            <button type="button" disabled={searchingAllCategories} aria-describedby={searchingAllCategories ? 'options-reset-search-hint' : undefined} onClick={() => { if (!searchingAllCategories) onResetCategory(category) }}>{t('Reset this category')}</button>
+          </>}
+        </div>
+        <div className="options-sections">{children}</div>
+      </div>
     </div>
-    <p role="status">{matchingCount === 0 ? t('No matching settings. Try another search.') : matchingCount === 1 ? t('1 settings section shown.') : t('{count} settings sections shown.').replace('{count}', String(matchingCount))}</p>
-    <div className="options-sections">{children}</div>
   </CategoryContext.Provider>
 }
 export function OptionsSection({ id, category, scope = 'Browser preference', searchTerms = '', children }: SectionProps) {
   const t = useTranslate()
   const filter = useContext(CategoryContext)
   const visible = sectionMatches({ id, category, searchTerms, children }, filter.category, filter.query)
-  return <section id={`options-${id}`} data-settings-id={id} className="help-section" hidden={!visible}>
-    <p className="options-scope">{t(scope)}</p>{children}
+  return <section id={`options-${id}`} data-settings-id={id} className="window-section" hidden={!visible}>
+    <p className="hint options-scope">{t(scope)}</p>{children}
   </section>
 }

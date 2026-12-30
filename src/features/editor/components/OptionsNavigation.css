@@ -1,40 +1,37 @@
-.options-navigation { position: sticky; top: 0; padding: 8px 0; background: var(--surface-panel, #20242c); z-index: 1; }
-.options-navigation nav { display: flex; flex-wrap: wrap; gap: 4px; }
-.options-navigation button[aria-pressed='true'] { outline: 2px solid var(--accent, #79a9ee); outline-offset: -2px; }
-.options-scope { opacity: .72; font-size: .8rem; margin: 0 0 6px; }
-.options-sections [hidden] { display: none !important; }
-.options-tool-order { list-style: none; margin: 8px 0; padding: 0; max-height: 240px; overflow-y: auto; }
-.options-tool-order li { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
-.options-tool-order li > span { flex: 1; }
-.options-tool-order button { min-width: 36px; }
+/* The rail of tools takes its label from here too. */
 .tool-rail-label { font-size: 9px; max-width: 45px; overflow: hidden; text-overflow: ellipsis; }
-.numeric-dialog-error { color: #ff9d9d; }
-.modal-content.options-modal { width: min(800px, calc(100vw - 48px)); max-height: min(88dvh, 880px); box-sizing: border-box; padding: 24px; gap: 16px; }
-.options-modal > h3, .options-modal > [role='status'] { margin: 0; }
-.options-modal > [role='status'], .options-reset-hint { font-size: 13px; color: var(--text-muted-strong); }
-.options-modal .options-navigation { padding: 12px; border-radius: 8px; display: grid; gap: 10px; }
-.options-modal .options-navigation > p { margin: 0; line-height: 1.45; }
-.options-modal .options-navigation > button { justify-self: start; }
-.options-modal .help-section { display: grid; gap: 12px; margin: 0; padding: 16px 0; border-top: 1px solid var(--border-soft, #cbd5e1); }
-.options-modal .help-section :is(h4, h5, p) { margin: 0; line-height: 1.45; }
-.options-modal .options-sections :is(.field-row, .layer-toggle-item):has(> input[type='number'], > input[type='text'], > select) { display: grid; grid-template-columns: minmax(0, 1fr) 176px; align-items: center; gap: 8px 16px; font-size: 13px; }
-.options-modal .options-sections .field-row:has(> output) { display: grid; grid-template-columns: minmax(0, 1fr) 176px 48px; align-items: center; gap: 8px 12px; }
-.options-modal .options-sections :is(.field-row, .layer-toggle-item):has(> input[type='number']):has(> button) { grid-template-columns: minmax(0, 1fr) 176px auto; }
-.options-modal :is(input[type='number'], input[type='text'], input[type='search'], select) { width: 100%; min-width: 0; min-height: 36px; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--surface-input); color: var(--app-text); font: inherit; font-size: 13px; }
-.options-modal input[type='range'] { width: 100%; min-width: 0; }
-.options-modal .numeric-dialog-error { grid-column: 1 / -1; }
-.options-modal .layer-toggle-item:has(> input[type='checkbox'], > input[type='radio']) { align-items: flex-start; line-height: 1.45; }
-.options-modal .layer-toggle-item > :is(input[type='checkbox'], input[type='radio']) { flex-shrink: 0; margin-top: 2px; }
+
+.app-shell .options-found,
+.app-shell .options-sections { display: grid; gap: var(--gap-l); min-width: 0; }
+.app-shell .options-found-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); min-height: var(--window-ctl-h); }
+.app-shell .options-found-line > [role='status'] { flex: 1; }
+.app-shell .options-sections [hidden] { display: none; }
+.app-shell .options-sections > .window-section { grid-template-columns: minmax(0, 1fr) auto; padding-top: var(--gap-l); border-top: 1px solid var(--border-soft); }
+.app-shell .options-sections > .window-section > * { grid-column: 1 / -1; }
+/* Where it is kept stands at the end of the heading's line. */
+.app-shell .options-sections > .window-section > h3 { grid-area: 1 / 1; }
+.app-shell .options-sections > .window-section > .options-scope { grid-area: 1 / 2; align-self: center; }
+.app-shell .options-sections h4 { margin-top: var(--gap); }
+
+.app-shell .options-window .field-row { grid-template-columns: minmax(0, 1fr) minmax(0, 240px); }
+.app-shell .options-window .range-field { display: grid; grid-template-columns: minmax(0, 1fr) 40px; align-items: center; gap: var(--gap); }
+.app-shell .options-window .range-field input { width: 100%; min-width: 0; margin: 0; }
+.app-shell .options-window .range-field output { text-align: right; font-variant-numeric: tabular-nums; }
+.app-shell .options-window .options-measured { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--gap); }
+.app-shell .options-window .options-measured input { width: 100%; min-width: 0; }
+/* What a length field says about itself goes under it. */
+.app-shell .options-window .field-row > :is(.numeric-dialog-error, .numeric-expression-preview) { grid-column: 2; font-size: 12px; }
+.app-shell .options-window :is(.options-error, .numeric-dialog-error) { color: var(--cad-danger); }
+
+.app-shell .options-window .options-tool-order { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; border: 1px solid var(--border-soft); border-radius: var(--ctl-radius); }
+.app-shell .options-tool-order li { display: flex; align-items: center; gap: var(--gap); padding: 4px 8px; }
+.app-shell .options-tool-order li + li { border-top: 1px solid var(--border-soft); }
+.app-shell .options-tool-order li > span { flex: 1; }
+.app-shell .options-tool-order button { width: var(--window-ctl-h); padding: 0; }
+
 @media (max-width: 767px) {
-  .options-navigation button, .options-tool-order button { min-height: 44px; min-width: 44px; }
-  .options-navigation { position: static; }
-  .options-navigation input { min-height: 44px; max-width: 100%; }
-  .modal-content.options-modal { width: 100%; max-width: 100%; max-height: 90dvh; padding: 16px; gap: 12px; }
-  .options-modal .options-sections :is(.field-row, .layer-toggle-item):has(> input[type='number'], > input[type='text'], > select) { grid-template-columns: minmax(0, 1fr) 112px; gap: 8px; }
-  .options-modal .options-sections .field-row:has(> output) { grid-template-columns: minmax(0, 1fr) 48px; }
-  .options-modal .options-sections .field-row:has(> output) > span:first-child { grid-column: 1 / -1; }
-  .options-modal .options-sections :is(.field-row, .layer-toggle-item):has(> input[type='number']):has(> button) { grid-template-columns: minmax(0, 1fr) auto; }
-  .options-modal .options-sections label:has(> input[type='number']):has(> button) > span:first-child { grid-column: 1 / -1; }
-  .options-modal :is(input[type='number'], input[type='text'], input[type='search'], select), .options-modal button { min-height: 44px; }
-  .options-modal .layer-toggle-item:has(> input[type='checkbox'], > input[type='radio']) { min-height: 44px; align-items: center; }
+  .app-shell .options-sections > .window-section > .options-scope { grid-area: 2 / 1 / auto / -1; }
+  .app-shell .options-sections > .window-section { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .options-found-line { min-height: 0; }
+  .app-shell .options-window .field-row { grid-template-columns: minmax(0, 1fr) minmax(0, 150px); }
 }

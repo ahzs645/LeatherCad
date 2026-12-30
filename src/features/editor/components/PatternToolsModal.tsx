@@ -11,6 +11,8 @@ import type {
   TextTransformMode,
 } from '../cad/cad-types'
 import type { BooleanOp, OffsetJoinType } from '../ops/clipper-ops'
+import { ModalWindow } from './ModalWindow'
+import './PatternToolsModal.css'
 import {
   HardwareMarkerBlock,
   ShapeNodeEditorBlock,
@@ -206,132 +208,119 @@ export function PatternToolsModal({
   }
 
   return (
-    <div
-      className="modal-backdrop"
-      onClick={onClose}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          onClose()
-        }
-      }}
-      role="presentation"
+    <ModalWindow
+      title="Pattern tools"
+      subtitle="Sub-sketches, constraints, seam offsets, snapping, annotations and hardware markers in one place."
+      size="l"
+      className="pattern-tools-window"
+      onClose={onClose}
     >
-      <div className="line-type-modal pattern-tools-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true">
-        <div className="line-type-modal-header">
-          <h2>Pattern Tools</h2>
-          <button onClick={onClose}>Done</button>
-        </div>
-        <p className="hint">
-          Manage sub-sketches, constraints, seam offsets, snapping, annotations, and hardware markers from one panel.
-        </p>
+      <SnapAlignBlock
+        snapSettings={snapSettings}
+        onSetSnapSettings={onSetSnapSettings}
+        selectedShapeCount={selectedShapeCount}
+        onAlignSelection={onAlignSelection}
+        onAlignSelectionToGrid={onAlignSelectionToGrid}
+      />
 
-        <SnapAlignBlock
-          snapSettings={snapSettings}
-          onSetSnapSettings={onSetSnapSettings}
-          selectedShapeCount={selectedShapeCount}
-          onAlignSelection={onAlignSelection}
-          onAlignSelectionToGrid={onAlignSelectionToGrid}
-        />
+      <SketchAnnotationsBlock
+        selectedShapeCount={selectedShapeCount}
+        activeLayer={activeLayer}
+        activeLayerId={activeLayerId}
+        sketchGroups={sketchGroups}
+        activeSketchGroup={activeSketchGroup}
+        onSetActiveSketchGroupId={onSetActiveSketchGroupId}
+        onCreateSketchGroupFromSelection={onCreateSketchGroupFromSelection}
+        onCreateLinkedSketchGroup={onCreateLinkedSketchGroup}
+        onDuplicateActiveSketchGroup={onDuplicateActiveSketchGroup}
+        onRenameActiveSketchGroup={onRenameActiveSketchGroup}
+        onToggleActiveSketchGroupVisibility={onToggleActiveSketchGroupVisibility}
+        onToggleActiveSketchGroupLock={onToggleActiveSketchGroupLock}
+        onSetActiveSketchLink={onSetActiveSketchLink}
+        onClearActiveSketchLink={onClearActiveSketchLink}
+        onClearActiveSketchGroup={onClearActiveSketchGroup}
+        onDeleteActiveSketchGroup={onDeleteActiveSketchGroup}
+        onSetActiveLayerAnnotation={onSetActiveLayerAnnotation}
+        onSetActiveSketchAnnotation={onSetActiveSketchAnnotation}
+        showAnnotations={showAnnotations}
+        onSetShowAnnotations={onSetShowAnnotations}
+      />
 
-        <SketchAnnotationsBlock
-          selectedShapeCount={selectedShapeCount}
-          activeLayer={activeLayer}
-          activeLayerId={activeLayerId}
-          sketchGroups={sketchGroups}
-          activeSketchGroup={activeSketchGroup}
-          onSetActiveSketchGroupId={onSetActiveSketchGroupId}
-          onCreateSketchGroupFromSelection={onCreateSketchGroupFromSelection}
-          onCreateLinkedSketchGroup={onCreateLinkedSketchGroup}
-          onDuplicateActiveSketchGroup={onDuplicateActiveSketchGroup}
-          onRenameActiveSketchGroup={onRenameActiveSketchGroup}
-          onToggleActiveSketchGroupVisibility={onToggleActiveSketchGroupVisibility}
-          onToggleActiveSketchGroupLock={onToggleActiveSketchGroupLock}
-          onSetActiveSketchLink={onSetActiveSketchLink}
-          onClearActiveSketchLink={onClearActiveSketchLink}
-          onClearActiveSketchGroup={onClearActiveSketchGroup}
-          onDeleteActiveSketchGroup={onDeleteActiveSketchGroup}
-          onSetActiveLayerAnnotation={onSetActiveLayerAnnotation}
-          onSetActiveSketchAnnotation={onSetActiveSketchAnnotation}
-          showAnnotations={showAnnotations}
-          onSetShowAnnotations={onSetShowAnnotations}
-        />
+      <ConstraintsBlock
+        selectedShapeCount={selectedShapeCount}
+        constraintEdge={constraintEdge}
+        onSetConstraintEdge={onSetConstraintEdge}
+        constraintOffsetMm={constraintOffsetMm}
+        onSetConstraintOffsetMm={onSetConstraintOffsetMm}
+        constraintAxis={constraintAxis}
+        onSetConstraintAxis={onSetConstraintAxis}
+        onAddEdgeConstraintFromSelection={onAddEdgeConstraintFromSelection}
+        onAddAlignConstraintsFromSelection={onAddAlignConstraintsFromSelection}
+        onApplyConstraints={onApplyConstraints}
+        constraints={constraints}
+        onToggleConstraintEnabled={onToggleConstraintEnabled}
+        onDeleteConstraint={onDeleteConstraint}
+      />
 
-        <ConstraintsBlock
-          selectedShapeCount={selectedShapeCount}
-          constraintEdge={constraintEdge}
-          onSetConstraintEdge={onSetConstraintEdge}
-          constraintOffsetMm={constraintOffsetMm}
-          onSetConstraintOffsetMm={onSetConstraintOffsetMm}
-          constraintAxis={constraintAxis}
-          onSetConstraintAxis={onSetConstraintAxis}
-          onAddEdgeConstraintFromSelection={onAddEdgeConstraintFromSelection}
-          onAddAlignConstraintsFromSelection={onAddAlignConstraintsFromSelection}
-          onApplyConstraints={onApplyConstraints}
-          constraints={constraints}
-          onToggleConstraintEnabled={onToggleConstraintEnabled}
-          onDeleteConstraint={onDeleteConstraint}
-        />
+      <SeamOffsetsBlock
+        selectedShapeCount={selectedShapeCount}
+        seamAllowanceInputMm={seamAllowanceInputMm}
+        onSetSeamAllowanceInputMm={onSetSeamAllowanceInputMm}
+        onApplySeamAllowanceToSelection={onApplySeamAllowanceToSelection}
+        onClearSeamAllowanceOnSelection={onClearSeamAllowanceOnSelection}
+        onClearAllSeamAllowances={onClearAllSeamAllowances}
+        seamAllowanceCount={seamAllowanceCount}
+      />
 
-        <SeamOffsetsBlock
-          selectedShapeCount={selectedShapeCount}
-          seamAllowanceInputMm={seamAllowanceInputMm}
-          onSetSeamAllowanceInputMm={onSetSeamAllowanceInputMm}
-          onApplySeamAllowanceToSelection={onApplySeamAllowanceToSelection}
-          onClearSeamAllowanceOnSelection={onClearSeamAllowanceOnSelection}
-          onClearAllSeamAllowances={onClearAllSeamAllowances}
-          seamAllowanceCount={seamAllowanceCount}
-        />
+      <GeometryActionsBlock
+        selectedShapeCount={selectedShapeCount}
+        onBevelSelectedCorner={onBevelSelectedCorner}
+        onRoundSelectedCorner={onRoundSelectedCorner}
+        onCreateOffsetGeometryFromSelection={onCreateOffsetGeometryFromSelection}
+        onCreateBoxStitchFromSelection={onCreateBoxStitchFromSelection}
+      />
 
-        <GeometryActionsBlock
-          selectedShapeCount={selectedShapeCount}
-          onBevelSelectedCorner={onBevelSelectedCorner}
-          onRoundSelectedCorner={onRoundSelectedCorner}
-          onCreateOffsetGeometryFromSelection={onCreateOffsetGeometryFromSelection}
-          onCreateBoxStitchFromSelection={onCreateBoxStitchFromSelection}
-        />
+      <ShapeNodeEditorBlock
+        selectedEditableShape={selectedEditableShape}
+        onUpdateSelectedShapePoint={onUpdateSelectedShapePoint}
+      />
 
-        <ShapeNodeEditorBlock
-          selectedEditableShape={selectedEditableShape}
-          onUpdateSelectedShapePoint={onUpdateSelectedShapePoint}
-        />
+      <TextDefaultsBlock
+        selectedShapeCount={selectedShapeCount}
+        textDraftValue={textDraftValue}
+        onSetTextDraftValue={onSetTextDraftValue}
+        textFontFamily={textFontFamily}
+        onSetTextFontFamily={onSetTextFontFamily}
+        textFontSizeMm={textFontSizeMm}
+        onSetTextFontSizeMm={onSetTextFontSizeMm}
+        textTransformMode={textTransformMode}
+        onSetTextTransformMode={onSetTextTransformMode}
+        textRadiusMm={textRadiusMm}
+        onSetTextRadiusMm={onSetTextRadiusMm}
+        textSweepDeg={textSweepDeg}
+        onSetTextSweepDeg={onSetTextSweepDeg}
+        onApplyTextDefaultsToSelection={onApplyTextDefaultsToSelection}
+        onSetActiveTool={onSetActiveTool}
+      />
 
-        <TextDefaultsBlock
-          selectedShapeCount={selectedShapeCount}
-          textDraftValue={textDraftValue}
-          onSetTextDraftValue={onSetTextDraftValue}
-          textFontFamily={textFontFamily}
-          onSetTextFontFamily={onSetTextFontFamily}
-          textFontSizeMm={textFontSizeMm}
-          onSetTextFontSizeMm={onSetTextFontSizeMm}
-          textTransformMode={textTransformMode}
-          onSetTextTransformMode={onSetTextTransformMode}
-          textRadiusMm={textRadiusMm}
-          onSetTextRadiusMm={onSetTextRadiusMm}
-          textSweepDeg={textSweepDeg}
-          onSetTextSweepDeg={onSetTextSweepDeg}
-          onApplyTextDefaultsToSelection={onApplyTextDefaultsToSelection}
-          onSetActiveTool={onSetActiveTool}
-        />
+      <HardwareMarkerBlock
+        hardwarePreset={hardwarePreset}
+        onSetHardwarePreset={onSetHardwarePreset}
+        customHardwareDiameterMm={customHardwareDiameterMm}
+        onSetCustomHardwareDiameterMm={onSetCustomHardwareDiameterMm}
+        customHardwareSpacingMm={customHardwareSpacingMm}
+        onSetCustomHardwareSpacingMm={onSetCustomHardwareSpacingMm}
+        onSetActiveTool={onSetActiveTool}
+        selectedHardwareMarker={selectedHardwareMarker}
+        onUpdateSelectedHardwareMarker={onUpdateSelectedHardwareMarker}
+        onDeleteSelectedHardwareMarker={onDeleteSelectedHardwareMarker}
+      />
 
-        <HardwareMarkerBlock
-          hardwarePreset={hardwarePreset}
-          onSetHardwarePreset={onSetHardwarePreset}
-          customHardwareDiameterMm={customHardwareDiameterMm}
-          onSetCustomHardwareDiameterMm={onSetCustomHardwareDiameterMm}
-          customHardwareSpacingMm={customHardwareSpacingMm}
-          onSetCustomHardwareSpacingMm={onSetCustomHardwareSpacingMm}
-          onSetActiveTool={onSetActiveTool}
-          selectedHardwareMarker={selectedHardwareMarker}
-          onUpdateSelectedHardwareMarker={onUpdateSelectedHardwareMarker}
-          onDeleteSelectedHardwareMarker={onDeleteSelectedHardwareMarker}
-        />
-
-        <AiBuilderBlock onOpenAiBuilder={onOpenAiBuilder} />
-        <BooleanOperationsBlock selectedShapeCount={selectedShapeCount} onBooleanOp={onBooleanOp} />
-        <ClipperPathOffsetBlock selectedShapeCount={selectedShapeCount} onClipperOffset={onClipperOffset} />
-        <TextToPathBlock selectedShapeCount={selectedShapeCount} onTextToPath={onTextToPath} />
-        <PatternNestingBlock onOpenNesting={onOpenNesting} />
-      </div>
-    </div>
+      <AiBuilderBlock onOpenAiBuilder={onOpenAiBuilder} />
+      <BooleanOperationsBlock selectedShapeCount={selectedShapeCount} onBooleanOp={onBooleanOp} />
+      <ClipperPathOffsetBlock selectedShapeCount={selectedShapeCount} onClipperOffset={onClipperOffset} />
+      <TextToPathBlock selectedShapeCount={selectedShapeCount} onTextToPath={onTextToPath} />
+      <PatternNestingBlock onOpenNesting={onOpenNesting} />
+    </ModalWindow>
   )
 }

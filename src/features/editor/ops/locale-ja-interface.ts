@@ -17,7 +17,7 @@ export const JAPANESE_INTERFACE: TranslationMap = {
   '{count} settings sections shown.': '{count}件の設定項目を表示しています。',
   'Cubic curve': '3次ベジェ曲線', Curves: '曲線',
   'All settings': 'すべての設定', Input: '入力', Drawing: '作図', Stitching: '縫い穴',
-  'Output / Print': '書き出し・印刷', 'Search settings': '設定を検索',
+  'Output / print': '書き出し・印刷', 'Search settings': '設定を検索',
   'Find a setting…': '設定を探す…', 'Settings categories': '設定の分類',
   'Changes apply immediately. Each section states where its settings are saved.': '変更はすぐに適用されます。各項目に保存先を表示しています。',
   'Reset this category': 'この分類を初期化', 'Browser preference': 'このブラウザーに保存',

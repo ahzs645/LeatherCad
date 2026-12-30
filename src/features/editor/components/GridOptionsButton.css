@@ -1,0 +1,14 @@
+/* A panel over the drawing: sizes of docs/INTERFACE_STANDARD.md for panels. */
+.app-shell .grid-options-popover { gap: 6px; padding: 12px; border-radius: var(--panel-radius); font-size: var(--ctl-font); line-height: 1.4; }
+.app-shell .grid-options-popover .grid-options { gap: 6px; }
+.app-shell .grid-options-popover .grid-options-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+.app-shell .grid-options-popover .grid-options-field { display: grid; gap: 4px; }
+.app-shell .grid-options-popover .grid-options-list { grid-template-columns: auto auto; padding-left: 24px; }
+.app-shell .grid-options-popover .layer-toggle-item { min-height: 20px; gap: 8px; }
+.app-shell .grid-options-popover .hint { font-size: var(--ctl-font-small); }
+.app-shell .grid-options-popover input[type='checkbox'] { flex: none; width: 16px; height: 16px; margin: 0; }
+.app-shell .grid-options-popover select { box-sizing: border-box; width: 100%; height: var(--ctl-h); padding: 0 8px; border: 1px solid var(--cad-field-border); border-radius: var(--ctl-radius); background: var(--cad-field-bg); color: var(--app-text); font-size: var(--ctl-font); }
+
+@media (hover: none) and (pointer: coarse) {
+  .app-shell .grid-options-popover .layer-toggle-item { min-height: 44px; }
+}

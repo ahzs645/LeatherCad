@@ -1,5 +1,6 @@
 import type { Layer } from '../cad/cad-types'
 import { LayerColorSettingsSection } from './LayerColorSettingsSection'
+import { ModalWindow } from './ModalWindow'
 
 type LayerColorModalProps = {
   open: boolean
@@ -35,35 +36,23 @@ export function LayerColorModal({
   }
 
   return (
-    <div
-      className="modal-backdrop"
-      onClick={onClose}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          onClose()
-        }
-      }}
-      role="presentation"
+    <ModalWindow
+      title="Layer colors"
+      subtitle="Layer 1 is treated as front. Lower rows move toward back."
+      onClose={onClose}
+      footerStart={<button type="button" onClick={onResetLayerColors}>Reset colors</button>}
     >
-      <div className="layer-color-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true">
-        <div className="layer-color-modal-header">
-          <h2>Layer Color Settings</h2>
-          <button onClick={onClose}>Done</button>
-        </div>
-
-        <LayerColorSettingsSection
-          layers={layers}
-          layerColorsById={layerColorsById}
-          layerColorOverrides={layerColorOverrides}
-          frontLayerColor={frontLayerColor}
-          backLayerColor={backLayerColor}
-          onFrontLayerColorChange={onFrontLayerColorChange}
-          onBackLayerColorChange={onBackLayerColorChange}
-          onSetLayerColorOverride={onSetLayerColorOverride}
-          onClearLayerColorOverride={onClearLayerColorOverride}
-          onResetLayerColors={onResetLayerColors}
-        />
-      </div>
-    </div>
+      <LayerColorSettingsSection
+        layers={layers}
+        layerColorsById={layerColorsById}
+        layerColorOverrides={layerColorOverrides}
+        frontLayerColor={frontLayerColor}
+        backLayerColor={backLayerColor}
+        onFrontLayerColorChange={onFrontLayerColorChange}
+        onBackLayerColorChange={onBackLayerColorChange}
+        onSetLayerColorOverride={onSetLayerColorOverride}
+        onClearLayerColorOverride={onClearLayerColorOverride}
+      />
+    </ModalWindow>
   )
 }

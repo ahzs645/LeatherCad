@@ -13,7 +13,9 @@ import { layOutInstructions } from '../preview/instructions-document'
 import { layoutNotes, amountText, DM2_PER_FT2, M_PER_YARD, moneyText } from '../preview/cutting-list-sheet'
 import type { PrintPaper } from '../preview/print-preview'
 import { useEditorDocumentSelector } from '../state/providers/EditorDocumentStateProvider'
+import { ModalWindow } from './ModalWindow'
 import { ToolList } from './ToolList'
+import './CuttingListModal.css'
 import { useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
 import { useEditorUISelector } from '../state/providers/EditorUIStateProvider'
 
@@ -123,6 +125,7 @@ export function CuttingListModal({ sheet, onClose }: { sheet: PrintedSheet; onCl
     setPrices(next)
     savePrices(next)
   }
+  const hasPieces = list.pieces.length > 0
   const isImperial = displayUnit === 'in'
   /** Prices are kept for a dm² and a metre whichever units they are typed in. */
   const scaleOf = ({ kind }: CostLine) => (!isImperial || kind === 'fitting' ? 1 : kind === 'leather' ? DM2_PER_FT2 : M_PER_YARD)
@@ -137,78 +140,73 @@ export function CuttingListModal({ sheet, onClose }: { sheet: PrintedSheet; onCl
   }
 
   return (
-    <div className="modal-backdrop" onClick={onClose} onKeyDown={(event) => { if (event.key === 'Escape') onClose() }} role="presentation">
-      <div className="cutting-list-modal" onClick={(event) => event.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="cutting-list-title">
-        <div className="layer-color-modal-header">
-          <h2 id="cutting-list-title">{t(sheet === 'list' ? 'Cutting list' : 'Making instructions')}</h2>
-          <button type="button" onClick={() => showCuttingList(sheet === 'list' ? 'steps' : 'list')}>{t(sheet === 'list' ? 'Making instructions' : 'Cutting list')}</button>
-          <button type="button" autoFocus onClick={onClose}>{t('Done')}</button>
+    <ModalWindow
+      title={t(sheet === 'list' ? 'Cutting list' : 'Making instructions')} size="xl" onClose={onClose}
+      className={hasPieces ? 'cutting-list-window window-columns' : undefined}
+      headerExtra={<button type="button" onClick={() => showCuttingList(sheet === 'list' ? 'steps' : 'list')}>{t(sheet === 'list' ? 'Making instructions' : 'Cutting list')}</button>}
+      footerStart={notice && <span className="cutting-list-problem" role="alert">{notice}</span>}
+      footer={hasPieces && <>
+        <button type="button" onClick={() => void save('docx')}>{t('Save for Word')}</button>
+        <button type="button" onClick={() => void print()}>{t('Print')}</button>
+        <button type="button" className="button-primary" onClick={() => void save('pdf')}>{t('Save PDF')}</button>
+      </>}
+    >
+      {!hasPieces ? <p>{t('There are no pattern pieces with a closed outline yet. Select an outline and make it a piece first.')}</p> : <>
+        <div className="cutting-list-form">
+          <div className="window-section">
+            <label className="field-row"><span>{t('Name on the page')}</span><input type="text" value={title} placeholder={t('Untitled pattern')} onChange={(event) => setTitle(event.target.value)} /></label>
+            <label className="field-row">
+              <span>{t('Paper')}</span>
+              <select value={paper} onChange={(event) => setPaper(event.target.value as PrintPaper)}>
+                <option value="letter">{t('Letter (215.9 x 279.4mm)')}</option>
+                <option value="a4">{t('A4 (210 x 297mm)')}</option>
+              </select>
+            </label>
+          </div>
+          {sheet === 'steps' && <p className="hint">{t('The steps are read off the drawing. Change their order, add your own or write notes under “Making steps” in the 3D view.')}</p>}
+          {sheet === 'list' && <div className="window-section">
+            <h3>{t('What you pay')}</h3>
+            <p className="hint">{t('Leave a price empty if you do not know it. Prices stay in this browser for the next pattern.')}</p>
+            <label className="field-row"><span>{t('Currency')}</span><input type="text" maxLength={4} value={prices.currency} onChange={(event) => change({ ...prices, currency: event.target.value })} /></label>
+            {lines.map((line) => {
+              const label = line.kind === 'fitting' ? line.label : t(line.label)
+              const productId = line.kind === 'fitting' ? list.fittings.find((entry) => entry.label === line.label)?.productId : undefined
+              const there = productId ? have[productId] ?? 0 : null
+              return (
+                <label className="field-row" key={`${line.kind}:${line.label}:${displayUnit}`}>
+                  <span>{label} <small>{amountText(line, displayUnit)}, {perText(line)}{there !== null && `. ${t(there >= line.amount ? '{count} in your drawer, enough' : '{count} in your drawer, {more} to buy').replace('{count}', String(there)).replace('{more}', String(line.amount - there))}`}</small></span>
+                  <PriceField label={`${label}, ${perText(line)}`} value={line.each === null ? null : line.each * scaleOf(line)} onChange={(price) => setPrice(line, price)} />
+                </label>
+              )
+            })}
+            <label className="field-row">
+              <span>{t('Leather cut from')}</span>
+              <select value={source} onChange={(event) => { const chosen = LEATHER_SOURCES.find(({ id }) => id === event.target.value); if (chosen) change({ ...prices, wastePercent: chosen.wastePercent }) }}>
+                {LEATHER_SOURCES.map(({ id, name, wastePercent }) => <option key={id} value={id}>{`${t(name)} (+${wastePercent}%)`}</option>)}
+                {source === 'own' && <option value="own">{`${t('Your own figure')} (+${prices.wastePercent}%)`}</option>}
+              </select>
+            </label>
+            <label className="field-row">
+              <span>{t('Extra leather for offcuts (%)')}</span>
+              <input type="number" min={0} max={300} step={5} value={prices.wastePercent} onChange={(event) => change({ ...prices, wastePercent: Math.min(300, Math.max(0, Number(event.target.value) || 0)) })} />
+            </label>
+            {layoutNotes(list, t, displayUnit).map((note) => <p className="hint" key={note}>{note}</p>)}
+            {lines.some(({ cost }) => cost !== null) && <p className="cutting-list-total" role="status"><span>{t(isComplete ? 'Total' : 'Total so far')}</span> <strong>{moneyText(total, prices.currency)}</strong></p>}
+          </div>}
+          <ToolList tools={list.tools} />
+          {shown && shown.laid.missing.length > 0 && <p className="hint">{t('The page has no letters for {letters} and shows boxes instead.').replace('{letters}', () => shown.laid.missing.join(' '))}</p>}
         </div>
-        {list.pieces.length === 0
-          ? <p className="hint">{t('There are no pattern pieces with a closed outline yet. Select an outline and make it a piece first.')}</p>
-          : (
-            <div className="cutting-list-body">
-              <div className="cutting-list-form">
-                <label className="field-row"><span>{t('Name on the page')}</span><input type="text" value={title} placeholder={t('Untitled pattern')} onChange={(event) => setTitle(event.target.value)} /></label>
-                <label className="field-row">
-                  <span>{t('Paper')}</span>
-                  <select value={paper} onChange={(event) => setPaper(event.target.value as PrintPaper)}>
-                    <option value="letter">{t('Letter (215.9 x 279.4mm)')}</option>
-                    <option value="a4">{t('A4 (210 x 297mm)')}</option>
-                  </select>
-                </label>
-                {sheet === 'steps' && <p className="hint">{t('The steps are read off the drawing. Change their order, add your own or write notes under “Making steps” in the 3D view.')}</p>}
-                {sheet === 'list' && <>
-                <h3>{t('What you pay')}</h3>
-                <p className="hint">{t('Leave a price empty if you do not know it. Prices stay in this browser for the next pattern.')}</p>
-                <label className="field-row"><span>{t('Currency')}</span><input type="text" maxLength={4} value={prices.currency} onChange={(event) => change({ ...prices, currency: event.target.value })} /></label>
-                {lines.map((line) => {
-                  const label = line.kind === 'fitting' ? line.label : t(line.label)
-                  const productId = line.kind === 'fitting' ? list.fittings.find((entry) => entry.label === line.label)?.productId : undefined
-                  const there = productId ? have[productId] ?? 0 : null
-                  return (
-                    <label className="field-row" key={`${line.kind}:${line.label}:${displayUnit}`}>
-                      <span>{label} <small>{amountText(line, displayUnit)}, {perText(line)}{there !== null && `. ${t(there >= line.amount ? '{count} in your drawer, enough' : '{count} in your drawer, {more} to buy').replace('{count}', String(there)).replace('{more}', String(line.amount - there))}`}</small></span>
-                      <PriceField label={`${label}, ${perText(line)}`} value={line.each === null ? null : line.each * scaleOf(line)} onChange={(price) => setPrice(line, price)} />
-                    </label>
-                  )
-                })}
-                <label className="field-row">
-                  <span>{t('Leather cut from')}</span>
-                  <select value={source} onChange={(event) => { const chosen = LEATHER_SOURCES.find(({ id }) => id === event.target.value); if (chosen) change({ ...prices, wastePercent: chosen.wastePercent }) }}>
-                    {LEATHER_SOURCES.map(({ id, name, wastePercent }) => <option key={id} value={id}>{`${t(name)} (+${wastePercent}%)`}</option>)}
-                    {source === 'own' && <option value="own">{`${t('Your own figure')} (+${prices.wastePercent}%)`}</option>}
-                  </select>
-                </label>
-                <label className="field-row">
-                  <span>{t('Extra leather for offcuts (%)')}</span>
-                  <input type="number" min={0} max={300} step={5} value={prices.wastePercent} onChange={(event) => change({ ...prices, wastePercent: Math.min(300, Math.max(0, Number(event.target.value) || 0)) })} />
-                </label>
-                {layoutNotes(list, t, displayUnit).map((note) => <p className="hint" key={note}>{note}</p>)}
-                {lines.some(({ cost }) => cost !== null) && <p className="cutting-list-total" role="status"><span>{t(isComplete ? 'Total' : 'Total so far')}</span> <strong>{moneyText(total, prices.currency)}</strong></p>}
-                </>}
-                <ToolList tools={list.tools} />
-                <div className="cutting-list-actions">
-                  <button type="button" onClick={() => void save('pdf')}>{t('Save PDF')}</button>
-                  <button type="button" onClick={() => void print()}>{t('Print')}</button>
-                  <button type="button" onClick={() => void save('docx')}>{t('Save for Word')}</button>
-                </div>
-                {notice && <p className="hint" role="alert">{notice}</p>}
-                {shown && shown.laid.missing.length > 0 && <p className="hint">{t('The page has no letters for {letters} and shows boxes instead.').replace('{letters}', () => shown.laid.missing.join(' '))}</p>}
-              </div>
-              <div className="cutting-list-page" role="group" aria-label={t('The page as it prints')} aria-busy={!isCurrent}>
-                {shown
-                  ? shown.laid.pages.map((page, index, { length }) => (
-                    <img
-                      key={index} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page)}`} width={shown.laid.pageSizes[index].widthPt} height={shown.laid.pageSizes[index].heightPt}
-                      alt={`${t('Page {page} of {count}').replace('{page}', String(index + 1)).replace('{count}', String(length))}\n${shown.laid.pageText[index]}`}
-                    />
-                  ))
-                  : !notice && <p className="hint">{t('Making the page…')}</p>}
-              </div>
-            </div>
-          )}
-      </div>
-    </div>
+        <div className="cutting-list-page" role="group" aria-label={t('The page as it prints')} aria-busy={!isCurrent}>
+          {shown
+            ? shown.laid.pages.map((page, index, { length }) => (
+              <img
+                key={index} src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(page)}`} width={shown.laid.pageSizes[index].widthPt} height={shown.laid.pageSizes[index].heightPt}
+                alt={`${t('Page {page} of {count}').replace('{page}', String(index + 1)).replace('{count}', String(length))}\n${shown.laid.pageText[index]}`}
+              />
+            ))
+            : !notice && <p className="hint">{t('Making the page…')}</p>}
+        </div>
+      </>}
+    </ModalWindow>
   )
 }

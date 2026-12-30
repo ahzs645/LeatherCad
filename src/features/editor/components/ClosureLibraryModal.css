@@ -1,0 +1,37 @@
+.app-shell .closure-library-window .window-body { grid-template-columns: 220px minmax(0, 1fr) 280px; }
+/* The room round them is for the ring of a field that has the focus. */
+.app-shell :is(.closure-library-filters, .closure-library-chosen) { display: grid; align-content: start; margin: -4px; padding: 4px; }
+.app-shell .closure-library-filters { gap: 12px; }
+.app-shell .closure-library-chosen { gap: var(--gap-l); }
+.app-shell .closure-library-chosen .field-row { grid-template-columns: minmax(0, 1fr) 120px; gap: var(--gap); }
+.app-shell .closure-library-about { display: grid; gap: 4px; padding: 8px; }
+
+.app-shell .closure-library-window .closure-library-list { border: 1px solid var(--border-color); border-radius: var(--ctl-radius); }
+.app-shell .closure-library-list table { font-variant-numeric: tabular-nums; }
+.app-shell .window .closure-library-list :is(td, tbody th) { vertical-align: top; }
+.app-shell .closure-library-list thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-modal); white-space: nowrap; }
+.app-shell .closure-library-list small { display: block; color: var(--text-muted); font-size: 12px; font-weight: 400; }
+/* The name of a row is what one presses; it looks like a link, not like a button. */
+.app-shell .window .closure-library-list th button { height: auto; min-height: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; white-space: normal; text-decoration: underline; text-underline-offset: 2px; }
+.app-shell .closure-library-list > button { margin: 8px; }
+.app-shell .closure-library-list > .hint { padding: 8px; }
+.app-shell .closure-library-list tr.is-chosen { background: var(--cad-accent-soft); }
+.app-shell .closure-library-list tr.does-not-fit { color: var(--text-muted); }
+
+@media (max-width: 900px) {
+  /* What was picked stands above the list, or nobody would see that anything happened. */
+  .app-shell .closure-library-chosen { order: -1; }
+  /* Two beside each other, so that the list begins sooner. */
+  .app-shell .closure-library-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+  .app-shell .closure-library-filters > :is(:first-child, .check-row, .hint) { grid-column: 1 / -1; }
+  .app-shell .closure-library-list thead th { top: calc(-1 * var(--gap-l)); }
+}
+
+@media (max-width: 560px) {
+  /* All five columns in the width of a phone. */
+  .app-shell .closure-library-list table { table-layout: fixed; font-size: 12px; }
+  .app-shell .window .closure-library-list :is(td, th) { padding: 8px 4px; overflow-wrap: anywhere; }
+  .app-shell .closure-library-list thead th { font-size: 11px; vertical-align: bottom; white-space: normal; overflow-wrap: normal; }
+  .app-shell .closure-library-list thead th:first-child { width: 34%; }
+  .app-shell .closure-library-list small { font-size: 11px; }
+}

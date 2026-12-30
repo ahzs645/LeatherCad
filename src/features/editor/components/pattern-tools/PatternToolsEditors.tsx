@@ -17,11 +17,11 @@ export function ShapeNodeEditorBlock({
   onUpdateSelectedShapePoint,
 }: ShapeNodeEditorBlockProps) {
   return (
-    <div className="control-block">
-      <h3>Shape Node Editor</h3>
+    <div className="window-section">
+      <h3>Shape node editor</h3>
       {selectedEditableShape && selectedEditableShape.type !== 'ellipse' ? (
-        <div className="line-type-edit-grid">
-          <label className="field-row">
+        <div className="field-grid">
+          <label className="field-stack">
             <span>Start X</span>
             <input
               type="number"
@@ -30,7 +30,7 @@ export function ShapeNodeEditorBlock({
               onChange={(event) => onUpdateSelectedShapePoint('start', 'x', Number(event.target.value) || 0)}
             />
           </label>
-          <label className="field-row">
+          <label className="field-stack">
             <span>Start Y</span>
             <input
               type="number"
@@ -41,7 +41,7 @@ export function ShapeNodeEditorBlock({
           </label>
           {selectedEditableShape.type === 'arc' && (
             <>
-              <label className="field-row">
+              <label className="field-stack">
                 <span>Mid X</span>
                 <input
                   type="number"
@@ -50,7 +50,7 @@ export function ShapeNodeEditorBlock({
                   onChange={(event) => onUpdateSelectedShapePoint('mid', 'x', Number(event.target.value) || 0)}
                 />
               </label>
-              <label className="field-row">
+              <label className="field-stack">
                 <span>Mid Y</span>
                 <input
                   type="number"
@@ -63,7 +63,7 @@ export function ShapeNodeEditorBlock({
           )}
           {selectedEditableShape.type === 'bezier' && (
             <>
-              <label className="field-row">
+              <label className="field-stack">
                 <span>Control X</span>
                 <input
                   type="number"
@@ -72,7 +72,7 @@ export function ShapeNodeEditorBlock({
                   onChange={(event) => onUpdateSelectedShapePoint('control', 'x', Number(event.target.value) || 0)}
                 />
               </label>
-              <label className="field-row">
+              <label className="field-stack">
                 <span>Control Y</span>
                 <input
                   type="number"
@@ -83,7 +83,7 @@ export function ShapeNodeEditorBlock({
               </label>
             </>
           )}
-          <label className="field-row">
+          <label className="field-stack">
             <span>End X</span>
             <input
               type="number"
@@ -92,7 +92,7 @@ export function ShapeNodeEditorBlock({
               onChange={(event) => onUpdateSelectedShapePoint('end', 'x', Number(event.target.value) || 0)}
             />
           </label>
-          <label className="field-row">
+          <label className="field-stack">
             <span>End Y</span>
             <input
               type="number"
@@ -145,23 +145,23 @@ export function TextDefaultsBlock({
   onSetActiveTool,
 }: TextDefaultsBlockProps) {
   return (
-    <div className="control-block">
-      <h3>Text + Fonts</h3>
-      <div className="line-type-edit-grid">
-        <label className="field-row">
+    <div className="window-section">
+      <h3>Text and fonts</h3>
+      <div className="field-grid">
+        <label className="field-stack">
           <span>Text</span>
           <input value={textDraftValue} onChange={(event) => onSetTextDraftValue(event.target.value)} />
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Font</span>
-          <select className="action-select" value={textFontFamily} onChange={(event) => onSetTextFontFamily(event.target.value)}>
+          <select value={textFontFamily} onChange={(event) => onSetTextFontFamily(event.target.value)}>
             <option value="Georgia, serif">Georgia</option>
             <option value="'Times New Roman', serif">Times New Roman</option>
             <option value="'Courier New', monospace">Courier New</option>
             <option value="Arial, sans-serif">Arial</option>
           </select>
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Size (mm)</span>
           <input
             type="number"
@@ -172,15 +172,15 @@ export function TextDefaultsBlock({
             onChange={(event) => onSetTextFontSizeMm(clamp(Number(event.target.value) || 2, 2, 120))}
           />
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Transform</span>
-          <select className="action-select" value={textTransformMode} onChange={(event) => onSetTextTransformMode(event.target.value as TextTransformMode)}>
+          <select value={textTransformMode} onChange={(event) => onSetTextTransformMode(event.target.value as TextTransformMode)}>
             <option value="none">None</option>
             <option value="arch">Arch</option>
             <option value="ring">Ring</option>
           </select>
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Radius (mm)</span>
           <input
             type="number"
@@ -191,7 +191,7 @@ export function TextDefaultsBlock({
             onChange={(event) => onSetTextRadiusMm(clamp(Number(event.target.value) || 2, 2, 2000))}
           />
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Sweep (deg)</span>
           <input
             type="number"
@@ -203,12 +203,12 @@ export function TextDefaultsBlock({
           />
         </label>
       </div>
-      <div className="line-type-modal-actions">
-        <button onClick={() => onSetActiveTool('text')}>Use Text Tool</button>
+      <div className="button-row">
+        <button onClick={() => onSetActiveTool('text')}>Use text tool</button>
         <button onClick={onApplyTextDefaultsToSelection} disabled={selectedShapeCount === 0}>
-          Apply To Selected Text
+          Apply to selected text
         </button>
-        <button onClick={() => onSetActiveTool('pan')}>Back to Move Tool</button>
+        <button onClick={() => onSetActiveTool('pan')}>Back to move tool</button>
       </div>
     </div>
   )
@@ -240,12 +240,12 @@ export function HardwareMarkerBlock({
   onDeleteSelectedHardwareMarker,
 }: HardwareMarkerBlockProps) {
   return (
-    <div className="control-block">
-      <h3>Hardware Markers</h3>
-      <div className="line-type-edit-grid">
-        <label className="field-row">
+    <div className="window-section">
+      <h3>Hardware markers</h3>
+      <div className="field-grid">
+        <label className="field-stack">
           <span>Preset</span>
-          <select className="action-select" value={hardwarePreset} onChange={(event) => onSetHardwarePreset(event.target.value as HardwareKind)}>
+          <select value={hardwarePreset} onChange={(event) => onSetHardwarePreset(event.target.value as HardwareKind)}>
             <option value="snap">Snap</option>
             <option value="rivet">Rivet</option>
             <option value="buckle">Buckle</option>
@@ -256,7 +256,7 @@ export function HardwareMarkerBlock({
             <option value="plate">Hidden plate</option>
           </select>
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Custom hole (mm)</span>
           <input
             type="number"
@@ -267,7 +267,7 @@ export function HardwareMarkerBlock({
             onChange={(event) => onSetCustomHardwareDiameterMm(clamp(Number(event.target.value) || 0.1, 0.1, 120))}
           />
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Custom spacing (mm)</span>
           <input
             type="number"
@@ -279,20 +279,20 @@ export function HardwareMarkerBlock({
           />
         </label>
       </div>
-      <div className="line-type-modal-actions">
-        <button onClick={() => onSetActiveTool('hardware')}>Use Hardware Tool</button>
-        <button onClick={() => onSetActiveTool('pan')}>Back to Move Tool</button>
+      <div className="button-row">
+        <button onClick={() => onSetActiveTool('hardware')}>Use hardware tool</button>
+        <button onClick={() => onSetActiveTool('pan')}>Back to move tool</button>
       </div>
       <p className="hint">Pick the Hardware tool, then click on canvas to place markers with metadata for holes and spacing.</p>
 
       {selectedHardwareMarker ? (
-        <div className="line-type-edit-grid">
-          <label className="field-row">
+        <div className="field-grid">
+          <label className="field-stack">
             <span>Label</span>
             <input value={selectedHardwareMarker.label} onChange={(event) => onUpdateSelectedHardwareMarker({ label: event.target.value })} />
           </label>
           {isPart(selectedHardwareMarker.kind) ? <HardwarePartFields key={selectedHardwareMarker.id} value={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} /> : <>
-          <label className="field-row">
+          <label className="field-stack">
             <span>Hole diameter (mm)</span>
             <input
               type="number"
@@ -306,7 +306,7 @@ export function HardwareMarkerBlock({
               }
             />
           </label>
-          <label className="field-row">
+          <label className="field-stack">
             <span>Spacing (mm)</span>
             <input
               type="number"
@@ -321,7 +321,7 @@ export function HardwareMarkerBlock({
             />
           </label>
           </>}
-          <label className="field-row">
+          <label className="field-stack">
             <span>Notes</span>
             <input
               value={selectedHardwareMarker.notes ?? ''}
@@ -329,7 +329,7 @@ export function HardwareMarkerBlock({
               onChange={(event) => onUpdateSelectedHardwareMarker({ notes: event.target.value })}
             />
           </label>
-          <label className="layer-toggle-item">
+          <label className="check-row">
             <input
               type="checkbox"
               checked={selectedHardwareMarker.visible}
@@ -337,8 +337,8 @@ export function HardwareMarkerBlock({
             />
             <span>Visible</span>
           </label>
-          <div className="line-type-modal-actions">
-            <button onClick={onDeleteSelectedHardwareMarker}>Delete Marker</button>
+          <div className="button-row">
+            <button className="button-danger" onClick={onDeleteSelectedHardwareMarker}>Delete marker</button>
           </div>
         </div>
       ) : (

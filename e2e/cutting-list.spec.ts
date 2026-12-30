@@ -71,28 +71,29 @@ test('lists what the wallet takes, adds up the cost and prints on one page', asy
   await printed.close()
 
   // Typed once, known next time.
-  await dialog(page).getByRole('button', { name: 'Done' }).click()
+  await dialog(page).getByRole('button', { name: 'Close' }).click()
   await page.getByTestId('ribbon-command-cutting-list').click()
   await expect(dialog(page).getByLabel('Leather, per dm²')).toHaveValue('2.5')
 })
 
 test('is in Japanese, on A4, with fonts from this site only', async ({ page }) => {
   const fonts: string[] = []
-  page.on('request', (request) => { if (/\.(?:ttf|otf|woff2?)/.test(request.url())) fonts.push(new URL(request.url()).origin + new URL(request.url()).pathname.replace(/^.*\//, ' ')) })
+  // The dev server sends the address of a font as a script; that is not the font.
+  page.on('request', (request) => { if (request.resourceType() !== 'script' && /\.(?:ttf|otf|woff2?)/.test(request.url())) fonts.push(new URL(request.url()).origin + new URL(request.url()).pathname.replace(/^.*\//, ' ')) })
   await openWallet(page)
   await page.getByTestId('interface-language').first().selectOption('ja')
   await page.getByTestId('ribbon-tab-output').click()
   expect(fonts).toEqual([])
   await page.getByTestId('ribbon-command-cutting-list').click()
   const list = page.getByRole('dialog', { name: '裁断リスト' })
-  await list.locator('select').selectOption('a4')
+  await list.getByRole('combobox', { name: /^用紙/ }).selectOption('a4')
   await expect(list.getByRole('img')).toHaveAccessibleName(/組み立て/)
   const saved = page.waitForEvent('download')
   await list.getByRole('button', { name: 'PDF を保存' }).click()
   const file = await pdfText(await saved)
   expect(file.pages).toBe(1)
   expect(file.size.map(Math.round)).toEqual([595, 842])
-  expect(file.text).toContain('パーツを裁断し、穴をあける')
+  expect(file.text).toContain('パーツを裁断する')
   const { origin } = new URL(page.url())
   expect(new Set(fonts)).toEqual(new Set(['SourceSans3-Regular', 'SourceSans3-SemiBold', 'NotoSansJP-Regular'].map((name) => `${origin} ${name}.ttf`)))
 })

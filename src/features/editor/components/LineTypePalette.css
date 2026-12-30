@@ -1,0 +1,18 @@
+/* The palette stands in the document inspector too; here it gets the sizes of a window. */
+.app-shell .line-types-window .line-palette { gap: var(--gap-l); }
+.app-shell .line-types-window .line-palette > button { justify-self: start; }
+.app-shell .line-types-window .line-palette-active { gap: var(--gap); font-size: var(--window-font); }
+.app-shell .window .line-palette-grid button.line-swatch { height: auto; line-height: 1.1; }
+.app-shell .line-types-window .line-type-edit-grid { grid-template-columns: minmax(0, 1fr); gap: var(--gap); }
+.app-shell .line-types-window .line-type-edit-grid .layer-toggle-item { gap: var(--gap); font-size: var(--window-font); }
+/* The colour and its code share the place of one field. */
+.app-shell .line-types-window .field-row:has(> input[type='color']) { grid-template-columns: minmax(0, 1fr) 48px 164px; column-gap: var(--gap); }
+.app-shell .line-types-window .line-type-modal-actions { position: static; margin: 0; padding: 0; background: none; }
+
+@media (max-width: 560px) {
+  .app-shell .line-types-window .field-row:has(> input[type='color']) { grid-template-columns: minmax(0, 1fr) 48px 94px; }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .app-shell .line-types-window .layer-toggle-item { min-height: 44px; }
+}

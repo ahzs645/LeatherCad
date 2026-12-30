@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslate } from '../hooks/useTranslate'
 import { GridOptions } from './GridOptions'
+import './GridOptionsButton.css'
 
 const POPOVER_WIDTH_PX = 340
 

@@ -1,0 +1,19 @@
+.app-shell .cutting-list-window .window-body { grid-template-columns: 420px minmax(0, 1fr); }
+/* The room round it is for the ring of a field that has the focus. */
+.app-shell .cutting-list-form { display: grid; align-content: start; gap: var(--gap-l); margin: -4px; padding: 4px; }
+.app-shell .cutting-list-form .field-row { grid-template-columns: minmax(0, 1fr) 220px; }
+.app-shell .cutting-list-form .field-row small { display: block; }
+.app-shell .cutting-list-total { display: flex; justify-content: space-between; padding-top: var(--gap); border-top: 1px solid var(--border-color); }
+.app-shell .cutting-list-problem { color: var(--cad-danger); }
+/* The same list stands in the 3D panel, a size smaller. */
+.app-shell .cutting-list-form .tool-list { margin: 0; font-size: var(--window-font); }
+.app-shell .cutting-list-form .tool-list .layer-toggle-item { padding: 4px 0; font-size: var(--window-font); }
+
+/* The pages as they print, made smaller to fit beside the prices. */
+.app-shell .cutting-list-page { display: grid; align-content: start; gap: var(--gap); border: 1px solid var(--border-color); border-radius: var(--ctl-radius); background: var(--surface-panel); }
+.app-shell .cutting-list-page img { display: block; width: 100%; height: auto; background: #fff; color: #1d1a16; }
+.app-shell .cutting-list-page .hint { padding: 12px; }
+
+@media (max-width: 560px) {
+  .app-shell .cutting-list-form .field-row { grid-template-columns: minmax(0, 1fr) 150px; }
+}

@@ -173,10 +173,10 @@ export const JAPANESE_UI: TranslationMap = {
   'Sidebar behavior': 'サイドバーの動作', 'Auto-hide sidebar': 'サイドバーを自動で隠す',
   'Pin sidebar open': 'サイドバーを固定', 'Highlight active layer': '編集中のレイヤーを強調',
   'Grid background': 'グリッドの背景', 'Follow app theme': 'アプリの配色に合わせる',
-  Light: '明るい', Dark: '暗い', 'Zoom & Scroll': 'ズームとスクロール',
+  Light: '明るい', Dark: '暗い', 'Zoom and scroll': 'ズームとスクロール',
   'Reverse wheel-zoom direction': 'マウスホイールのズーム方向を反転',
   'Reverse arrow-key pan direction': '矢印キーの移動方向を反転',
-  'Import Translation File…': '翻訳ファイルを読み込む…',
+  'Import translation file…': '翻訳ファイルを読み込む…',
   'Load Translation…': '翻訳を読み込む…', 'Clear custom translations': 'カスタム翻訳を解除',
   'Custom translations override the selected language.': 'カスタム翻訳は選択した言語より優先されます。',
   'Built-in languages are available immediately. Import TSV or JSON for custom translations.':

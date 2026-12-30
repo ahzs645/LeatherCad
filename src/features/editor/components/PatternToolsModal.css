@@ -1,0 +1,9 @@
+.app-shell .pattern-tools-window .window-section + .window-section { padding-top: var(--gap-l); border-top: 1px solid var(--border-soft); }
+.app-shell .pattern-tools-window .pattern-tools-snaps { display: flex; flex-wrap: wrap; gap: var(--gap) var(--gap-l); }
+.app-shell .pattern-tools-window .window-section > .field-stack { max-width: 260px; }
+.app-shell .pattern-tools-window .pattern-constraints { display: grid; gap: var(--gap); }
+.app-shell .pattern-tools-window .pattern-constraint { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--gap); }
+/* These fields are made for the tool bar, where the label stands beside them. */
+.app-shell .pattern-tools-window .hardware-part-fields { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; gap: 12px; padding: 0; border: 0; }
+.app-shell .pattern-tools-window .hardware-part-fields .tool-option-field { display: grid; gap: 4px; font-size: var(--window-font); }
+.app-shell .pattern-tools-window .hardware-part-fields .tool-option-field :is(input, select) { width: 100%; }

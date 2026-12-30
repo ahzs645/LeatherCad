@@ -28,9 +28,9 @@ export function SnapAlignBlock({
   onAlignSelectionToGrid,
 }: SnapAlignBlockProps) {
   return (
-    <div className="control-block">
-      <h3>Snap + Align</h3>
-      <label className="layer-toggle-item">
+    <div className="window-section">
+      <h3>Snap and align</h3>
+      <label className="check-row">
         <input
           type="checkbox"
           checked={snapSettings.enabled}
@@ -43,9 +43,9 @@ export function SnapAlignBlock({
         />
         <span>Enable snapping</span>
       </label>
-      <div className="pattern-toggle-grid">
+      <div className="pattern-tools-snaps">
         {(['grid', 'endpoints', 'midpoints', 'guides', 'hardware'] as const).map((key) => (
-          <label key={key} className="layer-toggle-item">
+          <label key={key} className="check-row">
             <input
               type="checkbox"
               checked={snapSettings[key]}
@@ -60,7 +60,7 @@ export function SnapAlignBlock({
           </label>
         ))}
       </div>
-      <label className="field-row">
+      <label className="field-stack">
         <span>Grid snap step (mm)</span>
         <input
           type="number"
@@ -87,7 +87,7 @@ export function SnapAlignBlock({
           Align XY
         </button>
         <button onClick={onAlignSelectionToGrid} disabled={selectedShapeCount === 0}>
-          Align to Grid
+          Align to grid
         </button>
       </div>
     </div>
@@ -147,12 +147,11 @@ export function SketchAnnotationsBlock({
   const hasActiveSketchLink = Boolean(activeSketchGroup?.baseGroupId)
 
   return (
-    <div className="control-block">
-      <h3>Sub-Sketches + Annotations</h3>
-      <label className="field-row">
+    <div className="window-section">
+      <h3>Sub-sketches and annotations</h3>
+      <label className="field-stack">
         <span>Active sub-sketch</span>
         <select
-          className="action-select"
           value={activeSketchGroup?.id ?? ''}
           onChange={(event) => onSetActiveSketchGroupId(event.target.value || null)}
         >
@@ -168,21 +167,21 @@ export function SketchAnnotationsBlock({
             ))}
         </select>
       </label>
-      <div className="line-type-modal-actions">
+      <div className="button-row">
         <button onClick={onCreateSketchGroupFromSelection} disabled={selectedShapeCount === 0}>
-          Create from Selection
+          Create from selection
         </button>
         <button onClick={() => onCreateLinkedSketchGroup('copy')} disabled={!activeSketchGroup}>
-          Linked Copy
+          Linked copy
         </button>
         <button onClick={() => onCreateLinkedSketchGroup('mirror-x')} disabled={!activeSketchGroup}>
-          Linked Mirror X
+          Linked mirror X
         </button>
         <button onClick={() => onCreateLinkedSketchGroup('mirror-y')} disabled={!activeSketchGroup}>
-          Linked Mirror Y
+          Linked mirror Y
         </button>
         <button onClick={onDuplicateActiveSketchGroup} disabled={!activeSketchGroup}>
-          Place Copy
+          Place copy
         </button>
         <button onClick={onRenameActiveSketchGroup} disabled={!activeSketchGroup}>
           Rename
@@ -194,17 +193,16 @@ export function SketchAnnotationsBlock({
           {activeSketchGroup?.locked ? 'Unlock' : 'Lock'}
         </button>
         <button onClick={onClearActiveSketchGroup} disabled={!activeSketchGroup}>
-          Clear Active
+          Clear active
         </button>
-        <button onClick={onDeleteActiveSketchGroup} disabled={!activeSketchGroup}>
-          Delete Sub-Sketch
+        <button className="button-danger" onClick={onDeleteActiveSketchGroup} disabled={!activeSketchGroup}>
+          Delete sub-sketch
         </button>
       </div>
-      <div className="line-type-edit-grid">
-        <label className="field-row">
+      <div className="field-grid">
+        <label className="field-stack">
           <span>Base sketch link</span>
           <select
-            className="action-select"
             value={activeSketchGroup?.baseGroupId ?? ''}
             onChange={(event) =>
               onSetActiveSketchLink({
@@ -223,10 +221,9 @@ export function SketchAnnotationsBlock({
               ))}
           </select>
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Link mode</span>
           <select
-            className="action-select"
             value={activeSketchGroup?.linkMode ?? 'copy'}
             onChange={(event) =>
               onSetActiveSketchLink({
@@ -240,7 +237,7 @@ export function SketchAnnotationsBlock({
             <option value="mirror-y">Mirror Y</option>
           </select>
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Link offset X (mm)</span>
           <input
             type="number"
@@ -254,7 +251,7 @@ export function SketchAnnotationsBlock({
             disabled={!hasActiveSketchLink}
           />
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Link offset Y (mm)</span>
           <input
             type="number"
@@ -271,14 +268,14 @@ export function SketchAnnotationsBlock({
       </div>
       <div className="button-row">
         <button onClick={onClearActiveSketchLink} disabled={!hasActiveSketchLink}>
-          Unlink Base Sketch
+          Unlink base sketch
         </button>
       </div>
       <p className="hint">
         Linked sketches stay connected to their base sketch and can still include extra local edits.
       </p>
-      <div className="line-type-edit-grid">
-        <label className="field-row">
+      <div className="field-grid">
+        <label className="field-stack">
           <span>Layer annotation</span>
           <input
             value={activeLayer?.annotation ?? ''}
@@ -286,7 +283,7 @@ export function SketchAnnotationsBlock({
             onChange={(event) => onSetActiveLayerAnnotation(event.target.value)}
           />
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Sub-sketch annotation</span>
           <input
             value={activeSketchGroup?.annotation ?? ''}
@@ -296,7 +293,7 @@ export function SketchAnnotationsBlock({
           />
         </label>
       </div>
-      <label className="layer-toggle-item">
+      <label className="check-row">
         <input
           type="checkbox"
           checked={showAnnotations}
@@ -340,13 +337,12 @@ export function ConstraintsBlock({
   onDeleteConstraint,
 }: ConstraintsBlockProps) {
   return (
-    <div className="control-block">
-      <h3>Parametric Constraints</h3>
-      <div className="line-type-edit-grid">
-        <label className="field-row">
+    <div className="window-section">
+      <h3>Parametric constraints</h3>
+      <div className="field-grid">
+        <label className="field-stack">
           <span>Edge</span>
           <select
-            className="action-select"
             value={constraintEdge}
             onChange={(event) => onSetConstraintEdge(event.target.value as ConstraintEdge)}
           >
@@ -356,7 +352,7 @@ export function ConstraintsBlock({
             <option value="bottom">Bottom</option>
           </select>
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Offset (mm)</span>
           <input
             type="number"
@@ -366,10 +362,9 @@ export function ConstraintsBlock({
             onChange={(event) => onSetConstraintOffsetMm(clamp(Number(event.target.value) || 0, 0, 999))}
           />
         </label>
-        <label className="field-row">
+        <label className="field-stack">
           <span>Align axis</span>
           <select
-            className="action-select"
             value={constraintAxis}
             onChange={(event) => onSetConstraintAxis(event.target.value as ConstraintAxis)}
           >
@@ -379,24 +374,24 @@ export function ConstraintsBlock({
           </select>
         </label>
       </div>
-      <div className="line-type-modal-actions">
+      <div className="button-row">
         <button onClick={onAddEdgeConstraintFromSelection} disabled={selectedShapeCount === 0}>
-          Add Edge Offset
+          Add edge offset
         </button>
         <button onClick={onAddAlignConstraintsFromSelection} disabled={selectedShapeCount < 2}>
-          Add Align Rules
+          Add align rules
         </button>
         <button onClick={onApplyConstraints} disabled={constraints.length === 0}>
-          Apply Constraints
+          Apply constraints
         </button>
       </div>
       {constraints.length === 0 ? (
         <p className="hint">No constraints yet.</p>
       ) : (
-        <div className="template-list pattern-constraint-list">
+        <div className="pattern-constraints">
           {constraints.map((constraint) => (
-            <div key={constraint.id} className="pattern-constraint-item">
-              <label className="layer-toggle-item">
+            <div key={constraint.id} className="pattern-constraint">
+              <label className="check-row">
                 <input
                   type="checkbox"
                   checked={constraint.enabled}
@@ -404,7 +399,7 @@ export function ConstraintsBlock({
                 />
                 <span>{constraint.name}</span>
               </label>
-              <span className="template-item-meta">
+              <span className="hint">
                 {constraint.type === 'edge-offset'
                   ? `${constraint.edge} @ ${constraint.offsetMm.toFixed(1)}mm`
                   : `Align ${constraint.axis}`}
@@ -438,9 +433,9 @@ export function SeamOffsetsBlock({
   seamAllowanceCount,
 }: SeamOffsetsBlockProps) {
   return (
-    <div className="control-block">
-      <h3>Seam Offsets</h3>
-      <label className="field-row">
+    <div className="window-section">
+      <h3>Seam offsets</h3>
+      <label className="field-stack">
         <span>Offset distance (mm)</span>
         <input
           type="number"
@@ -450,15 +445,15 @@ export function SeamOffsetsBlock({
           onChange={(event) => onSetSeamAllowanceInputMm(clamp(Number(event.target.value) || 0.1, 0.1, 150))}
         />
       </label>
-      <div className="line-type-modal-actions">
+      <div className="button-row">
         <button onClick={onApplySeamAllowanceToSelection} disabled={selectedShapeCount === 0}>
-          Apply to Selection
+          Apply to selection
         </button>
         <button onClick={onClearSeamAllowanceOnSelection} disabled={selectedShapeCount === 0}>
-          Clear on Selection
+          Clear on selection
         </button>
         <button onClick={onClearAllSeamAllowances} disabled={seamAllowanceCount === 0}>
-          Clear All
+          Clear all
         </button>
       </div>
     </div>
@@ -481,21 +476,21 @@ export function GeometryActionsBlock({
   onCreateBoxStitchFromSelection,
 }: GeometryActionsBlockProps) {
   return (
-    <div className="control-block">
-      <h3>Corners + Geometry</h3>
+    <div className="window-section">
+      <h3>Corners and geometry</h3>
       <p className="hint">Use two connected lines for bevel/round. Offset and the box stitch helper use current selection.</p>
-      <div className="line-type-modal-actions">
+      <div className="button-row">
         <button onClick={onBevelSelectedCorner} disabled={selectedShapeCount < 2}>
-          Bevel Corner
+          Bevel corner
         </button>
         <button onClick={onRoundSelectedCorner} disabled={selectedShapeCount < 2}>
-          Round Corner
+          Round corner
         </button>
         <button onClick={onCreateOffsetGeometryFromSelection} disabled={selectedShapeCount === 0}>
-          Create Offset Geometry
+          Create offset geometry
         </button>
         <button onClick={onCreateBoxStitchFromSelection} disabled={selectedShapeCount === 0}>
-          Box Stitch Helper
+          Box stitch helper
         </button>
       </div>
     </div>
@@ -504,13 +499,13 @@ export function GeometryActionsBlock({
 
 export function AiBuilderBlock({ onOpenAiBuilder }: { onOpenAiBuilder: () => void }) {
   return (
-    <div className="control-block">
-      <h3>AI Builder</h3>
+    <div className="window-section">
+      <h3>AI builder</h3>
       <p className="hint">
         Generate a copyable prompt with supported primitives, then validate pasted AI JSON before loading or inserting it.
       </p>
-      <div className="line-type-modal-actions">
-        <button onClick={onOpenAiBuilder}>Open AI Builder</button>
+      <div className="button-row">
+        <button onClick={onOpenAiBuilder}>Open AI builder</button>
       </div>
     </div>
   )
@@ -526,12 +521,12 @@ export function BooleanOperationsBlock({
   onBooleanOp,
 }: BooleanOperationsBlockProps) {
   return (
-    <div className="control-block">
-      <h3>Boolean Operations</h3>
+    <div className="window-section">
+      <h3>Boolean operations</h3>
       <p className="hint">
         Select 2+ shapes. For Difference: first-selected group is subject, rest is clip.
       </p>
-      <div className="line-type-modal-actions">
+      <div className="button-row">
         <button disabled={selectedShapeCount < 2} onClick={() => onBooleanOp('union')}>
           Union
         </button>
@@ -562,24 +557,23 @@ export function ClipperPathOffsetBlock({
   const [clipperJoinType, setClipperJoinType] = useState<OffsetJoinType>('round')
 
   return (
-    <div className="control-block">
-      <h3>Clipper Path Offset</h3>
+    <div className="window-section">
+      <h3>Clipper path offset</h3>
       <p className="hint">
         Robust polygon offset with corner treatment. Replaces naive perpendicular offset for closed shapes.
       </p>
-      <div className="line-type-edit-grid">
-        <label className="field-row">
+      <div className="field-grid">
+        <label className="field-stack">
           <span>Offset (mm)</span>
           <input
             type="number"
             step={0.5}
             value={clipperOffsetMm}
             onChange={(event) => setClipperOffsetMm(Number(event.target.value))}
-            style={{ width: 70 }}
           />
         </label>
-        <label className="field-row">
-          <span>Join Type</span>
+        <label className="field-stack">
+          <span>Join type</span>
           <select
             value={clipperJoinType}
             onChange={(event) => setClipperJoinType(event.target.value as OffsetJoinType)}
@@ -590,12 +584,12 @@ export function ClipperPathOffsetBlock({
           </select>
         </label>
       </div>
-      <div className="line-type-modal-actions">
+      <div className="button-row">
         <button
           disabled={selectedShapeCount === 0}
           onClick={() => onClipperOffset(clipperOffsetMm, clipperJoinType)}
         >
-          Offset Selection (Clipper)
+          Offset selection (Clipper)
         </button>
       </div>
     </div>
@@ -612,14 +606,14 @@ export function TextToPathBlock({
   onTextToPath,
 }: TextToPathBlockProps) {
   return (
-    <div className="control-block">
-      <h3>Text to Path</h3>
+    <div className="window-section">
+      <h3>Text to path</h3>
       <p className="hint">
         Convert selected text shapes to vector outlines using OpenType.js font metrics.
       </p>
-      <div className="line-type-modal-actions">
+      <div className="button-row">
         <button disabled={selectedShapeCount === 0} onClick={onTextToPath}>
-          Convert Text to Paths
+          Convert text to paths
         </button>
       </div>
     </div>
@@ -628,13 +622,13 @@ export function TextToPathBlock({
 
 export function PatternNestingBlock({ onOpenNesting }: { onOpenNesting: () => void }) {
   return (
-    <div className="control-block">
-      <h3>Pattern Nesting</h3>
+    <div className="window-section">
+      <h3>Pattern nesting</h3>
       <p className="hint">
         NFP nesting algorithm to optimize pattern placement and minimize leather waste.
       </p>
-      <div className="line-type-modal-actions">
-        <button onClick={onOpenNesting}>Open Nesting Tool</button>
+      <div className="button-row">
+        <button onClick={onOpenNesting}>Open nesting tool</button>
       </div>
     </div>
   )
