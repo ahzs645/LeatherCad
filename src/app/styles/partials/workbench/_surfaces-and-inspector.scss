@@ -402,27 +402,35 @@
   min-height: 0;
 }
 
-.workbench-three-grid-scale {
+.workbench-three-readouts {
   position: absolute;
   top: 8px;
   left: 12px;
-  margin: 0;
-  color: var(--text-muted);
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
   font-size: 11px;
-  font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 
+.workbench-three-grid-scale {
+  margin: 0;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 .workbench-three-seams {
-  position: absolute;
-  top: 8px;
-  right: 12px;
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: 60%;
-  font-size: 11px;
-  text-align: right;
+
+  button {
+    flex: none;
+    pointer-events: auto;
+  }
 }
 
 .seam-gap-closed {
@@ -430,7 +438,7 @@
 }
 
 .seam-gap-open {
-  color: var(--warning-text, #d9822b);
+  color: color-mix(in srgb, #d9822b 65%, var(--text-muted-strong));
 }
 
 .seam-gap-report {

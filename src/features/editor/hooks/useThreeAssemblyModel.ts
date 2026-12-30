@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import type {
   AssemblyConnection,
   FoldLine,
@@ -15,6 +15,7 @@ import { compileAssemblyConnections, mergeCompiledSeams } from '../assembly/asse
 import { compileExplicitSeams } from '../assembly/seam-stitch-compiler'
 import { reconcileSeamConnections } from '../assembly/seam-spans'
 import { buildOutlineDiagnostics } from '../assembly/outline-diagnostics'
+import { setAssemblyIssues } from '../ops/assembly-issues'
 import type { OutlineOpening } from '../ops/outline-bridging'
 import { chainsByShape, type OutlineChain } from '../ops/outline-detection'
 import { buildModelLayout } from '../three/model-builder'
@@ -100,6 +101,11 @@ export function useThreeAssemblyModel(params: {
       pieceMeshes,
     ],
   )
+
+  useEffect(() => {
+    setAssemblyIssues(assemblyDiagnostics)
+    return () => setAssemblyIssues([])
+  }, [assemblyDiagnostics])
 
   return {
     pieceMeshes,

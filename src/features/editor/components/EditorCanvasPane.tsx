@@ -49,6 +49,7 @@ import { HoveredShapeOutline, ShapeOutline } from './canvas/HoveredShapeOutline'
 import { LinkedPointMarker } from './canvas/LinkedPointMarker'
 import { COMMAND_HINTS, COMMAND_LABELS } from '../ops/tool-shortcuts'
 import { setHoveredShapeId } from '../ops/shape-picking'
+import { SeamIssueLayer } from './canvas/SeamIssueLayer'
 import { setLinkedPointer } from '../ops/linked-pointer'
 import { getToolHint } from '../tools/tool-executor'
 import { useInterfacePreferences } from '../ops/interface-preferences'
@@ -651,6 +652,7 @@ export function EditorCanvasPane({
           showDots={interfacePreferences.snapDots}
         />
       </svg>
+      <SeamIssueLayer viewport={viewport} />
 
       {showEdgeRulers && (
         <CanvasEdgeRulers

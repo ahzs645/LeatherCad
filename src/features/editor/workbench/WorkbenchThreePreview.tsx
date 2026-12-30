@@ -136,8 +136,10 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
             }
           }}
         />
-        <GroundGridScale controller={controller} />
-        <SeamClosure controller={controller} interactive={interactive} />
+        <div className="workbench-three-readouts">
+          <GroundGridScale controller={controller} />
+          <SeamClosure controller={controller} interactive={interactive} />
+        </div>
       </div>
       {interactive && seamToolActive && seamToolStatus ? (
         <p className="hint workbench-three-seam-hint">{seamToolStatus}</p>

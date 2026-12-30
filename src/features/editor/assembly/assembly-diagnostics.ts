@@ -1,6 +1,6 @@
 import type { FoldLine, HardwareMarker, Layer, PatternPiece, PieceEdgeRef, Point, SeamConnection } from '../cad/cad-types'
 import { edgeAtIndex, type PieceMeshData } from '../three/piece-mesh'
-import { resolveConnectionSide, seamSideEndpoints, seamSideMidpoint } from './seam-geometry'
+import { resolveConnectionSide, seamSideEndpoints, seamSideMidpoint, stretchesForSpan, stretchPoint, type SeamSideStretch } from './seam-geometry'
 import { resolveSeamSpans } from './seam-spans'
 
 export type AssemblyDiagnosticSeverity = 'fatal' | 'error' | 'warning' | 'info'
@@ -86,6 +86,15 @@ export function resolvePieceEdge(
   return edge ? { piece, edge } : null
 }
 
+/** A lost edge has no place of its own. The pieces the seam joins do. */
+function missingRefLocations(pieceMeshesById: Map<string, PieceMeshData>, refs: PieceEdgeRef[]) {
+  return refs.flatMap((ref) => {
+    const edge = resolvePieceEdge(pieceMeshesById, ref)?.edge
+    const at = edge?.midpoint ?? pieceMeshesById.get(ref.pieceId)?.center
+    return at ? [at] : []
+  })
+}
+
 export function buildSeamAssemblyDiagnostics(params: {
   patternPieces: PatternPiece[]
   pieceMeshes: PieceMeshData[]
@@ -97,7 +106,7 @@ export function buildSeamAssemblyDiagnostics(params: {
   const pieceById = new Map(patternPieces.map((piece) => [piece.id, piece]))
   const pieceMeshesById = buildPieceMeshMap(pieceMeshes)
   const diagnostics: AssemblyDiagnostic[] = []
-  const sewnEdgeUsers = new Map<string, Array<{ connection: SeamConnection; t0: number; t1: number }>>()
+  const sewnEdgeUsers = new Map<string, Array<{ connection: SeamConnection; t0: number; t1: number; stretches: SeamSideStretch[] }>>()
 
   for (const connection of seamConnections) {
     // Measure the whole side, not just the first edge: a seam that runs three
@@ -124,6 +133,7 @@ export function buildSeamAssemblyDiagnostics(params: {
           { kind: 'piece', id: missingRef.pieceId, label: pieceLabel(pieceById, missingRef.pieceId) },
         ],
         metrics: { edgeIndex: missingRef.edgeIndex },
+        locations: missingRefLocations(pieceMeshesById, [connection.from, connection.to]),
         suggestedFixes: [{
           action: 'delete-duplicate-seam',
           label: 'Remove the stale seam connection',
@@ -178,6 +188,7 @@ export function buildSeamAssemblyDiagnostics(params: {
         message: `Seam "${connection.id}" may be reversed; toggle reverse edge direction if the preview twists.`,
         entityRefs: [{ kind: 'seam', id: connection.id }],
         metrics: { directEndpointError, reversedEndpointError },
+        locations: [seamSideMidpoint(from.side), seamSideMidpoint(to.side)],
         suggestedFixes: [{
           action: 'reverse-seam',
           label: 'Reverse one side of the seam',
@@ -192,7 +203,8 @@ export function buildSeamAssemblyDiagnostics(params: {
         // treated as ~48 independently sewable edges.
         const key = `${ref.pieceId}:${ref.boundaryShapeId ?? ref.edgeIndex}`
         const users = sewnEdgeUsers.get(key) ?? []
-        users.push({ connection, t0: Math.min(ref.t0, ref.t1), t1: Math.max(ref.t0, ref.t1) })
+        const mesh = pieceMeshesById.get(ref.pieceId)
+        users.push({ connection, t0: Math.min(ref.t0, ref.t1), t1: Math.max(ref.t0, ref.t1), stretches: mesh ? stretchesForSpan(mesh, ref) : [] })
         sewnEdgeUsers.set(key, users)
       }
     }
@@ -215,17 +227,19 @@ export function buildSeamAssemblyDiagnostics(params: {
       continue
     }
     const [pieceId, edgeIndex] = key.split(':')
+    const shared = overlapping[0].stretches[0]
     diagnostics.push(diagnostic({
       id: `seam-duplicate-connection-${pieceId}-${edgeIndex}`,
       code: 'seam.duplicate_connection',
       severity: 'error',
       gate: 'assembly-preflight',
-      message: `"${pieceLabel(pieceById, pieceId)}" edge ${Number.isFinite(Number(edgeIndex)) ? Number(edgeIndex) + 1 : edgeIndex} is sewn more than once.`,
+      message: `One edge of "${pieceLabel(pieceById, pieceId)}" is sewn more than once: ${users.map((seam) => `"${seam.name ?? seam.id}"`).join(', ')}.`,
       entityRefs: [
         { kind: 'piece', id: pieceId, label: pieceLabel(pieceById, pieceId) },
         ...users.map((connection) => ({ kind: 'seam' as const, id: connection.id })),
       ],
       metrics: { seamCount: users.length },
+      ...(shared ? { locations: [stretchPoint(shared, 0.5)] } : {}),
       suggestedFixes: [{
         action: 'delete-duplicate-seam',
         label: 'Keep one seam connection for this edge',
@@ -252,19 +266,29 @@ function boundsOverlap(left: PieceMeshData['bounds'], right: PieceMeshData['boun
   return left.minX <= right.maxX && left.maxX >= right.minX && left.minY <= right.maxY && left.maxY >= right.minY
 }
 
+function overlapCenter(left: PieceMeshData['bounds'], right: PieceMeshData['bounds']) {
+  return {
+    x: (Math.max(left.minX, right.minX) + Math.min(left.maxX, right.maxX)) / 2,
+    y: (Math.max(left.minY, right.minY) + Math.min(left.maxY, right.maxY)) / 2,
+  }
+}
+
 function pointInBounds(point: Point, bounds: PieceMeshData['bounds']) {
   return point.x >= bounds.minX && point.x <= bounds.maxX && point.y >= bounds.minY && point.y <= bounds.maxY
 }
 
 export function buildFoldAssemblyDiagnostics(params: {
+  patternPieces?: PatternPiece[]
   foldLines: FoldLine[]
   pieceMeshes: PieceMeshData[]
   fallbackThicknessMm: number
 }) {
   const diagnostics: AssemblyDiagnostic[] = []
   const { foldLines, pieceMeshes, fallbackThicknessMm } = params
+  const onFoldPieceIds = new Set(params.patternPieces?.filter((piece) => piece.onFold).map((piece) => piece.id))
 
   for (const foldLine of foldLines) {
+    const middle = { x: (foldLine.start.x + foldLine.end.x) / 2, y: (foldLine.start.y + foldLine.end.y) / 2 }
     const thicknessMm = foldLine.thicknessMm ?? fallbackThicknessMm
     const radiusMm = foldLine.radiusMm ?? foldLine.bendRadiusMm
     const minRadiusMm = thicknessMm * DEFAULT_MIN_FOLD_RADIUS_RATIO
@@ -277,6 +301,7 @@ export function buildFoldAssemblyDiagnostics(params: {
         message: `Fold radius is too tight for ${thicknessMm.toFixed(1)} mm leather.`,
         entityRefs: [{ kind: 'fold', id: foldLine.id, label: foldLine.name }],
         metrics: { radiusMm, thicknessMm, minRadiusMm },
+        locations: [middle],
         suggestedFixes: [{
           action: 'increase-fold-radius',
           label: `Increase radius to at least ${minRadiusMm.toFixed(1)} mm`,
@@ -287,6 +312,9 @@ export function buildFoldAssemblyDiagnostics(params: {
     }
 
     for (const piece of pieceMeshes) {
+      if (onFoldPieceIds.has(piece.pieceId)) {
+        continue
+      }
       const onBoundary = piece.edges.some((edge) =>
         Math.max(
           pointDistanceToSegment(edge.start, foldLine.start, foldLine.end),
@@ -304,6 +332,7 @@ export function buildFoldAssemblyDiagnostics(params: {
             { kind: 'fold', id: foldLine.id, label: foldLine.name },
             { kind: 'piece', id: piece.pieceId, label: piece.name },
           ],
+          locations: [middle],
           suggestedFixes: [{
             action: 'mark-on-fold',
             label: 'Mark the piece as on-fold or move the fold line',
@@ -355,6 +384,7 @@ export function buildAssemblyDiagnostics(params: {
               leftStackLevel: leftStack ?? 'unset',
               rightStackLevel: rightStack ?? 'unset',
             },
+            locations: [overlapCenter(left.bounds, right.bounds)],
             suggestedFixes: [{
               action: 'assign-layer-order',
               label: 'Assign layer stack levels',

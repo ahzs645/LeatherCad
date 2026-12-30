@@ -149,6 +149,77 @@
   --edge-ruler-border: #c9ccd2;
 }
 
+/* ---- Assembly issues pinned to the pattern ---- */
+.seam-issue-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.seam-issue {
+  position: absolute;
+  --seam-issue: #c2620a;
+
+  &.is-error {
+    --seam-issue: #c62f2f;
+  }
+}
+
+.seam-issue-pin {
+  position: absolute;
+  bottom: 6px;
+  left: 0;
+  width: 20px;
+  min-width: 0;
+  height: 20px;
+  min-height: 0;
+  padding: 0;
+  transform: translateX(-50%);
+  border: 1px solid #ffffff;
+  border-radius: 50%;
+  background: var(--seam-issue);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
+
+  /* The stem, down to the exact spot. */
+  &::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    width: 2px;
+    height: 6px;
+    transform: translateX(-50%);
+    background: var(--seam-issue);
+  }
+}
+
+.seam-issue-card {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 230px;
+  padding: 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: 8px;
+  background: var(--surface-modal);
+  color: var(--text-muted-strong);
+  font-size: 12px;
+  pointer-events: auto;
+
+  p {
+    margin: 0 0 6px;
+  }
+}
+
 /* ---- Tool hint ---- */
 .canvas-tool-hint {
   position: absolute;
