@@ -1,15 +1,16 @@
-import type { useOpening } from '../hooks/useOpening'
-import { describeOpening } from './opening-text'
+import { useOpeningPosition, type OpenClose } from '../hooks/useOpening'
 
 /** Opens and closes the finished piece at the folds nothing sewn holds shut. */
-export function OpenCloseBar({ openClose }: { openClose: ReturnType<typeof useOpening> }) {
-  const { opening, closed, setClosed, isPlaying, play } = openClose
+export function OpenCloseBar({ openClose }: { openClose: OpenClose }) {
+  const { opening, player } = openClose
+  const { closed, isPlaying } = useOpeningPosition(openClose)
   if (!opening) {
     return null
   }
+  const state = closed <= 0 ? 'Open' : closed >= 1 ? 'Closed' : `${Math.round(closed * 100)}% closed`
   return (
     <div className="open-close-bar" role="group" aria-label="Open and close">
-      <button type="button" onClick={play}>{isPlaying ? 'Stop' : closed >= 1 ? 'Open' : 'Close'}</button>
+      <button type="button" onClick={() => player.play(opening.steps.length)}>{isPlaying ? 'Stop' : closed >= 1 ? 'Open' : 'Close'}</button>
       <input
         type="range"
         min={0}
@@ -17,10 +18,10 @@ export function OpenCloseBar({ openClose }: { openClose: ReturnType<typeof useOp
         step={0.01}
         value={closed}
         aria-label="How far closed"
-        aria-valuetext={describeOpening(opening.steps, closed)}
-        onChange={(event) => setClosed(Number(event.target.value))}
+        aria-valuetext={state}
+        onChange={(event) => player.setClosed(Number(event.target.value))}
       />
-      <output>{describeOpening(opening.steps, closed)}</output>
+      <output>{state}</output>
     </div>
   )
 }

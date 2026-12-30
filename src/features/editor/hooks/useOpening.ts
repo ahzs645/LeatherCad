@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { FoldInstructionNode, FoldLine, PatternPiece, PiecePlacement3D, SeamConnection } from '../cad/cad-types'
 import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import { foldLinesForPiece } from '../three/assembled-fold-regions'
@@ -9,6 +9,55 @@ import type { OpenedLeather } from '../three/three-bridge-types'
 const STEP_MS = 1100
 const eased = (share: number) => share * share * (3 - 2 * share)
 const prefersStill = () => typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+export type OpeningPosition = { closed: number; isPlaying: boolean }
+
+/**
+ * How far the piece is shut, kept outside React's state: the slider moves many
+ * times a second, and only the slider and the model have anything to redraw.
+ */
+function createOpeningPlayer() {
+  let position: OpeningPosition = { closed: 1, isPlaying: false }
+  let frame = 0
+  const listeners = new Set<() => void>()
+  const set = (next: OpeningPosition) => {
+    position = next
+    for (const listener of listeners) listener()
+  }
+  const setClosed = (closed: number) => {
+    cancelAnimationFrame(frame)
+    set({ closed, isPlaying: false })
+  }
+  const play = (stepCount: number) => {
+    if (position.isPlaying) return setClosed(position.closed)
+    const opens = position.closed >= 1
+    const goal = opens ? 0 : 1
+    if (prefersStill()) return setClosed(goal)
+    let through = position.closed * stepCount
+    let before = performance.now()
+    const tick = (now: number) => {
+      // A slow frame slows the leather down; it does not make it jump.
+      through += (opens ? -1 : 1) * Math.min(Math.max(now - before, 0), 100) / STEP_MS
+      before = now
+      if (opens ? through <= 0 : through >= stepCount) return setClosed(goal)
+      const step = Math.floor(through)
+      set({ closed: (step + eased(through - step)) / stepCount, isPlaying: true })
+      frame = requestAnimationFrame(tick)
+    }
+    set({ ...position, isPlaying: true })
+    frame = requestAnimationFrame(tick)
+  }
+  return {
+    setClosed,
+    play,
+    stop: () => cancelAnimationFrame(frame),
+    position: () => position,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener)
+      return () => { listeners.delete(listener) }
+    },
+  }
+}
 
 /**
  * How far the finished piece is shut, and the leather for it. Only a way of
@@ -25,9 +74,8 @@ export function useOpening(params: {
   timeline?: FoldInstructionNode[]
 }) {
   const { enabled, patternPieces, pieceMeshes, foldLines, piecePlacements3d, seamConnections, faceJoins, timeline } = params
-  const [closed, setClosed] = useState(1)
-  const [isPlaying, setIsPlaying] = useState(false)
-  const frame = useRef(0)
+  const [player] = useState(createOpeningPlayer)
+  useEffect(() => player.stop, [player])
 
   const opening = useMemo(() => {
     if (!enabled) return null
@@ -40,47 +88,27 @@ export function useOpening(params: {
     })
   }, [enabled, faceJoins, foldLines, patternPieces, pieceMeshes, piecePlacements3d, seamConnections, timeline])
 
-  const opened = useMemo<OpenedLeather | null>(() => {
-    if (!opening || closed >= 1) return null
-    const { foldLines: turned, placements } = opening.at(closed)
-    return { foldLines: turned, placements, releasedJoinIds: opening.releasedJoinIds }
-  }, [closed, opening])
+  return useMemo(() => ({
+    opening,
+    player,
+    /** The leather as it stands now, or null when it is shut as drawn. */
+    opened: (): OpenedLeather | null => {
+      const { closed } = player.position()
+      if (!opening || closed >= 1) return null
+      const { foldLines: turned, placements } = opening.at(closed)
+      return { foldLines: turned, placements, releasedJoinIds: opening.releasedJoinIds }
+    },
+  }), [opening, player])
+}
 
-  const stop = useCallback(() => {
-    cancelAnimationFrame(frame.current)
-    setIsPlaying(false)
-  }, [])
-  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+export type OpenClose = ReturnType<typeof useOpening>
 
-  const setBySlider = useCallback((next: number) => {
-    stop()
-    setClosed(next)
-  }, [stop])
+/** Follows the slider. Only for what has to be drawn again with every move of it. */
+export function useOpeningPosition({ opening, player }: OpenClose): OpeningPosition {
+  const position = useSyncExternalStore(player.subscribe, player.position)
+  return opening ? position : { closed: 1, isPlaying: false }
+}
 
-  const stepCount = opening?.steps.length ?? 0
-  const play = () => {
-    if (isPlaying) return stop()
-    const opens = closed >= 1
-    const goal = opens ? 0 : 1
-    if (prefersStill()) return setClosed(goal)
-    setIsPlaying(true)
-    let through = closed * stepCount
-    let before = performance.now()
-    const tick = (now: number) => {
-      // A slow frame slows the leather down; it does not make it jump.
-      through += (opens ? -1 : 1) * Math.min(now - before, 100) / STEP_MS
-      before = now
-      if (opens ? through <= 0 : through >= stepCount) {
-        setClosed(goal)
-        setIsPlaying(false)
-        return
-      }
-      const step = Math.floor(through)
-      setClosed((step + eased(through - step)) / stepCount)
-      frame.current = requestAnimationFrame(tick)
-    }
-    frame.current = requestAnimationFrame(tick)
-  }
-
-  return { opening, opened, closed: opening ? closed : 1, setClosed: setBySlider, isPlaying: isPlaying && opening !== null, play }
+export function useIsOpened({ opening, player }: OpenClose) {
+  return useSyncExternalStore(player.subscribe, () => opening !== null && player.position().closed < 1)
 }

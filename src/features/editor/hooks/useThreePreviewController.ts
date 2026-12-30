@@ -123,6 +123,12 @@ function defaultPiecePlacement(pieceId: string): PiecePlacement3D {
   }
 }
 
+const sameGaps = (before: SeamGap[] | null, after: SeamGap[] | null) =>
+  before?.length === after?.length && (before ?? []).every((gap, index) => {
+    const other = after![index]
+    return gap.seamId === other.seamId && gap.name === other.name && gap.closed === other.closed && Math.abs(gap.gapMm - other.gapMm) < 0.05 && Math.abs(gap.swappedGapMm - other.swappedGapMm) < 0.05
+  })
+
 export function useThreePreviewController(props: ThreePreviewControllerProps) {
   const {
     shapes,
@@ -257,7 +263,6 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     faceJoins: resolvedFaceJoins,
     timeline: threePreviewSettings.foldTimeline,
   })
-  const { opened } = openClose
   const drawnRef = useRef<{ bridge: ThreeBridgeClass; documentState: ThreeBridgeDocument } | null>(null)
   const outlineWarnings = useMemo(
     () => assemblyDiagnostics.filter((entry) => entry.code === 'piece.outline_open'),
@@ -467,7 +472,8 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
 
         const bridge = new ThreeBridge(canvasRef.current)
         bridge.onGridLadderChange = setGridLadder
-        bridge.onSeamGapsChange = setSeamGaps
+        // Swinging a flap measures every seam again and finds them as they were.
+        bridge.onSeamGapsChange = (gaps) => setSeamGaps((previous) => (sameGaps(previous, gaps) ? previous : gaps))
         activeBridge = bridge
         bridgeRef.current = bridge
         setIsBridgeReady(true)
@@ -541,12 +547,13 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     }
     // Opening a finished piece only moves it, so the view is not framed again.
     if (drawnRef.current?.bridge === bridge && drawnRef.current.documentState === documentState) {
-      bridge.setOpened(opened)
+      bridge.setOpened(openClose.opened())
     } else {
       drawnRef.current = { bridge, documentState }
-      bridge.updateDocument(documentState, opened)
+      bridge.updateDocument(documentState, openClose.opened())
     }
-  }, [documentState, isBridgeReady, opened])
+    return openClose.player.subscribe(() => bridge.setOpened(openClose.opened()))
+  }, [documentState, isBridgeReady, openClose])
 
   // What is selected in one view is selected in the other: there is one selection.
   const selectedSeamId = useEditorSelectionSelector((state) => state.selectedSeamId)
