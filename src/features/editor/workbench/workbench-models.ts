@@ -461,6 +461,7 @@ export function buildRibbonModel(params: {
         id: 'stitch-main',
         title: 'Stitch',
         items: [
+          { id: 'stitch-line', label: 'Stitch line', icon: 'stitch' },
           { id: 'place-fixed-stitch', label: 'Fixed', icon: 'stitch' },
           { id: 'place-variable-stitch', label: 'Var', icon: 'stitch-var' },
           { id: 'count-stitches', label: 'Count', icon: 'dimensions', disabled: selectedShapeCount === 0 },

@@ -242,7 +242,6 @@ export function useEditorDerivedState(params: UseEditorDerivedStateParams) {
     () => templateRepository.find((entry) => entry.id === selectedTemplateEntryId) ?? null,
     [templateRepository, selectedTemplateEntryId],
   )
-  const stitchAlwaysShapeIdSet = useMemo(() => new Set(stitchAlwaysShapeIds), [stitchAlwaysShapeIds])
   const canUndo = opHistory.past.length > 0 || historyState.past.length > 0
   const canRedo = opHistory.future.length > 0 || historyState.future.length > 0
 
@@ -338,14 +337,11 @@ export function useEditorDerivedState(params: UseEditorDerivedStateParams) {
   const visibleStitchHoles = useMemo(
     () =>
       stitchHoles.filter((stitchHole) => {
+        // Holes follow their line, whatever its type: a hidden hole would still be cut.
         const shape = shapesById[stitchHole.shapeId]
-        if (!shape || !visibleShapeIdSet.has(shape.id)) {
-          return false
-        }
-        const lineTypeRole = lineTypesById[shape.lineTypeId]?.role ?? 'cut'
-        return lineTypeRole === 'stitch' || stitchAlwaysShapeIdSet.has(shape.id)
+        return Boolean(shape) && visibleShapeIdSet.has(shape.id)
       }),
-    [stitchHoles, shapesById, visibleShapeIdSet, lineTypesById, stitchAlwaysShapeIdSet],
+    [stitchHoles, shapesById, visibleShapeIdSet],
   )
 
   const visibleHardwareMarkers = useMemo(

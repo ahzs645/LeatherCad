@@ -1,23 +1,25 @@
 import { useTranslate } from '../hooks/useTranslate'
 import { updateInterfacePreferences, useInterfacePreferences } from '../ops/interface-preferences'
-import { COMMAND_HINTS } from '../ops/tool-shortcuts'
+import { COMMAND_HINTS, COMMAND_LABELS } from '../ops/tool-shortcuts'
 import { fromDisplayValue, toDisplayValue, type DisplayUnit } from '../ops/unit-ops'
-import { useEditorToolActions } from '../state/providers/EditorToolStateProvider'
+import { useEditorToolActions, useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
 import { useEditorUIActions } from '../state/providers/EditorUIStateProvider'
 import { ExpressionField } from './ExpressionField'
+import { StitchRunFields } from './StitchRunFields'
 
 type EditCommandBarProps = {
-  mode: 'offset' | 'corner'
+  mode: 'offset' | 'corner' | 'stitch'
   displayUnit: DisplayUnit
   selectionCount: number
   /** Runs a command-line command; returns the status text. */
   onRunCommand: (command: string) => string
 }
 
-/** Size and style for the offset and corner commands, above the drawing while they are on. */
+/** Settings for the offset, corner and stitch commands, above the drawing while they are on. */
 export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand }: EditCommandBarProps) {
   const t = useTranslate()
   const preferences = useInterfacePreferences()
+  const pitchMm = useEditorToolSelector((state) => state.stitchPitchMm)
   const { clearDraft } = useEditorToolActions()
   const { setStatus } = useEditorUIActions()
   const unit = displayUnit === 'in' ? 'in' : 'mm'
@@ -30,31 +32,35 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
 
   return (
     <div className="tool-options-bar" role="toolbar" aria-label={t('Tool options')} data-testid="edit-command-bar">
-      <span className="tool-options-name">{t(mode === 'offset' ? 'Offset' : 'Corner')}</span>
+      <span className="tool-options-name">{t(COMMAND_LABELS[mode])}</span>
       <div className="tool-option-group">
-        {mode === 'corner' && (
-          <label className="tool-option-field">
-            <span>{t('Style')}</span>
-            <select
-              value={preferences.cornerStyle}
-              data-testid="corner-style"
-              onChange={(event) => updateInterfacePreferences({ cornerStyle: event.target.value === 'straight' ? 'straight' : 'round' })}
-            >
-              <option value="round">{t('Round')}</option>
-              <option value="straight">{t('Straight cut')}</option>
-            </select>
-          </label>
+        {mode === 'stitch' ? <StitchRunFields displayUnit={displayUnit} /> : (
+          <>
+            {mode === 'corner' && (
+              <label className="tool-option-field">
+                <span>{t('Style')}</span>
+                <select
+                  value={preferences.cornerStyle}
+                  data-testid="corner-style"
+                  onChange={(event) => updateInterfacePreferences({ cornerStyle: event.target.value === 'straight' ? 'straight' : 'round' })}
+                >
+                  <option value="round">{t('Round')}</option>
+                  <option value="straight">{t('Straight cut')}</option>
+                </select>
+              </label>
+            )}
+            <ExpressionField
+              label={mode === 'offset' ? 'Distance' : preferences.cornerStyle === 'round' ? 'Radius' : 'Cut'}
+              value={toDisplayValue(size, displayUnit)}
+              unit={unit}
+              lengthUnit={displayUnit}
+              min={0.01}
+              testId={`${mode}-size`}
+              onLiveChange={setSize}
+              onCommit={setSize}
+            />
+          </>
         )}
-        <ExpressionField
-          label={mode === 'offset' ? 'Distance' : preferences.cornerStyle === 'round' ? 'Radius' : 'Cut'}
-          value={toDisplayValue(size, displayUnit)}
-          unit={unit}
-          lengthUnit={displayUnit}
-          min={0.01}
-          testId={`${mode}-size`}
-          onLiveChange={setSize}
-          onCommit={setSize}
-        />
       </div>
       {mode === 'corner' && selectionCount >= 2 && (
         <div className="tool-option-group">
@@ -69,9 +75,14 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
           <button type="button" data-testid="offset-outside" onClick={() => run(`offset ${size}`)}>{t('Outside')}</button>
         </div>
       )}
+      {mode === 'stitch' && selectionCount > 0 && (
+        <div className="tool-option-group">
+          <button type="button" data-testid="stitch-apply" onClick={() => run(`stitch ${pitchMm}`)}>{t('Stitch selection')}</button>
+        </div>
+      )}
       <span className="tool-option-note">{t(COMMAND_HINTS[mode])}</span>
       <div className="tool-option-group">
-        <button type="button" data-testid="edit-command-done" onClick={() => { clearDraft(); setStatus(t(mode === 'offset' ? 'Offset finished' : 'Corner finished')) }}>
+        <button type="button" data-testid="edit-command-done" onClick={() => { clearDraft(); setStatus(t('Command ended')) }}>
           {t('Done')}
         </button>
       </div>

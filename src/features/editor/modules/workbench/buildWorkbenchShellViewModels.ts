@@ -29,6 +29,7 @@ type BuildWorkbenchPropsParams = {
   themeMode: ThemeMode
   onSetRibbonTab: Dispatch<SetStateAction<WorkbenchRibbonTab>>
   onSetThemeMode: (mode: ThemeMode) => void
+  layerCommands: EditorWorkbenchProps['layerCommands']
   setLayers: Dispatch<SetStateAction<Layer[]>>
   tool: Tool
   onSetActiveTool: (tool: Tool) => void
@@ -63,6 +64,7 @@ export function buildWorkbenchProps({
   themeMode,
   onSetRibbonTab,
   onSetThemeMode,
+  layerCommands,
   setLayers,
   tool,
   onSetActiveTool,
@@ -128,6 +130,7 @@ export function buildWorkbenchProps({
         )
       })
     },
+    layerCommands,
     onToggleLayerLock: controller.handleToggleLayerLockById,
     onToggleTracingVisibility: controller.handleToggleTracingVisibilityById,
     onToggleTracingLock: controller.handleToggleTracingLockById,

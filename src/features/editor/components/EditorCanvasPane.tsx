@@ -40,7 +40,7 @@ import { resolveGridStep } from '../ops/reference-grid'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 import { HoveredShapeOutline } from './canvas/HoveredShapeOutline'
 import { LinkedPointMarker } from './canvas/LinkedPointMarker'
-import { COMMAND_HINTS } from '../ops/tool-shortcuts'
+import { COMMAND_HINTS, COMMAND_LABELS } from '../ops/tool-shortcuts'
 import { setHoveredShapeId } from '../ops/shape-picking'
 import { setLinkedPointer } from '../ops/linked-pointer'
 import { getToolHint } from '../tools/tool-executor'
@@ -233,8 +233,10 @@ export function EditorCanvasPane({
   drawFirstPos = false,
 }: EditorCanvasPaneProps) {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null)
-  const { cadCommandMode, angleGuideLines, commandPreviewShapes, markedSnapPoints, snapIndicator, activeTool, cursorPoint, draftPoints } = useEditorToolSelector((state) => ({
+  const { cadCommandMode, commandPreviewHoles, commandPreviewNote, angleGuideLines, commandPreviewShapes, markedSnapPoints, snapIndicator, activeTool, cursorPoint, draftPoints } = useEditorToolSelector((state) => ({
     cadCommandMode: state.cadCommandMode,
+    commandPreviewHoles: state.commandPreviewHoles,
+    commandPreviewNote: state.commandPreviewNote,
     angleGuideLines: state.angleGuideLines,
     commandPreviewShapes: state.commandPreviewShapes,
     markedSnapPoints: state.markedSnapPoints,
@@ -260,7 +262,7 @@ export function EditorCanvasPane({
     }
     return bounds
   }, [selectedShapeIdSet, visibleShapes])
-  const toolHint = cadCommandMode ? COMMAND_HINTS[cadCommandMode] : getToolHint(activeTool, draftPoints)
+  const toolHint = cadCommandMode ? commandPreviewNote ?? COMMAND_HINTS[cadCommandMode] : getToolHint(activeTool, draftPoints)
   useEffect(() => {
     const onView = (event: Event) => {
       const action = (event as CustomEvent<'reset' | 'fit'>).detail
@@ -595,6 +597,13 @@ export function EditorCanvasPane({
             onHardwarePointerDown={onHardwarePointerDown}
           />
 
+          {commandPreviewHoles.length > 0 && (
+            <g className="stitch-hole-preview" data-testid="stitch-hole-preview" pointerEvents="none">
+              {commandPreviewHoles.map((hole) => (
+                <circle key={hole.id} cx={hole.point.x} cy={hole.point.y} r={Math.max((hole.diameterMm ?? 1.2) / 2, 2.5 / viewport.scale)} strokeWidth={1.25 / viewport.scale} />
+              ))}
+            </g>
+          )}
           <HoveredShapeOutline shapes={visibleShapes} selectedShapeIdSet={selectedShapeIdSet} viewportScale={viewport.scale} />
           <LinkedPointMarker viewportScale={viewport.scale} />
         </g>
@@ -611,7 +620,7 @@ export function EditorCanvasPane({
         />
       )}
       {interfacePreferences.toolHints && (
-        <CanvasToolHint tool={activeTool} hint={toolHint} selectionCount={selectedShapeIdSet.size} />
+        <CanvasToolHint tool={activeTool} hint={toolHint} selectionCount={selectedShapeIdSet.size} command={cadCommandMode && COMMAND_LABELS[cadCommandMode]} />
       )}
       <CanvasTouchPad selectionCount={selectedShapeIdSet.size} />
 

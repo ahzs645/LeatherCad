@@ -23,6 +23,8 @@ const initialEditorToolState: EditorToolState = {
   angleGuideLines: [],
   cadCommandMode: null,
   commandPreviewShapes: [],
+  commandPreviewHoles: [],
+  commandPreviewNote: null,
   textDraftValue: 'Leathercraft CAD',
   textFontFamily: 'Georgia, serif',
   textFontSizeMm: 14,
@@ -58,6 +60,8 @@ function createEditorToolStateActions(
     dispatch({ type: 'angleGuideLines', value: [] })
     dispatch({ type: 'cadCommandMode', value: null })
     dispatch({ type: 'commandPreviewShapes', value: [] })
+    dispatch({ type: 'commandPreviewHoles', value: [] })
+    dispatch({ type: 'commandPreviewNote', value: null })
   }
 
   return {
@@ -75,6 +79,10 @@ function createEditorToolStateActions(
       dispatch({ type: 'angleGuideLines', value }),
     setCadCommandMode: (value: React.SetStateAction<EditorToolState['cadCommandMode']>) =>
       dispatch({ type: 'cadCommandMode', value }),
+    setCommandPreviewHoles: (value: React.SetStateAction<EditorToolState['commandPreviewHoles']>) =>
+      dispatch({ type: 'commandPreviewHoles', value }),
+    setCommandPreviewNote: (value: React.SetStateAction<EditorToolState['commandPreviewNote']>) =>
+      dispatch({ type: 'commandPreviewNote', value }),
     setCommandPreviewShapes: (value: React.SetStateAction<EditorToolState['commandPreviewShapes']>) =>
       dispatch({ type: 'commandPreviewShapes', value }),
     clearDraft,

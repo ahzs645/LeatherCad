@@ -1,5 +1,5 @@
 import type { LineShape, Point, Tool } from '../cad/cad-types'
-import { applyEditResult, cornerEdit, editableShapes, offsetEdit, type EditResult } from '../ops/edit-commands'
+import { applyEditResult, applyStitchEdit, stitchEdit, cornerEdit, editableShapes, offsetEdit, type EditResult } from '../ops/edit-commands'
 import { getInterfacePreferences, updateInterfacePreferences } from '../ops/interface-preferences'
 import { COMMAND_HINTS } from '../ops/tool-shortcuts'
 import { extendLineToShape, trimShapeAtPoint } from '../ops/geometry/line-editing'
@@ -28,7 +28,7 @@ export function executeToolCommand(tool: Tool, command: string, runtime: ToolRun
   const commandName = parts[0]
 
   if (normalized === 'help') {
-    return 'Commands: l, pl, rect, c, ellipse, arc, bezier, cubic, offset [mm], corner [mm] [round|straight], trim [start|end], extend [start|end], mirror [h|v|angle], finish, x,y, @x,y, r<deg.'
+    return 'Commands: l, pl, rect, c, ellipse, arc, bezier, cubic, offset [mm], corner [mm] [round|straight], stitch [mm], trim [start|end], extend [start|end], mirror [h|v|angle], finish, x,y, @x,y, r<deg.'
   }
 
   const toolAlias: Partial<Record<string, Tool>> = {
@@ -123,6 +123,27 @@ function executeGlobalCadCommand(commandName: string, args: string[], runtime: T
       distanceMm: Math.abs(distanceMm),
       outward: distanceMm > 0,
     }))
+  }
+
+  if (commandName === 'stitch' || commandName === 'st') {
+    const pitchMm = args.length > 0 ? parseNumber(args[0]) : Number.NaN
+    if (!Number.isFinite(pitchMm)) {
+      runtime.setActiveTool('pan')
+      runtime.setCadCommandMode('stitch')
+      return COMMAND_HINTS.stitch
+    }
+    if (!(pitchMm >= 0.2)) return 'Stitch distance must be at least 0.2 mm'
+    const preferences = getInterfacePreferences()
+    const edit = stitchEdit({
+      shapes: editableShapes(Object.values(runtime.shapesById), runtime.layers),
+      shapeIds: runtime.selectedShapeIds,
+      settings: { pitchMm, spacing: preferences.stitchSpacing, count: preferences.stitchCount, corners: preferences.stitchCorners },
+      defaults: runtime.stitchHoleDefaults,
+      stitchHoles: runtime.stitchHoles,
+    })
+    if (!edit.ok) return 'Select the lines to stitch first'
+    runtime.setStitchHoles((previous) => applyStitchEdit(previous, edit))
+    return `Stitched: ${edit.message}`
   }
 
   if (commandName === 'corner' || commandName === 'fillet' || commandName === 'chamfer') {

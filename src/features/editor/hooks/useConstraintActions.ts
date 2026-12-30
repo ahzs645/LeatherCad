@@ -11,7 +11,7 @@ import type {
   SketchGroup,
 } from '../cad/cad-types'
 import { updateInterfacePreferences } from '../ops/interface-preferences'
-import { COMMAND_HINTS } from '../ops/tool-shortcuts'
+import { COMMAND_HINTS, COMMAND_LABELS } from '../ops/tool-shortcuts'
 import {
   alignSelectedShapes,
   alignSelectedShapesToGrid,
@@ -297,7 +297,7 @@ export function useConstraintActions(params: UseConstraintActionsParams) {
   const openCommand = (mode: 'offset' | 'corner') => {
     setActiveTool('pan')
     setCadCommandMode(mode)
-    setStatus(COMMAND_HINTS[mode])
+    setStatus(`${COMMAND_LABELS[mode]}: ${COMMAND_HINTS[mode]}`)
   }
 
   const handleBevelSelectedCorner = () => {

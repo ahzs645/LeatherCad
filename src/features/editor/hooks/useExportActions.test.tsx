@@ -20,7 +20,7 @@ function setup(overrides: Partial<Parameters<typeof useExportActions>[0]> = {}) 
     const [session, setSession] = useState(0)
     changeSession = setSession
     actions = useExportActions({ documentSessionKey: session, onReviewExport: value => { review = value },
-      shapes: [line], foldLines: [], stitchHoles: [], lineTypes: [lineType], lineTypesById: { cut: lineType }, patternPiecesById: {}, lineTypeStylesById: { cut: 'solid' }, sketchGroupsById: {}, selectedShapeIdSet: new Set(), visibleLayerIdSet: new Set(['layer']), showAnnotations: false, annotationLabels: [], pieceGrainlineSegments: [], pieceNotchLines: [], piecePlacementGuides: [], stitchAlwaysShapeIdSet: new Set(), exportUnit: 'mm', ...overrides,
+      shapes: [line], foldLines: [], stitchHoles: [], lineTypes: [lineType], lineTypesById: { cut: lineType }, patternPiecesById: {}, lineTypeStylesById: { cut: 'solid' }, sketchGroupsById: {}, selectedShapeIdSet: new Set(), visibleLayerIdSet: new Set(['layer']), showAnnotations: false, annotationLabels: [], pieceGrainlineSegments: [], pieceNotchLines: [], piecePlacementGuides: [], exportUnit: 'mm', ...overrides,
     })
     return null
   }
@@ -79,10 +79,10 @@ describe('laser SVG', () => {
     expect(holes[0].getAttribute('r')).toBe('1')
   })
 
-  it('leaves out holes on hidden layers and on lines that do not show them', () => {
+  it('leaves out holes on hidden layers and keeps them on every kind of visible line', () => {
     const holes = [hole('a', 'hidden', {}), hole('b', 'edge', {}), hole('c', 'seam', {})]
-    expect(exported(holes).querySelectorAll('[data-type="stitch-hole"]')).toHaveLength(1)
-    expect(exported(holes, { stitchAlwaysShapeIdSet: new Set(['edge']) }).querySelectorAll('[data-type="stitch-hole"]')).toHaveLength(2)
+    expect(exported(holes).querySelectorAll('[data-type="stitch-hole"]')).toHaveLength(2)
+    expect(exported(holes.slice(0, 1)).querySelectorAll('[data-type="stitch-hole"]')).toHaveLength(0)
   })
 
   it('states a physical size in millimetres that matches the viewBox', () => {

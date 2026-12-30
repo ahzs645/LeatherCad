@@ -8,7 +8,7 @@ import type {
   WorkbenchInspectorTab,
   WorkbenchRibbonTab,
 } from './workbench-types'
-import { DocumentBrowserDock } from './DocumentBrowserDock'
+import { DocumentBrowserDock, type LayerCommands } from './DocumentBrowserDock'
 import { safeLocalStorageGet, safeLocalStorageSet } from '../ops/safe-storage'
 
 const RIBBON_COLLAPSED_KEY = 'leathercad.ribbon-collapsed'
@@ -51,6 +51,7 @@ export type EditorWorkbenchProps = {
   onToggleLayerVisibility: (layerId: string) => void
   onToggleLayerGroupVisibility: (layerIds: string[]) => void
   onToggleLayerLock: (layerId: string) => void
+  layerCommands?: LayerCommands
   onToggleTracingVisibility: (overlayId: string) => void
   onToggleTracingLock: (overlayId: string) => void
   tool: Tool
@@ -106,6 +107,7 @@ export function EditorWorkbench({
   onToggleLayerVisibility,
   onToggleLayerGroupVisibility,
   onToggleLayerLock,
+  layerCommands,
   onToggleTracingVisibility,
   onToggleTracingLock,
   tool,
@@ -192,6 +194,7 @@ export function EditorWorkbench({
           onToggleLayerVisibility={onToggleLayerVisibility}
           onToggleLayerGroupVisibility={onToggleLayerGroupVisibility}
           onToggleLayerLock={onToggleLayerLock}
+          layerCommands={layerCommands}
           onToggleTracingVisibility={onToggleTracingVisibility}
           onToggleTracingLock={onToggleTracingLock}
         />

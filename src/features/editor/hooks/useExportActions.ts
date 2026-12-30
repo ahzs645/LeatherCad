@@ -31,7 +31,6 @@ type UseExportActionsParams = {
   pieceGrainlineSegments: Array<{ pieceId: string; start: { x: number; y: number }; end: { x: number; y: number } }>
   pieceNotchLines: Array<{ id: string; pieceId: string; start: { x: number; y: number }; end: { x: number; y: number }; showOnSeam: boolean }>
   piecePlacementGuides: import('../editor-types').PiecePlacementGuide[]
-  stitchAlwaysShapeIdSet: Set<string>
   exportUnit: DisplayUnit
 }
 
@@ -54,7 +53,6 @@ export function useExportActions(params: UseExportActionsParams) {
     pieceGrainlineSegments,
     pieceNotchLines,
     piecePlacementGuides,
-    stitchAlwaysShapeIdSet,
     exportUnit,
   } = params
   const {
@@ -127,8 +125,7 @@ export function useExportActions(params: UseExportActionsParams) {
       if (!shape || !isShapeEligibleForExport(shape)) {
         return false
       }
-      const lineTypeRole = lineTypesById[shape.lineTypeId]?.role ?? 'cut'
-      return exportRoleFilters.stitch && (lineTypeRole === 'stitch' || stitchAlwaysShapeIdSet.has(shape.id))
+      return exportRoleFilters.stitch
     })
 
   const annotationLineTypeId = lineTypes.find((lineType) => lineType.role === 'mark')?.id ?? lineTypes[0]?.id ?? 'annotation'
@@ -452,8 +449,7 @@ export function useExportActions(params: UseExportActionsParams) {
     const exportShapeIds = new Set(exportShapes.map((shape) => shape.id))
     const exportStitchHoles = stitchHoles.filter((stitchHole) => {
       const shape = shapesById[stitchHole.shapeId]
-      return shape && exportShapeIds.has(shape.id) &&
-        (lineTypesById[shape.lineTypeId]?.role === 'stitch' || stitchAlwaysShapeIdSet.has(shape.id))
+      return shape && exportShapeIds.has(shape.id)
     })
     const bounds = buildExportBounds(exportShapes, exportStitchHoles, false) ?? getBounds(exportShapes)
     const shapeMarkup = exportShapes

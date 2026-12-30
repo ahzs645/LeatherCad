@@ -18,12 +18,11 @@ import type {
 } from '../cad/cad-types'
 import { resolveExtendPreview, resolveTrimPreview } from '../ops/geometry/line-editing'
 import { constrainToArmed } from '../ops/armed-sizes'
-import { applyEditResult, cornerEdit, editableShapes, offsetEdit, type EditResult } from '../ops/edit-commands'
+import { applyEditResult, applyStitchEdit, connectedRunIds, cornerEdit, editableShapes, offsetEdit, stitchEdit, type EditResult, type StitchEditResult } from '../ops/edit-commands'
 import { resolveGridStep } from '../ops/reference-grid'
 import { COMMAND_HINTS } from '../ops/tool-shortcuts'
 import { useInterfacePreferences } from '../ops/interface-preferences'
 import { dragThresholdPx, pickNearestShape, pickRadiusPx, setHoveredShapeId, shapeMatchesBox } from '../ops/shape-picking'
-import { detectOutlines } from '../ops/outline-detection'
 import { computeMandalaIntersectionCandidates, snapPointToContext } from '../ops/pattern-ops'
 import type { ToolRuntime } from '../tools/tool-types'
 import { useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
@@ -164,6 +163,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     draftPoints,
     markedSnapPoints,
     stitchHoleDefaults,
+    stitchPitchMm,
     textDraftValue,
     textFontFamily,
     textFontSizeMm,
@@ -177,6 +177,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     draftPoints: state.draftPoints,
     markedSnapPoints: state.markedSnapPoints,
     stitchHoleDefaults: state.stitchHoleDefaults,
+    stitchPitchMm: state.stitchPitchMm,
     textDraftValue: state.textDraftValue,
     textFontFamily: state.textFontFamily,
     textFontSizeMm: state.textFontSizeMm,
@@ -198,6 +199,8 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     setActiveTool,
     setAngleGuideLines,
     setCadCommandMode,
+    setCommandPreviewHoles,
+    setCommandPreviewNote,
     setCommandPreviewShapes,
     setDraftPoints,
     setCursorPoint,
@@ -475,29 +478,49 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     return null
   }
 
-  const previewOfEdit = (edit: EditResult | null) => (edit?.ok ? [...edit.updated, ...edit.created] : [])
+  /** Holes for the line pointed at, or for the selection when none is. */
+  const buildStitch = (point: Point | null, pointerType = 'mouse'): StitchEditResult => {
+    const editable = editableShapes(displayShapes, layers)
+    const picked = point ? pickNearestShape(editable, point, pickRadiusPx(pointerType) / viewport.scale)?.shape : null
+    return stitchEdit({
+      shapes: editable,
+      shapeIds: picked && !selectedShapeIds.includes(picked.id) ? connectedRunIds(editable, picked) : selectedShapeIds,
+      settings: {
+        pitchMm: stitchPitchMm,
+        spacing: preferences.stitchSpacing,
+        count: preferences.stitchCount,
+        corners: preferences.stitchCorners,
+      },
+      defaults: stitchHoleDefaults,
+      stitchHoles,
+    })
+  }
+
+  const previewEdit = (point: Point | null, pointerType = 'mouse') => {
+    if (cadCommandMode === 'stitch') {
+      const edit = buildStitch(point, pointerType)
+      setCommandPreviewHoles(edit.holes)
+      setCommandPreviewNote(edit.ok ? edit.message : null)
+      return
+    }
+    const wantsLine = cadCommandMode === 'offset' && selectedShapeIds.length === 0 && point && nearestShape(point, pointerType)
+    const edit = wantsLine ? null : buildEdit(point, pointerType)
+    setCommandPreviewShapes(edit?.ok ? [...edit.updated, ...edit.created] : [])
+    setCommandPreviewNote(edit?.message ?? null)
+  }
 
   // A change of size, style or selection redraws the preview without waiting for
   // the pointer to move. Offset needs a side, so it waits for one.
   useEffect(() => {
-    if (cadCommandMode !== 'offset' && cadCommandMode !== 'corner') return
+    if (cadCommandMode !== 'offset' && cadCommandMode !== 'corner' && cadCommandMode !== 'stitch') return
     if (cadCommandMode === 'offset' && !lastRawPointRef.current) return
-    setCommandPreviewShapes(previewOfEdit(buildEdit(lastRawPointRef.current)))
+    previewEdit(lastRawPointRef.current)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the pointer handlers cover the rest
-  }, [cadCommandMode, preferences.offsetDistanceMm, preferences.cornerAmountMm, preferences.cornerStyle, selectedShapeIds, displayShapes])
-
-  const applyEdit = (edit: EditResult) => {
-    setStatus(edit.message)
-    if (!edit.ok) return false
-    setShapes((previous) => applyEditResult(previous, edit))
-    setSelectedShapeIds([])
-    setCommandPreviewShapes([])
-    return true
-  }
+  }, [cadCommandMode, preferences, stitchPitchMm, stitchHoleDefaults, selectedShapeIds, displayShapes])
 
   /**
-   * A click in offset or corner mode. The mode stays on, so several corners or
-   * outlines can be done in a row; Escape or Done ends it.
+   * A click in offset, corner or stitch mode. The mode stays on, so several can be
+   * done in a row; Escape or Done ends it.
    */
   const clickEdit = (point: Point, pointerType: string, additive: boolean) => {
     const picked = nearestShape(point, pointerType, additive)?.shape
@@ -507,15 +530,25 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       }
       return
     }
+    if (cadCommandMode === 'stitch') {
+      const edit = buildStitch(point, pointerType)
+      setStatus(edit.ok ? `Stitched: ${edit.message}` : edit.message)
+      if (edit.ok) setStitchHoles((previous) => applyStitchEdit(previous, edit))
+      return
+    }
     if (cadCommandMode === 'offset' && selectedShapeIds.length === 0 && picked) {
       // Clicking a line takes the whole run it belongs to; the next click picks the side.
-      const run = detectOutlines(displayShapes.filter((shape) => shape.lineTypeId === picked.lineTypeId), []).find((chain) => chain.shapeIds.includes(picked.id))
-      setSelectedShapeIds(run?.shapeIds ?? [picked.id])
+      setSelectedShapeIds(connectedRunIds(displayShapes, picked))
       setStatus('Offset: click on the side to add the new line')
       return
     }
     const edit = buildEdit(point, pointerType)
-    if (edit) applyEdit(edit)
+    if (!edit) return
+    setStatus(edit.message)
+    if (!edit.ok) return
+    setShapes((previous) => applyEditResult(previous, edit))
+    setSelectedShapeIds([])
+    setCommandPreviewShapes([])
   }
 
   const buildCadCommandPreview = (point: Point): Shape[] => {
@@ -543,9 +576,8 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     if (!cadCommandMode) {
       return
     }
-    if (cadCommandMode === 'offset' || cadCommandMode === 'corner') {
-      const wantsLine = cadCommandMode === 'offset' && selectedShapeIds.length === 0 && nearestShape(rawPoint, pointerType)
-      setCommandPreviewShapes(wantsLine ? [] : previewOfEdit(buildEdit(rawPoint, pointerType)))
+    if (cadCommandMode !== 'trim' && cadCommandMode !== 'extend') {
+      previewEdit(rawPoint, pointerType)
       return
     }
     setCommandPreviewShapes(buildCadCommandPreview(point))
@@ -555,7 +587,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     if (!cadCommandMode) {
       return false
     }
-    if (cadCommandMode === 'offset' || cadCommandMode === 'corner') {
+    if (cadCommandMode !== 'trim' && cadCommandMode !== 'extend') {
       clickEdit(rawPoint, pointerType, additive)
       return true
     }
@@ -705,7 +737,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       lastRawPointRef.current = point
       const snap = snapForTool(point)
       setHoveredShapeId(
-        tool === 'pan' && event.pointerType !== 'touch' && (!cadCommandMode || (cadCommandMode === 'offset' && selectedShapeIds.length === 0))
+        tool === 'pan' && event.pointerType !== 'touch' && (!cadCommandMode || cadCommandMode === 'stitch' || (cadCommandMode === 'offset' && selectedShapeIds.length === 0))
           ? nearestShape(point, event.pointerType, event.shiftKey || incrementalSelection === true)?.shape.id ?? null
           : null,
       )

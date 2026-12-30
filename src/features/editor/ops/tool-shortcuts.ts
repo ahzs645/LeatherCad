@@ -70,8 +70,11 @@ export const TOOL_IDLE_HINTS: Record<Tool, string> = {
 
 /** Next step while a modify command waits for a click. */
 export const COMMAND_HINTS = {
-  trim: 'Trim: click the part to remove',
-  extend: 'Extend: click near the end to extend',
-  offset: 'Offset: click inside a closed outline, or click a line and then the side',
-  corner: 'Corner: click where two lines meet',
+  trim: 'Click the part to remove',
+  extend: 'Click near the end to extend',
+  offset: 'Click inside a closed outline, or click a line and then the side',
+  corner: 'Click where two lines meet',
+  stitch: 'Click a line to put holes along it',
 }
+
+export const COMMAND_LABELS = { trim: 'Trim', extend: 'Extend', offset: 'Offset', corner: 'Corner', stitch: 'Stitch' }

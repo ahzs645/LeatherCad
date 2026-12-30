@@ -1,8 +1,10 @@
 import { distance } from '../cad/cad-geometry'
-import type { Layer, LineShape, LineType, Point, Shape } from '../cad/cad-types'
+import type { Layer, LineShape, LineType, Point, Shape, StitchHole, StitchHoleDefaults } from '../cad/cad-types'
 import { applyCorners, type CornerStyle } from './geometry/corner-ops'
 import { detectOutlines, type OutlineChain } from './outline-detection'
 import { closedChainAt, offsetChain, sideOfChain } from './outline-offset'
+import { normalizeStitchHoleSequences } from './stitch-hole-ops'
+import { stitchRun, type StitchRunSettings } from './stitch-run'
 
 /**
  * The offset and corner commands as plain functions, so the hover preview and
@@ -141,4 +143,52 @@ function linesAtCorner(lines: LineShape[], point: Point, radiusMm: number): Line
     if (partner) return [first.line, partner.line]
   }
   return []
+}
+
+/** The connected run a shape belongs to: same layer and line type, joined end to end. */
+export function connectedRunIds(shapes: Shape[], shape: Shape): string[] {
+  const peers = shapes.filter((entry) => entry.lineTypeId === shape.lineTypeId && entry.layerId === shape.layerId)
+  return detectOutlines(peers, []).find((chain) => chain.shapeIds.includes(shape.id))?.shapeIds ?? [shape.id]
+}
+
+export type StitchEditResult = { ok: boolean; message: string; holes: StitchHole[]; stitchedIds: Set<string> }
+
+type StitchParams = {
+  shapes: Shape[]
+  shapeIds: string[]
+  settings: StitchRunSettings
+  defaults: StitchHoleDefaults
+  stitchHoles: StitchHole[]
+}
+
+export function stitchEdit({ shapes, shapeIds, settings, defaults, stitchHoles }: StitchParams): StitchEditResult {
+  const wanted = new Set(shapeIds)
+  const targets = shapes.filter((shape) => wanted.has(shape.id) && !(shape.type === 'line' && shape.stitchHoleMarker))
+  const holes: StitchHole[] = []
+  const stitchedIds = new Set<string>()
+  let skipped = 0
+  let low = Infinity
+  let high = 0
+  for (const chain of detectOutlines(targets, [])) {
+    const result = stitchRun(chain, targets, settings, defaults, [...stitchHoles.filter((hole) => !wanted.has(hole.shapeId)), ...holes])
+    if (!result) continue
+    holes.push(...result.holes)
+    skipped += result.skipped
+    low = Math.min(low, result.pitchRangeMm[0])
+    high = Math.max(high, result.pitchRangeMm[1])
+    for (const id of chain.shapeIds) stitchedIds.add(id)
+  }
+  if (holes.length === 0) return { ok: false, message: 'Point at a line to stitch', holes, stitchedIds }
+  const pitch = high - low < 0.005 ? `${mm(high)} mm apart` : `${mm(low)} to ${mm(high)} mm apart`
+  return {
+    ok: true,
+    message: `${plural(holes.length, 'hole')}, ${pitch}${skipped > 0 ? `, ${skipped} left out where another line has one` : ''}`,
+    holes,
+    stitchedIds,
+  }
+}
+
+/** The new holes replace whatever was on the same lines. */
+export function applyStitchEdit(stitchHoles: StitchHole[], edit: StitchEditResult): StitchHole[] {
+  return normalizeStitchHoleSequences([...stitchHoles.filter((hole) => !edit.stitchedIds.has(hole.shapeId)), ...edit.holes])
 }

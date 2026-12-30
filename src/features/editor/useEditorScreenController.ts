@@ -850,7 +850,6 @@ export function useEditorScreenController() {
     pieceGrainlineSegments,
     pieceNotchLines,
     piecePlacementGuides,
-    stitchAlwaysShapeIdSet: new Set(stitchAlwaysShapeIds),
     exportUnit: displayUnit,
   })
   const { handleExportSvg, handleExportDxf, handleExportPdf } = exportActions

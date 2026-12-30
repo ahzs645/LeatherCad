@@ -266,8 +266,11 @@ export type EditorToolState = {
   snapIndicator: { point: import('../cad/cad-types').Point; reason: string } | null
   markedSnapPoints: Array<{ point: import('../cad/cad-types').Point; reason: string; markedAt: number }>
   angleGuideLines: Array<{ id: string; start: import('../cad/cad-types').Point; end: import('../cad/cad-types').Point }>
-  cadCommandMode: 'trim' | 'extend' | 'offset' | 'corner' | null
+  cadCommandMode: 'trim' | 'extend' | 'offset' | 'corner' | 'stitch' | null
   commandPreviewShapes: import('../cad/cad-types').Shape[]
+  commandPreviewHoles: import('../cad/cad-types').StitchHole[]
+  /** What the command would do here, or why it cannot. */
+  commandPreviewNote: string | null
   textDraftValue: string
   textFontFamily: string
   textFontSizeMm: number

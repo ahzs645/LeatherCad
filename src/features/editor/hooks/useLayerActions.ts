@@ -64,28 +64,20 @@ export function useLayerActions(params: UseLayerActionsParams) {
     setStatus('Layer added')
   }
 
+  const handleRenameLayer = (layerId: string, name: string) => {
+    const nextName = name.trim()
+    if (!nextName || layers.find((layer) => layer.id === layerId)?.name === nextName) return
+    setLayers((previous) => previous.map((layer) => (layer.id === layerId ? { ...layer, name: nextName } : layer)))
+    setStatus(`Renamed layer to "${nextName}"`)
+  }
+
   const handleRenameActiveLayer = () => {
     if (!activeLayer) {
       setStatus('No active layer to rename')
       return
     }
 
-    const nextName = window.prompt('Layer name', activeLayer.name)?.trim()
-    if (!nextName) {
-      return
-    }
-
-    setLayers((previous) =>
-      previous.map((layer) =>
-        layer.id === activeLayer.id
-          ? {
-              ...layer,
-              name: nextName,
-            }
-          : layer,
-      ),
-    )
-    setStatus(`Renamed layer to "${nextName}"`)
+    handleRenameLayer(activeLayer.id, window.prompt('Layer name', activeLayer.name) ?? '')
   }
 
   const handleToggleLayerVisibility = () => {
@@ -540,6 +532,7 @@ export function useLayerActions(params: UseLayerActionsParams) {
 
   return {
     handleAddLayer,
+    handleRenameLayer,
     handleRenameActiveLayer,
     handleToggleLayerVisibility,
     handleToggleLayerLock,

@@ -30,7 +30,7 @@ export function EditorMobileShell({
   statusBarProps,
 }: EditorMobileShellProps) {
   const mode = useOptionalEditorToolState()?.cadCommandMode
-  const commandMode = mode === 'offset' || mode === 'corner' ? mode : null
+  const commandMode = mode && mode !== 'trim' && mode !== 'extend' ? mode : null
   return (
     <>
       <EditorTopbar {...topbarProps} />

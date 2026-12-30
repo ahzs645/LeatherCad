@@ -39,6 +39,9 @@ export type InterfacePreferences = {
   cornerAmountMm: number
   cornerStyle: 'round' | 'straight'
   rectangleCornerMm: number
+  stitchSpacing: 'fit' | 'exact' | 'count'
+  stitchCount: number
+  stitchCorners: boolean
 }
 const defaultOrder = DESKTOP_TOOL_ICON_ITEMS.map(item => item.value)
 export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
@@ -47,6 +50,7 @@ export const DEFAULT_INTERFACE_PREFERENCES: InterfacePreferences = {
   edgeRulers: true, invertYAxis: false, toolHints: true, tourCompleted: false, modifierPad: 'left',
   canvasSurface: 'theme', strokeColors: 'line-type',
   offsetDistanceMm: 3, cornerAmountMm: 5, cornerStyle: 'round', rectangleCornerMm: 0,
+  stitchSpacing: 'fit', stitchCount: 20, stitchCorners: true,
 }
 const listeners = new Set<() => void>()
 let snapshot: InterfacePreferences | undefined
@@ -75,6 +79,9 @@ export function normalizeInterfacePreferences(value: unknown): InterfacePreferen
     cornerAmountMm: bounded(input.cornerAmountMm, 5, 0.01, 1000),
     cornerStyle: input.cornerStyle === 'straight' ? 'straight' : 'round',
     rectangleCornerMm: bounded(input.rectangleCornerMm, 0, 0, 1000),
+    stitchSpacing: input.stitchSpacing === 'exact' || input.stitchSpacing === 'count' ? input.stitchSpacing : 'fit',
+    stitchCount: Math.round(bounded(input.stitchCount, 20, 2, 999)),
+    stitchCorners: input.stitchCorners !== false,
   }
 }
 export function getInterfacePreferences() {

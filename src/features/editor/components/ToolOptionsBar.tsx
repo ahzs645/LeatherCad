@@ -14,6 +14,7 @@ import { updateInterfacePreferences, useInterfacePreferences } from '../ops/inte
 import { buildArmedCommand, type Armed } from '../ops/tool-option-commands'
 import { EditCommandBar } from './EditCommandBar'
 import { ExpressionField } from './ExpressionField'
+import { HOLE_SHAPES, StitchIronSelect } from './StitchRunFields'
 import { TOOL_ACTION_ICONS } from './tool-action-icons'
 
 type ToolOptionsBarProps = {
@@ -27,14 +28,6 @@ type ToolOptionsBarProps = {
 function Group({ children }: { children: ReactNode }) {
   return <div className="tool-option-group">{children}</div>
 }
-
-const HOLE_SHAPES: Array<{ value: StitchHoleRenderShape; label: string }> = [
-  { value: 'round', label: 'Round' },
-  { value: 'diamond', label: 'Diamond' },
-  { value: 'french', label: 'European' },
-  { value: 'flat', label: 'Flat' },
-  { value: 'slit', label: 'Slit' },
-]
 
 /**
  * Per-tool parameter bar above the drawing area (the reference editor's top
@@ -115,7 +108,7 @@ export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, 
   )
 
   let body: ReactNode = null
-  if (cadCommandMode === 'offset' || cadCommandMode === 'corner') {
+  if (cadCommandMode && cadCommandMode !== 'trim' && cadCommandMode !== 'extend') {
     return <EditCommandBar mode={cadCommandMode} displayUnit={displayUnit} selectionCount={selectionCount} onRunCommand={onRunCommand} />
   }
   if (tool === 'line') {
@@ -216,6 +209,7 @@ export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, 
     const shape = stitchHoleDefaults.renderShape ?? (stitchHoleDefaults.holeType === 'slit' ? 'slit' : 'round')
     body = <>
       <Group>
+        <StitchIronSelect />
         <label className="tool-option-field">
           <span>{t('Hole')}</span>
           <select
@@ -234,7 +228,7 @@ export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, 
           toolActions.setStitchHoleDefaults((previous) => ({ ...previous, diameterMm: sizeMm, widthMm: sizeMm, heightMm: sizeMm }))
         }} />
       </Group>
-      <span className="tool-option-note">{t('To stitch a whole path, select it and use Stitch › Fixed, Var or Count.')}</span>
+      <span className="tool-option-note">{t('To stitch along a whole line, use Stitch › Stitch line.')}</span>
     </>
   } else if (tool === 'piece-notch') {
     body = <Group>

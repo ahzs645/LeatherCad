@@ -293,9 +293,9 @@
   color: var(--cad-chrome-text);
   background: var(--cad-chrome-bg);
   font-size: 12px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: thin;
+  /* A second row beats controls hidden past the edge. */
+  flex-wrap: wrap;
+  row-gap: 4px;
 }
 
 .tool-options-name {
@@ -984,4 +984,43 @@
   width: auto;
   padding: 0 4px;
   font-size: inherit;
+}
+
+.stitch-hole-preview circle {
+  fill: none;
+  stroke: var(--cad-accent);
+}
+
+.tool-option-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.app-shell .tool-options-bar select.stitch-pitch-presets {
+  width: auto;
+}
+
+.workbench-layer-toolbar {
+  display: flex;
+  gap: 4px;
+  padding: 4px 8px 8px;
+
+  button {
+    flex: 1 1 auto;
+    height: var(--ctl-h-xs);
+    min-height: 0;
+    padding: 0 6px;
+    font-size: 11px;
+  }
+}
+
+.app-shell input.workbench-layer-name {
+  flex: 1;
+  min-width: 0;
+  height: var(--ctl-h);
+  min-height: 0;
+  padding: 0 8px;
+  font-size: var(--ctl-font);
 }

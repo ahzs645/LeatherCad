@@ -7,19 +7,21 @@ type CanvasToolHintProps = {
   tool: Tool
   hint: string | null
   selectionCount: number
+  /** Name of the modify command in progress; it replaces the tool. */
+  command?: string | null
 }
 
 /** Tool name, shortcut and next step, pinned to the drawing area's top-left corner. */
-export function CanvasToolHint({ tool, hint, selectionCount }: CanvasToolHintProps) {
+export function CanvasToolHint({ tool, hint, selectionCount, command = null }: CanvasToolHintProps) {
   const t = useTranslate()
-  const shortcut = toolShortcutLabel(tool)
+  const shortcut = command ? null : toolShortcutLabel(tool)
   const step = hint
     ?? (tool === 'pan' && selectionCount > 0
       ? t('{count} selected · Enter edits size and position').replace('{count}', String(selectionCount))
       : t(TOOL_IDLE_HINTS[tool]))
   return (
     <div className="canvas-tool-hint" role="status" aria-live="polite" data-testid="canvas-tool-hint">
-      <strong>{t(toolLabel(tool))}</strong>
+      <strong>{t(command ?? toolLabel(tool))}</strong>
       {shortcut && <kbd>{shortcut}</kbd>}
       <span aria-hidden="true">·</span>
       <span>{hint ? t(hint) : step}</span>

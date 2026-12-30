@@ -555,6 +555,9 @@ export function useEditorWorkbenchController({
       case 'cad-offset':
         runPrecisionCommand('offset')
         break
+      case 'stitch-line':
+        runPrecisionCommand('stitch')
+        break
       case 'cad-corner':
         runPrecisionCommand('corner')
         break
