@@ -15,7 +15,7 @@ import { buildFinishedMeshes, joinedShapes, onFinished } from '../three/turned-m
 import type { PieceMeshData } from '../three/piece-mesh-data'
 import { CLOTHS, clothColorName } from './piece-cloth'
 import { colorName, edgeColor, edgeKey } from './edge-finish'
-import { hardwareLabel, isBar } from './hardware-parts'
+import { hardwareLabel, isBar, isSet, magnetSize } from './hardware-parts'
 import { makingSteps, type MakingStep } from './making-steps'
 import { toolsFor, type Tool } from './making-tools'
 import { usualThreadMm } from './thread-size'
@@ -45,7 +45,7 @@ export type CutPiece = {
 export type SewnRow = { id: string; pieceIds: string[]; /** Its holes, in every piece it goes through. */ holeIds: string[]; insetMm: number; pitchMm: number; pieceNames: string[]; rows: number; /** In one row. */ stitches: number; lengthMm: number; layers: number; threadMm: number; isDrawn: boolean }
 /** Cut edges finished the same way. Edges that are sewn on each other are finished as one. */
 export type FinishedEdge = { key: string; finish: PieceEdgeFinish; lengthMm: number }
-export type Fitting = { key: string; label: string; count: number }
+export type Fitting = { key: string; label: string; count: number; /** In the magnet library. */ productId?: string }
 /** What to say, with {gaps} for the values, so that it can be translated. */
 export type Said = { text: string; values: Record<string, string | string[]>; /** Values that are lengths, in mm. */ lengths?: Record<string, number> }
 export type Punch = Said & { count: number }
@@ -361,6 +361,7 @@ function fittingsOf({ faceJoins, hardwareMarkers }: CuttingListDocument, content
   type Known = (typeof known)[number]
   const main = (set: Known[]) => set.reduce((best, entry) => (MAIN_KIND.indexOf(entry.marker.kind) < MAIN_KIND.indexOf(best.marker.kind) ? entry : best)).marker
   const labelOf = (marker: HardwareMarker) => {
+    if (marker.kind === 'magnet' && marker.product) return `${marker.product.supplier} ${marker.product.model} (${magnetSize(marker)})`
     if (marker.kind === 'clasp' || marker.kind === 'magnet') return hardwareLabel({ ...marker, half: undefined }).replace(/, [^(]*\(/, ' (')
     return isBar(marker.kind) ? hardwareLabel(marker) : marker.label
   }
@@ -371,8 +372,13 @@ function fittingsOf({ faceJoins, hardwareMarkers }: CuttingListDocument, content
   const fittings = new Map<string, Fitting>()
   for (const set of together(spots, (a, b) => a.some((one) => b.some((other) => isPair(one, other)))).map((group) => group.flat())) {
     const marker = main(set)
-    const [label, key] = [labelOf(marker), `${marker.kind}:${labelOf(marker)}`]
-    fittings.set(key, { key, label, count: (fittings.get(key)?.count ?? 0) + Math.max(1, ...set.flatMap(({ pieceId }) => (pieceId ? [countOf(pieceId)] : []))) })
+    // Magnets are bought one by one, and may not be alike. A snap is bought whole.
+    const singly = marker.kind === 'magnet' && !set.some((entry) => isSet(entry.marker.product?.family))
+    for (const bought of singly ? set.filter((entry) => entry.marker.kind === 'magnet').map((entry) => [entry]) : [set]) {
+      const what = singly ? bought[0].marker : marker
+      const [label, key] = [labelOf(what), `${what.kind}:${labelOf(what)}`]
+      fittings.set(key, { key, label, count: (fittings.get(key)?.count ?? 0) + Math.max(1, ...bought.flatMap(({ pieceId }) => (pieceId ? [countOf(pieceId)] : []))), ...(what.product ? { productId: what.product.id } : {}) })
+    }
   }
   return {
     fittings: [...fittings.values()],

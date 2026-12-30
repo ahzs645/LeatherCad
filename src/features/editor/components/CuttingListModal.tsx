@@ -5,6 +5,7 @@ import { useEditorLocale, useTranslate } from '../hooks/useTranslate'
 import { buildCuttingList } from '../ops/cutting-list'
 import { LEATHER_SOURCES } from '../ops/leather-needed'
 import { costsOf, loadPrices, savePrices, type CostLine, type MaterialPrices } from '../ops/material-prices'
+import { useClosureStock } from '../ops/closure-stock'
 import { useOwnTools } from '../ops/making-tools'
 import { showCuttingList, type PrintedSheet } from '../ops/cutting-list-store'
 import { layOutCuttingList, type SheetOptions, type SheetPages } from '../preview/cutting-list-document'
@@ -52,6 +53,7 @@ export function CuttingListModal({ sheet, onClose }: { sheet: PrintedSheet; onCl
   const displayUnit = useEditorUISelector((state) => state.displayUnit)
   const printPaper = useEditorPanelSelector((state) => state.printPaper)
   const own = useOwnTools()
+  const { have } = useClosureStock()
   const [prices, setPrices] = useState(loadPrices)
   const [paper, setPaper] = useState<PrintPaper>(printPaper)
   const [title, setTitle] = useState((drawing.documentName ?? '').replace(/(\.doc)?\.(json|lcad|lcc)$/i, ''))
@@ -162,9 +164,11 @@ export function CuttingListModal({ sheet, onClose }: { sheet: PrintedSheet; onCl
                 <label className="field-row"><span>{t('Currency')}</span><input type="text" maxLength={4} value={prices.currency} onChange={(event) => change({ ...prices, currency: event.target.value })} /></label>
                 {lines.map((line) => {
                   const label = line.kind === 'fitting' ? line.label : t(line.label)
+                  const productId = line.kind === 'fitting' ? list.fittings.find((entry) => entry.label === line.label)?.productId : undefined
+                  const there = productId ? have[productId] ?? 0 : null
                   return (
                     <label className="field-row" key={`${line.kind}:${line.label}:${displayUnit}`}>
-                      <span>{label} <small>{amountText(line, displayUnit)}, {perText(line)}</small></span>
+                      <span>{label} <small>{amountText(line, displayUnit)}, {perText(line)}{there !== null && `. ${t(there >= line.amount ? '{count} in your drawer, enough' : '{count} in your drawer, {more} to buy').replace('{count}', String(there)).replace('{more}', String(line.amount - there))}`}</small></span>
                       <PriceField label={`${label}, ${perText(line)}`} value={line.each === null ? null : line.each * scaleOf(line)} onChange={(price) => setPrice(line, price)} />
                     </label>
                   )

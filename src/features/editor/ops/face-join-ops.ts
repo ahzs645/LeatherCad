@@ -137,7 +137,7 @@ export function followFaceJoins<State extends JoinDocument & { faceJoins: FaceJo
 ): State {
   if (previous.faceJoins.length === 0 && next.faceJoins.length === 0 && !next.hardwareMarkers.some(({ kind }) => isPart(kind))) return next
   let state = next
-  if (previous.shapes !== next.shapes) state = moveJoinedMarkers(previous, state)
+  if (previous.shapes !== next.shapes) state = followAreas(previous, moveJoinedMarkers(previous, state))
   if (previous.patternPieces !== next.patternPieces) state = dropPartsOfGonePieces(previous, state)
   if (previous.shapes === next.shapes && previous.patternPieces === next.patternPieces
     && previous.hardwareMarkers === next.hardwareMarkers) return state
@@ -204,6 +204,33 @@ function moveJoinedMarkers<State extends JoinDocument & { faceJoins: FaceJoin[];
       return move ? movedMarker(marker, move) : marker
     }),
   }
+}
+
+/** What was put in an area, or along a line, goes where that goes. Lines that are gone let go of it. */
+function followAreas<State extends JoinDocument>(previous: State, next: State): State {
+  if (!next.hardwareMarkers.some(({ inArea }) => inArea)) return next
+  const [before, after] = [previous.shapes, next.shapes].map((shapes) => new Map(shapes.map((shape) => [shape.id, shape])))
+  const untouched = new Set(previous.hardwareMarkers)
+  const samples = (shapes: ReadonlyMap<string, Shape>, ids: readonly string[]) => ids.flatMap((id) => sampleShapePoints(shapes.get(id)!, 4))
+  const middle = (points: readonly Point[]) => ({ x: points.reduce((sum, { x }) => sum + x, 0) / points.length, y: points.reduce((sum, { y }) => sum + y, 0) / points.length })
+  let changed = false
+  const hardwareMarkers = next.hardwareMarkers.map((marker) => {
+    const { inArea } = marker
+    if (!inArea) return marker
+    if (inArea.some((id) => !after.has(id) || !before.has(id))) {
+      if (inArea.every((id) => after.has(id))) return marker
+      changed = true
+      return { ...marker, inArea: undefined }
+    }
+    if (!untouched.has(marker) || inArea.every((id) => before.get(id) === after.get(id))) return marker
+    changed = true
+    const [was, is] = [samples(before, inArea), samples(after, inArea)]
+    const move = similarityBetween(was, is)
+    if (move) return movedMarker(marker, move)
+    const [from, to] = [middle(was), middle(is)]
+    return { ...marker, point: { x: marker.point.x + to.x - from.x, y: marker.point.y + to.y - from.y } }
+  })
+  return changed ? { ...next, hardwareMarkers } : next
 }
 
 /** The move, turn, flip and even scaling that takes one set of points to the other, or null when none does. */

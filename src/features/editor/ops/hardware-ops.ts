@@ -22,7 +22,7 @@ export function updateMarker(markers: HardwareMarker[], joins: readonly FaceJoin
       const changed = { ...marker, ...kindPatch(now.kind, marker) }
       return isPair(now.kind) ? { ...changed, ...sharedSizes(now), half: otherHalf(now.half) } : changed
     }
-    const shared: Partial<HardwareMarker> = !isPair(now.kind) ? {} : {
+    const shared: Partial<HardwareMarker> = !isPair(now.kind) || (marker.steel && !rest.half) ? {} : {
       ...sharedSizes(rest),
       ...(rest.half && rest.half !== 'lining' ? { half: otherHalf(rest.half) } : {}),
     }

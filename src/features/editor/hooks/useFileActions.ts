@@ -11,6 +11,7 @@ import { computeBoundsFromShapes } from '../ops/pattern-ops'
 import type { SvgImportMode } from '../components/SvgImportOptionsModal'
 import type { DocumentTransferReview } from '../components/DocumentTransferReviewModal'
 import { MAX_IMPORT_FILE_BYTES } from '../io/import-budget'
+import { ALL_PAGES } from '../ops/pattern-pdf/pattern-pdf-pages'
 import type { PatternPdfReview } from '../ops/pattern-pdf/pattern-pdf-review'
 import { parseDocumentFile } from '../io/parse-file-import'
 import { readDrawingFileText } from '../io/read-drawing-file'
@@ -559,7 +560,7 @@ export function useFileActions(params: UseFileActionsParams) {
             onConfirm: (result: import('../ops/pattern-pdf/pattern-pdf-import').PatternPdfImport) => {
               if (!pendingPatternPdfReview.isCurrent()) return
               setPendingPatternPdfReview(null)
-              applyLoadedDocument(result.doc, `Imported "${pendingPatternPdfReview.review.fileName}", page ${result.pageNumber} of ${result.pageCount} — ${result.summary}`)
+              applyLoadedDocument(result.doc, `Imported "${pendingPatternPdfReview.review.fileName}", ${result.pageNumber === ALL_PAGES ? 'all pages with pieces' : `page ${result.pageNumber} of ${result.pageCount}`} — ${result.summary}`)
               void createLocalProjectFromLoadedDoc(result.doc, pendingPatternPdfReview.review.fileName)
             },
           },

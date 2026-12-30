@@ -44,7 +44,7 @@ describe('cloth inside the leather', () => {
     const list = buildCuttingList(doc as unknown as CuttingListDocument, 1)
     const area = list.pieces.filter(({ cloth }) => cloth).reduce((sum, { areaMm2, count }) => sum + areaMm2 * count, 0)
     expect(list.cloths).toEqual([{ label: 'Cotton twill', areaMm2: area, colors: ['Black'], thicknessMm: 0.4 }])
-    expect(list.steps[0]).toEqual({ text: 'Glue to the leather for {pieces}: {cloth}', values: { cloth: 'Cotton twill', pieces: [first.name, second.name] } })
+    expect(list.steps[0].said).toEqual({ text: 'Glue to the leather for {pieces}: {cloth}', values: { cloth: 'Cotton twill', pieces: [first.name, second.name] } })
     const line = costsOf(list, { ...NO_PRICES, wastePercent: 0, leather: { 'Cotton twill': 2 } }).lines.find(({ cloth }) => cloth)!
     expect(line.cost).toBeCloseTo((area / 1e4) * 2)
   })

@@ -88,6 +88,7 @@ export type MobileFileAction =
   | 'print-preview'
   | 'cutting-list'
   | 'instructions'
+  | 'closure-library'
   | 'undo'
   | 'redo'
   | 'copy'

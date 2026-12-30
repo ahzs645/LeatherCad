@@ -1,13 +1,13 @@
 /** Clasps, magnets and metal trim in the assembled view, at the size they are. */
 
 import {
-  BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, Matrix4, Mesh, Path, Shape as ThreeShape, Vector2, Vector3,
+  BoxGeometry, BufferGeometry, Color, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Group, LatheGeometry, Matrix4, Mesh, Path, Shape as ThreeShape, Vector2, Vector3,
   type Material,
 } from 'three'
 import { coversAt, type PlacedHardware } from '../assembly/hardware-checks'
 import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
-import type { PieceFace, Point } from '../cad/cad-types'
-import { claspSizes, isBar, METALS, oblongPoints, partOf, stiffnessOf } from '../ops/hardware-parts'
+import type { HardwareMarker, PieceFace, Point } from '../cad/cad-types'
+import { claspSizes, isBar, isBox, isShown, METALS, oblongPoints, partOf, stiffnessOf } from '../ops/hardware-parts'
 import type { AssembledPieceModel } from './assembled-model-builder'
 import { touching } from './face-join-placement'
 
@@ -100,14 +100,18 @@ export function addHardwareParts(group: Group, params: {
     } else if (marker.kind === 'magnet' && dressed?.has(marker.id)) {
       // It fills the opening it is glued behind, level with the leather round it.
       const height = halfMm + covers(part.face) * 2 * halfMm
-      const button = new Mesh(new CylinderGeometry(part.lengthMm / 2 + DISC_MM * 0.6, part.lengthMm / 2 + DISC_MM * 1.6, height, 48), dressed.get(marker.id))
+      const button = new Mesh(isBox(marker) ? new BoxGeometry(part.lengthMm + DISC_MM * 2, height, part.widthMm + DISC_MM * 2) : new CylinderGeometry(part.lengthMm / 2 + DISC_MM * 0.6, part.lengthMm / 2 + DISC_MM * 1.6, height, 48), dressed.get(marker.id))
       button.name = `hardware-magnet-dressed-${marker.id}`
       stand(part.face, height / 2 + DOME_MM).add(button)
     } else if (marker.kind === 'magnet') {
       const covered = covers(part.face) > 0 || (shut && inner === part.face)
       const thick = covered ? Math.min(part.thicknessMm, HIDDEN_SHARE * 2 * halfMm) : part.thicknessMm
-      const middle = covered ? halfMm : halfMm - Math.min(part.thicknessMm, LET_IN_SHARE * 2 * halfMm) + part.thicknessMm / 2
-      stand(part.face, middle).add(new Mesh(new CylinderGeometry(part.lengthMm / 2, part.lengthMm / 2, thick, 40), steel))
+      const letIn = isShown(marker) ? 0 : Math.min(part.thicknessMm, LET_IN_SHARE * 2 * halfMm)
+      const middle = covered ? halfMm : halfMm - letIn + part.thicknessMm / 2
+      const color = marker.steel ? undefined : Object.entries(FINISHES).find(([name]) => marker.product?.finish?.toLowerCase().includes(name))?.[1]
+      const block = new Mesh(magnetShape(marker, thick), color ? tinted(metal, color) : steel)
+      block.name = `hardware-magnet-block-${marker.id}`
+      stand(part.face, middle).add(block)
     } else if (isBar(marker.kind)) {
       const face = outward(part.face)
       // Real leather swells over a plate. Drawn leather does not, so the plate stays within it.
@@ -119,6 +123,19 @@ export function addHardwareParts(group: Group, params: {
       group.add(bar)
     }
   }
+}
+
+/** By what a maker calls them. The rest is nickel. */
+const FINISHES = { gold: '#d3ae55', brass: '#c9a24b', copper: '#b87348', epoxy: '#2b2c2e', rubber: '#2b2c2e', tpu: '#2b2c2e', ptfe: '#eceae4' }
+
+/** A magnet lying flat, its thickness along y. */
+function magnetShape(marker: HardwareMarker, thick: number): BufferGeometry {
+  const { lengthMm, widthMm } = partOf(marker)
+  if (isBox(marker)) return new BoxGeometry(lengthMm, thick, widthMm)
+  const [outer, inner] = [lengthMm / 2, Math.min(marker.boreMm ?? 0, lengthMm - 0.5) / 2]
+  if (inner <= 0) return new CylinderGeometry(outer, outer, thick, 40)
+  const [low, high] = [-thick / 2, thick / 2]
+  return new LatheGeometry([[inner, low], [outer, low], [outer, high], [inner, high], [inner, low]].map(([x, y]) => new Vector2(x, y)), 64)
 }
 
 type Size = { lengthMm: number; widthMm: number }

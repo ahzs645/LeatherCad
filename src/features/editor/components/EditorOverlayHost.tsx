@@ -6,6 +6,7 @@ import { PieceInspectorModal, type PieceInspectorModalProps } from './PieceInspe
 import type { NestingModalProps } from './NestingModal'
 import type { ProjectMemoModalProps } from './ProjectMemoModal'
 import { EditorInterchangeOverlays, type EditorInterchangeOverlaysProps } from './EditorInterchangeOverlays'
+import { ClosureLibraryHost } from './ClosureLibraryHost'
 import { CuttingListHost } from './CuttingListHost'
 import { PhotoTraceHost } from './PhotoTraceHost'
 import { DraftRecoveryDialog } from './DraftRecoveryDialog'
@@ -55,6 +56,7 @@ export function EditorOverlayHost({
       </Suspense>
       <ErrorBoundary>
         <CuttingListHost />
+        <ClosureLibraryHost />
       </ErrorBoundary>
       <ErrorBoundary>
         <PhotoTraceHost />

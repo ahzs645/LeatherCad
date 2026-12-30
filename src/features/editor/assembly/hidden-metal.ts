@@ -9,7 +9,7 @@
 import type { FaceJoin, FoldLine, HardwareMarker, HiddenHelper, PatternPiece, Point, Shape, StitchHole } from '../cad/cad-types'
 import { sampleShapePoints, uid } from '../cad/cad-geometry'
 import { documentOutlines, type PieceDocument } from '../ops/piece-outline'
-import { footprintOf, HARDWARE_SIZES, isPart, partOf } from '../ops/hardware-parts'
+import { footprintOf, HARDWARE_SIZES, isBox, isPart, partOf } from '../ops/hardware-parts'
 import { createDefaultPatternPiece, resolvePatternPieceChains } from '../ops/pattern-piece-ops'
 import { translateShape } from '../ops/pattern-ops'
 import { splitPieceByFolds } from '../three/assembled-fold-regions'
@@ -86,6 +86,10 @@ export function hidingPlace(scene: HardwareScene, marker: HardwareMarker, { fold
 }
 
 const middleOf = ({ start, end }: Pick<FoldLine, 'start' | 'end'>) => ({ x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 })
+
+/** Whether a piece of metal lies clear of everything there. */
+export const liesClear = (place: HidingPlace, marker: HardwareMarker) => place.clearAt(marker.point) >= 0 &&
+  (isBox(marker) || marker.sleeve ? footprintOf(marker).every((corner) => place.clearAt(corner) >= 0) : place.clearAt(marker.point) >= partOf(marker).lengthMm / 2 - 1e-6)
 
 export type MostMetal = Pick<HardwareMarker, 'point'> & { lengthMm: number; widthMm: number }
 
@@ -227,11 +231,12 @@ export function cutFiller<Doc extends Helped>(document: Doc, scene: HardwareScen
   const thicknessMm = Math.max(...metal.map((entry) => partOf(entry).thicknessMm))
   const cutOut = (entry: HardwareMarker, like: Pick<Shape, 'layerId' | 'lineTypeId'>): Shape[] => {
     const size = partOf(entry)
-    if (entry.kind === 'magnet') {
+    if (entry.kind === 'magnet' && !isBox(entry) && !entry.sleeve) {
       const radius = size.lengthMm / 2 + PLAY_MM
       return [{ ...like, id: uid(), type: 'ellipse', center: cover.carry(entry.point), radiusX: radius, radiusY: radius, rotationDeg: 0, startAngleDeg: 0, sweepDeg: 360 }]
     }
-    return loopOf(corners(footprintOf({ ...entry, lengthMm: size.lengthMm + 2 * PLAY_MM, widthMm: size.widthMm + 2 * PLAY_MM })).map(cover.carry), like)
+    const sleeve = entry.sleeve && { ...entry.sleeve, acrossMm: entry.sleeve.acrossMm + 2 * PLAY_MM }
+    return loopOf(corners(footprintOf({ ...entry, sleeve, lengthMm: size.lengthMm + 2 * PLAY_MM, widthMm: size.widthMm + 2 * PLAY_MM })).map(cover.carry), like)
   }
   return put(document, marker, 'filler', (like) => ({
     outline: parts.length === 1 && outline
@@ -258,11 +263,12 @@ const COVER_LIP_MM = 8
 
 /** Two thin discs with the magnet between them, to show through a round opening as leather and not as metal. */
 export function cutCover<Doc extends Helped>(document: Doc, marker: HardwareMarker, layerId: string): Doc {
-  const radius = partOf(marker).lengthMm / 2 + COVER_LIP_MM
+  const { lengthMm, widthMm } = partOf(marker)
+  const [radius, wide] = [lengthMm / 2 + COVER_LIP_MM, widthMm / 2 + COVER_LIP_MM]
   return put(document, marker, 'cover', (like) => ({
-    outline: [{ ...like, id: uid(), type: 'ellipse', center: { x: 0, y: 0 }, radiusX: radius, radiusY: radius, rotationDeg: 0, startAngleDeg: 0, sweepDeg: 360 }],
+    outline: isBox(marker) ? loopOf([{ x: -radius, y: -wide }, { x: radius, y: -wide }, { x: radius, y: wide }, { x: -radius, y: wide }], like) : [{ ...like, id: uid(), type: 'ellipse', center: { x: 0, y: 0 }, radiusX: radius, radiusY: radius, rotationDeg: 0, startAngleDeg: 0, sweepDeg: 360 }],
     cutOuts: [],
-  }), { name: `Disc for ${marker.label}`, material: `Thin leather, about ${WRAPPER_MM} mm`, quantity: 2 }, [marker.id], layerId)
+  }), { name: `${isBox(marker) ? 'Cover' : 'Disc'} for ${marker.label}`, material: `Thin leather, about ${WRAPPER_MM} mm`, quantity: 2 }, [marker.id], layerId)
 }
 
 const tidy = (value: number) => String(Number(value.toFixed(1)))

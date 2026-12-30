@@ -1,6 +1,7 @@
 import '../pdf-worker'
 import { getDocument } from '../pdfjs'
 import { buildPatternPdfImportFromPage, type PatternPdfImport } from './pattern-pdf-import'
+import { ALL_PAGES, allPagesOf } from './pattern-pdf-pages'
 import { readPdfVectorPage, type PdfVectorPage } from './pdf-vector-source'
 
 export type PatternPdfPageReview = {
@@ -63,6 +64,12 @@ export async function preparePatternPdfReview(data: ArrayBuffer | Uint8Array, fi
         if (signal?.aborted) throw new DOMException('PDF review canceled.', 'AbortError')
         pages.push({ pageNumber, page: null, result: null, score: -1, confidence: 'low', issues: [error instanceof Error ? error.message : 'Could not read this page.'] })
       }
+    }
+    // Pieces on more than one page: all of them belong to what is being made.
+    const withPieces = pages.filter(({ result }) => (result?.analysis.pieces.length ?? 0) > 0)
+    if (withPieces.length > 1) {
+      const sheet = allPagesOf(withPieces.flatMap(({ page }) => (page ? [page] : [])))
+      if (sheet.paths.length <= 100_000) return { fileName, pages: [reviewPatternPdfPage(sheet, documentName), ...pages], suggestedPageNumber: ALL_PAGES }
     }
     const suggested = [...pages].sort((a, b) => b.score - a.score || a.pageNumber - b.pageNumber)[0]
     return { fileName, pages, suggestedPageNumber: suggested?.pageNumber ?? 1 }

@@ -1,6 +1,6 @@
 import type { HardwareMarker, Point } from '../cad/cad-types'
 import { HARDWARE_PRESETS } from '../editor-constants'
-import { footprintOf, isPart, type HardwarePartSettings } from '../ops/hardware-parts'
+import { footprintOf, isPart, type NextPart } from '../ops/hardware-parts'
 import { getHardwareSettings } from '../ops/hardware-settings'
 import { findNearestPatternPieceEdge, getPatternPieceChain, resolvePatternPieceChains } from '../ops/pattern-piece-ops'
 import { pointInPolygon } from '../ops/outline-detection'
@@ -10,7 +10,7 @@ import type { ToolRuntime } from './tool-types'
 const MOST_INSET_MM = 10
 
 /** A marker as the tool bar is set, not yet in the document. */
-export function freshMarker(runtime: ToolRuntime, point: Point, layerId: string, patch: Partial<HardwarePartSettings> = {}): HardwareMarker {
+export function freshMarker(runtime: ToolRuntime, point: Point, layerId: string, patch: Partial<NextPart> = {}): HardwareMarker {
   const kind = runtime.hardwarePreset
   const preset = kind === 'custom' ? null : HARDWARE_PRESETS[kind]
   const part = isPart(kind) ? { ...getHardwareSettings()[kind], ...patch } : {}

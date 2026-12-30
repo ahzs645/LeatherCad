@@ -759,6 +759,31 @@ export type HardwareMarker = {
   rotationDeg?: number
   /** The face of its piece a magnet is let into, or a trim or a hidden plate lies on. */
   face?: PieceFace
+  /** The rest is only on magnets. A bar has square corners; anything else is round. */
+  outline?: 'bar'
+  /** Across the hole of a ring. */
+  boreMm?: number
+  /** The cover a magnet is sewn in by. */
+  sleeve?: { acrossMm: number; round: boolean }
+  /** Two prongs that go through the leather: how far apart they stand and how long they are. */
+  prongs?: { apartMm: number; longMm: number }
+  /** Plain steel, for a magnet to close on. */
+  steel?: boolean
+  /** What to buy, when it was picked from the library. Gone once its size is changed by hand. */
+  product?: MagnetProduct
+  /** The lines of the area it was put in, which it stays in when they are moved. */
+  inArea?: string[]
+}
+
+export type MagnetProduct = {
+  id: string
+  supplier: string
+  model: string
+  family: string
+  grade?: string
+  finish?: string
+  /** What the maker says it pulls on bare steel. Left out where they measure something else. */
+  pullKgf?: number
 }
 
 export type SnapSettings = {

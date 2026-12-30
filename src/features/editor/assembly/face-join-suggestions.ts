@@ -21,6 +21,8 @@ type Laying = {
   mirrored: boolean
   /** How far out of line with its place the piece was drawn: people draw parts beside where they go. */
   aside: number
+  /** Holes left without a partner in the rows it lies on: none when a row was punched for it. */
+  spare: number
   /** The laid lines whose every hole has a partner. */
   lineIds: ReadonlySet<string>
 }
@@ -47,7 +49,8 @@ export function suggestFaceJoins(document: {
         : []
       return holes.length > 0 ? [{ id: shape.id, shape, holes }] : []
     })
-    return [{ id: piece.id, holes: lines.flatMap(({ holes }) => holes), lines, area: areaOf(outline) }]
+    const rows = new Map(stitchHoles.map((hole) => [hole.point, hole.chainId ?? hole.shapeId]))
+    return [{ id: piece.id, holes: lines.flatMap(({ holes }) => holes), rowOf: rows, lines, area: areaOf(outline) }]
   })
   const linked = (a: string, b: string) =>
     faceJoins.some(({ pieceId, ontoPieceId }) => (pieceId === a && ontoPieceId === b) || (pieceId === b && ontoPieceId === a)) ||
@@ -61,7 +64,7 @@ export function suggestFaceJoins(document: {
         (other.area > piece.area + 1 || (Math.abs(other.area - piece.area) <= 1 && at < index)))
       .sort((a, b) => b.area - a.area)
     for (const other of under) {
-      const laying = layHoles(piece.lines, other.holes)
+      const laying = layHoles(piece.lines, other.holes, other.rowOf)
       if (!laying) continue
       const lines = piece.lines.filter(({ id }) => laying.lineIds.has(id))
       const ontoLines = linesUnder(lines.map(({ shape }) => shape), other.lines.map(({ shape }) => shape), laying)
@@ -93,21 +96,24 @@ const areaOf = (loop: readonly Point[]) => Math.abs(loop.reduce((sum, a, index) 
  * A line with no partner is left alone. It may be there for its looks, or to hold
  * something else.
  */
-function layHoles(lines: ReadonlyArray<{ id: string; holes: Point[] }>, others: readonly Point[]): Laying | null {
+function layHoles(lines: ReadonlyArray<{ id: string; holes: Point[] }>, others: readonly Point[], rowOf: ReadonlyMap<Point, string>): Laying | null {
   const cells = new Map<string, Point[]>()
   const key = (x: number, y: number) => `${x},${y}`
   for (const hole of others) {
     const at = key(Math.floor(hole.x / CELL_MM), Math.floor(hole.y / CELL_MM))
     cells.set(at, [...(cells.get(at) ?? []), hole])
   }
-  const hasPartner = (point: Point) => {
+  const inRow = new Map<string | undefined, number>()
+  for (const hole of others) inRow.set(rowOf.get(hole), (inRow.get(rowOf.get(hole)) ?? 0) + 1)
+  const partnerOf = (point: Point) => {
     const [x, y] = [Math.floor(point.x / CELL_MM), Math.floor(point.y / CELL_MM)]
     for (let dx = -1; dx <= 1; dx += 1) {
       for (let dy = -1; dy <= 1; dy += 1) {
-        if (cells.get(key(x + dx, y + dy))?.some((hole) => apart(hole, point) <= SAME_HOLE_MM)) return true
+        const partner = cells.get(key(x + dx, y + dy))?.find((hole) => apart(hole, point) <= SAME_HOLE_MM)
+        if (partner) return partner
       }
     }
-    return false
+    return null
   }
   const total = lines.reduce((sum, { holes }) => sum + holes.length, 0)
   let best: (Laying & { count: number }) | null = null
@@ -129,16 +135,20 @@ function layHoles(lines: ReadonlyArray<{ id: string; holes: Point[] }>, others: 
             const [x, y] = [(point.x - a.x) * flip, point.y - a.y]
             return { x: to.x + x * c - y * s, y: to.y + x * s + y * c }
           }
-          const met = lines.filter((line) => line.holes.every((hole) => hasPartner(onto(hole))))
+          const met = lines.filter((line) => line.holes.every((hole) => partnerOf(onto(hole))))
           const count = met.reduce((sum, line) => sum + line.holes.length, 0)
           if (count < FEWEST_HOLES || (count < total && !speaksForItself(met.flatMap((line) => line.holes), total))) continue
           const aside = Math.min(Math.abs(to.x - a.x), Math.abs(to.y - a.y))
+          if (best && count < best.count) continue
+          const taken = new Set(met.flatMap((line) => line.holes.map((hole) => rowOf.get(partnerOf(onto(hole))!))))
+          const spare = [...taken].reduce((sum, row) => sum + (inRow.get(row) ?? 0), 0) - count
+          if (best && (count > best.count || spare < best.spare)) best = null
           if (best) {
-            if (count < best.count || (count === best.count && mirrored && !best.mirrored)) continue
+            if (spare > best.spare || (mirrored && !best.mirrored)) continue
             const more = Math.abs(angle) - Math.abs(best.angle)
-            if (count === best.count && (more > 1e-3 || (more > -1e-3 && aside >= best.aside - 1e-3))) continue
+            if (more > 1e-3 || (more > -1e-3 && aside >= best.aside - 1e-3)) continue
           }
-          best = { onto, angle, mirrored, aside, count, lineIds: new Set(met.map(({ id }) => id)) }
+          best = { onto, angle, mirrored, aside, spare, count, lineIds: new Set(met.map(({ id }) => id)) }
         }
       }
     }

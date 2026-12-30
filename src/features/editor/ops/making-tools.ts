@@ -55,6 +55,8 @@ export function toolsFor({ steps, study, sewing, thread }: Pick<CuttingList, 'st
     const kind = hardwareMarkers.find((marker) => label.startsWith(marker.label))?.kind
     if (kind === 'snap' || kind === 'rivet') add('Setter for: {fitting}', { fitting: label })
     if (kind === 'clasp') add('Small pliers to bend the prongs')
+    if (hardwareMarkers.some((marker) => marker.prongs && label.includes(marker.label))) add('Small pliers to bend the prongs')
+    if (kind === 'magnet' || hardwareMarkers.some((marker) => marker.kind === 'magnet' && !marker.prongs && label.includes(marker.label))) supply('Contact glue for magnets')
   }
   if (uses('glue', 'wrapper', 'filler', 'cover', 'plate', 'line')) {
     supply('Leather glue')

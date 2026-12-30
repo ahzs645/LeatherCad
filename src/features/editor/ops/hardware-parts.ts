@@ -9,6 +9,10 @@ import { HARDWARE_HOLE_PREFIX } from './cutter-plan'
 
 export type PartKind = 'clasp' | 'magnet' | 'trim' | 'plate'
 export type HardwarePartSettings = Required<Pick<HardwareMarker, 'half' | 'lengthMm' | 'widthMm' | 'thicknessMm' | 'reachMm' | 'rotationDeg' | 'face'>>
+/** What only some magnets have. */
+export type MagnetExtras = Partial<Pick<HardwareMarker, 'outline' | 'boreMm' | 'sleeve' | 'prongs' | 'steel' | 'product'>>
+/** As a tool places the next one. */
+export type NextPart = HardwarePartSettings & MagnetExtras & Partial<Pick<HardwareMarker, 'label' | 'metal'>>
 
 /** A flat piece of metal: on the leather for all to see, or hidden between two layers of it. */
 export const isBar = (kind: HardwareKind): kind is 'trim' | 'plate' => kind === 'trim' || kind === 'plate'
@@ -84,9 +88,28 @@ export function kindPatch(kind: HardwareKind, was: HardwareMarker): Partial<Hard
 
 /** Sizes that both halves have in common. */
 const SHARED: ReadonlyArray<keyof HardwarePartSettings> = ['lengthMm', 'widthMm', 'thicknessMm', 'reachMm']
+const EXTRAS = ['outline', 'boreMm', 'sleeve', 'prongs', 'product'] as const satisfies ReadonlyArray<keyof MagnetExtras>
 export function sharedSizes(patch: Partial<HardwareMarker>): Partial<HardwareMarker> {
-  return Object.fromEntries(SHARED.flatMap((key) => (patch[key] === undefined ? [] : [[key, patch[key]]])))
+  // A steel plate stands in for one of two magnets. The other stays what it is.
+  if (patch.steel) return {}
+  const shared: Array<[string, unknown]> = [
+    ...SHARED.flatMap((key) => (patch[key] === undefined ? [] : [[key, patch[key]] as [string, unknown]])),
+    // Taken away on one half is taken away on the other.
+    ...EXTRAS.flatMap((key) => (key in patch ? [[key, patch[key]] as [string, unknown]] : [])),
+    ...(patch.product && patch.label ? [['label', patch.label] as [string, unknown]] : []),
+  ]
+  return Object.fromEntries(shared)
 }
+
+/** A size set by hand is no longer the one that was picked from the library. */
+export function ownMagnet(was: Pick<HardwareMarker, 'kind'> & Partial<HardwareMarker>, patch: Partial<HardwareMarker>): Partial<HardwareMarker> {
+  const isSize = 'lengthMm' in patch || 'widthMm' in patch || 'thicknessMm' in patch || 'outline' in patch
+  if (was.kind !== 'magnet' || !was.product || 'product' in patch || !isSize) return patch
+  // Tape is cut to length.
+  if (was.product.family === TAPE && !('widthMm' in patch) && !('thicknessMm' in patch) && !('outline' in patch)) return patch
+  return { product: undefined, boreMm: undefined, sleeve: undefined, prongs: undefined, ...(was.label === was.product.model ? { label: HARDWARE_PRESETS.magnet.label } : {}), ...patch }
+}
+export const TAPE = 'Flexible tape'
 
 const REACH_MM: Record<string, [number, number]> = {
   lengthMm: [2, 1000], widthMm: [2, 200], thicknessMm: [0.2, 20], reachMm: [0, 20],
@@ -102,6 +125,7 @@ export function parsePart(candidate: Record<string, unknown>, kind: HardwareKind
   const { half, face, rotationDeg, metal } = candidate
   return {
     ...(isBar(kind) && isMetal(metal) ? { metal } : {}),
+    ...(kind === 'magnet' ? parseExtras(candidate) : {}),
     ...partOf({
       kind,
       ...numbers,
@@ -111,6 +135,34 @@ export function parsePart(candidate: Record<string, unknown>, kind: HardwareKind
     }),
   }
 }
+
+const lengthIn = (value: unknown, most: number) => (typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= most ? value : undefined)
+const textIn = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, 80) : undefined)
+const recordIn = (value: unknown) => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {})
+
+function parseExtras(candidate: Record<string, unknown>): MagnetExtras {
+  const [sleeve, prongs, made] = [recordIn(candidate.sleeve), recordIn(candidate.prongs), recordIn(candidate.product)]
+  const [boreMm, acrossMm, apartMm, longMm] = [lengthIn(candidate.boreMm, 999), lengthIn(sleeve.acrossMm, 1000), lengthIn(prongs.apartMm, 100), lengthIn(prongs.longMm, 50)]
+  const [id, supplier, model, family] = [made.id, made.supplier, made.model, made.family].map(textIn)
+  const [grade, finish, pullKgf] = [textIn(made.grade), textIn(made.finish), lengthIn(made.pullKgf, 1000)]
+  return {
+    ...(candidate.outline === 'bar' ? { outline: 'bar' as const } : {}),
+    ...(boreMm ? { boreMm } : {}),
+    ...(acrossMm ? { sleeve: { acrossMm, round: sleeve.round !== false } } : {}),
+    ...(apartMm && longMm ? { prongs: { apartMm, longMm } } : {}),
+    ...(candidate.steel === true ? { steel: true } : {}),
+    ...(id && supplier && model && family ? { product: { id, supplier, model, family, ...(grade ? { grade } : {}), ...(finish ? { finish } : {}), ...(pullKgf ? { pullKgf } : {}) } } : {}),
+  }
+}
+
+/** Families whose two halves are made for each other and sold together. The rest are bought one by one. */
+const SETS: ReadonlySet<string> = new Set(['Hidden pair', 'Prong snap', 'Bevel snap', 'Self-aligning snap', 'Adjustable snap', 'Recessed snap', 'Pin snap', 'Rivet snap', 'Sew-on snap', 'Grommet', 'Decorative clasp', 'Money clip'])
+export const isSet = (family: string | undefined) => family !== undefined && SETS.has(family)
+/** Metal that is meant to be seen: it stands on the leather and is not let into it. */
+export const isShown = ({ kind, prongs, product }: Partial<HardwareMarker>) =>
+  kind === 'magnet' && (prongs !== undefined || (isSet(product?.family) && product!.family !== 'Hidden pair' && product!.family !== 'Money clip' && product!.family !== 'Sew-on snap'))
+/** Has four corners: a bar or plate, or a magnet that is one. */
+export const isBox = ({ kind, outline }: Pick<HardwareMarker, 'kind' | 'outline'>) => isBar(kind) || (kind === 'magnet' && outline === 'bar')
 
 /** A marker carried along with its leather, turning as it turns. */
 export function movedMarker(marker: HardwareMarker, move: (point: Point) => Point): HardwareMarker {
@@ -176,9 +228,22 @@ function rectangle({ lengthMm, widthMm }: Size): LocalShape[] {
 
 const slit = (x: number, y: number, lengthMm: number): LocalShape => ({ type: 'line', from: at(x, y - lengthMm / 2), to: at(x, y + lengthMm / 2) })
 
+/** Drawn this wide. The real ones are not on the makers' lists. */
+const PRONG_WIDE_MM = 4
+
 function localParts(marker: HardwareMarker): { cuts: LocalShape[]; marks: LocalShape[] } {
   const part = partOf(marker)
-  if (marker.kind === 'magnet') return { cuts: [], marks: [{ type: 'circle', radiusMm: part.lengthMm / 2 }] }
+  if (marker.kind === 'magnet') {
+    const { boreMm, sleeve, prongs } = marker
+    // Only marked: press them into the leather to see where the slits go, as makers' prongs differ in width.
+    const slits = prongs ? [-1, 1].map((side) => slit((side * prongs.apartMm) / 2, 0, PRONG_WIDE_MM)) : []
+    return { cuts: [], marks: [
+      ...(isBox(marker) ? rectangle(part) : [{ type: 'circle' as const, radiusMm: part.lengthMm / 2 }]),
+      ...(boreMm ? [{ type: 'circle' as const, radiusMm: boreMm / 2 }] : []),
+      ...(sleeve ? (sleeve.round ? [{ type: 'circle' as const, radiusMm: sleeve.acrossMm / 2 }] : rectangle({ lengthMm: sleeve.acrossMm, widthMm: sleeve.acrossMm })) : []),
+      ...slits,
+    ] }
+  }
   if (isBar(marker.kind)) return { cuts: [], marks: rectangle(part) }
   if (marker.kind !== 'clasp') {
     return { cuts: marker.holeDiameterMm > 0 ? [{ type: 'circle', radiusMm: marker.holeDiameterMm / 2 }] : [], marks: [] }
@@ -233,20 +298,27 @@ export function windowOf(marker: HardwareMarker): Point[] | null {
 export function footprintOf(marker: HardwareMarker): Point[] {
   const part = partOf(marker)
   const angle = (part.rotationDeg * Math.PI) / 180
-  const size = marker.kind === 'clasp' && part.half === 'body' ? claspSizes(part).base : part
-  const outline = isBar(marker.kind)
-    ? [at(-0.5, -0.5), at(0, -0.5), at(0.5, -0.5), at(0.5, 0.5), at(0, 0.5), at(-0.5, 0.5)].map(({ x, y }) => at(x * part.lengthMm, y * part.widthMm))
+  const sleeve = marker.kind === 'magnet' ? marker.sleeve : undefined
+  const size = marker.kind === 'clasp' && part.half === 'body' ? claspSizes(part).base : sleeve ? { lengthMm: sleeve.acrossMm, widthMm: sleeve.acrossMm } : part
+  const outline = (sleeve ? !sleeve.round : isBox(marker))
+    ? [at(-0.5, -0.5), at(0, -0.5), at(0.5, -0.5), at(0.5, 0.5), at(0, 0.5), at(-0.5, 0.5)].map(({ x, y }) => at(x * size.lengthMm, y * size.widthMm))
     : oblongPoints(size)
   return outline.map(({ x, y }) => at(
     marker.point.x + x * Math.cos(angle) - y * Math.sin(angle), marker.point.y + x * Math.sin(angle) + y * Math.cos(angle),
   ))
 }
 
+/** Across and how thick, as a shop writes it. */
+export function magnetSize(marker: Pick<HardwareMarker, 'kind'> & Partial<HardwareMarker>): string {
+  const { lengthMm, widthMm, thicknessMm } = partOf(marker)
+  return `${marker.outline === 'bar' ? `${lengthMm} × ${widthMm}` : `⌀${lengthMm}${marker.boreMm ? `/${marker.boreMm}` : ''}`} × ${thicknessMm} mm`
+}
+
 /** What stands beside a marker on the drawing. */
 export function hardwareLabel(marker: HardwareMarker, t: (text: string) => string = (text) => text): string {
   if (!isPart(marker.kind)) return `${marker.label} (${marker.holeDiameterMm.toFixed(1)}mm)`
   const { lengthMm, widthMm, thicknessMm, half } = partOf(marker)
-  const size = marker.kind === 'magnet' ? `⌀${lengthMm} × ${thicknessMm} mm`
+  const size = marker.kind === 'magnet' ? magnetSize(marker)
     : `${lengthMm} × ${widthMm}${marker.metal ? ` × ${thicknessMm}` : ''} mm${marker.metal ? `, ${t(METALS[marker.metal].label)}` : ''}`
   return `${marker.label}${isPair(marker.kind) ? `, ${t(HALF_NAMES[marker.kind === 'magnet' ? 'magnet' : 'clasp'][half])}` : ''} (${size})`
 }

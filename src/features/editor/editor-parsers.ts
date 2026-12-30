@@ -542,6 +542,7 @@ export function parseHardwareMarker(value: unknown): HardwareMarker | null {
     spacingMm?: unknown
     notes?: unknown
     visible?: unknown
+    inArea?: unknown
   }
 
   if (typeof candidate.layerId !== 'string' || candidate.layerId.length === 0 || !isPointLike(candidate.point)) {
@@ -555,6 +556,7 @@ export function parseHardwareMarker(value: unknown): HardwareMarker | null {
       : 'snap'
 
   const fallbackPreset = kind === 'custom' ? HARDWARE_PRESETS.snap : HARDWARE_PRESETS[kind]
+  const inArea = Array.isArray(candidate.inArea) ? candidate.inArea.filter((id): id is string => typeof id === 'string') : []
 
   return {
     id: typeof candidate.id === 'string' && candidate.id.length > 0 ? candidate.id : uid(),
@@ -578,6 +580,7 @@ export function parseHardwareMarker(value: unknown): HardwareMarker | null {
         : fallbackPreset.spacingMm,
     notes: typeof candidate.notes === 'string' ? candidate.notes : undefined,
     visible: typeof candidate.visible === 'boolean' ? candidate.visible : true,
+    ...(inArea.length > 0 ? { inArea } : {}),
     ...parsePart(candidate, kind),
   }
 }

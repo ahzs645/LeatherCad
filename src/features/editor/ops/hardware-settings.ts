@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from 'react'
-import { HARDWARE_PART_DEFAULTS, type HardwarePartSettings, type PartKind } from './hardware-parts'
+import { HARDWARE_PART_DEFAULTS, type NextPart, type PartKind } from './hardware-parts'
 
 /** Size and turn of the next clasp, magnet or trim that is placed. For this visit only. */
-let current: Record<PartKind, HardwarePartSettings> = HARDWARE_PART_DEFAULTS
+let current: Record<PartKind, NextPart> = HARDWARE_PART_DEFAULTS
 const listeners = new Set<() => void>()
 
 export const getHardwareSettings = () => current
 
-export function setHardwareSettings(kind: PartKind, patch: Partial<HardwarePartSettings>) {
+export function setHardwareSettings(kind: PartKind, patch: Partial<NextPart>) {
   current = { ...current, [kind]: { ...current[kind], ...patch } }
   for (const listener of listeners) listener()
 }

@@ -9,3 +9,14 @@
     min-height: 44px;
   }
 }
+
+.pattern-pdf-review-modal .field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pattern-pdf-review-modal .field-row input {
+  width: auto;
+  flex: none;
+}

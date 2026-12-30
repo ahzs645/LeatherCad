@@ -162,7 +162,7 @@ function derivedSteps({ document, study, sewing, spots, edges }: Params): Making
       const ids = [...new Set(set.flatMap(({ pieceIds }) => pieceIds))]
       const values = { fitting: set[0].label, pieces: ids.map(nameOf) }
       const markerIds = set.flatMap((spot) => spot.markerIds)
-      add(stage, `set:${key}`, ids.length === 0 ? say('Set: {fitting}', values) : say(through ? 'Set through {pieces}: {fitting}' : 'Set on {pieces}: {fitting}', values), { needs, pieceIds: ids, markerIds, does: { sets: markerIds } })
+      add(stage, `set:${key}`, ids.length === 0 ? say('Set: {fitting}', values) : say(through ? 'Set through {pieces}: {fitting}' : 'Set on {pieces}: {fitting}', values), { needs, pieceIds: ids, markerIds, does: { sets: markerIds }, details: magnetDetails(hardwareMarkers.filter(({ id }) => markerIds.includes(id))) })
     }
   }
   setting('flat', false, holed.length > 0 ? ['fitting-holes'] : ['cut'])
@@ -315,6 +315,22 @@ function derivedSteps({ document, study, sewing, spots, edges }: Params): Making
 
 const HOLED: HardwareKind[] = ['snap', 'rivet', 'buckle', 'custom']
 const middleOf = ({ start, end }: { start: Point; end: Point }) => ({ x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 })
+/** What goes wrong with magnets, said before it does. */
+function magnetDetails(markers: readonly HardwareMarker[]): Detail[] {
+  const magnets = markers.filter(({ kind }) => kind === 'magnet')
+  if (magnets.length === 0) return []
+  const prongs = magnets.find((marker) => marker.prongs)?.prongs
+  return [
+    ...(prongs ? [
+      say('Press the prongs into the leather to mark them, and cut a slit at each mark, about {apart} mm apart', { apart: tidy(prongs.apartMm) }),
+      say('Put the washer and a scrap of firm leather behind, and fold the prongs down flat over them'),
+    ] : [
+      say('Let the two halves find each other first, and mark the sides that pull'),
+      magnets.some(({ sleeve }) => sleeve) ? say('Sew round the sleeve, and keep the needle clear of the magnet') : say('Roughen the leather and the magnet where they are glued, and keep steel tools away until the glue holds'),
+    ]),
+  ]
+}
+
 const coveredMagnet = ({ markerIds }: Spot, pieces: readonly PatternPiece[]) => pieces.some(({ goesWith }) => goesWith?.as === 'cover' && goesWith.markerIds.some((id) => markerIds.includes(id)))
 const outlineOf = (id: string, { outlines }: PatternStudy) => outlines.find(({ piece }) => piece.id === id)
 const areaOf = (id: string, study: PatternStudy) => Math.abs(outlineOf(id, study)?.chain.area ?? 0)

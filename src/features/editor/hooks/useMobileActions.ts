@@ -1,5 +1,6 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { MobileFileAction, MobileLayerAction } from '../editor-types'
+import { showClosureLibrary } from '../ops/closure-library-store'
 import { showCuttingList } from '../ops/cutting-list-store'
 import { openPhotoTrace } from '../ops/photo-trace/photo-trace-store'
 
@@ -230,6 +231,11 @@ export function useMobileActions(params: UseMobileActionsParams) {
 
     if (mobileFileAction === 'cutting-list') {
       showCuttingList('list')
+      return
+    }
+
+    if (mobileFileAction === 'closure-library') {
+      showClosureLibrary(true)
       return
     }
 

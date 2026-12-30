@@ -11,6 +11,7 @@
 import { pointInPolygon } from '@atelier/geometry'
 
 import type { Point } from '../../cad/cad-types'
+import { joinOpenOutlines } from './open-outline-joining'
 import type { PdfTextItem, PdfVectorPath } from './pdf-vector-paths'
 import { outlineSides, type PatternSide } from './pattern-outline-sides'
 import { namePiecesFromLabels } from './pattern-piece-naming'
@@ -243,7 +244,7 @@ export function analyzePatternPaths(
   options: Partial<PatternAnalysisOptions> = {},
   text: PdfTextItem[] = [],
 ): PatternPdfAnalysis {
-  const separation = separatePatternPaths(paths, options.separation)
+  const separation = separatePatternPaths(joinOpenOutlines(paths), options.separation)
   const pieces: AnalyzedPiece[] = []
   const chains: ChainOnPiece[] = []
 

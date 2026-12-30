@@ -4,7 +4,8 @@
  */
 
 import type { FoldLine, HardwareMarker, PieceFace, Point, StitchHole } from '../cad/cad-types'
-import { footprintOf, HALF_NAMES, isPair, isPart, partOf } from '../ops/hardware-parts'
+import { footprintOf, HALF_NAMES, isPair, isPart, isShown, partOf } from '../ops/hardware-parts'
+import { pullThrough } from '../ops/magnet-pull'
 import { contains, distanceToLoop, touching } from '../three/face-join-placement'
 import type { PieceMeshData } from '../three/piece-mesh-data'
 import type { AssemblyDiagnostic } from './assembly-diagnostics'
@@ -14,6 +15,10 @@ import type { SeamGap } from './seam-gaps'
 
 /** Two hidden magnets hold through about two layers of wallet leather, and little further. */
 export const MAGNET_REACH_MM = 3
+/** Weaker than this a flap falls open by itself. A judgement, not a measured value. */
+export const HOLDS_KGF = 0.15
+/** A prong needs this much past the leather to be folded over. A judgement. */
+const PRONG_FOLD_MM = 3
 /** A post turned this far off its window still goes through. */
 const POST_TURN_DEG = 5
 const EDGE_SLACK_MM = 0.5
@@ -75,6 +80,8 @@ export type ClosureFit = {
   leatherMm: number
   allowedMm: number
   fits: boolean
+  /** For magnets with a figure from their maker: on bare metal, and what should be left of it. */
+  pull?: { bareKgf: number; kgf: number }
 }
 
 type Scene = {
@@ -103,9 +110,11 @@ export function closureFits({ joins, meshes, thicknessMm }: Scene): ClosureFit[]
       return [{ joinId: join.id, kind: 'clasp', layers, leatherMm, allowedMm: reachMm, fits: leatherMm <= reachMm + 1e-6 }]
     }
     // A magnet let into the face that touches has only what covers it in front. Else its own leather too.
-    const layers = ends.reduce((sum, end) => sum + covers(end, end.inner) + (partOf(end.marker).face === end.inner ? 0 : 1), 0)
+    // One that is meant to be seen stands on that face.
+    const layers = ends.reduce((sum, end) => sum + covers(end, end.inner) + (partOf(end.marker).face === end.inner || isShown(end.marker) ? 0 : 1), 0)
     const leatherMm = layers * thicknessMm
-    return [{ joinId: join.id, kind: 'magnet', layers, leatherMm, allowedMm: MAGNET_REACH_MM, fits: leatherMm <= MAGNET_REACH_MM + 1e-6 }]
+    const pull = pullThrough(join.markers, leatherMm)
+    return [{ joinId: join.id, kind: 'magnet', layers, leatherMm, allowedMm: MAGNET_REACH_MM, fits: pull ? pull.kgf >= HOLDS_KGF : leatherMm <= MAGNET_REACH_MM + 1e-6, ...(pull ? { pull } : {}) }]
   })
 }
 
@@ -149,7 +158,7 @@ export function buildHardwareDiagnostics(params: Scene & { placed: readonly Plac
     }
   }
 
-  for (const { joinId, kind, layers, leatherMm, allowedMm, fits } of closureFits(params)) {
+  for (const { joinId, kind, layers, leatherMm, allowedMm, fits, pull } of closureFits(params)) {
     if (fits) continue
     const join = joins.find(({ id }) => id === joinId)!
     found.push({
@@ -159,7 +168,7 @@ export function buildHardwareDiagnostics(params: Scene & { placed: readonly Plac
       code: 'hardware.leather',
       message: kind === 'clasp'
         ? `${join.name}: the post goes through ${allowedMm.toFixed(1)} mm of leather, and the flap is ${leatherMm.toFixed(1)} mm there (${layersText(layers)}). Skive it or take a longer post.`
-        : `${join.name}: ${leatherMm.toFixed(1)} mm of leather lies between the magnets (${layersText(layers)}). Over about ${allowedMm} mm they hardly hold.`,
+        : `${join.name}: ${leatherMm.toFixed(1)} mm of leather lies between the magnets (${layersText(layers)}). ${pull ? `Of ${pull.bareKgf} kgf on bare metal about ${pull.kgf.toFixed(2)} kgf should be left. Take a stronger one or skive the leather.` : `Over about ${allowedMm} mm they hardly hold.`}`,
       metrics: { leatherMm, allowedMm, layers },
     })
   }
@@ -183,6 +192,15 @@ export function buildHardwareDiagnostics(params: Scene & { placed: readonly Plac
         ...base, ...pin, id: `hardware.over_fold:${marker.id}`, code: 'hardware.over_fold',
         message: `${marker.label} lies across the fold ${bend.name}, and metal does not fold with the leather.`,
       })
+    }
+    if (marker.prongs) {
+      const through = (1 + coversAt(joins, meshes, pieceId, part.face === 'front' ? 'back' : 'front', marker.point).length) * params.thicknessMm
+      if (marker.prongs.longMm - through < PRONG_FOLD_MM) {
+        found.push({
+          ...base, ...pin, id: `hardware.prongs:${marker.id}`, code: 'hardware.prongs',
+          message: `The prongs of ${marker.label} are ${marker.prongs.longMm} mm long, and ${through.toFixed(1)} mm of leather lies behind it on ${mesh.name}. That leaves too little to fold over.`, metrics: { leatherMm: through },
+        })
+      }
     }
     if (marker.kind === 'plate') {
       const covers = coversAt(joins, meshes, pieceId, part.face, marker.point)

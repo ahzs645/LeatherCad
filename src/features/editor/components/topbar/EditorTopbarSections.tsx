@@ -738,6 +738,7 @@ export function FileSection({
               <option value="print-preview">{t('Print Preview')}</option>
               <option value="cutting-list">{t('Cutting list')}</option>
               <option value="instructions">{t('Making instructions')}</option>
+              <option value="closure-library">{t('Magnet library')}</option>
             </optgroup>
             <optgroup label={t('Tools')}>
               <option value="file-tools">{t('File tools')}</option>

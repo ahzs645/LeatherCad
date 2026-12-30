@@ -66,6 +66,7 @@ function createPreviewHarness({
       },
       resize: null,
       film: { canFilm: false, share: null, message: null, make: async () => undefined, stop: () => undefined },
+      making: { enabled: false, isOpen: false, setIsOpen: () => undefined, tools: [], threadMm: null, steps: [], index: 0, shown: null, plan: undefined, show: () => undefined, go: () => undefined, change: () => undefined, setPlan: () => undefined, move: () => undefined, add: () => undefined, remove: () => undefined, reset: () => undefined },
       whatFits: { enabled: false, fits: null, filled: null, contents: [], setCount: () => undefined, empty: () => undefined, isOpen: false, setIsOpen: () => undefined },
       foldLines: [
         {

@@ -17,7 +17,9 @@
  *    are punch-sized too, and neither is a hole.
  * 3. An outline strictly inside another outline is a cutout of it — a window,
  *    a card slot, a strap slot — not a piece of its own.
- * 4. Everything else is decorative and named as such rather than dropped, so a
+ * 4. A round shape too large to punch but too small for a piece is a window when it
+ *    lies in one: the opening a magnet or a snap shows through.
+ * 5. Everything else is decorative and named as such rather than dropped, so a
  *    caller can show the user what was ignored.
  *
  * Dots stay unclassified here. Whether one is a stitch hole or a rivet hole is
@@ -53,6 +55,9 @@ export const DEFAULT_SEPARATION_OPTIONS: PatternSeparationOptions = {
   maxDotDiameterMm: 8,
   minDotRoundness: 0.7,
 }
+
+/** Round enough to be a window and not a letter: a circle has 1, a square 0.79. */
+const WINDOW_ROUNDNESS = 0.95
 
 export type PatternBounds = {
   minX: number
@@ -125,6 +130,9 @@ function toRing(polyline: Point[]): Point[] {
   return polyline
 }
 
+const endsWhereItBegan = ({ polyline }: PdfSubpath) => polyline.length > 3
+  && Math.hypot(polyline[0].x - polyline[polyline.length - 1].x, polyline[0].y - polyline[polyline.length - 1].y) <= 0.02
+
 function centroidOf(ring: Point[]): Point {
   const bounds = polygonBounds(ring)
   return { x: (bounds.minX + bounds.maxX) / 2, y: (bounds.minY + bounds.maxY) / 2 }
@@ -163,7 +171,8 @@ function candidatesFrom(paths: PdfVectorPath[]): { candidates: Candidate[]; igno
         ignored.push({ id, reason: 'unpainted', bounds })
         return
       }
-      if (!subpath.closed || ring.length < 3) {
+      // Many programs draw a circle back to where it began without closing it.
+      if (!(subpath.closed || endsWhereItBegan(subpath)) || ring.length < 3) {
         ignored.push({ id, reason: 'open-path', bounds })
         return
       }
@@ -202,21 +211,27 @@ export function separatePatternPaths(
   const { candidates, ignored } = candidatesFrom(paths)
 
   const outlines: PatternOutline[] = []
+  const windows: PatternOutline[] = []
   const dots: PatternDot[] = []
   for (const candidate of candidates) {
+    const outline = (): PatternOutline => ({
+      id: candidate.id,
+      polygon: candidate.ring,
+      segments: candidate.subpath.segments,
+      areaMm2: candidate.areaMm2,
+      perimeterMm: candidate.perimeterMm,
+      bounds: candidate.bounds,
+    })
     if (candidate.areaMm2 >= config.minPieceAreaMm2) {
-      outlines.push({
-        id: candidate.id,
-        polygon: candidate.ring,
-        segments: candidate.subpath.segments,
-        areaMm2: candidate.areaMm2,
-        perimeterMm: candidate.perimeterMm,
-        bounds: candidate.bounds,
-      })
+      outlines.push(outline())
       continue
     }
     const span = Math.max(candidate.bounds.width, candidate.bounds.height)
     if (span > config.maxDotDiameterMm) {
+      if (candidate.paint === 'stroke' && roundness(candidate.areaMm2, candidate.perimeterMm) >= WINDOW_ROUNDNESS) {
+        windows.push(outline())
+        continue
+      }
       ignored.push({ id: candidate.id, reason: 'too-small', bounds: candidate.bounds })
       continue
     }
@@ -247,6 +262,12 @@ export function separatePatternPaths(
     } else {
       roots.push(outline)
     }
+  }
+
+  for (const window of windows) {
+    const host = roots.find(({ polygon }) => isEnclosedBy(window.polygon, polygon))
+    if (host) cutoutsFor.set(host.id, [...(cutoutsFor.get(host.id) ?? []), window])
+    else ignored.push({ id: window.id, reason: 'too-small', bounds: window.bounds })
   }
 
   const pieces: SeparatedPiece[] = roots.map((outline) => ({

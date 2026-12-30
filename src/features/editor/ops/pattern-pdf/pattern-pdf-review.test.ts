@@ -26,6 +26,18 @@ describe('pattern PDF review', () => {
     expect(review.pages[3].result?.analysis.pieces).toHaveLength(1)
     expect(review.pages[3].result?.doc.patternPieces?.[0].name).toBeTruthy()
   })
+  it('offers the pieces of several pages together, and each page by itself', async () => {
+    const strokes = ['100 100 m 384 100 l S', '384 100.1 m 384 384 l S', '384 384 m 100 384 l S', '100 384 m 100 100 l S'].join('\n')
+    const review = await preparePatternPdfReview(pdf([outline, '10 10 m 20 10 l S', strokes]), 'three-pages.pdf')
+    expect(review.pages.map(({ pageNumber }) => pageNumber)).toEqual([0, 1, 2, 3])
+    expect(review.suggestedPageNumber).toBe(0)
+    const pieces = review.pages[0].result!.analysis.pieces
+    expect(pieces).toHaveLength(2)
+    // Side by side, not on top of each other.
+    const [left, right] = pieces.map(({ outline: { bounds } }) => bounds).sort((a, b) => a.minX - b.minX)
+    expect(right.minX).toBeGreaterThan(left.maxX)
+    expect(right.width).toBeCloseTo(left.width, 1)
+  })
   it('surfaces false-pitch uncertainty and lets the maker remove inferred stitching', async () => {
     const review = await preparePatternPdfReview(pdf([[outline, ...[0, 10, 20, 35, 45, 55, 65].map((offset) => disc(110 + offset))].join('\n')]), 'irregular.pdf')
     const page = review.pages[0]

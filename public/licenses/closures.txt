@@ -1,0 +1,42 @@
+Magnets and closures
+
+The library in LeatherCad (src/features/editor/data/closures.csv) holds 375 magnets, snaps,
+sew-in magnets, money clips, phone rings, tapes and steel discs from 18 shops and makers:
+their sizes, how they are finished, and the pull their maker states. It was gathered on
+30 December 2026. Every row links to the page it comes from.
+
+Pull is stated in two ways that cannot be compared. "steel" is one magnet on thick, bare
+steel. "closure" is a finished snap or closure as a whole. 44 rows have no pull at all.
+Nothing was tested through leather. The app works out what is left through leather from the
+size of the magnet, and says that this is an estimate.
+
+Sources
+- supermagnete, https://www.supermagnete.de/ : 249
+- ROMAG, https://www.romag.com/, https://romag.com/ : 52
+- K&J Magnetics, https://www.kjmagnetics.com/ : 12
+- Leather Artisan Lab, https://leatherartisanlab.com/ : 11
+- Bag Hardware Shop, https://www.baghardwareshop.eu/ : 9
+- Buckleguy, https://www.buckleguy.com/ : 8
+- OA Leather Supply, https://www.oaleathersupply.com/ : 8
+- JC Magnetics, https://www.jc-magnetics.com/ : 5
+- totalElement, https://totalelement.com/ : 4
+- FIRST4MAGNETS, https://www.first4magnets.com/ : 3
+- Msuper, https://www.msupermagnet.com/ : 3
+- Sewing Supply Depot, https://sewingsupplydepot.com/ : 3
+- Avetco, https://www.avetcoinc.com/ : 2
+- a leatherstore, https://aleatherstore.com/ : 2
+- Magnet Store, https://magnetstore.co.uk/ : 1
+- bringberry, https://bringberry.com/ : 1
+- Tandy Leather, https://tandyleather.ca/ : 1
+- Emmaline Bags, https://emmalinebags.com/ : 1
+
+Names of products and makers belong to them. None of them made or approved this list.
+
+How the estimate works
+- R. Ravaud, G. Lemarquand, S. Babic, V. Lemarquand and C. Akyel,
+  "Cylindrical magnets and coils: fields, forces, and inductances", IEEE Transactions on
+  Magnetics 46 (2010): round magnets.
+- G. Akoun and J.-P. Yonnet, "3D analytical calculation of the forces exerted between two
+  cuboidal magnets", IEEE Transactions on Magnetics 20 (1984): oblong magnets.
+- K&J Magnetics, https://www.kjmagnetics.com/blog/magnetic-closures : a measured pair that
+  went from 2.12 to about 1.19 lbf with 0.508 mm between.

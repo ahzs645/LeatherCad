@@ -1,3 +1,4 @@
+import { showClosureLibrary } from '../ops/closure-library-store'
 import { showCuttingList } from '../ops/cutting-list-store'
 import { openPhotoTrace } from '../ops/photo-trace/photo-trace-store'
 import { updateDrawingCheck } from '../ops/drawing-check-store'
@@ -549,6 +550,9 @@ export function useEditorWorkbenchController({
         break
       case 'instructions':
         showCuttingList('steps')
+        break
+      case 'closure-library':
+        showClosureLibrary(true)
         break
       case 'print-preview':
         setShowPrintPreviewModal(true)

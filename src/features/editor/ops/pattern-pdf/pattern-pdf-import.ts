@@ -11,6 +11,7 @@
 import './../pdf-worker'
 
 import type { DocFile } from '../../cad/cad-types'
+import { layByHoles } from './lay-by-holes'
 import { assemblePatternDoc } from './pattern-assembly-placement'
 import { buildPatternDoc, type PatternDocBuildOptions } from './pattern-doc-builder'
 import { analyzePatternPaths, type PatternPdfAnalysis } from './pattern-pdf-analysis'
@@ -93,6 +94,8 @@ export function buildPatternPdfImportFromPage(
   page: PdfVectorPage,
   options: Partial<PatternPdfImportOptions> = {},
   useInferredStitching = true,
+  /** Lay pieces on each other where their holes meet, instead of seaming their edges. */
+  layOnEachOther = false,
 ): PatternPdfImport {
   const config = { ...DEFAULT_PATTERN_PDF_IMPORT_OPTIONS, ...options }
   const analysis = analyzePatternPaths(
@@ -111,8 +114,9 @@ export function buildPatternPdfImportFromPage(
     ...(config.documentName ? { documentName: config.documentName } : {}),
   })
   const assembled = assemblePatternDoc(built.doc, config.assemblyAngleDeg)
+  const laid = layOnEachOther ? layByHoles(built.doc) : null
 
-  const warnings = [...built.warnings]
+  const warnings = built.warnings.filter((warning) => !laid?.laidPieceIds.some((id) => warning.startsWith(`${id}: no run`)))
   for (const seamId of assembled.placement.skippedSeamIds) {
     warnings.push(`${seamId}: the seam could not be resolved against the geometry`)
   }
@@ -121,7 +125,7 @@ export function buildPatternPdfImportFromPage(
   }
 
   return {
-    doc: assembled.doc,
+    doc: laid?.doc ?? assembled.doc,
     analysis,
     pageNumber: page.pageNumber,
     pageCount: page.pageCount,
