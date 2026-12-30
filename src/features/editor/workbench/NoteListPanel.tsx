@@ -12,7 +12,7 @@ const KIND_LABELS: Record<NoteKind, string> = {
 
 const labelFor = (markets: readonly NoteMarket[]) => (markets.length === 1 ? markets[0].market : markets.length <= 4 ? markets.map(({ code }) => code).join(', ') : `${markets.length} countries`)
 
-/** Bank notes from somebody's own list, every one tried in every pocket. */
+/** Every bank note on the list, the app's or somebody's own, tried in every pocket. */
 export function NoteListPanel({ noteList, pockets, unit, kind, onSetKind, onPickMarket, onSizeFor }: {
   noteList: NoteListState
   pockets: readonly Pocket[]
@@ -22,7 +22,7 @@ export function NoteListPanel({ noteList, pockets, unit, kind, onSetKind, onPick
   onPickMarket: (code: string) => void
   onSizeFor?: (money: MoneyId) => void
 }) {
-  const { list, said, load, remove } = noteList
+  const { list, isOwn, said, load, remove } = noteList
   const [search, setSearch] = useState('')
   const input = useRef<HTMLInputElement | null>(null)
   const markets = useMemo(() => (list ? searchMarkets(marketsOf(list.notes, kind), search) : []), [kind, list, search])
@@ -41,23 +41,23 @@ export function NoteListPanel({ noteList, pockets, unit, kind, onSetKind, onPick
     />
   )
   if (!list) {
-    return (
-      <div className="note-list">
-        {pick}
-        <button type="button" onClick={() => input.current?.click()}>Load a bank note list…</button>
-        <p className="hint">{said || 'A CSV file with the columns market, denomination, long_mm and short_mm. Its countries go under Money, and every note is tried in every pocket.'}</p>
-      </div>
-    )
+    return <div className="note-list">{pick}<button type="button" onClick={() => input.current?.click()}>Use my own list…</button>{said && <p className="hint">{said}</p>}</div>
   }
   return (
-    <details className="note-list" open>
-      <summary>Every note on the list</summary>
+    <details className="note-list" key={list.name} open={isOwn}>
+      <summary>{isOwn ? 'Every note on my list' : 'Every bank note of the world'}</summary>
       {pick}
-      <p className="hint">{list.name}: {valueLabel(list.notes.length)} notes. {said}</p>
+      <p className="hint">
+        {isOwn ? `${list.name}: ${valueLabel(list.notes.length)} notes. ` : (
+          <>{valueLabel(list.notes.length)} notes, gathered on 30 December 2026. Measure a note before you cut leather for it. <a href={`${import.meta.env.BASE_URL}licenses/bank-notes.txt`} target="_blank" rel="noreferrer">Sources</a>. </>
+        )}
+        {said}
+      </p>
       <div className="button-row">
-        <button type="button" onClick={() => input.current?.click()}>Load another…</button>
-        <button type="button" onClick={remove}>Take it away</button>
+        <button type="button" onClick={() => input.current?.click()}>{isOwn ? 'Load another…' : 'Use my own list…'}</button>
+        {isOwn && <button type="button" onClick={remove}>Back to the world list</button>}
       </div>
+      <p className="hint">An own list is a CSV file with the columns market, denomination, long_mm and short_mm.</p>
       <label className="field-row">
         <span>Which notes</span>
         <select aria-label="Which notes" value={kind} onChange={(event) => onSetKind(event.target.value as NoteKind)}>

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { NOTE_KINDS, readNoteList, type ListedNote, type NoteList } from '../fit/note-list'
 import { isNoteSize } from '../fit/pocket-items'
 import { safeLocalStorageGet, safeLocalStorageRemove, safeLocalStorageSet } from '../ops/safe-storage'
@@ -17,10 +17,25 @@ function kept(): NoteList | null {
   }
 }
 
-/** The list of bank notes brought along. It stays in this browser until it is taken away. */
-export function useNoteList() {
-  const [list, setList] = useState(kept)
+/** The list that comes with the app, read once and only when it is looked at. */
+let builtIn: Promise<NoteList | null> | null = null
+const readBuiltIn = () => (builtIn ??= import('../data/bank-notes.csv?raw').then(({ default: text }) => {
+  const read = readNoteList('Bank notes of the world', text)
+  return read.ok ? read.list : null
+}).catch(() => { builtIn = null; return null }))
+
+/** Notes of the world, or somebody's own list in their place. That one stays in this browser until it is taken away. */
+export function useNoteList(isWanted: boolean) {
+  const [own, setList] = useState(kept)
+  const [world, setWorld] = useState<NoteList | null>(null)
   const [said, setSaid] = useState('')
+  const isMissing = isWanted && !own && !world
+  useEffect(() => {
+    if (!isMissing) return
+    let isGone = false
+    void readBuiltIn().then((list) => { if (!isGone) setWorld(list) })
+    return () => { isGone = true }
+  }, [isMissing])
   const load = useCallback(async (file: File) => {
     const read = readNoteList(file.name, await file.text())
     if (!read.ok) return setSaid(`${file.name}: ${read.reason}.`)
@@ -36,7 +51,7 @@ export function useNoteList() {
     setList(null)
     setSaid('')
   }, [])
-  return { list, said, load, remove }
+  return { list: own ?? world, isOwn: own !== null, said, load, remove }
 }
 
 export type NoteListState = ReturnType<typeof useNoteList>

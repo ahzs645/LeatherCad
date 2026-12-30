@@ -151,7 +151,7 @@ leather stretches with use and bills are rarely flat.
 
 ### Bank notes of other countries
 
-**Load a bank note list** reads a CSV file with the columns `market` (or `country`),
+**Use my own list** reads a CSV file with the columns `market` (or `country`),
 `denomination`, `long_mm` and `short_mm`. `market_id` and `scope` (Core, Extended,
 Review) are used where they are there. The countries go under **Money**.
 
@@ -160,8 +160,10 @@ go in unfolded or folded once, which one is tightest, and what is in the way of 
 others. The search takes codes and names with commas between. **Size it for** makes the
 pattern take the longest and the tallest of the countries shown.
 
-No list comes with the app: sizes gathered from catalogues are not ours to pass on.
-A list stays in the browser it was loaded in. A project keeps the name and size of the
+The app comes with 1,115 notes of 162 places in `data/bank-notes.csv`, read only when
+**What fits** is opened. Its sources are in `public/licenses/bank-notes.txt`; keep them, and the
+link beside each note, when it is changed. **Use my own list** puts another in its place.
+That one stays in the browser it was loaded in. A project keeps the name and size of the
 notes that are in its pockets, so it opens the same without the list. All notes count
 as 0.15 mm thick, polymer ones too.
 

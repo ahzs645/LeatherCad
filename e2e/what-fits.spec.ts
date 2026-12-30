@@ -139,7 +139,21 @@ test('a list of bank notes is loaded, tried in every pocket, and used to fill an
   await page.getByLabel('Money', { exact: true }).selectOption('us')
   await expect(page.getByLabel('AAA 20 in Divider', { exact: true })).toHaveValue('4')
 
-  await page.getByRole('button', { name: 'Take it away' }).click()
-  await expect(page.getByRole('button', { name: 'Load a bank note list…' })).toBeVisible()
+  await page.getByRole('button', { name: 'Back to the world list' }).click()
+  await expect(page.getByText('Every bank note of the world')).toBeVisible()
   await expect(page.getByLabel('AAA 20 in Divider', { exact: true })).toHaveValue('4')
+})
+
+test('the bank notes that come with the app are tried in every pocket', async ({ page }) => {
+  await openWallet(page)
+  await page.getByTestId('inspector-tab-preview3d').click()
+  await page.locator('.what-fits > summary').click()
+  await page.getByText('Every bank note of the world').click()
+  const result = page.getByRole('status', { name: 'Notes that fit' })
+  await expect(result).toContainText('965')
+  await page.getByLabel('Countries', { exact: true }).fill('iraq')
+  await page.getByRole('button', { name: 'Iraq', exact: true }).click()
+  await expect(page.getByLabel('Money', { exact: true })).toHaveValue('list:IQD')
+  await page.getByLabel('IQD 25,000 in Divider', { exact: true }).fill('2')
+  await expect(page.locator('.what-fits-verdict').first()).toContainText('Closes flat')
 })

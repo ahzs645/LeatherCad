@@ -1,0 +1,23 @@
+Bank note sizes
+
+The list in LeatherCad (src/features/editor/data/bank-notes.csv) holds 1,115 notes: the
+issuing market, the value, the length and height in millimetres, how common the note is,
+and a link to where its size comes from. It was gathered on 30 December 2026.
+
+Sources
+- Numista, https://en.numista.com/ : most sizes, each linked to its own page there.
+- Issuing banks: the European Central Bank, the Reserve Bank of India, the U.S. Currency
+  Education Program, the Bank of Canada, the Bank of England, the Bank of Japan, the Bank
+  of Korea, Norges Bank, the Bank of Albania, the Central Bank of Jordan and Banco de
+  Mexico, and the Singapore Statutes, each linked per note.
+- Banknote dimensions by Money Visualiser (Rising Throne),
+  https://github.com/Rising-Throne/banknote-dimensions , CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/ . Changed: the long side comes first.
+- World currencies by hrithul, https://github.com/hrithul/world-currencies , ODbL 1.0,
+  https://opendatacommons.org/licenses/odbl/1-0/ : which values are in use. Changed: the
+  groups "usual", "less common" and "historical" are choices made for wallets.
+- Planet Banknote, https://learn.planetbanknote.com/banknote-sizes-chart/ : sizes for
+  Australia, Hungary, Sri Lanka and Sweden, and details for Singapore.
+
+The list of values is made available under the Open Database License 1.0. Rights in single
+entries stay with their sources. Sizes can differ from the note in your hand.

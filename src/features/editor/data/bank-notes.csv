@@ -1,0 +1,1116 @@
+market_id,market,denomination,long_mm,short_mm,scope,source_url
+AED,United Arab Emirates,5,143,66,usual,https://en.numista.com/326931
+AED,United Arab Emirates,10,147,66,usual,https://en.numista.com/326933
+AED,United Arab Emirates,20,149,64,usual,https://en.numista.com/205751
+AED,United Arab Emirates,50,151,64,usual,https://en.numista.com/314326
+AED,United Arab Emirates,100,155,66,usual,https://en.numista.com/462121
+AED,United Arab Emirates,200,159,68,usual,https://en.numista.com/205128
+AED,United Arab Emirates,500,160,66,usual,https://en.numista.com/391963
+AED,United Arab Emirates,1000,163,66,usual,https://en.numista.com/349636
+AFN,Afghanistan,10,136,56,usual,https://en.numista.com/202106
+AFN,Afghanistan,20,140,58,usual,https://en.numista.com/204696
+AFN,Afghanistan,50,144,60,usual,https://en.numista.com/202732
+AFN,Afghanistan,100,148,62,usual,https://en.numista.com/202737
+AFN,Afghanistan,500,152,64,usual,https://en.numista.com/216859
+AFN,Afghanistan,1000,158,66,usual,https://en.numista.com/216860
+AFN,Afghanistan,1000,156,66,less common,https://en.numista.com/209853
+ALL,Albania,200,125,65,usual,https://en.numista.com/202805
+ALL,Albania,500,132,69,usual,https://en.numista.com/319152
+ALL,Albania,1000,139,69,usual,https://en.numista.com/299484
+ALL,Albania,2000,146,72,usual,https://en.numista.com/319155
+ALL,Albania,5000,153,72,usual,https://www.bankofalbania.org/Currency/Banknotes_in_circulation/5000_Lek/
+ALL,Albania,10000,160,72,usual,https://en.numista.com/298649
+AMD,Armenia,1000,130,72,usual,https://en.numista.com/213548
+AMD,Armenia,2000,135,72,usual,https://en.numista.com/205564
+AMD,Armenia,5000,140,72,usual,https://en.numista.com/213569
+AMD,Armenia,10000,145,72,usual,https://en.numista.com/213570
+AMD,Armenia,20000,150,72,usual,https://en.numista.com/213571
+AMD,Armenia,50000,155,72,usual,https://en.numista.com/213573
+AMD,Armenia,100000,160,72,less common,https://en.numista.com/213674
+AOA,Angola,200,118,62,usual,https://en.numista.com/248104
+AOA,Angola,500,126,66,usual,https://en.numista.com/248105
+AOA,Angola,1000,132,70,usual,https://en.numista.com/239545
+AOA,Angola,2000,138,74,usual,https://en.numista.com/280368
+AOA,Angola,5000,144,74,usual,https://en.numista.com/303905
+ARS,Argentina,10,155,65,usual,https://en.numista.com/203877
+ARS,Argentina,20,155,65,usual,https://en.numista.com/205902
+ARS,Argentina,50,155,65,usual,https://en.numista.com/206693
+ARS,Argentina,100,155,65,usual,https://en.numista.com/206732
+ARS,Argentina,200,155,65,usual,https://en.numista.com/201699
+ARS,Argentina,500,155,65,usual,https://en.numista.com/206624
+ARS,Argentina,1000,155,65,usual,https://en.numista.com/372606
+ARS,Argentina,2000,155,65,usual,https://en.numista.com/386522
+ARS,Argentina,10000,155,65,usual,https://en.numista.com/414108
+ARS,Argentina,20000,155,65,usual,https://en.numista.com/441514
+AUD,Australia,1,140,70,less common,https://en.numista.com/202381
+AUD,Australia,2,145,72.5,less common,https://en.numista.com/202384
+AUD,Australia,5,130,65,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+AUD,Australia,10,137,65,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+AUD,Australia,20,144,65,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+AUD,Australia,50,151,65,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+AUD,Australia,100,158,65,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+AWG,Aruba,10,148,74,usual,https://en.numista.com/209027
+AWG,Aruba,10,147,66,less common,https://en.numista.com/202448
+AWG,Aruba,25,148,74,usual,https://en.numista.com/212032
+AWG,Aruba,50,148,74,usual,https://en.numista.com/212037
+AWG,Aruba,100,148,74,usual,https://en.numista.com/212042
+AWG,Aruba,200,148,74,usual,https://en.numista.com/212044
+AZN,Azerbaijan,1,120,70,usual,https://en.numista.com/213657
+AZN,Azerbaijan,5,127,70,usual,https://en.numista.com/227966
+AZN,Azerbaijan,10,134,70,usual,https://en.numista.com/331760
+AZN,Azerbaijan,20,141,70,usual,https://en.numista.com/342291
+AZN,Azerbaijan,50,148,70,usual,https://en.numista.com/250606
+AZN,Azerbaijan,100,153,70,usual,https://en.numista.com/218977
+AZN,Azerbaijan,200,160,70,usual,https://en.numista.com/250602
+BAM,Bosnia and Herzegovina,10,130,65,usual,https://en.numista.com/213332
+BAM,Bosnia and Herzegovina,20,138,68,usual,https://en.numista.com/215639
+BAM,Bosnia and Herzegovina,50,146,71,usual,https://en.numista.com/216724
+BAM,Bosnia and Herzegovina,100,154,74,usual,https://en.numista.com/217031
+BAM,Bosnia and Herzegovina,200,156,76,usual,https://en.numista.com/216027
+BBD,Barbados,2,150,65,usual,https://en.numista.com/320406
+BBD,Barbados,5,150,65,usual,https://en.numista.com/320408
+BBD,Barbados,10,150,65,usual,https://en.numista.com/320433
+BBD,Barbados,20,150,65,usual,https://en.numista.com/330465
+BBD,Barbados,50,150,65,usual,https://en.numista.com/330466
+BBD,Barbados,100,150,65,usual,https://en.numista.com/330467
+BDT,Bangladesh,1,100,60,less common,https://en.numista.com/204750
+BDT,Bangladesh,2,100,60,usual,https://en.numista.com/204778
+BDT,Bangladesh,5,120,60,usual,https://en.numista.com/585443
+BDT,Bangladesh,5,117,60,less common,https://en.numista.com/201990
+BDT,Bangladesh,10,123,60,usual,https://en.numista.com/557046
+BDT,Bangladesh,20,127,60,usual,https://en.numista.com/470640
+BDT,Bangladesh,50,130,60,usual,https://en.numista.com/470638
+BDT,Bangladesh,100,140,60,usual,https://en.numista.com/480786
+BDT,Bangladesh,200,146,63,usual,https://en.numista.com/207400
+BDT,Bangladesh,500,152,65,usual,https://en.numista.com/537323
+BDT,Bangladesh,1000,160,70,usual,https://en.numista.com/470634
+BHD,Bahrain,0.5,155,74,usual,https://en.numista.com/404564
+BHD,Bahrain,1,155,74,usual,https://en.numista.com/404566
+BHD,Bahrain,5,154,74,usual,https://en.numista.com/404569
+BHD,Bahrain,10,155,74,usual,https://en.numista.com/404570
+BHD,Bahrain,20,155,74,usual,https://en.numista.com/207049
+BIF,Burundi,100,125,65,usual,https://en.numista.com/202888
+BIF,Burundi,500,120,60,usual,https://en.numista.com/205672
+BIF,Burundi,1000,125,65,usual,https://en.numista.com/336614
+BIF,Burundi,2000,132,66,usual,https://en.numista.com/203427
+BIF,Burundi,5000,138,69,usual,https://en.numista.com/369311
+BIF,Burundi,10000,145,72,usual,https://en.numista.com/369313
+BMD,Bermuda,2,140,69,usual,https://en.numista.com/204995
+BMD,Bermuda,5,140,69,usual,https://en.numista.com/204765
+BMD,Bermuda,10,140,69,usual,https://en.numista.com/217269
+BMD,Bermuda,20,140,69,usual,https://en.numista.com/275979
+BMD,Bermuda,50,140,69,usual,https://en.numista.com/275981
+BMD,Bermuda,100,140,69,usual,https://en.numista.com/253969
+BND,Brunei,1,141,69,usual,https://en.numista.com/267582
+BND,Brunei,5,141,69,usual,https://en.numista.com/204771
+BND,Brunei,10,141,69,usual,https://en.numista.com/203614
+BND,Brunei,50,158,75,usual,https://en.numista.com/218133
+BND,Brunei,100,158,75,usual,https://en.numista.com/218134
+BND,Brunei,500,175,80,usual,https://en.numista.com/218135
+BND,Brunei,1000,175,80,usual,https://en.numista.com/218136
+BND,Brunei,10000,180,90,less common,https://en.numista.com/206046
+BOB,Bolivia,10,140,69,usual,https://en.numista.com/205350
+BOB,Bolivia,20,140,69,usual,https://en.numista.com/210038
+BOB,Bolivia,50,140,70,usual,https://en.numista.com/210479
+BOB,Bolivia,100,140,70,usual,https://en.numista.com/207093
+BOB,Bolivia,200,140,70,usual,https://en.numista.com/210484
+BRL,Brazil,1,140,65,less common,https://en.numista.com/203534
+BRL,Brazil,2,121,65,usual,https://en.numista.com/202197
+BRL,Brazil,5,128,65,usual,https://en.numista.com/201713
+BRL,Brazil,10,135,65,usual,https://en.numista.com/202203
+BRL,Brazil,20,142,65,usual,https://en.numista.com/202208
+BRL,Brazil,50,149,70,usual,https://en.numista.com/202212
+BRL,Brazil,100,156,70,usual,https://en.numista.com/202214
+BRL,Brazil,200,142,65,usual,https://en.numista.com/235384
+BSD,Bahamas,0.5,156,67,usual,https://en.numista.com/201541
+BSD,Bahamas,1,156,67,usual,https://en.numista.com/204945
+BSD,Bahamas,3,156,67,usual,https://en.numista.com/215575
+BSD,Bahamas,5,156,67,usual,https://en.numista.com/237875
+BSD,Bahamas,10,156,67,usual,https://en.numista.com/352958
+BSD,Bahamas,20,156,67,usual,https://en.numista.com/274420
+BSD,Bahamas,50,156,67,usual,https://en.numista.com/277744
+BSD,Bahamas,100,156,67,usual,https://en.numista.com/310380
+BTN,Bhutan,1,120,60,usual,https://en.numista.com/204513
+BTN,Bhutan,2,122,62,less common,https://en.numista.com/204522
+BTN,Bhutan,5,125,60,usual,https://en.numista.com/202782
+BTN,Bhutan,10,125,65,usual,https://en.numista.com/202774
+BTN,Bhutan,20,130,65,usual,https://en.numista.com/202777
+BTN,Bhutan,50,145,70,usual,https://en.numista.com/204967
+BTN,Bhutan,100,145,69,usual,https://en.numista.com/554316
+BTN,Bhutan,500,155,70,usual,https://en.numista.com/207037
+BTN,Bhutan,1000,165,70,usual,https://en.numista.com/207040
+BWP,Botswana,10,132,66,usual,https://en.numista.com/202029
+BWP,Botswana,20,138,69,usual,https://en.numista.com/204007
+BWP,Botswana,50,144,72,usual,https://en.numista.com/215219
+BWP,Botswana,100,150,75,usual,https://en.numista.com/215221
+BWP,Botswana,200,156,78,usual,https://en.numista.com/215222
+BYN,Belarus,5,135,72,usual,https://en.numista.com/211973
+BYN,Belarus,10,139,72,usual,https://en.numista.com/211978
+BYN,Belarus,20,143,72,usual,https://en.numista.com/353524
+BYN,Belarus,50,147,72,usual,https://en.numista.com/353525
+BYN,Belarus,100,151,72,usual,https://en.numista.com/211982
+BYN,Belarus,200,155,72,usual,https://en.numista.com/211983
+BYN,Belarus,500,159,72,usual,https://en.numista.com/211984
+BZD,Belize,2,140,70,usual,https://en.numista.com/480190
+BZD,Belize,5,140,70,usual,https://en.numista.com/480191
+BZD,Belize,10,140,70,usual,https://en.numista.com/480192
+BZD,Belize,20,140,70,usual,https://en.numista.com/480193
+BZD,Belize,50,140,70,usual,https://en.numista.com/480194
+BZD,Belize,50,150,75,less common,https://en.numista.com/218672
+BZD,Belize,100,140,70,usual,https://en.numista.com/480195
+CAD,Canada,5,152.4,69.85,usual,https://www.bankofcanada.ca/banknotes/5-polymer-note-security-features/5-polymer-note-design-elements/
+CAD,Canada,10,152.4,69.85,usual,https://www.bankofcanada.ca/banknotes/vertical-10-note-security-features/vertical-10-note-design-elements/
+CAD,Canada,20,152.4,69.85,usual,https://en.numista.com/201585
+CAD,Canada,50,152.4,69.85,usual,https://www.bankofcanada.ca/banknotes/50-polymer-note-security-features/50-polymer-note-design-elements/
+CAD,Canada,100,152.4,69.85,usual,https://www.bankofcanada.ca/banknotes/100-polymer-note-security-features/100-polymer-note-design-elements/
+CDF,Democratic Republic of the Congo,0.01,120,70,less common,https://en.numista.com/205850
+CDF,Democratic Republic of the Congo,0.05,120,70,less common,https://en.numista.com/206599
+CDF,Democratic Republic of the Congo,0.1,120,70,less common,https://en.numista.com/206600
+CDF,Democratic Republic of the Congo,0.2,120,70,less common,https://en.numista.com/206601
+CDF,Democratic Republic of the Congo,0.5,120,70,less common,https://en.numista.com/216175
+CDF,Democratic Republic of the Congo,1,150,70,less common,https://en.numista.com/219063
+CDF,Democratic Republic of the Congo,5,150,70,less common,https://en.numista.com/211883
+CDF,Democratic Republic of the Congo,10,150,70,less common,https://en.numista.com/203531
+CDF,Democratic Republic of the Congo,20,150,70,less common,https://en.numista.com/203529
+CDF,Democratic Republic of the Congo,50,150,70,usual,https://en.numista.com/203254
+CDF,Democratic Republic of the Congo,100,151,70,usual,https://en.numista.com/203249
+CDF,Democratic Republic of the Congo,200,150,70,usual,https://en.numista.com/203245
+CDF,Democratic Republic of the Congo,500,150,70,usual,https://en.numista.com/212968
+CDF,Democratic Republic of the Congo,1000,140,72,usual,https://en.numista.com/212947
+CDF,Democratic Republic of the Congo,5000,146,72,usual,https://en.numista.com/216767
+CDF,Democratic Republic of the Congo,10000,152,72,usual,https://en.numista.com/259308
+CDF,Democratic Republic of the Congo,20000,156,72,usual,https://en.numista.com/259310
+CHF,Switzerland,10,123,70,usual,https://github.com/Rising-Throne/banknote-dimensions/blob/main/data/notes.csv
+CHF,Switzerland,20,130,70,usual,https://github.com/Rising-Throne/banknote-dimensions/blob/main/data/notes.csv
+CHF,Switzerland,50,137,70,usual,https://github.com/Rising-Throne/banknote-dimensions/blob/main/data/notes.csv
+CHF,Switzerland,100,144,70,usual,https://github.com/Rising-Throne/banknote-dimensions/blob/main/data/notes.csv
+CHF,Switzerland,200,151,70,usual,https://github.com/Rising-Throne/banknote-dimensions/blob/main/data/notes.csv
+CHF,Switzerland,1000,158,70,usual,https://github.com/Rising-Throne/banknote-dimensions/blob/main/data/notes.csv
+CKD,Cook Islands,3,140,67,usual,https://en.numista.com/300216
+CLP,Chile,1000,120,70,usual,https://en.numista.com/202327
+CLP,Chile,2000,127,70,usual,https://en.numista.com/203633
+CLP,Chile,5000,134,70,usual,https://en.numista.com/205234
+CLP,Chile,10000,141,70,usual,https://en.numista.com/205233
+CLP,Chile,20000,148,70,usual,https://en.numista.com/205231
+CNY,China,0.1,115,52,historical,https://en.numista.com/202068
+CNY,China,0.5,125,58,historical,https://en.numista.com/203904
+CNY,China,1,130,63,usual,https://github.com/Rising-Throne/banknote-dimensions/blob/main/data/notes.csv
+CNY,China,5,135,63,usual,https://github.com/Rising-Throne/banknote-dimensions/blob/main/data/notes.csv
+CNY,China,10,140,70,usual,https://github.com/Rising-Throne/banknote-dimensions/blob/main/data/notes.csv
+CNY,China,20,145,70,usual,https://github.com/Rising-Throne/banknote-dimensions/blob/main/data/notes.csv
+CNY,China,50,150,70,usual,https://github.com/Rising-Throne/banknote-dimensions/blob/main/data/notes.csv
+CNY,China,100,155,77,usual,https://github.com/Rising-Throne/banknote-dimensions/blob/main/data/notes.csv
+COP,Colombia,1000,130,65,historical,https://en.numista.com/205282
+COP,Colombia,2000,128,66,usual,https://en.numista.com/204972
+COP,Colombia,5000,133,66,usual,https://en.numista.com/208516
+COP,Colombia,10000,138,66,usual,https://en.numista.com/206006
+COP,Colombia,20000,142,66,usual,https://en.numista.com/208154
+COP,Colombia,50000,148,66,usual,https://en.numista.com/205124
+COP,Colombia,100000,153,66,usual,https://en.numista.com/205125
+CRC,Costa Rica,1000,125,67,usual,https://en.numista.com/308516
+CRC,Costa Rica,2000,132,67,usual,https://en.numista.com/259225
+CRC,Costa Rica,5000,139,67,usual,https://en.numista.com/259226
+CRC,Costa Rica,10000,146,67,usual,https://en.numista.com/308581
+CRC,Costa Rica,20000,153,67,usual,https://en.numista.com/254190
+CUP,Cuba,1,150,70,usual,https://en.numista.com/207017
+CUP,Cuba,3,150,70,usual,https://en.numista.com/205114
+CUP,Cuba,5,150,70,usual,https://en.numista.com/205103
+CUP,Cuba,10,150,70,usual,https://en.numista.com/205106
+CUP,Cuba,20,150,70,usual,https://en.numista.com/205121
+CUP,Cuba,50,150,70,usual,https://en.numista.com/205107
+CUP,Cuba,100,150,70,usual,https://en.numista.com/363161
+CUP,Cuba,200,150,70,usual,https://en.numista.com/218105
+CUP,Cuba,500,150,70,usual,https://en.numista.com/218106
+CUP,Cuba,1000,150,70,usual,https://en.numista.com/218107
+CUP,Cuba,2000,150,70,usual,https://en.numista.com/597549
+CUP,Cuba,5000,150,70,usual,https://en.numista.com/577277
+CVE,Cape Verde,200,125,63,usual,https://en.numista.com/204777
+CVE,Cape Verde,500,131,65,usual,https://en.numista.com/212790
+CVE,Cape Verde,1000,133,66,usual,https://en.numista.com/212793
+CVE,Cape Verde,2000,142,71,usual,https://en.numista.com/205424
+CVE,Cape Verde,5000,148,74,usual,https://en.numista.com/212902
+CZK,Czech Republic,100,140,69,usual,https://en.numista.com/323392
+CZK,Czech Republic,200,146,69,usual,https://en.numista.com/231886
+CZK,Czech Republic,500,152,69,usual,https://en.numista.com/207549
+CZK,Czech Republic,1000,158,74,usual,https://en.numista.com/207552
+CZK,Czech Republic,2000,164,74,usual,https://en.numista.com/218057
+CZK,Czech Republic,5000,170,74,usual,https://en.numista.com/320005
+DJF,Djibouti,1000,155,70,usual,https://en.numista.com/210607
+DJF,Djibouti,2000,160,80,usual,https://en.numista.com/211117
+DJF,Djibouti,5000,168,80,usual,https://en.numista.com/211120
+DJF,Djibouti,10000,175,80,usual,https://en.numista.com/211123
+DKK,Denmark,50,125,72,usual,https://en.numista.com/202093
+DKK,Denmark,100,135,72,usual,https://en.numista.com/202119
+DKK,Denmark,200,145,72,usual,https://en.numista.com/407959
+DKK,Denmark,500,155,72,usual,https://en.numista.com/247247
+DOP,Dominican Republic,50,158,67,usual,https://en.numista.com/369460
+DOP,Dominican Republic,100,156,67,usual,https://en.numista.com/324910
+DOP,Dominican Republic,200,158,67,usual,https://en.numista.com/324911
+DOP,Dominican Republic,500,158,67,usual,https://en.numista.com/223671
+DOP,Dominican Republic,1000,158,67,usual,https://en.numista.com/324914
+DOP,Dominican Republic,2000,158,67,usual,https://en.numista.com/324915
+DZD,Algeria,100,130,70,historical,https://en.numista.com/204505
+DZD,Algeria,200,140,70,historical,https://en.numista.com/204508
+DZD,Algeria,500,150,72,usual,https://en.numista.com/205133
+DZD,Algeria,1000,160,72,usual,https://en.numista.com/201638
+DZD,Algeria,2000,160,72,usual,https://en.numista.com/216743
+EGP,Egypt,0.25,129,70,usual,https://en.numista.com/204738
+EGP,Egypt,0.5,135,70,usual,https://en.numista.com/203933
+EGP,Egypt,1,140,70,usual,https://en.numista.com/202276
+EGP,Egypt,5,145,70,usual,https://en.numista.com/205827
+EGP,Egypt,10,132,69,usual,https://en.numista.com/332533
+EGP,Egypt,20,137,69,usual,https://en.numista.com/332536
+EGP,Egypt,20,155,70,less common,https://en.numista.com/203015
+EGP,Egypt,50,160,70,usual,https://en.numista.com/210257
+EGP,Egypt,100,165,70,usual,https://en.numista.com/212981
+EGP,Egypt,200,165,72,usual,https://en.numista.com/205837
+ERN,Eritrea,1,130,64,usual,https://en.numista.com/214782
+ERN,Eritrea,5,135,65,usual,https://en.numista.com/226645
+ERN,Eritrea,10,140,70,usual,https://en.numista.com/214983
+ERN,Eritrea,20,140,70,usual,https://en.numista.com/308097
+ERN,Eritrea,50,143,70,usual,https://en.numista.com/226646
+ERN,Eritrea,100,146,73,usual,https://en.numista.com/226648
+ETB,Ethiopia,5,140,65,usual,https://en.numista.com/203024
+ETB,Ethiopia,10,142,67,usual,https://en.numista.com/280487
+ETB,Ethiopia,50,145,70,usual,https://en.numista.com/280486
+ETB,Ethiopia,100,147,72,usual,https://en.numista.com/280485
+ETB,Ethiopia,200,148,72,usual,https://en.numista.com/268238
+EUR,Euro area,5,120,62,usual,https://www.ecb.europa.eu/euro/banknotes/images/html/ecb.faq_reproduction_rules_euro_banknotes.en.html
+EUR,Euro area,10,127,67,usual,https://www.ecb.europa.eu/euro/banknotes/images/html/ecb.faq_reproduction_rules_euro_banknotes.en.html
+EUR,Euro area,20,133,72,usual,https://www.ecb.europa.eu/euro/banknotes/images/html/ecb.faq_reproduction_rules_euro_banknotes.en.html
+EUR,Euro area,50,140,77,usual,https://www.ecb.europa.eu/euro/banknotes/images/html/ecb.faq_reproduction_rules_euro_banknotes.en.html
+EUR,Euro area,100,147,77,usual,https://www.ecb.europa.eu/euro/banknotes/images/html/ecb.faq_reproduction_rules_euro_banknotes.en.html
+EUR,Euro area,100,147,82,less common,https://www.ecb.europa.eu/euro/pdf/material/A1_poster_secfeatures_en.pdf
+EUR,Euro area,200,153,77,usual,https://www.ecb.europa.eu/euro/banknotes/images/html/ecb.faq_reproduction_rules_euro_banknotes.en.html
+EUR,Euro area,200,153,82,less common,https://www.ecb.europa.eu/euro/pdf/material/A1_poster_secfeatures_en.pdf
+EUR,Euro area,500,160,82,less common,https://www.ecb.europa.eu/euro/pdf/material/A1_poster_secfeatures_en.pdf
+FAR,Faroe Islands,50,125,72,usual,https://en.numista.com/206849
+FAR,Faroe Islands,100,135,72,usual,https://en.numista.com/206851
+FAR,Faroe Islands,200,145,72,usual,https://en.numista.com/207588
+FAR,Faroe Islands,500,155,72,usual,https://en.numista.com/207590
+FAR,Faroe Islands,1000,165,72,less common,https://en.numista.com/208699
+FJD,Fiji,5,136,67,usual,https://en.numista.com/541774
+FJD,Fiji,10,141,67,usual,https://en.numista.com/541778
+FJD,Fiji,20,146,67,usual,https://en.numista.com/541780
+FJD,Fiji,50,151,67,usual,https://en.numista.com/541781
+FJD,Fiji,100,156,67,usual,https://en.numista.com/541782
+FKP,Falkland Islands,5,135,65,usual,https://en.numista.com/484737
+FKP,Falkland Islands,10,145,75,usual,https://en.numista.com/484738
+FKP,Falkland Islands,20,145,75,usual,https://en.numista.com/484739
+FKP,Falkland Islands,50,145,75,usual,https://en.numista.com/203670
+GBP,England and Wales,5,125,65,usual,https://www.bankofengland.co.uk/-/media/boe/files/banknotes/take-a-closer-look.pdf
+GBP,England and Wales,10,132,69,usual,https://www.bankofengland.co.uk/-/media/boe/files/banknotes/take-a-closer-look.pdf
+GBP,England and Wales,20,139,73,usual,https://www.bankofengland.co.uk/-/media/boe/files/banknotes/take-a-closer-look.pdf
+GBP,England and Wales,50,146,77,usual,https://www.bankofengland.co.uk/-/media/boe/files/banknotes/take-a-closer-look.pdf
+GEL,Georgia,1,115,61,less common,https://en.numista.com/214389
+GEL,Georgia,2,115,61,historical,https://en.numista.com/217261
+GEL,Georgia,5,122,62,usual,https://en.numista.com/207055
+GEL,Georgia,10,125,62,usual,https://en.numista.com/224675
+GEL,Georgia,20,132,66,usual,https://en.numista.com/232713
+GEL,Georgia,50,137,68,usual,https://en.numista.com/233460
+GEL,Georgia,100,142,70,usual,https://en.numista.com/238252
+GEL,Georgia,200,146,72,usual,https://en.numista.com/232712
+GGP,Guernsey,1,128,65,usual,https://en.numista.com/209965
+GGP,Guernsey,5,135,70,usual,https://en.numista.com/211066
+GGP,Guernsey,10,142,75,usual,https://en.numista.com/211069
+GGP,Guernsey,20,149,80,usual,https://en.numista.com/245499
+GGP,Guernsey,50,156,85,usual,https://en.numista.com/211073
+GHS,Ghana,1,137,65,usual,https://en.numista.com/225359
+GHS,Ghana,2,140,67,usual,https://en.numista.com/203462
+GHS,Ghana,5,141,68,usual,https://en.numista.com/235821
+GHS,Ghana,10,145,71,usual,https://en.numista.com/235822
+GHS,Ghana,20,149,74,usual,https://en.numista.com/235823
+GHS,Ghana,50,153,77,usual,https://en.numista.com/235825
+GHS,Ghana,100,157,80,usual,https://en.numista.com/235826
+GHS,Ghana,200,161,83,usual,https://en.numista.com/235827
+GIP,Gibraltar,5,125,65,usual,https://en.numista.com/312894
+GIP,Gibraltar,10,142,75,usual,https://en.numista.com/206858
+GIP,Gibraltar,20,150,80,usual,https://en.numista.com/218288
+GIP,Gibraltar,50,157,85,usual,https://en.numista.com/321579
+GIP,Gibraltar,100,164,90,less common,https://en.numista.com/254378
+GIP,Gibraltar,100,163,90,less common,https://en.numista.com/216923
+GMD,Gambia,5,127,63,usual,https://en.numista.com/204140
+GMD,Gambia,10,127,65,usual,https://en.numista.com/204142
+GMD,Gambia,20,127,63,usual,https://en.numista.com/204145
+GMD,Gambia,25,144,75,less common,https://en.numista.com/210406
+GMD,Gambia,50,134,70,usual,https://en.numista.com/204147
+GMD,Gambia,100,136,74,usual,https://en.numista.com/204151
+GMD,Gambia,200,140,76,usual,https://en.numista.com/204152
+GNF,Guinea,25,120,54,historical,https://en.numista.com/209102
+GNF,Guinea,50,130,64,historical,https://en.numista.com/210975
+GNF,Guinea,100,124,64,usual,https://en.numista.com/203830
+GNF,Guinea,500,128,64,usual,https://en.numista.com/221045
+GNF,Guinea,1000,133,64,usual,https://en.numista.com/203487
+GNF,Guinea,2000,138,68,usual,https://en.numista.com/203476
+GNF,Guinea,5000,140,67,usual,https://en.numista.com/206780
+GNF,Guinea,10000,145,69,usual,https://en.numista.com/203465
+GNF,Guinea,20000,148,70,usual,https://en.numista.com/363958
+GTQ,Guatemala,1,156,68,usual,https://en.numista.com/202968
+GTQ,Guatemala,5,158,67,usual,https://en.numista.com/215140
+GTQ,Guatemala,5,151,67,less common,https://en.numista.com/204583
+GTQ,Guatemala,10,156,68,usual,https://en.numista.com/213346
+GTQ,Guatemala,20,156,68,usual,https://en.numista.com/214923
+GTQ,Guatemala,50,156,67,usual,https://en.numista.com/214991
+GTQ,Guatemala,100,156,68,usual,https://en.numista.com/214995
+GTQ,Guatemala,200,156,67,usual,https://en.numista.com/366713
+GYD,Guyana,20,156,65,usual,https://en.numista.com/202470
+GYD,Guyana,50,156,65,usual,https://en.numista.com/201698
+GYD,Guyana,100,156,65,usual,https://en.numista.com/210080
+GYD,Guyana,500,156,65,usual,https://en.numista.com/208268
+GYD,Guyana,1000,156,65,usual,https://en.numista.com/428596
+GYD,Guyana,2000,156,65,usual,https://en.numista.com/318927
+GYD,Guyana,5000,156,65,usual,https://en.numista.com/215076
+HKD,Hong Kong,10,133,66,usual,https://en.numista.com/202835
+HKD,Hong Kong,20,144,72,usual,https://en.numista.com/203126
+HKD,Hong Kong,50,148,74,usual,https://en.numista.com/210050
+HKD,Hong Kong,100,153,77,usual,https://en.numista.com/245563
+HKD,Hong Kong,500,158,79,usual,https://en.numista.com/203190
+HKD,Hong Kong,1000,163,81,usual,https://en.numista.com/248995
+HNL,Honduras,1,156,67,usual,https://en.numista.com/203998
+HNL,Honduras,2,156,67,usual,https://en.numista.com/204950
+HNL,Honduras,5,156,67,usual,https://en.numista.com/204898
+HNL,Honduras,10,156,67,usual,https://en.numista.com/204889
+HNL,Honduras,20,156,67,usual,https://en.numista.com/211269
+HNL,Honduras,50,156,67,usual,https://en.numista.com/215584
+HNL,Honduras,100,156,67,usual,https://en.numista.com/412299
+HNL,Honduras,200,156,67,usual,https://en.numista.com/555421
+HNL,Honduras,500,156,67,usual,https://en.numista.com/412298
+HTG,Haiti,1,122,63,less common,https://en.numista.com/210417
+HTG,Haiti,2,122,62,less common,https://en.numista.com/204966
+HTG,Haiti,5,162,70,less common,https://en.numista.com/204960
+HTG,Haiti,10,130,65,usual,https://en.numista.com/203899
+HTG,Haiti,20,162,70,less common,https://en.numista.com/206720
+HTG,Haiti,25,165,70,usual,https://en.numista.com/204965
+HTG,Haiti,50,156,65,usual,https://en.numista.com/204971
+HTG,Haiti,100,156,65,usual,https://en.numista.com/204973
+HTG,Haiti,250,156,65,usual,https://en.numista.com/204975
+HTG,Haiti,500,155,65,usual,https://en.numista.com/216041
+HTG,Haiti,1000,151,70,usual,https://en.numista.com/204977
+HUF,Hungary,500,154,70,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+HUF,Hungary,1000,154,70,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+HUF,Hungary,2000,154,70,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+HUF,Hungary,5000,154,70,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+HUF,Hungary,10000,154,70,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+HUF,Hungary,20000,154,70,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+IDR,Indonesia,1000,121,65,usual,https://en.numista.com/338501
+IDR,Indonesia,2000,126,65,usual,https://en.numista.com/338503
+IDR,Indonesia,5000,131,65,usual,https://en.numista.com/338505
+IDR,Indonesia,10000,136,65,usual,https://en.numista.com/338508
+IDR,Indonesia,20000,141,65,usual,https://en.numista.com/338506
+IDR,Indonesia,50000,146,65,usual,https://en.numista.com/338510
+IDR,Indonesia,100000,151,65,usual,https://en.numista.com/338509
+IDR,Indonesia,100000,151,65,less common,https://en.numista.com/208220
+ILS,Israel,20,129,71,usual,https://en.numista.com/202322
+ILS,Israel,50,136,71,usual,https://en.numista.com/202912
+ILS,Israel,100,143,71,usual,https://en.numista.com/206853
+ILS,Israel,200,150,71,usual,https://en.numista.com/206986
+IMP,Isle of Man,1,128,65,usual,https://en.numista.com/202304
+IMP,Isle of Man,5,135,70,usual,https://en.numista.com/208163
+IMP,Isle of Man,10,142,75,usual,https://en.numista.com/206785
+IMP,Isle of Man,20,150,80,usual,https://en.numista.com/210104
+IMP,Isle of Man,50,170,95,less common,https://en.numista.com/229112
+INR,India,1,97,63,less common,https://en.numista.com/202513
+INR,India,2,107,63,less common,https://en.numista.com/205864
+INR,India,5,117,63,less common,https://en.numista.com/202960
+INR,India,10,123,63,usual,https://rbi.org.in/scripts/PublicationsView.aspx?Id=23794
+INR,India,20,129,63,usual,https://rbi.org.in/scripts/PublicationsView.aspx?Id=23794
+INR,India,50,135,66,usual,https://rbi.org.in/scripts/PublicationsView.aspx?Id=23794
+INR,India,100,142,66,usual,https://rbi.org.in/scripts/PublicationsView.aspx?Id=23794
+INR,India,200,146,66,usual,https://rbi.org.in/scripts/PublicationsView.aspx?Id=23794
+INR,India,500,150,66,usual,https://rbi.org.in/scripts/PublicationsView.aspx?Id=23794
+INR,India,2000,166,66,less common,https://rbi.org.in/scripts/PublicationsView.aspx?Id=23794
+IQD,Iraq,250,130,66,usual,https://en.numista.com/210342
+IQD,Iraq,500,142,66,usual,https://en.numista.com/242104
+IQD,Iraq,1000,142,66,usual,https://en.numista.com/206234
+IQD,Iraq,5000,159,78,usual,https://en.numista.com/207057
+IQD,Iraq,10000,170,78,usual,https://en.numista.com/205548
+IQD,Iraq,10000,170,78,less common,https://en.numista.com/203141
+IQD,Iraq,25000,177,78,usual,https://en.numista.com/205553
+IQD,Iraq,25000,177,78,less common,https://en.numista.com/203970
+IQD,Iraq,50000,156,65,usual,https://en.numista.com/205544
+IRR,Iran,1000,148,73,usual,https://en.numista.com/203701
+IRR,Iran,2000,151,74,usual,https://en.numista.com/207635
+IRR,Iran,5000,154,75,usual,https://en.numista.com/212392
+IRR,Iran,10000,156,71,usual,https://en.numista.com/274123
+IRR,Iran,20000,156,71,usual,https://en.numista.com/274124
+IRR,Iran,50000,156,71,usual,https://en.numista.com/274125
+IRR,Iran,100000,156,71,usual,https://en.numista.com/244728
+IRR,Iran,500000,156,71,usual,https://en.numista.com/487573
+IRR,Iran,1000000,156,71,usual,https://en.numista.com/341954
+IRR,Iran,2000000,156,71,usual,https://en.numista.com/460163
+IRR,Iran,5000000,156,71,usual,https://en.numista.com/484513
+IRR,Iran,10000000,156,71,usual,https://en.numista.com/563646
+ISK,Iceland,500,145,70,usual,https://en.numista.com/203070
+ISK,Iceland,1000,150.5,70,usual,https://en.numista.com/203072
+ISK,Iceland,2000,150,70,usual,https://en.numista.com/211705
+ISK,Iceland,5000,155,70,usual,https://en.numista.com/203486
+ISK,Iceland,10000,162,70,usual,https://en.numista.com/206540
+JEP,Jersey,1,128,65,usual,https://en.numista.com/202689
+JEP,Jersey,5,135,70,usual,https://en.numista.com/213124
+JEP,Jersey,10,145,75,usual,https://en.numista.com/213126
+JEP,Jersey,20,150,80,usual,https://en.numista.com/213127
+JEP,Jersey,50,156,85,usual,https://en.numista.com/213128
+JMD,Jamaica,50,145,68,usual,https://en.numista.com/329456
+JMD,Jamaica,50,145,68,less common,https://en.numista.com/205998
+JMD,Jamaica,100,145,68,usual,https://en.numista.com/329457
+JMD,Jamaica,100,145,68,less common,https://en.numista.com/202221
+JMD,Jamaica,500,145,68,usual,https://en.numista.com/329458
+JMD,Jamaica,1000,145,68,usual,https://en.numista.com/329459
+JMD,Jamaica,2000,145,68,usual,https://en.numista.com/329460
+JMD,Jamaica,5000,145,68,usual,https://en.numista.com/329461
+JOD,Jordan,1,133,74,usual,https://en.numista.com/350993
+JOD,Jordan,5,137,74,usual,https://en.numista.com/375766
+JOD,Jordan,10,141,74,usual,https://en.numista.com/375768
+JOD,Jordan,20,145,74,usual,https://en.numista.com/373084
+JOD,Jordan,50,149,74,usual,https://www.cbj.gov.jo/EN/ListDetails/Issuance_of_Banknotes/2338/34
+JPY,Japan,1000,150,76,usual,https://www.boj.or.jp/en/about/education/oshiete/money/c15.htm
+JPY,Japan,2000,154,76,usual,https://www.boj.or.jp/en/about/education/oshiete/money/c15.htm
+JPY,Japan,5000,156,76,usual,https://www.boj.or.jp/en/about/education/oshiete/money/c15.htm
+JPY,Japan,10000,160,76,usual,https://www.boj.or.jp/en/about/education/oshiete/money/c15.htm
+KES,Kenya,50,123,62,usual,https://en.numista.com/208060
+KES,Kenya,100,128,64,usual,https://en.numista.com/203936
+KES,Kenya,200,133,67,usual,https://en.numista.com/208067
+KES,Kenya,500,138,68,usual,https://en.numista.com/208068
+KES,Kenya,1000,143,70,usual,https://en.numista.com/208069
+KGS,Kyrgyzstan,0.01,90,70,less common,https://en.numista.com/201684
+KGS,Kyrgyzstan,0.1,90,70,less common,https://en.numista.com/202901
+KGS,Kyrgyzstan,0.5,90,70,less common,https://en.numista.com/204478
+KGS,Kyrgyzstan,1,120,60,less common,https://en.numista.com/204850
+KGS,Kyrgyzstan,5,135,65,less common,https://en.numista.com/204848
+KGS,Kyrgyzstan,10,135,65,less common,https://en.numista.com/204849
+KGS,Kyrgyzstan,20,120,58,usual,https://en.numista.com/403437
+KGS,Kyrgyzstan,50,125,61,usual,https://en.numista.com/609490
+KGS,Kyrgyzstan,100,132,63,usual,https://en.numista.com/403439
+KGS,Kyrgyzstan,200,138,66,usual,https://en.numista.com/368223
+KGS,Kyrgyzstan,500,144,68,usual,https://en.numista.com/368224
+KGS,Kyrgyzstan,1000,150,71,usual,https://en.numista.com/368226
+KGS,Kyrgyzstan,5000,156,73,usual,https://en.numista.com/204886
+KHR,Cambodia,50,130,60,usual,https://en.numista.com/202880
+KHR,Cambodia,100,140,65,usual,https://en.numista.com/201634
+KHR,Cambodia,200,138,64,usual,https://en.numista.com/347583
+KHR,Cambodia,500,138,64,usual,https://en.numista.com/205860
+KHR,Cambodia,1000,142,68,usual,https://en.numista.com/206836
+KHR,Cambodia,2000,146,68,usual,https://en.numista.com/347586
+KHR,Cambodia,5000,146,68,usual,https://en.numista.com/215643
+KHR,Cambodia,10000,155,72,usual,https://en.numista.com/215646
+KHR,Cambodia,20000,150,70,usual,https://en.numista.com/206056
+KHR,Cambodia,50000,155,72,usual,https://en.numista.com/215642
+KMF,Comoros,500,120,66,usual,https://en.numista.com/203430
+KMF,Comoros,1000,126,65,usual,https://en.numista.com/205330
+KMF,Comoros,2000,132,65,usual,https://en.numista.com/205332
+KMF,Comoros,5000,138,72,usual,https://en.numista.com/205337
+KMF,Comoros,10000,144,73,usual,https://en.numista.com/550964
+KPW,North Korea,5,145,65,less common,https://en.numista.com/209321
+KPW,North Korea,10,145,65,less common,https://en.numista.com/209327
+KPW,North Korea,50,145,65,historical,https://en.numista.com/204733
+KPW,North Korea,100,145,65,historical,https://en.numista.com/204737
+KPW,North Korea,200,145,65,historical,https://en.numista.com/204741
+KPW,North Korea,500,145,65,usual,https://en.numista.com/211145
+KPW,North Korea,1000,145,65,usual,https://en.numista.com/204744
+KPW,North Korea,2000,145,65,usual,https://en.numista.com/204589
+KPW,North Korea,5000,145,65,usual,https://en.numista.com/204770
+KRW,South Korea,1000,136,68,usual,https://www.bok.or.kr/eng/main/contents.do?menuNo=400112
+KRW,South Korea,5000,142,68,usual,https://www.bok.or.kr/eng/main/contents.do?menuNo=400112
+KRW,South Korea,10000,148,68,usual,https://www.bok.or.kr/eng/main/contents.do?menuNo=400112
+KRW,South Korea,50000,154,68,usual,https://www.bok.or.kr/eng/main/contents.do?menuNo=400112
+KWD,Kuwait,0.25,110,68,usual,https://en.numista.com/206499
+KWD,Kuwait,0.5,120,68,usual,https://en.numista.com/205409
+KWD,Kuwait,1,131,68,usual,https://en.numista.com/205405
+KWD,Kuwait,5,140,68,usual,https://en.numista.com/211078
+KWD,Kuwait,10,150,68,usual,https://en.numista.com/211079
+KWD,Kuwait,20,160,68,usual,https://en.numista.com/211080
+KYD,Cayman Islands,1,156,66,usual,https://en.numista.com/205341
+KYD,Cayman Islands,5,156,66,usual,https://en.numista.com/224938
+KYD,Cayman Islands,10,156,66,usual,https://en.numista.com/267910
+KYD,Cayman Islands,25,156,66,usual,https://en.numista.com/287593
+KYD,Cayman Islands,50,156,66,usual,https://en.numista.com/287598
+KYD,Cayman Islands,100,156,66,usual,https://en.numista.com/287605
+KZT,Kazakhstan,200,126,64,less common,https://en.numista.com/202028
+KZT,Kazakhstan,500,125,70,usual,https://en.numista.com/547369
+KZT,Kazakhstan,1000,130,70,usual,https://en.numista.com/532534
+KZT,Kazakhstan,1000,130,70,less common,https://en.numista.com/491784
+KZT,Kazakhstan,2000,135,70,usual,https://en.numista.com/459993
+KZT,Kazakhstan,5000,140,70,usual,https://en.numista.com/408286
+KZT,Kazakhstan,10000,145,70,usual,https://en.numista.com/423341
+KZT,Kazakhstan,20000,155,79,usual,https://en.numista.com/353033
+LAK,Laos,1,99,49,less common,https://en.numista.com/211115
+LAK,Laos,5,106,52,less common,https://en.numista.com/207653
+LAK,Laos,10,113,58,less common,https://en.numista.com/203143
+LAK,Laos,20,120,60,less common,https://en.numista.com/202175
+LAK,Laos,50,130,65,less common,https://en.numista.com/211119
+LAK,Laos,100,138,69,less common,https://en.numista.com/202169
+LAK,Laos,500,150,69,less common,https://en.numista.com/206823
+LAK,Laos,1000,152,68,usual,https://en.numista.com/214710
+LAK,Laos,2000,152,68,usual,https://en.numista.com/210148
+LAK,Laos,5000,152,68,usual,https://en.numista.com/333549
+LAK,Laos,10000,152,68,usual,https://en.numista.com/211216
+LAK,Laos,20000,152,68,usual,https://en.numista.com/343577
+LAK,Laos,50000,152,68,usual,https://en.numista.com/348995
+LAK,Laos,100000,152,68,usual,https://en.numista.com/348994
+LBP,Lebanon,1000,115,60,usual,https://en.numista.com/206844
+LBP,Lebanon,5000,120,62,usual,https://en.numista.com/211292
+LBP,Lebanon,10000,127,66,usual,https://en.numista.com/216093
+LBP,Lebanon,20000,131,72,usual,https://en.numista.com/210490
+LBP,Lebanon,50000,140,77,usual,https://en.numista.com/216103
+LBP,Lebanon,50000,140,77,less common,https://en.numista.com/216120
+LBP,Lebanon,100000,147,82,usual,https://en.numista.com/216108
+LBP,Lebanon,100000,147,82,less common,https://en.numista.com/254249
+LKR,Sri Lanka,20,128,67,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+LKR,Sri Lanka,50,133,67,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+LKR,Sri Lanka,100,138,67,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+LKR,Sri Lanka,500,143,67,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+LKR,Sri Lanka,1000,148,67,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+LKR,Sri Lanka,2000,164,82,less common,https://en.numista.com/210291
+LKR,Sri Lanka,5000,153,67,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+LRD,Liberia,20,133,66,usual,https://en.numista.com/343579
+LRD,Liberia,50,143,66,usual,https://en.numista.com/343580
+LRD,Liberia,100,143,66,usual,https://en.numista.com/333678
+LRD,Liberia,500,143,66,usual,https://en.numista.com/343582
+LRD,Liberia,1000,143,66,usual,https://en.numista.com/343583
+LSL,Lesotho,10,132,70,usual,https://en.numista.com/207339
+LSL,Lesotho,20,135,70,usual,https://en.numista.com/216866
+LSL,Lesotho,50,139,70,usual,https://en.numista.com/216867
+LSL,Lesotho,100,142,71,usual,https://en.numista.com/234348
+LSL,Lesotho,200,159,68,usual,https://en.numista.com/319564
+LYD,Libya,1,130,65,usual,https://en.numista.com/210891
+LYD,Libya,5,137,68,usual,https://en.numista.com/274740
+LYD,Libya,10,142,71,usual,https://en.numista.com/205130
+LYD,Libya,20,148,75,usual,https://en.numista.com/466014
+MAD,Morocco,20,130,70,usual,https://en.numista.com/429745
+MAD,Morocco,50,137,70,usual,https://en.numista.com/427564
+MAD,Morocco,100,144,70,usual,https://en.numista.com/388125
+MAD,Morocco,200,151,70,usual,https://en.numista.com/394923
+MDL,Moldova,1,114,58,usual,https://en.numista.com/206675
+MDL,Moldova,5,114,58,usual,https://en.numista.com/215690
+MDL,Moldova,10,121,61,usual,https://en.numista.com/202336
+MDL,Moldova,20,121,61,usual,https://en.numista.com/215899
+MDL,Moldova,50,121,61,usual,https://en.numista.com/215902
+MDL,Moldova,100,133,66,usual,https://en.numista.com/215905
+MDL,Moldova,200,133,66,usual,https://en.numista.com/215907
+MDL,Moldova,500,133,66,usual,https://en.numista.com/215909
+MDL,Moldova,1000,133,66,usual,https://en.numista.com/217105
+MGA,Madagascar,100,114,60,usual,https://en.numista.com/202898
+MGA,Madagascar,200,119,62,usual,https://en.numista.com/202900
+MGA,Madagascar,500,124,66,usual,https://en.numista.com/202902
+MGA,Madagascar,1000,129,69,usual,https://en.numista.com/202908
+MGA,Madagascar,2000,134,72,usual,https://en.numista.com/202985
+MGA,Madagascar,5000,139,75,usual,https://en.numista.com/202993
+MGA,Madagascar,10000,144,78,usual,https://en.numista.com/203010
+MGA,Madagascar,20000,149,81,usual,https://en.numista.com/203018
+MKD,North Macedonia,10,126,63,usual,https://en.numista.com/202024
+MKD,North Macedonia,50,130,63,usual,https://en.numista.com/203110
+MKD,North Macedonia,100,146,70,usual,https://en.numista.com/210267
+MKD,North Macedonia,200,147,69,usual,https://en.numista.com/207002
+MKD,North Macedonia,500,150,70,usual,https://en.numista.com/216275
+MKD,North Macedonia,1000,152,70,usual,https://en.numista.com/215329
+MKD,North Macedonia,2000,152,70,usual,https://en.numista.com/350320
+MMK,Myanmar,0.5,110,55,less common,https://en.numista.com/204434
+MMK,Myanmar,1,110,55,less common,https://en.numista.com/202079
+MMK,Myanmar,5,130,60,less common,https://en.numista.com/207721
+MMK,Myanmar,10,130,60,less common,https://en.numista.com/207722
+MMK,Myanmar,20,145,70,less common,https://en.numista.com/206619
+MMK,Myanmar,50,145,70,usual,https://en.numista.com/204072
+MMK,Myanmar,100,145,70,usual,https://en.numista.com/204481
+MMK,Myanmar,200,150,69,usual,https://en.numista.com/205418
+MMK,Myanmar,500,150,70,usual,https://en.numista.com/204485
+MMK,Myanmar,1000,150,71,usual,https://en.numista.com/212210
+MMK,Myanmar,5000,150,70,usual,https://en.numista.com/220625
+MMK,Myanmar,10000,150,70,usual,https://en.numista.com/206543
+MMK,Myanmar,20000,150,70,less common,https://en.numista.com/372640
+MNT,Mongolia,0.1,90,45,historical,https://en.numista.com/202906
+MNT,Mongolia,0.2,90,45,historical,https://en.numista.com/203098
+MNT,Mongolia,0.5,90,45,historical,https://en.numista.com/203099
+MNT,Mongolia,1,115,57,historical,https://en.numista.com/203101
+MNT,Mongolia,5,120,59,historical,https://en.numista.com/203102
+MNT,Mongolia,10,125,61,usual,https://en.numista.com/203122
+MNT,Mongolia,20,130,64,usual,https://en.numista.com/203128
+MNT,Mongolia,50,135,66,usual,https://en.numista.com/203130
+MNT,Mongolia,100,140,68,usual,https://en.numista.com/341814
+MNT,Mongolia,500,145,70,usual,https://en.numista.com/341817
+MNT,Mongolia,1000,150,72,usual,https://en.numista.com/317249
+MNT,Mongolia,5000,150,72,usual,https://en.numista.com/203148
+MNT,Mongolia,10000,150,72,usual,https://en.numista.com/341818
+MNT,Mongolia,20000,152,72,usual,https://en.numista.com/216671
+MNT,Mongolia,100000,150,72,historical,https://en.numista.com/537889
+MOP,Macau,10,139,69,usual,https://en.numista.com/400595
+MOP,Macau,20,144,72,usual,https://en.numista.com/400604
+MOP,Macau,50,150,70,usual,https://en.numista.com/456477
+MOP,Macau,100,155,77,usual,https://en.numista.com/456476
+MOP,Macau,500,158,79,usual,https://en.numista.com/558081
+MOP,Macau,1000,163,81.5,usual,https://en.numista.com/558391
+MRU,Mauritania,20,133,66,usual,https://en.numista.com/318306
+MRU,Mauritania,50,130,66,usual,https://en.numista.com/203475
+MRU,Mauritania,100,135,66,usual,https://en.numista.com/215931
+MRU,Mauritania,200,140,66,usual,https://en.numista.com/215934
+MRU,Mauritania,500,145,66,usual,https://en.numista.com/215939
+MRU,Mauritania,1000,150,66,usual,https://en.numista.com/215937
+MUR,Mauritius,25,135,67,usual,https://en.numista.com/203478
+MUR,Mauritius,50,140,68,usual,https://en.numista.com/205080
+MUR,Mauritius,100,145,70,usual,https://en.numista.com/444488
+MUR,Mauritius,200,150,72,usual,https://en.numista.com/444491
+MUR,Mauritius,500,155,75,usual,https://en.numista.com/205903
+MUR,Mauritius,1000,167,78,usual,https://en.numista.com/444384
+MUR,Mauritius,1000,161,76,less common,https://en.numista.com/212477
+MUR,Mauritius,2000,165,78,usual,https://en.numista.com/272092
+MVR,Maldives,5,150,70,usual,https://en.numista.com/202014
+MVR,Maldives,10,150,70,usual,https://en.numista.com/202599
+MVR,Maldives,20,150,70,usual,https://en.numista.com/202605
+MVR,Maldives,50,150,70,usual,https://en.numista.com/202610
+MVR,Maldives,100,150,70,usual,https://en.numista.com/202612
+MVR,Maldives,500,150,70,usual,https://en.numista.com/214625
+MVR,Maldives,1000,150,70,usual,https://en.numista.com/214627
+MVR,Maldives,5000,150,70,historical,https://en.numista.com/223343
+MWK,Malawi,20,128,64,usual,https://en.numista.com/203233
+MWK,Malawi,50,128,64,usual,https://en.numista.com/204060
+MWK,Malawi,100,128,64,usual,https://en.numista.com/206156
+MWK,Malawi,200,132,66,usual,https://en.numista.com/320782
+MWK,Malawi,500,132,66,usual,https://en.numista.com/208886
+MWK,Malawi,1000,132,66,usual,https://en.numista.com/225369
+MWK,Malawi,2000,135,66,usual,https://en.numista.com/212299
+MWK,Malawi,5000,135,66,usual,https://en.numista.com/333694
+MXN,Mexico,20,120,65,usual,https://en.numista.com/306846
+MXN,Mexico,50,125,65,usual,https://en.numista.com/310606
+MXN,Mexico,100,132,65,usual,https://en.numista.com/244911
+MXN,Mexico,200,139,65,usual,https://www.banxico.org.mx/banknotes-and-coins/200-peso-banknote-circulati.html
+MXN,Mexico,500,146,65,usual,https://en.numista.com/212863
+MXN,Mexico,1000,153,65,usual,https://en.numista.com/258918
+MYR,Malaysia,1,120,65,usual,https://en.numista.com/202971
+MYR,Malaysia,2,130,65,less common,https://en.numista.com/209945
+MYR,Malaysia,5,135,65,usual,https://en.numista.com/203263
+MYR,Malaysia,10,140,65,usual,https://en.numista.com/205316
+MYR,Malaysia,20,145,65,usual,https://en.numista.com/202043
+MYR,Malaysia,50,145,69,usual,https://en.numista.com/207710
+MYR,Malaysia,100,150,70,usual,https://en.numista.com/208724
+MZN,Mozambique,20,141,65,usual,https://en.numista.com/422155
+MZN,Mozambique,50,144,65,usual,https://en.numista.com/422160
+MZN,Mozambique,100,147,65,usual,https://en.numista.com/422177
+MZN,Mozambique,200,150,65,usual,https://en.numista.com/425341
+MZN,Mozambique,500,153,65,usual,https://en.numista.com/425343
+MZN,Mozambique,1000,156,65,usual,https://en.numista.com/425299
+NAD,Namibia,10,130,70,usual,https://en.numista.com/203067
+NAD,Namibia,20,135,70,usual,https://en.numista.com/303687
+NAD,Namibia,50,140,70,usual,https://en.numista.com/217750
+NAD,Namibia,100,147,70,usual,https://en.numista.com/232017
+NAD,Namibia,200,152,70,usual,https://en.numista.com/214675
+NGN,Nigeria,5,130,72,usual,https://en.numista.com/204640
+NGN,Nigeria,10,130,72,usual,https://en.numista.com/203064
+NGN,Nigeria,20,130,72,usual,https://en.numista.com/203164
+NGN,Nigeria,50,130,72,usual,https://en.numista.com/204035
+NGN,Nigeria,100,151,78,usual,https://en.numista.com/203837
+NGN,Nigeria,200,151,78,usual,https://en.numista.com/363725
+NGN,Nigeria,500,151,78,usual,https://en.numista.com/363723
+NGN,Nigeria,1000,151,78,usual,https://en.numista.com/363722
+NIO,Nicaragua,5,126,67,usual,https://en.numista.com/239037
+NIO,Nicaragua,10,131,67,usual,https://en.numista.com/205097
+NIO,Nicaragua,20,136,67,usual,https://en.numista.com/204643
+NIO,Nicaragua,50,141,67,usual,https://en.numista.com/208467
+NIO,Nicaragua,100,146,67,usual,https://en.numista.com/208470
+NIO,Nicaragua,200,151,67,usual,https://en.numista.com/208472
+NIO,Nicaragua,500,156,67,usual,https://en.numista.com/264563
+NIO,Nicaragua,1000,161,67,usual,https://en.numista.com/264564
+NIR,Northern Ireland,5,125,65,usual,https://en.numista.com/210693
+NIR,Northern Ireland,10,132,69,usual,https://en.numista.com/207399
+NIR,Northern Ireland,20,139,73,usual,https://en.numista.com/240602
+NIR,Northern Ireland,50,146,77,usual,https://en.numista.com/331605
+NIR,Northern Ireland,100,163,90,less common,https://en.numista.com/221965
+NOK,Norway,50,125,70,usual,https://en.numista.com/201751
+NOK,Norway,100,133,70,usual,https://www.norges-bank.no/en/topics/notes-and-coins/legal-tender-notes-coins/100-krone-note/
+NOK,Norway,200,140,70,usual,https://en.numista.com/203892
+NOK,Norway,500,147,70,usual,https://www.norges-bank.no/en/topics/notes-and-coins/legal-tender-notes-coins/500-krone-note/
+NOK,Norway,1000,154,70,usual,https://en.numista.com/209719
+NPR,Nepal,1,106,70,historical,https://en.numista.com/201959
+NPR,Nepal,2,114,70,less common,https://en.numista.com/204590
+NPR,Nepal,5,120,70,usual,https://en.numista.com/204030
+NPR,Nepal,10,133,70,usual,https://en.numista.com/204520
+NPR,Nepal,20,139,70,usual,https://en.numista.com/204034
+NPR,Nepal,50,142,70,usual,https://en.numista.com/204036
+NPR,Nepal,100,146,70,usual,https://en.numista.com/204043
+NPR,Nepal,500,160,70,usual,https://en.numista.com/204048
+NPR,Nepal,1000,172,70,usual,https://en.numista.com/232143
+NZD,New Zealand,5,135,66,usual,https://en.numista.com/203875
+NZD,New Zealand,10,140,68,usual,https://en.numista.com/204854
+NZD,New Zealand,20,145,70,usual,https://en.numista.com/210533
+NZD,New Zealand,50,150,72,usual,https://en.numista.com/210543
+NZD,New Zealand,100,155,74,usual,https://en.numista.com/210559
+OMR,Oman,0.1,120,64,usual,https://en.numista.com/267407
+OMR,Oman,0.5,135,65,usual,https://en.numista.com/280571
+OMR,Oman,1,145,76,usual,https://en.numista.com/555949
+OMR,Oman,5,152,76,usual,https://en.numista.com/288279
+OMR,Oman,10,159,76,usual,https://en.numista.com/288281
+OMR,Oman,20,166,76,usual,https://en.numista.com/288347
+OMR,Oman,50,173,76,usual,https://en.numista.com/228837
+PEN,Peru,10,140,65,usual,https://en.numista.com/300696
+PEN,Peru,20,140,65,usual,https://en.numista.com/335051
+PEN,Peru,50,140,65,usual,https://en.numista.com/335053
+PEN,Peru,100,140,65,usual,https://en.numista.com/300713
+PEN,Peru,200,140,65,usual,https://en.numista.com/393807
+PGK,Papua New Guinea,2,125,70,usual,https://en.numista.com/224564
+PGK,Papua New Guinea,5,130,70,usual,https://en.numista.com/215640
+PGK,Papua New Guinea,10,135,70,usual,https://en.numista.com/361559
+PGK,Papua New Guinea,20,140,70,usual,https://en.numista.com/363998
+PGK,Papua New Guinea,50,145,70,usual,https://en.numista.com/239487
+PGK,Papua New Guinea,100,150,70,usual,https://en.numista.com/308806
+PHP,Philippines,20,160,66,usual,https://en.numista.com/362748
+PHP,Philippines,50,160,66,usual,https://en.numista.com/446780
+PHP,Philippines,50,160,66,less common,https://en.numista.com/419368
+PHP,Philippines,100,160,66,usual,https://en.numista.com/446774
+PHP,Philippines,100,160,66,less common,https://en.numista.com/362750
+PHP,Philippines,200,160,66,usual,https://en.numista.com/232127
+PHP,Philippines,500,160,66,usual,https://en.numista.com/446654
+PHP,Philippines,500,160,66,less common,https://en.numista.com/362751
+PHP,Philippines,1000,160,66,usual,https://en.numista.com/316600
+PHP,Philippines,1000,160,66,less common,https://en.numista.com/494615
+PKR,Pakistan,10,115,65,usual,https://en.numista.com/203134
+PKR,Pakistan,20,123,65,usual,https://en.numista.com/211571
+PKR,Pakistan,50,133,65,usual,https://en.numista.com/203693
+PKR,Pakistan,100,140,65,usual,https://en.numista.com/210860
+PKR,Pakistan,500,147,65,usual,https://en.numista.com/210863
+PKR,Pakistan,1000,155,65,usual,https://en.numista.com/210867
+PKR,Pakistan,5000,165,65,usual,https://en.numista.com/207753
+PLN,Poland,10,120,60,usual,https://en.numista.com/206814
+PLN,Poland,20,126,63,usual,https://en.numista.com/208548
+PLN,Poland,20,150,77,less common,https://en.numista.com/333545
+PLN,Poland,50,132,66,usual,https://en.numista.com/207465
+PLN,Poland,100,138,69,usual,https://en.numista.com/209016
+PLN,Poland,200,144,72,usual,https://en.numista.com/230977
+PLN,Poland,500,150,75,usual,https://en.numista.com/206927
+PRB,Transnistria,1,129,56,usual,https://en.numista.com/203746
+PRB,Transnistria,5,129,56,usual,https://en.numista.com/212158
+PRB,Transnistria,10,129,56,usual,https://en.numista.com/212159
+PRB,Transnistria,25,129,56,usual,https://en.numista.com/212164
+PRB,Transnistria,50,129,56,usual,https://en.numista.com/212165
+PRB,Transnistria,100,129,60,usual,https://en.numista.com/212162
+PRB,Transnistria,200,135,64,usual,https://en.numista.com/206429
+PRB,Transnistria,500,140,68,usual,https://en.numista.com/206034
+PYG,Paraguay,2000,157,67,usual,https://en.numista.com/203903
+PYG,Paraguay,5000,157,67,usual,https://en.numista.com/202312
+PYG,Paraguay,10000,157,67,usual,https://en.numista.com/292380
+PYG,Paraguay,20000,157,67,usual,https://en.numista.com/222524
+PYG,Paraguay,50000,157,67,usual,https://en.numista.com/258250
+PYG,Paraguay,100000,157,67,usual,https://en.numista.com/202185
+QAR,Qatar,1,135,66,usual,https://en.numista.com/258988
+QAR,Qatar,5,140,67,usual,https://en.numista.com/258989
+QAR,Qatar,10,146,69,usual,https://en.numista.com/258926
+QAR,Qatar,50,152,70,usual,https://en.numista.com/258925
+QAR,Qatar,100,158,72,usual,https://en.numista.com/258923
+QAR,Qatar,200,161,73,usual,https://en.numista.com/258816
+QAR,Qatar,500,170,74,usual,https://en.numista.com/258813
+RON,Romania,1,120,62,usual,https://en.numista.com/396840
+RON,Romania,5,127,67,usual,https://en.numista.com/396841
+RON,Romania,10,135,72,usual,https://en.numista.com/396843
+RON,Romania,20,136,77,usual,https://en.numista.com/312374
+RON,Romania,50,140,77,usual,https://en.numista.com/201663
+RON,Romania,100,147,82,usual,https://en.numista.com/202154
+RON,Romania,200,150,82,usual,https://en.numista.com/396849
+RON,Romania,500,153,82,usual,https://en.numista.com/202527
+RSD,Serbia,10,131,62,usual,https://en.numista.com/204324
+RSD,Serbia,20,135,64,usual,https://en.numista.com/204326
+RSD,Serbia,50,139,66,usual,https://en.numista.com/204328
+RSD,Serbia,100,143,68,usual,https://en.numista.com/204270
+RSD,Serbia,200,147,70,usual,https://en.numista.com/204331
+RSD,Serbia,500,147,70,usual,https://en.numista.com/204335
+RSD,Serbia,1000,151,72,usual,https://en.numista.com/204336
+RSD,Serbia,2000,155,74,usual,https://en.numista.com/204337
+RSD,Serbia,5000,159,76,usual,https://en.numista.com/204339
+RUB,Russia,5,137,61,usual,https://en.numista.com/217293
+RUB,Russia,10,150,65,usual,https://en.numista.com/406204
+RUB,Russia,50,150,65,usual,https://en.numista.com/399827
+RUB,Russia,100,150,65,usual,https://en.numista.com/203815
+RUB,Russia,200,150,65,usual,https://en.numista.com/207359
+RUB,Russia,500,150,65,usual,https://en.numista.com/377297
+RUB,Russia,1000,157,69,usual,https://en.numista.com/207358
+RUB,Russia,2000,157,69,usual,https://en.numista.com/210868
+RUB,Russia,5000,157,69,usual,https://en.numista.com/213066
+RWF,Rwanda,500,135,72,usual,https://en.numista.com/216167
+RWF,Rwanda,1000,142,72,usual,https://en.numista.com/216169
+RWF,Rwanda,2000,142,72,usual,https://en.numista.com/433179
+RWF,Rwanda,5000,145,72,usual,https://en.numista.com/433177
+SAR,Saudi Arabia,1,134,62,usual,https://en.numista.com/202978
+SAR,Saudi Arabia,5,145,66,usual,https://en.numista.com/412291
+SAR,Saudi Arabia,10,150,68,usual,https://en.numista.com/202117
+SAR,Saudi Arabia,20,152,69,less common,https://en.numista.com/242024
+SAR,Saudi Arabia,50,155,70,usual,https://en.numista.com/213516
+SAR,Saudi Arabia,100,160,72,usual,https://en.numista.com/216672
+SAR,Saudi Arabia,200,163,73,less common,https://en.numista.com/287724
+SAR,Saudi Arabia,500,166,74,usual,https://en.numista.com/222964
+SBD,Solomon Islands,2,142,72,less common,https://en.numista.com/205208
+SBD,Solomon Islands,5,131,67,usual,https://en.numista.com/202376
+SBD,Solomon Islands,10,135,66,usual,https://en.numista.com/367517
+SBD,Solomon Islands,20,140,66,usual,https://en.numista.com/202625
+SBD,Solomon Islands,50,145,66,usual,https://en.numista.com/587610
+SBD,Solomon Islands,100,150,66,usual,https://en.numista.com/397724
+SCR,Seychelles,25,126,63,usual,https://en.numista.com/203846
+SCR,Seychelles,50,134,67,usual,https://en.numista.com/214639
+SCR,Seychelles,100,138,68,usual,https://en.numista.com/209023
+SCR,Seychelles,500,144,72,usual,https://en.numista.com/214642
+SCT,Scotland,1,128,65,less common,https://en.numista.com/205931
+SCT,Scotland,5,125,65,usual,https://en.numista.com/205381
+SCT,Scotland,10,132,69,usual,https://en.numista.com/207392
+SCT,Scotland,20,139,73,usual,https://en.numista.com/220159
+SCT,Scotland,50,146,77,usual,https://en.numista.com/298752
+SCT,Scotland,100,153,81,usual,https://en.numista.com/325051
+SDG,Sudan,2,144,64,less common,https://en.numista.com/210485
+SDG,Sudan,5,150,69,less common,https://en.numista.com/214917
+SDG,Sudan,10,155,69,less common,https://en.numista.com/214925
+SDG,Sudan,20,160,75,less common,https://en.numista.com/214929
+SDG,Sudan,50,165,74,less common,https://en.numista.com/214933
+SDG,Sudan,100,148,66,usual,https://en.numista.com/212087
+SDG,Sudan,200,152,70,usual,https://en.numista.com/240224
+SDG,Sudan,500,158,70,usual,https://en.numista.com/552512
+SDG,Sudan,1000,158,70,usual,https://en.numista.com/441629
+SDG,Sudan,2000,158,70,usual,https://en.numista.com/552515
+SEK,Sweden,20,120,66,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+SEK,Sweden,50,126,66,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+SEK,Sweden,100,133,66,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+SEK,Sweden,200,140,66,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+SEK,Sweden,500,147,66,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+SEK,Sweden,1000,154,66,usual,https://learn.planetbanknote.com/banknote-sizes-chart/
+SGD,Singapore,1,125,63,less common,https://en.numista.com/202934
+SGD,Singapore,2,126,63,usual,https://sso.agc.gov.sg/SL/CA1967-N9?ProvIds=Sc-&ValidDate=20010131
+SGD,Singapore,5,133,66,usual,https://sso.agc.gov.sg/SL/CA1967-N9?ProvIds=Sc-&ValidDate=20010131
+SGD,Singapore,10,141,69,usual,https://sso.agc.gov.sg/SL/CA1967-N9?ProvIds=Sc-&ValidDate=20010131
+SGD,Singapore,20,162,77,less common,https://en.numista.com/222466
+SGD,Singapore,25,141,79,less common,https://en.numista.com/283180
+SGD,Singapore,50,156,74,usual,https://sso.agc.gov.sg/SL/CA1967-N9?ProvIds=Sc-&ValidDate=20010131
+SGD,Singapore,100,162,77,usual,https://sso.agc.gov.sg/SL/CA1967-N9?ProvIds=Sc-&ValidDate=20010131
+SGD,Singapore,500,175,83,less common,https://en.numista.com/232296
+SGD,Singapore,1000,170,83,less common,https://sso.agc.gov.sg/SL/CA1967-N9?ProvIds=Sc-&ValidDate=20010131
+SGD,Singapore,10000,180,90,less common,https://sso.agc.gov.sg/SL/CA1967-N9?ProvIds=Sc-&ValidDate=20010131
+SHP,Saint Helena,5,135,70,usual,https://en.numista.com/555750
+SHP,Saint Helena,10,135,70,usual,https://en.numista.com/555751
+SHP,Saint Helena,20,135,70,usual,https://en.numista.com/555752
+SLE,Sierra Leone,1,120,62,usual,https://en.numista.com/335269
+SLE,Sierra Leone,2,125,64,usual,https://en.numista.com/340867
+SLE,Sierra Leone,5,128,65,usual,https://en.numista.com/335301
+SLE,Sierra Leone,10,135,68,usual,https://en.numista.com/335303
+SLE,Sierra Leone,20,138,70,usual,https://en.numista.com/335304
+SLS,Somaliland,100,135,62,usual,https://en.numista.com/204861
+SLS,Somaliland,500,145,66,usual,https://en.numista.com/203425
+SLS,Somaliland,1000,145,66,usual,https://en.numista.com/204865
+SLS,Somaliland,5000,145,66,usual,https://en.numista.com/204873
+SOS,Somalia,5,120,60,historical,https://en.numista.com/210261
+SOS,Somalia,10,133,68,historical,https://en.numista.com/214372
+SOS,Somalia,20,137,70,historical,https://en.numista.com/212625
+SOS,Somalia,50,142,71,historical,https://en.numista.com/224461
+SOS,Somalia,100,144,73,historical,https://en.numista.com/206337
+SOS,Somalia,500,149,74,historical,https://en.numista.com/201862
+SOS,Somalia,1000,153,75,usual,https://en.numista.com/206339
+SRD,Suriname,1,128,73,usual,https://en.numista.com/205272
+SRD,Suriname,2.5,128,73,usual,https://en.numista.com/205273
+SRD,Suriname,5,140,70,usual,https://en.numista.com/205276
+SRD,Suriname,10,140,70,usual,https://en.numista.com/210666
+SRD,Suriname,20,140,70,usual,https://en.numista.com/219064
+SRD,Suriname,50,140,70,usual,https://en.numista.com/254524
+SRD,Suriname,100,140,70,usual,https://en.numista.com/246155
+SRD,Suriname,200,140,70,usual,https://en.numista.com/406828
+SRD,Suriname,500,140,70,usual,https://en.numista.com/406830
+SSP,South Sudan,1,125,62,usual,https://en.numista.com/202579
+SSP,South Sudan,5,130,64,usual,https://en.numista.com/202603
+SSP,South Sudan,10,135,66,usual,https://en.numista.com/202629
+SSP,South Sudan,20,138,69,usual,https://en.numista.com/202616
+SSP,South Sudan,25,140,70,usual,https://en.numista.com/202607
+SSP,South Sudan,50,142,72,usual,https://en.numista.com/201860
+SSP,South Sudan,100,146,74,usual,https://en.numista.com/202488
+SSP,South Sudan,500,154,79,usual,https://en.numista.com/447241
+SSP,South Sudan,1000,158,82,usual,https://en.numista.com/420931
+STN,São Tomé and Príncipe,5,130,67,usual,https://en.numista.com/204453
+STN,São Tomé and Príncipe,10,135,67,usual,https://en.numista.com/203844
+STN,São Tomé and Príncipe,20,140,67,usual,https://en.numista.com/223485
+STN,São Tomé and Príncipe,50,145,67,usual,https://en.numista.com/600244
+STN,São Tomé and Príncipe,100,150,67,usual,https://en.numista.com/212786
+STN,São Tomé and Príncipe,200,156,67,usual,https://en.numista.com/304391
+SVC,El Salvador,1,156,67,historical,https://en.numista.com/204038
+SVC,El Salvador,2,156,67,historical,https://en.numista.com/225350
+SVC,El Salvador,5,156,67,historical,https://en.numista.com/232025
+SVC,El Salvador,10,157,67,historical,https://en.numista.com/217569
+SVC,El Salvador,25,156,67,historical,https://en.numista.com/270976
+SVC,El Salvador,50,156,67,historical,https://en.numista.com/358350
+SVC,El Salvador,100,156,67,historical,https://en.numista.com/356104
+SVC,El Salvador,200,156,67,historical,https://en.numista.com/368848
+SYP,Syria,10,157,65,usual,https://en.numista.com/553416
+SYP,Syria,25,157,65,usual,https://en.numista.com/548848
+SYP,Syria,50,157,65,usual,https://en.numista.com/548849
+SYP,Syria,100,157,65,usual,https://en.numista.com/548850
+SYP,Syria,200,157,65,usual,https://en.numista.com/548851
+SYP,Syria,500,157,65,usual,https://en.numista.com/548854
+SZL,Eswatini,10,144,70,usual,https://en.numista.com/213711
+SZL,Eswatini,20,148,70,usual,https://en.numista.com/213712
+SZL,Eswatini,50,154,70,usual,https://en.numista.com/303938
+SZL,Eswatini,100,165,80,usual,https://en.numista.com/207746
+SZL,Eswatini,200,156,70,usual,https://en.numista.com/267755
+THB,Thailand,20,138,72,usual,https://en.numista.com/317869
+THB,Thailand,20,138,72,less common,https://en.numista.com/204772
+THB,Thailand,50,144,72,usual,https://en.numista.com/536198
+THB,Thailand,50,144,72,less common,https://en.numista.com/204759
+THB,Thailand,100,150,72,usual,https://en.numista.com/538617
+THB,Thailand,100,150,72,less common,https://en.numista.com/467754
+THB,Thailand,500,156,72,usual,https://en.numista.com/204710
+THB,Thailand,1000,162,72,usual,https://en.numista.com/204677
+TJS,Tajikistan,0.01,110,60,less common,https://en.numista.com/203051
+TJS,Tajikistan,0.05,110,60,less common,https://en.numista.com/203053
+TJS,Tajikistan,0.2,110,60,less common,https://en.numista.com/203054
+TJS,Tajikistan,0.5,110,60,less common,https://en.numista.com/203056
+TJS,Tajikistan,1,141,65,usual,https://en.numista.com/203059
+TJS,Tajikistan,3,141,65,usual,https://en.numista.com/203093
+TJS,Tajikistan,5,144,65,usual,https://en.numista.com/215569
+TJS,Tajikistan,10,147,65,usual,https://en.numista.com/315784
+TJS,Tajikistan,20,150,65,usual,https://en.numista.com/315785
+TJS,Tajikistan,50,153,65,usual,https://en.numista.com/315788
+TJS,Tajikistan,100,156,65,usual,https://en.numista.com/314823
+TJS,Tajikistan,200,159,65,usual,https://en.numista.com/315789
+TJS,Tajikistan,500,162,65,usual,https://en.numista.com/315792
+TMT,Turkmenistan,1,120,60,usual,https://en.numista.com/537316
+TMT,Turkmenistan,5,126,63,usual,https://en.numista.com/537319
+TMT,Turkmenistan,10,132,66,usual,https://en.numista.com/537320
+TMT,Turkmenistan,20,138,69,usual,https://en.numista.com/204017
+TMT,Turkmenistan,50,144,72,usual,https://en.numista.com/204020
+TMT,Turkmenistan,100,150,75,usual,https://en.numista.com/300593
+TMT,Turkmenistan,200,150,75,usual,https://en.numista.com/545385
+TND,Tunisia,5,143,73,usual,https://en.numista.com/327280
+TND,Tunisia,10,148,73,usual,https://en.numista.com/208875
+TND,Tunisia,20,153,76,usual,https://en.numista.com/207353
+TND,Tunisia,50,158,79,usual,https://en.numista.com/327281
+TOP,Tonga,2,150,70,usual,https://en.numista.com/396702
+TOP,Tonga,5,150,70,usual,https://en.numista.com/396703
+TOP,Tonga,10,150,70,usual,https://en.numista.com/396704
+TOP,Tonga,20,150,70,usual,https://en.numista.com/396706
+TOP,Tonga,50,150,70,usual,https://en.numista.com/231253
+TOP,Tonga,100,150,70,usual,https://en.numista.com/396708
+TRY,Turkey,5,130,64,usual,https://en.numista.com/206382
+TRY,Turkey,10,136,64,usual,https://en.numista.com/206385
+TRY,Turkey,20,142,68,usual,https://en.numista.com/206387
+TRY,Turkey,50,148,68,usual,https://en.numista.com/206390
+TRY,Turkey,100,154,72,usual,https://en.numista.com/206392
+TRY,Turkey,200,160,72,usual,https://en.numista.com/206562
+TTD,Trinidad and Tobago,1,151,67,usual,https://en.numista.com/288344
+TTD,Trinidad and Tobago,5,155,66,usual,https://en.numista.com/266869
+TTD,Trinidad and Tobago,10,155,66,usual,https://en.numista.com/266870
+TTD,Trinidad and Tobago,20,155,66,usual,https://en.numista.com/290074
+TTD,Trinidad and Tobago,50,156,66,usual,https://en.numista.com/284427
+TTD,Trinidad and Tobago,100,152,70,usual,https://en.numista.com/214940
+TWD,Taiwan,100,145,70,usual,https://en.numista.com/203019
+TWD,Taiwan,200,150,70,usual,https://en.numista.com/203120
+TWD,Taiwan,500,155,70,usual,https://en.numista.com/204414
+TWD,Taiwan,1000,160,70,usual,https://en.numista.com/204423
+TWD,Taiwan,2000,165,70,usual,https://en.numista.com/203925
+TZS,Tanzania,1000,125,65,usual,https://en.numista.com/202885
+TZS,Tanzania,2000,130,66,usual,https://en.numista.com/207401
+TZS,Tanzania,5000,135,67,usual,https://en.numista.com/208054
+TZS,Tanzania,10000,140,68,usual,https://en.numista.com/208055
+UAH,Ukraine,20,130,69,usual,https://en.numista.com/202039
+UAH,Ukraine,50,136,72,usual,https://en.numista.com/202035
+UAH,Ukraine,100,142,75,usual,https://en.numista.com/202020
+UAH,Ukraine,200,148,75,usual,https://en.numista.com/202010
+UAH,Ukraine,500,154,75,usual,https://en.numista.com/202008
+UAH,Ukraine,1000,160,75,usual,https://en.numista.com/201946
+UAH,Ukraine,2000,166,75,usual,https://en.numista.com/591553
+UGX,Uganda,1000,130,63,usual,https://en.numista.com/203869
+UGX,Uganda,2000,134,66,usual,https://en.numista.com/208857
+UGX,Uganda,5000,139,68,usual,https://en.numista.com/208570
+UGX,Uganda,10000,142,70,usual,https://en.numista.com/208579
+UGX,Uganda,20000,147,72,usual,https://en.numista.com/214426
+UGX,Uganda,50000,151,74,usual,https://en.numista.com/211122
+USD,United States,1,155.96,66.29,usual,https://www.uscurrency.gov/history/archived
+USD,United States,2,155.96,66.29,usual,https://www.uscurrency.gov/history/archived
+USD,United States,5,155.96,66.29,usual,https://www.uscurrency.gov/history/archived
+USD,United States,10,155.96,66.29,usual,https://www.uscurrency.gov/history/archived
+USD,United States,20,155.96,66.29,usual,https://www.uscurrency.gov/history/archived
+USD,United States,50,155.96,66.29,usual,https://www.uscurrency.gov/history/archived
+USD,United States,100,155.96,66.29,usual,https://www.uscurrency.gov/history/archived
+USD,United States,500,155,66,historical,https://en.numista.com/396734
+USD,United States,1000,155,67,historical,https://en.numista.com/287357
+USD,United States,5000,156,67,historical,https://en.numista.com/291919
+USD,United States,10000,156,66,historical,https://en.numista.com/378992
+UYU,Uruguay,20,139,67,usual,https://en.numista.com/238828
+UYU,Uruguay,20,159,74,less common,https://en.numista.com/208342
+UYU,Uruguay,50,145,67,usual,https://en.numista.com/238829
+UYU,Uruguay,50,159,74,less common,https://en.numista.com/208340
+UYU,Uruguay,100,159,74,usual,https://en.numista.com/208356
+UYU,Uruguay,200,159,74,usual,https://en.numista.com/208334
+UYU,Uruguay,500,159,74,usual,https://en.numista.com/208315
+UYU,Uruguay,1000,159,74,usual,https://en.numista.com/207690
+UYU,Uruguay,2000,159,74,usual,https://en.numista.com/202931
+UZS,Uzbekistan,1000,144,78,usual,https://en.numista.com/202019
+UZS,Uzbekistan,2000,142,69,usual,https://en.numista.com/296698
+UZS,Uzbekistan,5000,142,69,usual,https://en.numista.com/302835
+UZS,Uzbekistan,10000,147,69,usual,https://en.numista.com/302873
+UZS,Uzbekistan,20000,147,69,usual,https://en.numista.com/296699
+UZS,Uzbekistan,50000,147,69,usual,https://en.numista.com/315912
+UZS,Uzbekistan,100000,152,69,usual,https://en.numista.com/315913
+UZS,Uzbekistan,200000,152,69,usual,https://en.numista.com/333984
+VES,Venezuela,5,156,69,usual,https://en.numista.com/309202
+VES,Venezuela,10,156,69,usual,https://en.numista.com/309203
+VES,Venezuela,20,156,69,usual,https://en.numista.com/325231
+VES,Venezuela,50,156,69,usual,https://en.numista.com/330909
+VES,Venezuela,100,156,69,usual,https://en.numista.com/330916
+VES,Venezuela,200,159,69,usual,https://en.numista.com/429703
+VES,Venezuela,500,156,69,usual,https://en.numista.com/429704
+VND,Vietnam,100,120,60,less common,https://en.numista.com/206295
+VND,Vietnam,200,130,65,less common,https://en.numista.com/203812
+VND,Vietnam,500,130,65,less common,https://en.numista.com/203786
+VND,Vietnam,1000,134,65,less common,https://en.numista.com/202330
+VND,Vietnam,2000,133,65,less common,https://en.numista.com/202012
+VND,Vietnam,5000,134,64,less common,https://en.numista.com/204511
+VND,Vietnam,10000,132,60,usual,https://en.numista.com/203627
+VND,Vietnam,20000,137.5,66,usual,https://en.numista.com/204743
+VND,Vietnam,50000,142,65.5,usual,https://en.numista.com/204745
+VND,Vietnam,100000,144,65,usual,https://en.numista.com/202790
+VND,Vietnam,200000,148,65,usual,https://en.numista.com/204964
+VND,Vietnam,500000,152,65,usual,https://en.numista.com/205915
+VUV,Vanuatu,200,130,65,usual,https://en.numista.com/204650
+VUV,Vanuatu,500,135,65,usual,https://en.numista.com/214832
+VUV,Vanuatu,1000,140,65,usual,https://en.numista.com/204647
+VUV,Vanuatu,2000,145,65,usual,https://en.numista.com/213114
+VUV,Vanuatu,5000,150,65,usual,https://en.numista.com/266150
+VUV,Vanuatu,10000,155,65,usual,https://en.numista.com/222808
+WST,Samoa,5,139,71,usual,https://en.numista.com/393958
+WST,Samoa,10,139,71,usual,https://en.numista.com/397431
+WST,Samoa,20,139,71,usual,https://en.numista.com/397454
+WST,Samoa,50,139,71,usual,https://en.numista.com/538362
+WST,Samoa,100,140,70,usual,https://en.numista.com/216178
+XAF,Central African CFA zone,500,125,64,usual,https://en.numista.com/353034
+XAF,Central African CFA zone,1000,130,64,usual,https://en.numista.com/354028
+XAF,Central African CFA zone,2000,135,70,usual,https://en.numista.com/354029
+XAF,Central African CFA zone,5000,140,74,usual,https://en.numista.com/354030
+XAF,Central African CFA zone,10000,145,74,usual,https://en.numista.com/354031
+XCD,Eastern Caribbean,5,145,69,usual,https://en.numista.com/272908
+XCD,Eastern Caribbean,10,145,69,usual,https://en.numista.com/215596
+XCD,Eastern Caribbean,20,145,69,usual,https://en.numista.com/248677
+XCD,Eastern Caribbean,50,145,69,usual,https://en.numista.com/248678
+XCD,Eastern Caribbean,100,145,69,usual,https://en.numista.com/248679
+XCG,Curaçao and Sint Maarten,10,147,66,usual,https://en.numista.com/464105
+XCG,Curaçao and Sint Maarten,20,147,66,usual,https://en.numista.com/464541
+XCG,Curaçao and Sint Maarten,50,147,66,usual,https://en.numista.com/464428
+XCG,Curaçao and Sint Maarten,100,147,66,usual,https://en.numista.com/464506
+XCG,Curaçao and Sint Maarten,200,147,66,usual,https://en.numista.com/464507
+XOF,West African CFA zone,500,114,60,usual,https://en.numista.com/203873
+XOF,West African CFA zone,1000,125,65,usual,https://en.numista.com/207662
+XOF,West African CFA zone,2000,130,65,usual,https://en.numista.com/206406
+XOF,West African CFA zone,5000,140,75,usual,https://en.numista.com/201716
+XOF,West African CFA zone,10000,145,74,usual,https://en.numista.com/201748
+XPF,French Pacific,500,120,66,usual,https://en.numista.com/204944
+XPF,French Pacific,1000,126,66,usual,https://en.numista.com/202500
+XPF,French Pacific,5000,132,73,usual,https://en.numista.com/204948
+XPF,French Pacific,10000,138,73,usual,https://en.numista.com/204952
+YER,Yemen,50,150,75,historical,https://en.numista.com/206259
+YER,Yemen,100,150,70,usual,https://en.numista.com/206250
+YER,Yemen,200,150,69,usual,https://en.numista.com/214851
+YER,Yemen,250,159,75,historical,https://en.numista.com/206492
+YER,Yemen,500,155,69,usual,https://en.numista.com/215420
+YER,Yemen,1000,156,68,usual,https://en.numista.com/215423
+ZAR,South Africa,10,129,70,usual,https://en.numista.com/365097
+ZAR,South Africa,20,134,70,usual,https://en.numista.com/365101
+ZAR,South Africa,50,140,70,usual,https://en.numista.com/365103
+ZAR,South Africa,100,146,70,usual,https://en.numista.com/365105
+ZAR,South Africa,200,152,70,usual,https://en.numista.com/365107
+ZMW,Zambia,2,140,70,less common,https://en.numista.com/210932
+ZMW,Zambia,5,140,70,less common,https://en.numista.com/210933
+ZMW,Zambia,10,118,69,usual,https://en.numista.com/465213
+ZMW,Zambia,20,124,69,usual,https://en.numista.com/464546
+ZMW,Zambia,50,130,69,usual,https://en.numista.com/492779
+ZMW,Zambia,100,135,69,usual,https://en.numista.com/492781
+ZMW,Zambia,200,138,69,usual,https://en.numista.com/464547
+ZMW,Zambia,500,143,69,usual,https://en.numista.com/464548
+ZWG,Zimbabwe,10,130,65,usual,https://en.numista.com/573746
+ZWG,Zimbabwe,20,137,65,usual,https://en.numista.com/573748
+ZWG,Zimbabwe,50,144,65,usual,https://en.numista.com/573751

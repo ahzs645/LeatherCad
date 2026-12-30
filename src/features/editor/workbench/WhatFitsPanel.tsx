@@ -31,7 +31,7 @@ export function WhatFitsPanel({ whatFits, resize, unit, selectedPieceIds, onSele
   onSelectPiece: (pieceId: string) => void
 }) {
   const { enabled, fits, contents, setCount, setContents, isOpen, setIsOpen } = whatFits
-  const noteList = useNoteList()
+  const noteList = useNoteList(isOpen)
   const { list } = noteList
   const [kind, setKind] = useState<NoteKind>('usual')
   const [chosen, setChosen] = useState<string>(() =>
