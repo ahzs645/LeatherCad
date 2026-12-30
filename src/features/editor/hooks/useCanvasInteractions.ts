@@ -29,6 +29,7 @@ import { dragThresholdPx, pickNearestShape, pickRadiusPx, setHoveredShapeId, sha
 import { computeMandalaIntersectionCandidates, snapPointToContext } from '../ops/pattern-ops'
 import { SEAM_TOOLS } from '../tools/tool-session'
 import type { ToolRuntime } from '../tools/tool-types'
+import { usePieceWorkspace } from './canvas-interactions/usePieceWorkspace'
 import { useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
 import { useEditorToolActions, useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
 import { useEditorUIActions, useEditorUISelector } from '../state/providers/EditorUIStateProvider'
@@ -295,7 +296,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     },
   })
 
-  const { handleStitchHolePointerDown, handleHardwarePointerDown } = useCanvasSelectionInteractions({
+  const { handleStitchHolePointerDown: pressStitchHole, handleHardwarePointerDown: pressHardware } = useCanvasSelectionInteractions({
     tool,
     stitchHoles,
     hardwareMarkers,
@@ -488,6 +489,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
 
   const preferences = useInterfacePreferences()
   const lastRawPointRef = useRef<Point | null>(null)
+  const { workspace, applyDocument } = usePieceWorkspace(layers)
   const drawPressRef = useRef<{ pointerId: number; x: number; y: number } | null>(null)
 
   // Offset is mostly aimed at areas, so a line has to be pointed at closely there.
@@ -548,6 +550,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
           editable: editableShapes(displayShapes, layers),
           foldLines,
           stitchHoles,
+          workspace,
           selectedShapeIds,
           picks: commandPicks,
           point,
@@ -594,7 +597,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     if (cadCommandMode === 'offset' && !lastRawPointRef.current) return
     previewEdit(lastRawPointRef.current)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the pointer handlers cover the rest
-  }, [cadCommandMode, preferences, stitchPitchMm, stitchHoleDefaults, selectedShapeIds, displayShapes, commandPicks])
+  }, [cadCommandMode, preferences, stitchPitchMm, stitchHoleDefaults, selectedShapeIds, displayShapes, commandPicks, workspace])
 
   /**
    * A click in trim, offset, corner or stitch mode. The mode stays on, so several can be
@@ -613,9 +616,11 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       if (aimed.select) setSelectedShapeIds(aimed.select)
       if (aimed.pick) setCommandPicks([...commandPicks, aimed.pick])
       if (aimed.change) {
-        if (!ensureActiveLayerWritable()) return
+        // A changed piece stays on its own layers; only new lines go on the active one.
+        if (!aimed.change.document && !ensureActiveLayerWritable()) return
         if (aimed.change.shapes) setShapes(aimed.change.shapes)
         if (aimed.change.stitchHoles) setStitchHoles(aimed.change.stitchHoles)
+        if (aimed.change.document) applyDocument(aimed.change.document)
         if (!aimed.keepPicks) {
           setCommandPicks([])
           setSelectedShapeIds([])
@@ -710,6 +715,12 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   // leaving it to bubble lets the canvas handler below run it.
   const handleShapePointerDown = (event: ReactPointerEvent<SVGElement>, shapeId: string) => {
     if (!cadCommandMode) pressShape(event, shapeId)
+  }
+  const handleStitchHolePointerDown = (event: ReactPointerEvent<SVGElement>, stitchHoleId: string) => {
+    if (!cadCommandMode) pressStitchHole(event, stitchHoleId)
+  }
+  const handleHardwarePointerDown = (event: ReactPointerEvent<SVGGElement>, markerId: string) => {
+    if (!cadCommandMode) pressHardware(event, markerId)
   }
 
   const handlePointerDown = (event: ReactPointerEvent<SVGSVGElement>) => {

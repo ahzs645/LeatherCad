@@ -78,12 +78,14 @@ export const COMMAND_HINTS = {
   leather: 'Click an area to cover or bare it, drag to move the leather',
   mirror: 'Click a line to mirror across, or two points',
   tangent: 'Click the things to touch, then the answer to keep',
+  spread: 'Click where the cut turns, then the edge to open',
 }
 
 export type CadCommandMode = keyof typeof COMMAND_HINTS
 
 export const COMMAND_LABELS: Record<CadCommandMode, string> = {
   trim: 'Trim', extend: 'Extend', offset: 'Offset', corner: 'Corner', stitch: 'Stitch', leather: 'Leather', mirror: 'Mirror', tangent: 'Tangent',
+  spread: 'Slash and spread',
 }
 
 /** Keys that start a modify command. */

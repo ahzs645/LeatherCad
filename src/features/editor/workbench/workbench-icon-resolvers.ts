@@ -143,6 +143,8 @@ export function resolveRibbonCommandIcon(item: Pick<RibbonCommandItem, 'id' | 'i
       return 'mirror'
     case 'tangent':
       return 'tangent'
+    case 'spread':
+      return 'spread'
     case 'bezier-cp-symmetric':
       return 'bezier-cp'
     case 'toggle-bezier-lines':

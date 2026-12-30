@@ -1,6 +1,9 @@
 import type { FoldLine, Point, Shape, StitchHole } from '../cad/cad-types'
 import type { InterfacePreferences } from './interface-preferences'
 import { aimMirror } from './mirror-command'
+import type { PieceWorkspace } from './piece-change'
+import type { PieceDocument } from './piece-outline'
+import { aimSpread } from './spread-command'
 import { aimTangent } from './tangent-command'
 
 /**
@@ -9,7 +12,7 @@ import { aimTangent } from './tangent-command'
  * pointer and what the click does cannot differ. To add one: write its aim
  * function, list it here, and give it a label and hint in tool-shortcuts.ts.
  */
-export const POINTING_COMMANDS = { mirror: aimMirror, tangent: aimTangent }
+export const POINTING_COMMANDS = { mirror: aimMirror, tangent: aimTangent, spread: aimSpread }
 
 export type PointingCommand = keyof typeof POINTING_COMMANDS
 
@@ -21,6 +24,8 @@ export type PointingContext = {
   editable: Shape[]
   foldLines: FoldLine[]
   stitchHoles: StitchHole[]
+  /** All of the drawing with its pieces and seams, for commands that change a piece. */
+  workspace: PieceWorkspace | null
   selectedShapeIds: string[]
   picks: PointingPick[]
   /** The pointer, and where it lands with snapping. Null while it is off the drawing. */
@@ -36,6 +41,8 @@ export type PointingContext = {
 export type DocumentChange = {
   shapes?: (previous: Shape[]) => Shape[]
   stitchHoles?: (previous: StitchHole[]) => StitchHole[]
+  /** Any other list of a piece's document, given as the whole document before and after. */
+  document?: { before: PieceDocument; after: PieceDocument }
 }
 
 export type PointingAim = {
