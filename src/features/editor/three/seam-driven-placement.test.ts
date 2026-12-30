@@ -415,6 +415,32 @@ describe('closing the assembly', () => {
     expect(across).toBeCloseTo(200 / Math.PI, 6)
   })
 
+  it('rolls a wall round either of two ends, beside a loose strap larger than both', () => {
+    const facets = 36
+    const disc = (id: string) => outline(id, Array.from({ length: facets }, (_, index): [number, number] => {
+      const turn = (index / facets) * Math.PI * 2
+      return [25 * Math.cos(turn), 25 * Math.sin(turn)]
+    }))
+    const round = 2 * 25 * Math.sin(Math.PI / facets) * facets
+    // The wall is longer than the ends are round: the rest is its flap.
+    const wall = rectangle('wall', 200, 200)
+    const ends = [disc('end-a'), disc('end-b')]
+    const strap = rectangle('strap', 15, 250)
+    const all = Array.from({ length: facets }, (_, edgeIndex) => ({ edgeIndex, t0: 0, t1: 1 }))
+    const toEnd = (pieceId: string, edge: number, t0: number, t1: number): SeamConnection => ({
+      ...seam(['wall', edge], [pieceId, 0]),
+      reversed: edge === 1,
+      fromSpan: { pieceId: 'wall', edgeIndex: edge, t0, t1 },
+      toSpans: all.map((span) => ({ pieceId, ...span })),
+    })
+    const seams = [toEnd('end-a', 3, 1 - round / 200, 1), toEnd('end-b', 1, 0, round / 200)]
+    const { worstMm, placements, poses } = gapsAt([wall, ...ends, strap], seams, 90)
+    expect(placements.map(({ pieceId }) => pieceId)).toEqual(['wall', 'end-a', 'end-b', 'strap'])
+    expect(worstMm).toBeLessThan(0.3)
+    const middle = (id: string) => poses.get(id)!.point({ x: 0, y: 0 })
+    expect(Math.abs(middle('end-a').distanceTo(middle('end-b')) - 200)).toBeLessThan(THICKNESS_MM)
+  })
+
   it('bows a pocket cut wider than the place it is sewn to', () => {
     const panel = rectangle('panel', 100, 80)
     const pocket = rectangle('pocket', 120, 80)

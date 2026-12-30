@@ -79,6 +79,7 @@ export function CanvasAnnotationLayer({
           key={label.id}
           x={label.point.x}
           y={label.point.y}
+          textAnchor="middle"
           className={entry.paint.className}
           style={label.fontSizeMm ? { fontSize: `${Math.max(4, label.fontSizeMm)}px` } : undefined}
           transform={label.rotationDeg ? `rotate(${round(label.rotationDeg)} ${label.point.x} ${label.point.y})` : undefined}

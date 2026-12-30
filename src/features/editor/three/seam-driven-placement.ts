@@ -329,8 +329,9 @@ export function solveSeamDrivenPlacements(params: {
       return [{ seam: connection, from, to, opposed: connection.reversed !== false }]
     })
 
-  // A straight side sewn to one that turns has to follow it round.
-  const wrapSeamIdByPieceId = new Map<string, string>()
+  // A straight side sewn to one that turns has to follow it round. A tube with
+  // two round ends can follow either, whichever is placed first.
+  const wrapSeamIdsByPieceId = new Map<string, Set<string>>()
   for (const { seam, from, to } of seams) {
     for (const [straight, turning] of [[from, to], [to, from]]) {
       const pieceId = straight.pieceIds[0]
@@ -338,12 +339,11 @@ export function solveSeamDrivenPlacements(params: {
         straight.pieceIds.length === 1 &&
         !turning.pieceIds.includes(pieceId) &&
         !options?.foldedPieceIds?.has(pieceId) &&
-        !wrapSeamIdByPieceId.has(pieceId) &&
         totalTurn(straight.points.map(({ point }) => point)) < STRAIGHT_RAD &&
         totalTurn(turning.points.map(({ point }) => point)) > TURNING_RAD &&
         Math.abs(straight.lengthMm - turning.lengthMm) <= EASE_RATIO * turning.lengthMm
       ) {
-        wrapSeamIdByPieceId.set(pieceId, seam.id)
+        wrapSeamIdsByPieceId.set(pieceId, (wrapSeamIdsByPieceId.get(pieceId) ?? new Set()).add(seam.id))
       }
     }
   }
@@ -351,9 +351,11 @@ export function solveSeamDrivenPlacements(params: {
   // What everything else is built round: the largest piece that keeps its shape.
   const area = (mesh: PieceMeshData) => Math.abs(signedArea(mesh.outer))
   const byArea = [...pieceMeshes].sort((left, right) => area(right) - area(left))
+  const rootOf = (meshes: PieceMeshData[]) =>
+    (meshes.find((mesh) => !wrapSeamIdsByPieceId.has(mesh.pieceId)) ?? meshes[0]).pieceId
   const rootPieceId = options?.rootPieceId && pieceMeshesById.has(options.rootPieceId)
     ? options.rootPieceId
-    : (byArea.find((mesh) => !wrapSeamIdByPieceId.has(mesh.pieceId)) ?? byArea[0]).pieceId
+    : rootOf(byArea)
 
   /** Roll of a piece sewn to itself along two opposite edges, or null. */
   const tubeBend = (pieceId: string, origin?: Point): SheetBend | null => {
@@ -384,10 +386,13 @@ export function solveSeamDrivenPlacements(params: {
     return null
   }
 
-  const rootBend = tubeBend(rootPieceId)
-  const placed = new Map<string, Placed>([
-    [rootPieceId, { matrix: new Matrix4(), bend: rootBend, concave: rootBend ? -1 : 0 }],
-  ])
+  const placed = new Map<string, Placed>()
+  const placeRoot = (pieceId: string) => {
+    const bend = tubeBend(pieceId)
+    placed.set(pieceId, { matrix: new Matrix4(), bend, concave: bend ? -1 : 0 })
+  }
+  placeRoot(rootPieceId)
+  const sewnPieceIds = new Set(seams.flatMap(({ from, to }) => [...from.pieceIds, ...to.pieceIds]))
 
   const joinsOf = (pieceId: string): Join[] =>
     seams.flatMap(({ seam, from, to, opposed }) => {
@@ -443,7 +448,7 @@ export function solveSeamDrivenPlacements(params: {
             .invert(),
         )
 
-    const wraps = wrapSeamIdByPieceId.get(pieceId) === join.seam.id
+    const wraps = wrapSeamIdsByPieceId.get(pieceId)?.has(join.seam.id)
     const others = joinsOf(pieceId).filter((other) =>
       other !== join && other.seam.id !== join.seam.id && other.parent.pieceIds.every((id) => placed.has(id)))
     const canBend = !options?.foldedPieceIds?.has(pieceId)
@@ -652,8 +657,8 @@ export function solveSeamDrivenPlacements(params: {
         if (child.pieceIds.length !== 1) {
           continue
         }
-        const wrapSeamId = wrapSeamIdByPieceId.get(child.pieceIds[0])
-        if (patient && wrapSeamId && wrapSeamId !== seam.id) {
+        const wrapSeamIds = wrapSeamIdsByPieceId.get(child.pieceIds[0])
+        if (patient && wrapSeamIds && !wrapSeamIds.has(seam.id)) {
           continue
         }
         place(child.pieceIds[0], { seam, child, parent, opposed })
@@ -661,6 +666,12 @@ export function solveSeamDrivenPlacements(params: {
         if (!patient) break
       }
       if (progressed) break
+    }
+    // Pieces sewn only to each other close where they lie, round their own root.
+    const apart = progressed ? [] : byArea.filter(({ pieceId }) => sewnPieceIds.has(pieceId) && !placed.has(pieceId))
+    if (apart.length > 0) {
+      placeRoot(rootOf(apart))
+      progressed = true
     }
   }
 
