@@ -41,5 +41,5 @@ See the [seam review](SEAM_2D_3D_REVIEW.md) for the geometry.
 
 - Leather placed on the drawing is not shown on the 3D model, which has its own texture setting.
 - Areas enclosed only by crossing lines, with no closed outline, cannot be covered or offset.
-- Seams that curve both ways, or that need a crease nobody drew, stay open and are named.
+- A narrow, pointed piece folded flat on itself stays about 3 mm open at its tip, and is named. Seams that curve both ways, or that need a crease nobody drew, now close; see `SEAM_2D_3D_REVIEW.md`.
 - The leather panel is not in the phone layout.
