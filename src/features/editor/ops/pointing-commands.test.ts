@@ -12,7 +12,7 @@ const circle = (id: string, x: number, y: number, radius: number): Shape => ({ i
 
 function aim(command: PointingCommand, shapes: Shape[], point: Point | null, more: Partial<PointingContext> = {}, preferences: Partial<InterfacePreferences> = {}) {
   return POINTING_COMMANDS[command]({
-    shapes, editable: shapes, foldLines: [], stitchHoles: [], workspace: null, selectedShapeIds: [], picks: [], point, snapped: point, reachMm: 8, ...base,
+    shapes, editable: shapes, foldLines: [], stitchHoles: [], workspace: null, selectedShapeIds: [], picks: [], point, snapped: point, reachMm: 8, ...base, holeDefaults: { holeType: 'round' },
     preferences: normalizeInterfacePreferences(preferences), ...more,
   })
 }

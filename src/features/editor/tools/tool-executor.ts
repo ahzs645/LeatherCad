@@ -165,10 +165,11 @@ function executeGlobalCadCommand(commandName: string, args: string[], runtime: T
     }))
   }
 
-  if (commandName === 'spread' || commandName === 'slash') {
+  if (commandName === 'spread' || commandName === 'slash' || commandName === 'dart' || commandName === 'darts') {
+    const mode = commandName.startsWith('dart') ? 'dart' : 'spread'
     runtime.setActiveTool('pan')
-    runtime.setCadCommandMode('spread')
-    return `${COMMAND_LABELS.spread}: ${COMMAND_HINTS.spread}`
+    runtime.setCadCommandMode(mode)
+    return `${COMMAND_LABELS[mode]}: ${COMMAND_HINTS[mode]}`
   }
 
   if (commandName === 'tangent' || commandName === 'tan' || ((commandName === 'mirror' || commandName === 'mi') && args[0] === 'line')) {

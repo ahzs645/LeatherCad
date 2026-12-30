@@ -28,3 +28,38 @@ export function normalizeSpreadSettings(value: unknown): SpreadSettings {
     partner: input.partner !== false,
   }
 }
+
+export type DartSettings = {
+  /** 0 to 9. Several are spread evenly between the corners of the edge. */
+  count: number
+  widthMm: number
+  depthMm: number
+  tip: 'point' | 'round' | 'drilled'
+  tipRadiusMm: number
+  holes: boolean
+  /** Of the holes: how far apart, and how far in from the cut. */
+  pitchMm: number
+  marginMm: number
+  /** Spread the edge by what the darts take out. */
+  keepLength: boolean
+  /** Otherwise shorten what the edge is sewn to by it. */
+  partner: boolean
+}
+
+export const MOST_DARTS = 9
+
+export function normalizeDartSettings(value: unknown): DartSettings {
+  const input = value && typeof value === 'object' ? value as Partial<DartSettings> : {}
+  return {
+    count: Math.round(bounded(input.count, 1, 0, MOST_DARTS)),
+    widthMm: bounded(input.widthMm, 12, 0.1, 1000),
+    depthMm: bounded(input.depthMm, 30, 0.1, 1000),
+    tip: input.tip === 'point' || input.tip === 'drilled' ? input.tip : 'round',
+    tipRadiusMm: bounded(input.tipRadiusMm, 1.5, 0.1, 100),
+    holes: input.holes !== false,
+    pitchMm: bounded(input.pitchMm, 4, 0.5, 100),
+    marginMm: bounded(input.marginMm, 3, 0.5, 100),
+    keepLength: input.keepLength === true,
+    partner: input.partner !== false,
+  }
+}

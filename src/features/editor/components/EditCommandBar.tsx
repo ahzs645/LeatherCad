@@ -6,7 +6,7 @@ import { useEditorToolActions, useEditorToolSelector } from '../state/providers/
 import { useEditorUIActions } from '../state/providers/EditorUIStateProvider'
 import { ExpressionField } from './ExpressionField'
 import { MirrorFields, TangentFields } from './PointingCommandFields'
-import { SpreadFields } from './PieceCommandFields'
+import { DartFields, SpreadFields } from './PieceCommandFields'
 import { StitchRunFields } from './StitchRunFields'
 
 type EditCommandBarProps = {
@@ -24,7 +24,7 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
   const pitchMm = useEditorToolSelector((state) => state.stitchPitchMm)
   const liveNote = useEditorToolSelector((state) => state.commandPreviewNote)
   // These have more settings than fit one row, and say what comes out before the click.
-  const onPiece = mode === 'spread'
+  const onPiece = mode === 'spread' || mode === 'dart'
   const { clearDraft } = useEditorToolActions()
   const { setStatus } = useEditorUIActions()
   const unit = displayUnit === 'in' ? 'in' : 'mm'
@@ -42,6 +42,7 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
       {mode === 'mirror' && <div className="tool-option-group"><MirrorFields /></div>}
       {mode === 'tangent' && <div className="tool-option-group"><TangentFields displayUnit={displayUnit} /></div>}
       {mode === 'spread' && <div className="tool-option-group"><SpreadFields displayUnit={displayUnit} /></div>}
+      {mode === 'dart' && <div className="tool-option-group"><DartFields displayUnit={displayUnit} /></div>}
       {(mode === 'offset' || mode === 'corner') && (
         <div className="tool-option-group">
           {mode === 'corner' && (

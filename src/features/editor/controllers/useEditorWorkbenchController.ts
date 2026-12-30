@@ -584,7 +584,8 @@ export function useEditorWorkbenchController({
         runPrecisionCommand('tangent')
         break
       case 'spread':
-        runPrecisionCommand('spread')
+      case 'dart':
+        runPrecisionCommand(commandId)
         break
       case 'bezier-cp-symmetric':
         handleMakeBezierCpSymmetric()

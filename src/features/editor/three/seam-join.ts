@@ -13,7 +13,7 @@ import { joinSheets, type JoinPoint, type JoinSeam, type JoinSheetsResult } from
 import { Matrix4, Quaternion, Vector3 } from 'three'
 import type { Point, SeamConnection } from '../cad/cad-types'
 import { resolveConnectionSide, sampleSide, stretchPoint, type ResolvedSeamSide } from '../assembly/seam-geometry'
-import { signedArea, type CreaseLine } from './crease-inference'
+import { dartTip, signedArea, type CreaseLine } from './crease-inference'
 import type { PieceMeshData } from './piece-mesh-data'
 import { posedPiece, type PiecePose } from './piece-pose'
 
@@ -131,7 +131,7 @@ export function joinLeather(params: {
       positions: result.positions[index],
       creases: lines.map((line, at) => ({ ...line, turnDeg: creaseTurnDeg(flat.lines[at], triangles, result.positions[index]) })),
     }))
-    return { pieces, ...strainOf(result, pieceMeshes), crossings: result.crossings, widestMm: Math.max(0, ...result.seamGaps) }
+    return { pieces, ...strainOf(result, sheets, puckersOf(pieceMeshes, seamConnections)), crossings: result.crossings, widestMm: Math.max(0, ...result.seamGaps) }
   }
 
   return {
@@ -207,13 +207,43 @@ function seamPairs(pieceMeshes: PieceMeshData[], seam: SeamConnection, stepMm: n
   })]
 }
 
-function strainOf(result: JoinSheetsResult, pieceMeshes: PieceMeshData[]) {
-  const named = (strain: JoinSheetsResult['mostStretched']): LeatherStrain => ({
-    pieceId: pieceMeshes[strain?.sheet ?? 0]?.pieceId ?? '',
-    point: strain?.point ?? { x: 0, y: 0 },
-    ratio: strain?.ratio ?? 1,
+/**
+ * Leather this many openings from an open tip puckers into it. Measured on darts of
+ * many sizes: past that the leather lies as calm as round a sharp tip.
+ */
+const PUCKER_OPENINGS = 2
+
+type Pucker = { pieceId: string; point: Point; reachMm: number }
+
+/** Where darts with a rounded or drilled tip pucker: what the opening there is cut for, and no strain on the piece. */
+function puckersOf(pieceMeshes: PieceMeshData[], seamConnections: SeamConnection[]): Pucker[] {
+  const meshById = new Map(pieceMeshes.map((mesh) => [mesh.pieceId, mesh]))
+  return seamConnections.flatMap((seam) => {
+    const tip = dartTip(meshById, seam)
+    return tip && tip.openMm > 0.01 ? [{ pieceId: seam.from.pieceId, point: tip.point, reachMm: tip.openMm * PUCKER_OPENINGS }] : []
   })
-  return { stretched: named(result.mostStretched), gathered: named(result.mostGathered) }
+}
+
+/** The most the leather stretches and gathers anywhere but in the pucker at the tip of a dart. */
+function strainOf(
+  { stretch }: JoinSheetsResult,
+  sheets: Array<{ mesh: PieceMeshData; flat: SheetMesh; triangles: Uint32Array }>,
+  puckers: Pucker[],
+) {
+  const calm = (): LeatherStrain => ({ pieceId: sheets[0]?.mesh.pieceId ?? '', point: { x: 0, y: 0 }, ratio: 1 })
+  let [stretched, gathered] = [calm(), calm()]
+  sheets.forEach(({ mesh: { pieceId }, flat, triangles }, index) => {
+    const own = puckers.filter((pucker) => pucker.pieceId === pieceId)
+    for (let t = 0; t < triangles.length; t += 3) {
+      const mean = (axis: number) => [0, 1, 2].reduce((sum, corner) => sum + flat.rest[triangles[t + corner] * 2 + axis], 0) / 3
+      const point = { x: mean(0), y: mean(1) }
+      if (own.some((pucker) => Math.hypot(point.x - pucker.point.x, point.y - pucker.point.y) < pucker.reachMm)) continue
+      const [large, small] = [stretch[index][(t / 3) * 2], stretch[index][(t / 3) * 2 + 1]]
+      if (large > stretched.ratio) stretched = { pieceId, point, ratio: large }
+      if (small < gathered.ratio) gathered = { pieceId, point, ratio: small }
+    }
+  })
+  return { stretched, gathered }
 }
 
 /** Mean turn of the leather over a run of edges, away from the front below 0. */

@@ -459,6 +459,7 @@ export function buildRibbonModel(params: {
         title: 'Shape',
         items: [
           { id: 'spread', label: 'Spread', icon: 'spread' },
+          { id: 'dart', label: 'Darts', icon: 'dart' },
         ],
       },
       {

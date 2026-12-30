@@ -58,6 +58,7 @@ export type WorkbenchIconName =
   | 'corner'
   | 'tangent'
   | 'spread'
+  | 'dart'
   | 'paste'
   | 'pdf'
   | 'peek'

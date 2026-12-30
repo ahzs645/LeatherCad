@@ -1,6 +1,6 @@
 import { useTranslate } from '../hooks/useTranslate'
 import { getInterfacePreferences, updateInterfacePreferences, useInterfacePreferences } from '../ops/interface-preferences'
-import type { SpreadSettings } from '../ops/piece-command-settings'
+import type { DartSettings, SpreadSettings } from '../ops/piece-command-settings'
 import { fromDisplayValue, toDisplayValue, type DisplayUnit } from '../ops/unit-ops'
 import { useEditorToolActions } from '../state/providers/EditorToolStateProvider'
 import { ExpressionField } from './ExpressionField'
@@ -53,6 +53,46 @@ export function SpreadFields({ displayUnit }: { displayUnit: DisplayUnit }) {
         <input type="checkbox" checked={spread.partner} data-testid="spread-partner" onChange={(event) => setSpread({ partner: event.target.checked })} />
         <span>{t('Also the piece sewn to it')}</span>
       </label>
+    </>
+  )
+}
+
+const setDart = (patch: Partial<DartSettings>) => updateInterfacePreferences({ dart: { ...getInterfacePreferences().dart, ...patch } })
+
+export function DartFields({ displayUnit }: { displayUnit: DisplayUnit }) {
+  const t = useTranslate()
+  const { dart } = useInterfacePreferences()
+  const unit = displayUnit === 'in' ? 'in' : 'mm'
+  const size = (label: string, key: 'widthMm' | 'depthMm' | 'tipRadiusMm' | 'pitchMm' | 'marginMm', testId: string) => {
+    const set = (value: number | null) => { if (value !== null && value > 0) setDart({ [key]: fromDisplayValue(value, displayUnit) }) }
+    return <ExpressionField label={label} value={toDisplayValue(dart[key], displayUnit)} unit={unit} lengthUnit={displayUnit} min={0.01} testId={testId} onLiveChange={set} onCommit={set} />
+  }
+  const setCount = (value: number | null) => { if (value !== null) setDart({ count: value }) }
+  const check = (label: string, key: 'holes' | 'keepLength' | 'partner', testId: string) => (
+    <label className="tool-option-check">
+      <input type="checkbox" checked={dart[key]} data-testid={testId} onChange={(event) => setDart({ [key]: event.target.checked })} />
+      <span>{t(label)}</span>
+    </label>
+  )
+  return (
+    <>
+      <ExpressionField label="Darts" value={dart.count} min={0} testId="dart-count" onLiveChange={setCount} onCommit={setCount} />
+      {size('Width', 'widthMm', 'dart-width')}
+      {size('Depth', 'depthMm', 'dart-depth')}
+      <label className="tool-option-field">
+        <span>{t('Tip')}</span>
+        <select value={dart.tip} data-testid="dart-tip" onChange={(event) => setDart({ tip: event.target.value as DartSettings['tip'] })}>
+          <option value="round">{t('Rounded')}</option>
+          <option value="drilled">{t('Drilled hole')}</option>
+          <option value="point">{t('Point')}</option>
+        </select>
+      </label>
+      {dart.tip !== 'point' && size('Radius', 'tipRadiusMm', 'dart-tip-radius')}
+      {check('Stitch holes', 'holes', 'dart-holes')}
+      {dart.holes && size('Spacing', 'pitchMm', 'dart-pitch')}
+      {dart.holes && size('From the cut', 'marginMm', 'dart-margin')}
+      {check('Keep the edge its length', 'keepLength', 'dart-keep')}
+      {!dart.keepLength && check('Shorten the piece sewn to it', 'partner', 'dart-partner')}
     </>
   )
 }
