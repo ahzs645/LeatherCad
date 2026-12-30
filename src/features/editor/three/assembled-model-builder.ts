@@ -21,6 +21,7 @@ import {
   Vector2,
   Vector3,
 } from 'three'
+import { fitSkin, type LeatherSkin } from './leather-skins'
 import { bentSheet, meshBentSheet } from '@atelier/geometry'
 import type {
   FoldLine,
@@ -318,6 +319,18 @@ export function frameForPoint(frames: AssembledPieceFrame[], point: Point) {
  * wrong region sits outside its outline, and the triangulator either ignores it
  * or fans stray faces across the leather.
  */
+/** The faces of a flat shape are drawn in scene units; a skin is in pattern millimetres. */
+function dressFlatShape(geometry: BufferGeometry, skin: LeatherSkin | null, transform: ModelTransform) {
+  if (!skin) return
+  const flat = geometry.getAttribute('uv')
+  const documentUvs = Array.from({ length: flat.count }, (_, vertex) => [
+    flat.getX(vertex) / transform.scale + transform.centerX,
+    transform.centerY - flat.getY(vertex) / transform.scale,
+  ]).flat()
+  geometry.setAttribute('uv1', new Float32BufferAttribute(documentUvs, 2))
+  fitSkin(geometry, skin)
+}
+
 function createRegionShape(region: AssembledFoldRegion, holes: Point[][], transform: ModelTransform) {
   return createPolygonShape(
     region.polygon,
@@ -576,6 +589,7 @@ function addFoldBend(params: {
   bendRadiusWorld: number
   transform: ModelTransform
   frontMaterial: Material
+  skin: LeatherSkin | null
   backMaterial: Material
   edgeMaterial: Material
 }) {
@@ -596,16 +610,27 @@ function addFoldBend(params: {
     if (!bend) {
       continue
     }
-    const addSurface = (vertices: Vector3[], material: Material) => {
+    const from = toWorld(a)
+    const along = toWorld(b).sub(from)
+    /** Where along the crease a vertex is; the bend is too narrow for its width to matter. */
+    const onCrease = (vertex: Vector3) => {
+      const t = MathUtils.clamp(vertex.clone().sub(from).dot(along) / along.lengthSq(), 0, 1)
+      return [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t]
+    }
+    const addSurface = (vertices: Vector3[], material: Material, skin: LeatherSkin | null = null) => {
       if (vertices.length === 0) {
         return
       }
       const geometry = new BufferGeometry().setFromPoints(vertices)
       geometry.computeVertexNormals()
+      if (skin) {
+        geometry.setAttribute('uv1', new Float32BufferAttribute(vertices.flatMap(onCrease), 2))
+        fitSkin(geometry, skin)
+      }
       parent.add(new Mesh(geometry, material))
     }
-    addSurface(bend.frontTriangles, params.frontMaterial)
-    addSurface(bend.backTriangles, params.backMaterial)
+    addSurface(bend.frontTriangles, params.frontMaterial, params.skin)
+    addSurface(bend.backTriangles, params.backMaterial, params.skin)
     addSurface(bend.capTriangles, params.edgeMaterial)
   }
 }
@@ -875,6 +900,8 @@ function addFoldDrapeShell(params: {
   transform: ModelTransform
   halfThickness: number
   frontMaterial: Material
+  /** The front material's skin, when that is leather from the pattern. */
+  skin: LeatherSkin | null
   backMaterial: Material
   edgeMaterial: Material
   outlineColor: string
@@ -932,6 +959,7 @@ function addFoldDrapeShell(params: {
     geometry.setAttribute('position', new Float32BufferAttribute(positions, 3))
     geometry.setAttribute('uv', new Float32BufferAttribute(uv.slice(), 2))
     geometry.setAttribute('uv1', new Float32BufferAttribute(uvDocument.slice(), 2))
+    if (params.skin) fitSkin(geometry, params.skin)
     if (stressColors) {
       geometry.setAttribute('color', new Float32BufferAttribute(stressColors.slice(), 3))
     }
@@ -1277,8 +1305,12 @@ function createAssembledPieceGroup({
   const thicknessWorld = Math.max(previewSettings.thicknessMm * transform.scale, DEFAULT_THICKNESS_WORLD)
   const halfThickness = thicknessWorld / 2
   const usesTexture = pieceUsesTexture(piece, texturedShapeIdSet, hasActiveTexture)
-  const frontMaterial = usesTexture ? materials.leftTextureMaterial : materials.assembledFrontMaterial
-  const sideMaterial = usesTexture ? materials.leftTextureMaterial : edgeMaterialForPiece(piece, materials)
+  const skin = materials.leather?.skinFor(piece.id, materials.assembledFrontMaterial) ?? null
+  const frontMaterial = skin?.front ?? (usesTexture ? materials.leftTextureMaterial : materials.assembledFrontMaterial)
+  const backMaterial = skin?.back ?? materials.assembledBackMaterial
+  const sideMaterial = skin && !piece.edgeFinish?.enabled
+    ? skin.edge
+    : usesTexture && !skin ? materials.leftTextureMaterial : edgeMaterialForPiece(piece, materials)
   const outlineColor = previewSettings.showPieceOutlines
     ? PIECE_OUTLINE_PALETTE[index % PIECE_OUTLINE_PALETTE.length]
     : PIECE_OUTLINE_NEUTRAL_COLOR
@@ -1354,14 +1386,16 @@ function createAssembledPieceGroup({
     const shape = createRegionShape(region, pieceMesh.holes, transform)
 
     const bodyGeometry = new ExtrudeGeometry(shape, { depth: thicknessWorld, bevelEnabled: false, steps: 1 })
+    dressFlatShape(bodyGeometry, skin, transform)
     bodyGeometry.rotateX(-Math.PI / 2)
     bodyGeometry.translate(0, -halfThickness, 0)
     target.add(new Mesh(bodyGeometry, [frontMaterial, sideMaterial]))
 
     const backGeometry = new ShapeGeometry(shape)
+    dressFlatShape(backGeometry, skin, transform)
     backGeometry.rotateX(-Math.PI / 2)
     backGeometry.translate(0, -halfThickness - 0.0008, 0)
-    target.add(new Mesh(backGeometry, materials.assembledBackMaterial))
+    target.add(new Mesh(backGeometry, backMaterial))
 
     addRegionOutline(
       target,
@@ -1395,7 +1429,8 @@ function createAssembledPieceGroup({
       transform,
       halfThickness,
       frontMaterial,
-      backMaterial: materials.assembledBackMaterial,
+      skin,
+      backMaterial,
       edgeMaterial: sideMaterial,
       outlineColor,
       shared: materials.shared,
@@ -1432,7 +1467,7 @@ function createAssembledPieceGroup({
     // slabs' own crease walls end up enclosed by it, which is why they are
     // left alone rather than cut away.
     const bendFrontMaterial = bendSurfaceMaterial(frontMaterial)
-    const bendBackMaterial = bendSurfaceMaterial(materials.assembledBackMaterial)
+    const bendBackMaterial = bendSurfaceMaterial(backMaterial)
     const bendEdgeMaterial = bendSurfaceMaterial(sideMaterial)
     for (const region of regions) {
       const hinge = region.hinges[region.hinges.length - 1]
@@ -1453,6 +1488,7 @@ function createAssembledPieceGroup({
         bendRadiusWorld: bendRadiusWorld(hinge),
         transform,
         frontMaterial: bendFrontMaterial,
+        skin,
         backMaterial: bendBackMaterial,
         edgeMaterial: bendEdgeMaterial,
       })

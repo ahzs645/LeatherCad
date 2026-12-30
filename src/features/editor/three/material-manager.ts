@@ -7,6 +7,7 @@ import {
   TextureLoader,
 } from 'three'
 import type { Shape, TextureSource } from '../cad/cad-types'
+import { LeatherSkins } from './leather-skins'
 import { LEATHER_PRESETS } from './material-presets'
 import { loadTexture } from './bridge/texture-utils'
 import { SharedMaterials } from './shared-materials'
@@ -80,6 +81,11 @@ export class ThreeMaterialManager {
    * it.
    */
   readonly shared = new SharedMaterials(this.preservedMaterials)
+
+  /** Leather laid on the pattern. */
+  readonly leather = new LeatherSkins(this.preservedMaterials, () => this.onLeatherReady())
+  /** Called when a leather's picture has loaded and the model can show it. */
+  onLeatherReady: () => void = () => {}
 
   readonly textureLoader = new TextureLoader()
   currentAlbedo: Texture | null = null
@@ -215,6 +221,7 @@ export class ThreeMaterialManager {
 
   dispose() {
     this.shared.dispose()
+    this.leather.dispose()
     this.applyTextureMaps(null, null, null)
     this.leftMaterial.dispose()
     this.rightMaterial.dispose()

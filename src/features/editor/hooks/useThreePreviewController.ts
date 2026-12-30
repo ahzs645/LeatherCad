@@ -12,6 +12,7 @@ import type {
   SeamConnection,
   Shape,
   StitchHole,
+  LeatherImageFill,
   TextureSource,
   ThreePreviewSettings,
 } from '../cad/cad-types'
@@ -42,6 +43,8 @@ import type { TickLadder } from '../ops/reference-grid'
 import { useEditorSelectionActions, useEditorSelectionSelector } from '../state/providers/EditorSelectionStateProvider'
 import { useOptionalDisplayUnit } from '../state/providers/EditorUIStateProvider'
 import type { OutlinePolygon, ThreeBridge as ThreeBridgeClass } from '../three/three-bridge'
+import { leatherCovers, type LeatherCover } from '../ops/leather-cover'
+import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 import type { ThreeBridgeDocument, ThreeBridgePresentationState, ThreeMaterialState } from '../three/three-bridge-types'
 
 export type ThreePreviewControllerProps = {
@@ -71,6 +74,9 @@ export type ThreePreviewControllerProps = {
   themeMode: 'dark' | 'light'
   onUpdateFoldLine: (foldLineId: string, updates: Partial<FoldLine>) => void
 }
+
+const NO_FILLS: LeatherImageFill[] = []
+const NO_COVERS: readonly LeatherCover[] = []
 
 const DEFAULT_TEXTURE_FORM: TextureSource = {
   sourceUrl: '',
@@ -147,6 +153,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   const bridgeRef = useRef<ThreeBridgeClass | null>(null)
   const [isBridgeReady, setIsBridgeReady] = useState(false)
   const [displayUnit] = useOptionalDisplayUnit()
+  const leatherImageFills = useOptionalEditorDocumentApi()?.state.leatherImageFills ?? NO_FILLS
   const [seamGaps, setSeamGaps] = useState<SeamGap[] | null>(null)
   const [gridLadder, setGridLadder] = useState<TickLadder | null>(null)
 
@@ -393,6 +400,11 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     ],
   )
 
+  const leatherCoversIn3d = useMemo(
+    () => (leatherImageFills.length > 0 ? leatherCovers(leatherImageFills, shapesIn3dView, lineTypes) : NO_COVERS),
+    [leatherImageFills, shapesIn3dView, lineTypes],
+  )
+
   const presentationState = useMemo<ThreeBridgePresentationState>(
     () => ({
       themeMode,
@@ -400,6 +412,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       previewSettings: threePreviewSettings,
       textureSource: threeTextureSource,
       textureShapeIds: threeTextureShapeIds,
+      leatherCovers: leatherCoversIn3d,
       threadColor: stitchThreadColor,
       material: materialState,
     }),
@@ -409,6 +422,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       threePreviewSettings,
       threeTextureSource,
       threeTextureShapeIds,
+      leatherCoversIn3d,
       stitchThreadColor,
       materialState,
     ],

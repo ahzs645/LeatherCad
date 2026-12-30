@@ -9,6 +9,7 @@ import {
   ShapeGeometry,
   Vector2,
 } from 'three'
+import { fitSkin } from './leather-skins'
 import type { Layer, LineType, Shape } from '../cad/cad-types'
 import { buildOutlineRegions } from './outline-regions'
 import { isPhysicalCutShape, shouldUseOutlineRegions } from './physical-layer-heuristics'
@@ -87,7 +88,9 @@ function createPanelMesh(
   geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3))
   geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3))
   geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2))
-  geometry.setIndex(Array.from(shapeGeometry.index?.array ?? []))
+  // Laying the shape on the floor turns it over, so its triangles are turned back:
+  // wound the other way, the light falls on the wrong side and the panel is black.
+  geometry.setIndex(Array.from(shapeGeometry.index?.array ?? []).reverse())
   geometry.computeBoundingSphere()
 
   shapeGeometry.dispose()
@@ -191,8 +194,20 @@ export function renderPhysicalPanelsForLayer({
   }
 
   const hasTexturedShape = hasActiveTexture && layerSlice.shapes.some((shape) => texturedShapeIdSet.has(shape.id))
-  const staticMaterial = hasTexturedShape ? materials.leftTextureMaterial : materials.leftMaterial
-  const foldingMaterial = hasTexturedShape ? materials.rightTextureMaterial : materials.rightMaterial
+  const skin = materials.leather?.skinFor(layerSlice.layerId, materials.leftMaterial) ?? null
+  const staticMaterial = skin?.front ?? (hasTexturedShape ? materials.leftTextureMaterial : materials.leftMaterial)
+  const foldingMaterial = skin?.front ?? (hasTexturedShape ? materials.rightTextureMaterial : materials.rightMaterial)
+  /** Panels are built in flat scene units; `pivot` is what theirs were shifted by. */
+  const dress = (panel: Mesh, pivot: Vector2 | null) => {
+    if (!skin) return
+    const { position } = panel.geometry.attributes
+    const documentUvs = Array.from({ length: position.count }, (_, vertex) => [
+      (position.getX(vertex) + (pivot?.x ?? 0)) / transform.scale + transform.centerX,
+      transform.centerY - (position.getZ(vertex) + (pivot?.y ?? 0)) / transform.scale,
+    ]).flat()
+    panel.geometry.setAttribute('uv1', new Float32BufferAttribute(documentUvs, 2))
+    fitSkin(panel.geometry, skin)
+  }
 
   const regionShapes = physicalRegionShapes ?? layerSlice.shapes
   const cutShapes = regionShapes.filter((shape) => isPhysicalCutShape(shape, lineTypeById))
@@ -275,6 +290,7 @@ export function renderPhysicalPanelsForLayer({
         negativeHoles,
       )
       if (staticPanel) {
+        dress(staticPanel, null)
         foldManager.registerStaticPanel(staticPanel)
         staticSideGroup.add(staticPanel)
         addPanelOutline(negativePolygon, staticSideGroup, '#e2e8f0', yOffset, null)
@@ -291,6 +307,7 @@ export function renderPhysicalPanelsForLayer({
         positiveHoles,
       )
       if (foldingPanel) {
+        dress(foldingPanel, foldMid)
         foldManager.registerFoldingPanel(foldingPanel)
         foldingSideGroup.add(foldingPanel)
         addPanelOutline(positivePolygon, foldingSideGroup, '#e2e8f0', yOffset, foldMid)

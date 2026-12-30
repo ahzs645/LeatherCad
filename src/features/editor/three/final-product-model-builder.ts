@@ -1,5 +1,6 @@
 import {
   BufferGeometry,
+  Color,
   Float32BufferAttribute,
   Group,
   Line,
@@ -12,6 +13,8 @@ import {
   Vector2,
   Vector3,
 } from 'three'
+import { fitSkin, type LeatherSkin } from './leather-skins'
+import type { OutlinePolygon } from './three-bridge-types'
 import type { FoldLine, StitchHole } from '../cad/cad-types'
 import { buildAssemblyDiagnostics, type AssemblyDiagnostic } from '../assembly/assembly-diagnostics'
 import { compileExplicitSeams } from '../assembly/seam-stitch-compiler'
@@ -60,6 +63,12 @@ function panelNormal(points: Vector3[]) {
   }
   return new Vector3(0, 1, 0)
 }
+
+/** What a panel is covered in, and the skin its mesh has to be fitted to when that is leather from the pattern. */
+type PanelLook = (panel: SolvedFoldPanel) => { material: MeshStandardMaterial; skin: LeatherSkin | null }
+
+/** Names an outline to the leather laid on the pattern. */
+export const outlineLeatherKey = (outline: OutlinePolygon) => `${outline.layerId}:${outline.shapeIds.join('+')}`
 
 /** Panels and fold bands both carry leather, so both answer a pick with a document point. */
 export const FINAL_PRODUCT_LEATHER_NAME = /^final-product-(panel|fold-band)-/
@@ -238,7 +247,7 @@ function createPanelGeometry(
 function addPanelMeshes(
   group: Group,
   result: FinalProductSolveResult,
-  materialFor: (panel: SolvedFoldPanel) => MeshStandardMaterial,
+  lookFor: PanelLook,
   transform: CommonRebuildParams['transform'],
   thicknessMm: number,
 ) {
@@ -248,7 +257,9 @@ function addPanelMeshes(
     if (!geometry) {
       continue
     }
-    const panelMaterial = materialFor(panel).clone()
+    const look = lookFor(panel)
+    if (look.skin) fitSkin(geometry, look.skin)
+    const panelMaterial = look.material.clone()
     const mesh = new Mesh(geometry, panelMaterial)
     mesh.name = `final-product-panel-${panel.id}`
     mesh.userData.layerId = panel.layerId
@@ -306,7 +317,8 @@ function addPanelEdgeFinishing(
 
   const geometry = new BufferGeometry()
   geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3))
-  const edgeColor = material.color.clone().multiplyScalar(0.45)
+  // Leather carries its colour in its picture, so it says what its edge looks like.
+  const edgeColor = new Color((material.userData.edgeColor as number | undefined) ?? material.color).multiplyScalar(0.45)
   const line = new LineSegments(geometry, new LineBasicMaterial({ color: edgeColor }))
   line.name = `final-product-edge-finish-${panel.id}`
   group.add(line)
@@ -507,7 +519,7 @@ function addHingeBendSurfaces(
   result: FinalProductSolveResult,
   transform: CommonRebuildParams['transform'],
   thicknessMm: number,
-  materialFor: (panel: SolvedFoldPanel) => MeshStandardMaterial,
+  lookFor: PanelLook,
 ) {
   for (const hinge of result.hinges) {
     const fromPanel = result.panels.find((panel) => panel.id === hinge.fromPanelId)
@@ -592,7 +604,9 @@ function addHingeBendSurfaces(
       transform.scale,
     )
     geometry.computeVertexNormals()
-    const band = new Mesh(geometry, materialFor(fromPanel).clone())
+    const look = lookFor(fromPanel)
+    if (look.skin) fitSkin(geometry, look.skin)
+    const band = new Mesh(geometry, look.material.clone())
     band.name = `final-product-fold-band-${hinge.id}`
     band.userData.layerId = fromPanel.layerId
     group.add(band)
@@ -779,17 +793,20 @@ export function rebuildFinalProductModel({
     })
   }
 
-  const materialFor = (panel: SolvedFoldPanel) =>
-    hasActiveTexture && outlinePolygons.some((outline) =>
-      outline.layerId === panel.layerId &&
-      outline.shapeIds.some((shapeId) => texturedShapeIdSet.has(shapeId)) &&
-      panel.polygon.every((point) => isOnOutline(outline.polygon, point)))
-      ? materials.leftTextureMaterial
-      : materials.assembledFrontMaterial
+  const lookFor: PanelLook = (panel) => {
+    const outlines = outlinePolygons.filter((outline) =>
+      outline.layerId === panel.layerId && panel.polygon.every((point) => isOnOutline(outline.polygon, point)))
+    for (const outline of outlines) {
+      const skin = materials.leather?.skinFor(outlineLeatherKey(outline), materials.assembledFrontMaterial)
+      if (skin) return { material: skin.front, skin }
+    }
+    const textured = hasActiveTexture && outlines.some((outline) => outline.shapeIds.some((shapeId) => texturedShapeIdSet.has(shapeId)))
+    return { material: textured ? materials.leftTextureMaterial : materials.assembledFrontMaterial, skin: null }
+  }
 
-  addPanelMeshes(finalProductGroup, result, materialFor, transform, previewSettings.thicknessMm)
+  addPanelMeshes(finalProductGroup, result, lookFor, transform, previewSettings.thicknessMm)
   addStitchHoles(finalProductGroup, result, transform, threadColor, relaxation)
-  addHingeBendSurfaces(finalProductGroup, result, transform, previewSettings.thicknessMm, materialFor)
+  addHingeBendSurfaces(finalProductGroup, result, transform, previewSettings.thicknessMm, lookFor)
   if (previewSettings.showSeams) {
     addSeamGuides(finalProductGroup, result, transform, previewSettings.showStressOverlay, relaxation, threadColor)
     addHingeGuides(finalProductGroup, result, transform, previewSettings.thicknessMm)
