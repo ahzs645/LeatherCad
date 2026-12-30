@@ -49,29 +49,7 @@
 
 /* ---- Every button and field in the bars, docks and overlays ----
    Kept at two classes, so a part that is meant to differ needs only one more. */
-.app-shell :is(
-    .workbench-header,
-    .workbench-browser-dock,
-    .workbench-inspector-dock,
-    .workbench-three-viewport,
-    .three-preview-shell,
-    .tool-options-bar,
-    .canvas-view-controls,
-    .legend-stack,
-    .precision-strip,
-    .drawing-check-bar,
-    .seam-issue-card,
-    .grid-options,
-    .canvas-context-menu,
-    .screen-tour-actions,
-    .topbar,
-    .mobile-leather-sheet
-  ) :where(
-    button,
-    .button-like-file-input,
-    select,
-    input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'])
-  ) {
+.app-shell :is(.workbench-header, .workbench-browser-dock, .workbench-inspector-dock, .workbench-three-viewport, .three-preview-shell, .tool-options-bar, .canvas-view-controls, .legend-stack, .precision-strip, .drawing-check-bar, .seam-issue-card, .grid-options, .canvas-context-menu, .topbar, .mobile-leather-sheet) :where(button, .button-like-file-input, select, input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'])) {
   box-sizing: border-box;
   min-height: var(--ctl-h);
   border-radius: var(--ctl-radius);

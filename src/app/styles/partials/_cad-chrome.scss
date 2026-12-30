@@ -597,34 +597,6 @@
   margin: 0 0 12px;
 }
 
-.screen-tour-progress {
-  color: var(--cad-chrome-muted);
-  font-size: 11px;
-}
-
-.screen-tour-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.screen-tour-actions span {
-  flex: 1;
-}
-
-.app-shell .screen-tour-actions button {
-  border-color: var(--cad-field-border);
-  color: var(--cad-chrome-text);
-  background: var(--cad-button-bg);
-}
-
-.app-shell .screen-tour-actions button.primary {
-  color: var(--cad-accent-text);
-  background: var(--cad-accent);
-  border-color: var(--cad-accent-strong);
-  font-weight: 700;
-}
-
 /* ---- Touch pad ---- */
 .canvas-touch-pad {
   position: absolute;
@@ -721,20 +693,6 @@
 }
 
 /* ---- Options: readable body text, themed controls ---- */
-.options-modal p,
-.options-modal .hint {
-  margin: 4px 0 10px;
-  color: var(--text-muted);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.options-modal h5 {
-  margin: 14px 0 6px;
-  color: var(--text-muted-strong);
-  font-size: 12px;
-  font-weight: 700;
-}
 
 /* ---- Header on narrower desktops ---- */
 @media (max-width: 1280px) {
