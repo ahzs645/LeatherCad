@@ -1024,3 +1024,43 @@
   padding: 0 8px;
   font-size: var(--ctl-font);
 }
+
+.canvas-trim-cut {
+  stroke: #dc2626;
+}
+
+.drawing-check-markers circle {
+  fill: rgb(220 38 38 / 12%);
+  stroke: #dc2626;
+  cursor: pointer;
+
+  &.is-active {
+    fill: rgb(220 38 38 / 28%);
+  }
+}
+
+.drawing-check-bar {
+  position: absolute;
+  z-index: 6;
+  bottom: 56px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  padding: 5px 8px;
+  transform: translateX(-50%);
+  border: 1px solid var(--cad-chrome-border);
+  border-radius: 6px;
+  color: var(--cad-chrome-text);
+  background: var(--cad-chrome-bg);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 16%);
+  font-size: 12px;
+
+  button {
+    height: var(--ctl-h);
+    min-height: 0;
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+}

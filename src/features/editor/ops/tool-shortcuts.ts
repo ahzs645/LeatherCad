@@ -78,3 +78,13 @@ export const COMMAND_HINTS = {
 }
 
 export const COMMAND_LABELS = { trim: 'Trim', extend: 'Extend', offset: 'Offset', corner: 'Corner', stitch: 'Stitch' }
+
+/** Keys that start a modify command. */
+export const COMMAND_KEYS: ReadonlyArray<{ key: string; label: string; command: keyof typeof COMMAND_HINTS }> = [
+  { key: 'o', label: 'O', command: 'offset' },
+  { key: 'x', label: 'X', command: 'corner' },
+  { key: '!', label: '!', command: 'trim' },
+  { key: 'P', label: 'Shift+P', command: 'stitch' },
+]
+
+export const commandForKey = (key: string) => COMMAND_KEYS.find((entry) => entry.key === key)?.command ?? null

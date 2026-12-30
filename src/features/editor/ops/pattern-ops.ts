@@ -1,5 +1,6 @@
 import { distance, round, sampleShapePoints } from '../cad/cad-geometry'
 import { isNativeCurve, nativeCurveBounds, nativeCurveEndpoints, nativeCurvePointAt, transformNativeCurve } from '../cad/native-curve-ops'
+import { crossingsNear } from './geometry/shape-intersections'
 import { buildGroupAccess, isShapeLocked } from './shape-access'
 import type {
   ConstraintAnchor,
@@ -103,6 +104,9 @@ export type SnapResult = {
 }
 
 const SNAP_PIXEL_THRESHOLD = 14
+/** Ends, crossings and centres are what people aim for, so they reach further and win a near tie. */
+const POINT_SNAP_REACH_PX = 20
+const POINT_REASONS = new Set(['endpoint', 'crossing', 'center', 'hardware', 'custom', 'mandala', 'tangent', 'tangent-circle'])
 
 export function getShapeAnchorPoint(shape: Shape, anchor: ConstraintAnchor): Point {
   if (isNativeCurve(shape)) {
@@ -357,9 +361,8 @@ export function snapPointToContext(point: Point, settings: SnapSettings, context
     return { point, reason: null }
   }
 
-  let best = { point, distance: Number.POSITIVE_INFINITY, reason: null as string | null }
+  let best = { point, score: 1, reason: null as string | null }
   const safeScale = Math.max(0.1, context.viewportScale)
-  const threshold = SNAP_PIXEL_THRESHOLD / safeScale
 
   // Source-app v2.4.2: "Reduced the number of snap points when zoomed out,
   // making small shapes easier to view and manipulate." Below ~0.5x zoom we
@@ -395,10 +398,9 @@ export function snapPointToContext(point: Point, settings: SnapSettings, context
   }
 
   const registerCandidate = (candidate: Point, reason: string) => {
-    const nextDistance = distance(point, candidate)
-    if (nextDistance <= threshold && nextDistance < best.distance) {
-      best = { point: candidate, distance: nextDistance, reason }
-    }
+    const reachPx = POINT_REASONS.has(reason) ? POINT_SNAP_REACH_PX : SNAP_PIXEL_THRESHOLD
+    const score = (distance(point, candidate) * safeScale) / reachPx
+    if (score < best.score) best = { point: candidate, score, reason }
   }
 
   if (settings.endpoints) {
@@ -407,6 +409,9 @@ export function snapPointToContext(point: Point, settings: SnapSettings, context
       const { start, end } = isNativeCurve(shape) ? nativeCurveEndpoints(shape) : shape
       registerCandidate(start, 'endpoint')
       registerCandidate(end, 'endpoint')
+    }
+    if (!suppressDenseCandidates) {
+      for (const crossing of crossingsNear(context.shapes, point, POINT_SNAP_REACH_PX / safeScale)) registerCandidate(crossing, 'crossing')
     }
   }
 

@@ -10,7 +10,6 @@ import {
   getLineAngleDeg,
   getLineLengthMm,
   resolveExtendPreview,
-  resolveTrimPreview,
   removeDuplicateShapes,
   scaleLineLengthByRatio,
   setArcGeometry,
@@ -50,41 +49,6 @@ describe('buildCenterLineBetween', () => {
     const mid = buildCenterLineBetween(a, b, { layerId: 'layer-1', lineTypeId: 'cut' })
     expect(mid.start).toEqual({ x: 5, y: 0 })
     expect(mid.end).toEqual({ x: 5, y: 20 })
-  })
-})
-
-describe('resolveTrimPreview', () => {
-  it('trims the nearest eligible shape at the nearest point on that shape', () => {
-    const far = makeLine('far', 0, 0, 20, 0)
-    const near = makeLine('near', 0, 10, 20, 10)
-    const resolved = resolveTrimPreview([far, near], { x: 7, y: 9 })
-
-    expect(resolved?.shape.id).toBe('near')
-    expect(resolved?.point).toEqual({ x: 7, y: 10 })
-    expect(resolved?.preview.id).toBe('near')
-    if (resolved?.preview.type !== 'line') throw new Error('Expected the trimmed line preview')
-    expect(resolved.preview.start).toEqual({ x: 7, y: 10 })
-  })
-
-  it('ignores text shapes when resolving trim targets', () => {
-    const line = makeLine('line', 0, 0, 10, 0)
-    const text: Shape = {
-      id: 'text',
-      type: 'text',
-      layerId: 'layer-1',
-      lineTypeId: 'cut',
-      start: { x: 0, y: 1 },
-      end: { x: 10, y: 1 },
-      text: 'Label',
-      fontFamily: 'Arial',
-      fontSizeMm: 3,
-      transform: 'none',
-      radiusMm: 0,
-      sweepDeg: 0,
-    }
-    const resolved = resolveTrimPreview([text, line], { x: 4, y: 0.2 })
-
-    expect(resolved?.shape.id).toBe('line')
   })
 })
 

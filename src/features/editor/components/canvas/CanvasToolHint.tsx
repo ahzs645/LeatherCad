@@ -1,7 +1,7 @@
 import type { Tool } from '../../cad/cad-types'
 import { toolLabel } from '../../editor-utils'
 import { useTranslate } from '../../hooks/useTranslate'
-import { TOOL_IDLE_HINTS, toolShortcutLabel } from '../../ops/tool-shortcuts'
+import { COMMAND_KEYS, COMMAND_LABELS, TOOL_IDLE_HINTS, toolShortcutLabel } from '../../ops/tool-shortcuts'
 
 type CanvasToolHintProps = {
   tool: Tool
@@ -14,7 +14,7 @@ type CanvasToolHintProps = {
 /** Tool name, shortcut and next step, pinned to the drawing area's top-left corner. */
 export function CanvasToolHint({ tool, hint, selectionCount, command = null }: CanvasToolHintProps) {
   const t = useTranslate()
-  const shortcut = command ? null : toolShortcutLabel(tool)
+  const shortcut = command ? COMMAND_KEYS.find((entry) => COMMAND_LABELS[entry.command] === command)?.label ?? null : toolShortcutLabel(tool)
   const step = hint
     ?? (tool === 'pan' && selectionCount > 0
       ? t('{count} selected · Enter edits size and position').replace('{count}', String(selectionCount))

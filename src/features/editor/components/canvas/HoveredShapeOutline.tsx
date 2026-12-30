@@ -13,13 +13,17 @@ export function HoveredShapeOutline({ shapes, selectedShapeIdSet, viewportScale 
   const id = useHoveredShapeId()
   const shape = id && !selectedShapeIdSet.has(id) ? shapes.find((entry) => entry.id === id) : null
   if (!shape || shape.type === 'text') return null
+  return <ShapeOutline shape={shape} className="canvas-hovered-shape" widthPx={5} viewportScale={viewportScale} />
+}
+
+export function ShapeOutline({ shape, className, widthPx, viewportScale }: { shape: Shape; className: string; widthPx: number; viewportScale: number }) {
   return (
     <polyline
-      className="canvas-hovered-shape"
-      data-testid="canvas-hovered-shape"
+      className={className}
+      data-testid={className}
       points={sampleShapePoints(shape, 64).map((point) => `${point.x},${point.y}`).join(' ')}
       fill="none"
-      strokeWidth={5 / Math.max(viewportScale, 0.01)}
+      strokeWidth={widthPx / Math.max(viewportScale, 0.01)}
       strokeLinecap="round"
       strokeLinejoin="round"
       pointerEvents="none"

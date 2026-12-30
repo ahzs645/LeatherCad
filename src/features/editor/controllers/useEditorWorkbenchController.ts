@@ -1,3 +1,4 @@
+import { updateDrawingCheck } from '../ops/drawing-check-store'
 import { useEffect, useMemo } from 'react'
 import { useEditorToolActions } from '../state/providers/EditorToolStateProvider'
 import type {
@@ -557,6 +558,9 @@ export function useEditorWorkbenchController({
         break
       case 'stitch-line':
         runPrecisionCommand('stitch')
+        break
+      case 'drawing-check':
+        updateDrawingCheck({ open: true })
         break
       case 'cad-corner':
         runPrecisionCommand('corner')

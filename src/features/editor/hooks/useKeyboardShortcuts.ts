@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import type { Tool } from '../cad/cad-types'
-import { toolForKey } from '../ops/tool-shortcuts'
+import { COMMAND_HINTS, COMMAND_LABELS, commandForKey, toolForKey } from '../ops/tool-shortcuts'
 import { requestSelectionGeometryFocus } from '../ops/selection-geometry-focus'
 import { CANVAS_HISTORY_EVENT } from './canvas-interactions/useCanvasTouchGestures'
 import { useEditorToolActions, useEditorToolSelector } from '../state/providers/EditorToolStateProvider'
@@ -68,7 +68,7 @@ export function useKeyboardShortcuts(params: UseKeyboardShortcutsParams) {
     handleOpenOptions,
     hasSelection = false,
   } = params
-  const { clearDraft } = useEditorToolActions()
+  const { clearDraft, setCadCommandMode } = useEditorToolActions()
   const { setStatus } = useEditorUIActions()
   const { tool, draftPointCount, cadCommandMode } = useEditorToolSelector((state) => ({ tool: state.tool, draftPointCount: state.draftPoints.length, cadCommandMode: state.cadCommandMode }))
   const previousToolRef = useRef<Tool | null>(null)
@@ -182,6 +182,14 @@ export function useKeyboardShortcuts(params: UseKeyboardShortcutsParams) {
           if (event.key === 'Enter' && hasSelection && tool === 'pan' && !targetEl?.closest('button, a, [role="button"], [role="menuitem"], [role="tab"]')) {
             event.preventDefault()
             requestSelectionGeometryFocus()
+            return
+          }
+          const command = commandForKey(event.key)
+          if (command) {
+            event.preventDefault()
+            handleSelectTool?.('pan')
+            setCadCommandMode(command)
+            setStatus(`${COMMAND_LABELS[command]}: ${COMMAND_HINTS[command]}`)
             return
           }
           const shortcutTool = toolForKey(event.key, event.shiftKey)
@@ -337,6 +345,7 @@ export function useKeyboardShortcuts(params: UseKeyboardShortcutsParams) {
     }
   }, [
     clearDraft,
+    setCadCommandMode,
     setStatus,
     tool,
     draftPointCount,

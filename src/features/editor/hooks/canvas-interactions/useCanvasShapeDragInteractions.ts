@@ -150,7 +150,7 @@ export function useCanvasShapeDragInteractions({
 
     const isAlreadySelected = selectedShapeIds.includes(shapeId)
     let nextSelection = selectedShapeIds
-    const additive = event.shiftKey || incrementalSelection
+    const additive = event.shiftKey || event.ctrlKey || event.metaKey || incrementalSelection
 
     if (additive) {
       nextSelection = isAlreadySelected

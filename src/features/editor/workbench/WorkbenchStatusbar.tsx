@@ -1,5 +1,6 @@
 import { GridStepSelect } from '../components/GridStepSelect'
 import { useTranslate } from '../hooks/useTranslate'
+import { updateDrawingCheck, useDrawingCheck } from '../ops/drawing-check-store'
 import { requestCanvasView } from '../ops/editor-events'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 import { useOptionalEditorUIApi } from '../state/providers/EditorUIStateProvider'
@@ -37,6 +38,7 @@ export function WorkbenchStatusbar({
   const ui = useOptionalEditorUIApi()
   const documentApi = useOptionalEditorDocumentApi()
   const toolState = useOptionalEditorToolState()
+  const { faults } = useDrawingCheck()
   const { invertYAxis } = useInterfacePreferences()
   const snapEnabled = documentApi?.state.snapSettings.enabled
   const showGrid = ui?.state.showGrid
@@ -94,6 +96,17 @@ export function WorkbenchStatusbar({
       )}
       <GridStepSelect className="statusbar-grid-step" label="Step" />
       {typeof shapeCount === 'number' && <span>{`${t('Shapes')} ${shapeCount}`}</span>}
+      {faults.length > 0 && (
+        <button
+          type="button"
+          className="statusbar-toggle"
+          data-testid="statusbar-check"
+          title={t('Small drawing mistakes found. Click to look at them')}
+          onClick={() => updateDrawingCheck({ open: true })}
+        >
+          {`${t('Check')} ${faults.length}`}
+        </button>
+      )}
       <span>{`${t('Layer')} ${activeLayerName}`}</span>
       <span>{`${t('Type')} ${activeLineTypeName}`}</span>
       {statusText && (

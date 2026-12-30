@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type Dispatch, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction } from 'react'
+import { useEffect, useMemo, useRef, useState, type Dispatch, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject, type SetStateAction } from 'react'
 import type {
   DimensionLine,
   FoldLine,
@@ -16,11 +16,12 @@ import type {
   StitchHole,
   Viewport,
 } from '../cad/cad-types'
-import { resolveExtendPreview, resolveTrimPreview } from '../ops/geometry/line-editing'
-import { constrainToArmed } from '../ops/armed-sizes'
+import { resolveExtendPreview } from '../ops/geometry/line-editing'
+import { constrainToArmed, constrainToShift, drawsByDragging } from '../ops/armed-sizes'
 import { applyEditResult, applyStitchEdit, connectedRunIds, cornerEdit, editableShapes, offsetEdit, stitchEdit, type EditResult, type StitchEditResult } from '../ops/edit-commands'
 import { resolveGridStep } from '../ops/reference-grid'
 import { COMMAND_HINTS } from '../ops/tool-shortcuts'
+import { trimEdit, trimStitchHoles } from '../ops/trim-edit'
 import { useInterfacePreferences } from '../ops/interface-preferences'
 import { dragThresholdPx, pickNearestShape, pickRadiusPx, setHoveredShapeId, shapeMatchesBox } from '../ops/shape-picking'
 import { computeMandalaIntersectionCandidates, snapPointToContext } from '../ops/pattern-ops'
@@ -96,6 +97,9 @@ export type UseCanvasInteractionsParams = {
 
 export type { HandlePointKey } from './canvas-interactions/useCanvasShapeDragInteractions'
 export type { CanvasInteractionPreview } from './canvas-interactions/canvas-interaction-types'
+
+/** A shorter stroke than this is a click that shook. */
+const DRAW_DRAG_PX = 8
 
 export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   const {
@@ -200,6 +204,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     setAngleGuideLines,
     setCadCommandMode,
     setCommandPreviewHoles,
+    setCommandPreviewCut,
     setCommandPreviewNote,
     setCommandPreviewShapes,
     setDraftPoints,
@@ -386,9 +391,14 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   })
   toolSessionRef = toolSession
 
-  /** Snapping for the active tool: a size typed in the option bar wins over a snap. */
-  const snapForTool = (point: Point) => {
-    const snap = getSnappedPoint(point)
+  /** Snapping for the active tool: a typed size wins over a snap, Ctrl turns snapping off. */
+  const snapForTool = (point: Point, keys: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => {
+    const snap = keys.ctrlKey || keys.metaKey ? { point, reason: null } : getSnappedPoint(point)
+    if (keys.shiftKey) {
+      const straight = constrainToShift(tool, draftPoints, snap.point)
+      const sized = constrainToArmed(tool, draftPoints, straight)
+      if (sized !== snap.point) return { point: sized, reason: null }
+    }
     const constrained = constrainToArmed(tool, draftPoints, snap.point)
     return constrained === snap.point ? snap : { ...snap, point: constrained, reason: null }
   }
@@ -448,6 +458,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
 
   const preferences = useInterfacePreferences()
   const lastRawPointRef = useRef<Point | null>(null)
+  const drawPressRef = useRef<{ pointerId: number; x: number; y: number } | null>(null)
 
   // Offset is mostly aimed at areas, so a line has to be pointed at closely there.
   const nearestShape = (point: Point, pointerType: string, additive = false) =>
@@ -496,7 +507,17 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     })
   }
 
+  const buildTrim = (point: Point, pointerType: string) =>
+    trimEdit(displayShapes, editableShapes(displayShapes, layers), point, pickRadiusPx(pointerType) / viewport.scale)
+
   const previewEdit = (point: Point | null, pointerType = 'mouse') => {
+    if (cadCommandMode === 'trim') {
+      const trim = point && buildTrim(point, pointerType)
+      setCommandPreviewShapes(trim ? [...trim.updated, ...trim.created] : [])
+      setCommandPreviewCut(trim ? trim.cut : null)
+      setCommandPreviewNote(trim ? trim.message : null)
+      return
+    }
     if (cadCommandMode === 'stitch') {
       const edit = buildStitch(point, pointerType)
       setCommandPreviewHoles(edit.holes)
@@ -519,7 +540,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   }, [cadCommandMode, preferences, stitchPitchMm, stitchHoleDefaults, selectedShapeIds, displayShapes])
 
   /**
-   * A click in offset, corner or stitch mode. The mode stays on, so several can be
+   * A click in trim, offset, corner or stitch mode. The mode stays on, so several can be
    * done in a row; Escape or Done ends it.
    */
   const clickEdit = (point: Point, pointerType: string, additive: boolean) => {
@@ -528,6 +549,17 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       if (picked) {
         setSelectedShapeIds(selectedShapeIds.includes(picked.id) ? selectedShapeIds.filter((id) => id !== picked.id) : [...selectedShapeIds, picked.id])
       }
+      return
+    }
+    if (cadCommandMode === 'trim') {
+      const trim = buildTrim(point, pointerType)
+      setStatus(trim.ok ? 'Trimmed' : trim.message)
+      if (!trim.ok) return
+      setShapes((previous) => applyEditResult(previous, trim))
+      setStitchHoles((previous) => trimStitchHoles(previous, trim))
+      setSelectedShapeIds((previous) => previous.filter((id) => !trim.removedIds.has(id)))
+      setCommandPreviewShapes([])
+      setCommandPreviewCut(null)
       return
     }
     if (cadCommandMode === 'stitch') {
@@ -553,11 +585,6 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
 
   const buildCadCommandPreview = (point: Point): Shape[] => {
     const selectedShapes = editableShapes(selectedShapeIds.map((id) => shapesById[id]).filter((shape): shape is Shape => Boolean(shape)), layers)
-    const candidateShapes = selectedShapes.length > 0 ? selectedShapes : editableShapes(displayShapes, layers)
-    if (cadCommandMode === 'trim') {
-      const trimPreview = resolveTrimPreview(candidateShapes, point)
-      return trimPreview ? [trimPreview.preview] : []
-    }
     if (cadCommandMode === 'extend') {
       const selectedLineCandidates = selectedShapes.filter((shape): shape is LineShape => shape.type === 'line')
       const lineCandidates = selectedLineCandidates.length > 0
@@ -576,7 +603,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     if (!cadCommandMode) {
       return
     }
-    if (cadCommandMode !== 'trim' && cadCommandMode !== 'extend') {
+    if (cadCommandMode !== 'extend') {
       previewEdit(rawPoint, pointerType)
       return
     }
@@ -587,13 +614,13 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     if (!cadCommandMode) {
       return false
     }
-    if (cadCommandMode !== 'trim' && cadCommandMode !== 'extend') {
+    if (cadCommandMode !== 'extend') {
       clickEdit(rawPoint, pointerType, additive)
       return true
     }
     const previews = buildCadCommandPreview(point)
     if (previews.length === 0) {
-      setStatus(cadCommandMode === 'trim' ? 'Trim: no preview to commit' : 'Extend: no preview to commit')
+      setStatus('Extend: no line can reach another here')
       return true
     }
     const updatesById = new Map(previews.map((shape) => [shape.id, shape]))
@@ -601,7 +628,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     setSelectedShapeIds(previews.map((shape) => shape.id))
     setCommandPreviewShapes([])
     setCadCommandMode(null)
-    setStatus(cadCommandMode === 'trim' ? 'Trim committed' : 'Extend committed')
+    setStatus('Extended')
     return true
   }
 
@@ -633,7 +660,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
         return
       }
       const snap = getSnappedPoint(rawPoint)
-      const additive = event.shiftKey || incrementalSelection === true
+      const additive = event.shiftKey || event.ctrlKey || event.metaKey || incrementalSelection === true
       if (commitCadCommandPreview(snap.point, rawPoint, event.pointerType, additive)) {
         event.preventDefault()
         return
@@ -685,7 +712,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     if (!rawPoint) {
       return
     }
-    const snap = snapForTool(rawPoint)
+    const snap = snapForTool(rawPoint, event)
     setCursorPoint(snap.point)
     setSnapIndicator(snap.reason ? { point: snap.point, reason: snap.reason } : null)
     updateSnapGuides(snap)
@@ -693,6 +720,16 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     if (event.pointerType === 'touch' && tool !== 'freehand') {
       pendingTouchRef.current = { pointerId: event.pointerId, point: snap.point }
       return
+    }
+    drawPressRef.current = draftPoints.length === 0 && drawsByDragging(tool)
+      ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY }
+      : null
+    if (drawPressRef.current) {
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId)
+      } catch {
+        // Drawing still works by clicking when the pointer cannot be captured.
+      }
     }
     handleToolPointerDown(snap.point)
   }
@@ -735,7 +772,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     const point = toWorldPoint(event.clientX, event.clientY)
     if (point) {
       lastRawPointRef.current = point
-      const snap = snapForTool(point)
+      const snap = snapForTool(point, event)
       setHoveredShapeId(
         tool === 'pan' && event.pointerType !== 'touch' && (!cadCommandMode || cadCommandMode === 'stitch' || (cadCommandMode === 'offset' && selectedShapeIds.length === 0))
           ? nearestShape(point, event.pointerType, event.shiftKey || incrementalSelection === true)?.shape.id ?? null
@@ -760,6 +797,14 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
       if (!gestureActiveRef.current && event.type !== 'pointercancel') {
         handleToolPointerDown(pendingTouch.point)
       }
+    }
+    // Holding the button from the first point draws the shape in one stroke.
+    const press = drawPressRef.current
+    if (press?.pointerId === event.pointerId) {
+      drawPressRef.current = null
+      const travelled = Math.hypot(event.clientX - press.x, event.clientY - press.y)
+      const point = event.type !== 'pointercancel' && travelled >= DRAW_DRAG_PX ? toWorldPoint(event.clientX, event.clientY) : null
+      if (point && draftPoints.length > 0) handleToolPointerDown(snapForTool(point, event).point)
     }
     const selectionBox = selectionBoxRef.current
     if (selectionBox && !(event.pointerType === 'touch' && event.pointerId !== selectionBox.pointerId)) {
@@ -808,6 +853,18 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     }
   }
 
+  /** Double-clicking a line selects everything joined to it. */
+  const handleDoubleClick = (event: ReactMouseEvent<SVGSVGElement>) => {
+    if (tool !== 'pan' || cadCommandMode) return
+    const point = toWorldPoint(event.clientX, event.clientY)
+    const picked = point && nearestShape(point, 'mouse')?.shape
+    if (!picked) return
+    const run = connectedRunIds(displayShapes, picked)
+    const next = event.shiftKey ? [...new Set([...selectedShapeIds, ...run])] : run
+    setSelectedShapeIds(next)
+    setStatus(`${next.length} joined shape${next.length === 1 ? '' : 's'} selected`)
+  }
+
   const toolHint = cadCommandMode ? COMMAND_HINTS[cadCommandMode] : resolveToolHint(draftPoints)
 
   return {
@@ -821,6 +878,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     handleHardwarePointerDown,
     handlePointerMove,
     handlePointerUp,
+    handleDoubleClick,
     interactionPreview: selectionBoxPreview ?? interactionPreview,
     runPrecisionCommand,
     toolHint,

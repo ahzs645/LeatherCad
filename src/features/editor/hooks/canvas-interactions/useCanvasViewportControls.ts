@@ -1,7 +1,8 @@
-import type { Dispatch, RefObject, SetStateAction } from 'react'
+import { useEffect, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import { clamp } from '../../cad/cad-geometry'
 import type { Shape, Viewport } from '../../cad/cad-types'
 import { MAX_ZOOM, MIN_ZOOM } from '../../editor-constants'
+import { CANVAS_POINT_EVENT, type CanvasPointRequest } from '../../ops/editor-events'
 import { fitViewportToShapes } from '../../ops/viewport-fit'
 
 type UseCanvasViewportControlsParams = {
@@ -60,6 +61,18 @@ export function useCanvasViewportControls({
     setViewport(fitViewportToShapes(displayShapes, rect))
     setStatus('View fit to current sketch view')
   }
+
+  useEffect(() => {
+    const onPoint = (event: Event) => {
+      const rect = svgRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const { point, spanMm } = (event as CustomEvent<CanvasPointRequest>).detail
+      const scale = clamp(Math.min(rect.width, rect.height) / spanMm, MIN_ZOOM, MAX_ZOOM)
+      setViewport({ x: rect.width / 2 - point.x * scale, y: rect.height / 2 - point.y * scale, scale })
+    }
+    window.addEventListener(CANVAS_POINT_EVENT, onPoint)
+    return () => window.removeEventListener(CANVAS_POINT_EVENT, onPoint)
+  }, [setViewport, svgRef])
 
   return {
     handleZoomStep,

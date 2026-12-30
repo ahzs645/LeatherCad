@@ -97,6 +97,7 @@ export function buildEditorScreenCanvasPaneParams({
     handleHardwarePointerDown,
     handlePointerMove,
     handlePointerUp,
+    handleDoubleClick,
     interactionPreview,
   } = canvasController
   const {
@@ -131,6 +132,7 @@ export function buildEditorScreenCanvasPaneParams({
     onPointerDown: handlePointerDown,
     onPointerMove: handlePointerMove,
     onPointerUp: handlePointerUp,
+    onDoubleClick: handleDoubleClick,
     showGrid,
     gridBackgroundMode: effectiveGridBackgroundMode,
     setTracingOverlays,

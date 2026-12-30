@@ -1,7 +1,7 @@
 import { act, createElement, useEffect, useMemo, useRef, useState } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { cleanupRender, click, renderForTest } from '../../../test/render'
-import type { LineType, Shape } from '../cad/cad-types'
+import type { LineShape, LineType, Shape } from '../cad/cad-types'
 import { DEFAULT_SNAP_SETTINGS } from '../editor-constants'
 import { EditorPanelStateProvider } from '../state/providers/EditorPanelStateProvider'
 import { EditorToolSessionProvider } from '../state/providers/EditorToolSessionProvider'
@@ -186,36 +186,26 @@ function readJson<T>(container: ParentNode, testId: string): T {
 }
 
 describe('useCanvasInteractions CAD command mode', () => {
-  it('previews, commits, and clears a trim command through pointer events', () => {
-    const rendered = renderHarness()
+  it('previews and trims back to the crossing, and stays on until it is ended', () => {
+    const crossing: LineShape = { id: 'crossing', type: 'line', layerId: 'layer', lineTypeId: 'cut', start: { x: 4, y: -5 }, end: { x: 4, y: 5 } }
+    const rendered = renderHarness({ initialShapes: [initialLine, crossing], initialSelectedShapeIds: [] })
     const canvas = rendered.container.querySelector('[data-testid="canvas"]')
+    type ToolProbe = { cadCommandMode: string | null; commandPreviewShapes: LineShape[] }
 
     click(rendered.container.querySelector('button'))
-    dispatchPointer(canvas!, 'pointermove', { clientX: 6, clientY: 0 })
+    dispatchPointer(canvas!, 'pointermove', { clientX: 7, clientY: 0 })
+    const preview = readJson<ToolProbe>(rendered.container, 'tool-state')
+    expect(preview.cadCommandMode).toBe('trim')
+    expect(preview.commandPreviewShapes).toMatchObject([{ id: 'trim-line', start: { x: 0, y: 0 }, end: { x: 4, y: 0 } }])
 
-    const previewState = readJson<{ cadCommandMode: string | null; commandPreviewShapes: Shape[] }>(rendered.container, 'tool-state')
-    expect(previewState.cadCommandMode).toBe('trim')
-    expect(previewState.commandPreviewShapes).toHaveLength(1)
-    if (previewState.commandPreviewShapes[0].type !== 'line') throw new Error('Expected a line trim preview')
-    expect(previewState.commandPreviewShapes[0].start.x).toBe(0)
-    expect(previewState.commandPreviewShapes[0].end.x).toBe(6)
-
-    dispatchPointer(canvas!, 'pointerdown', { clientX: 6, clientY: 0 })
-
-    const shapes = readJson<Shape[]>(rendered.container, 'shapes')
-    const selected = readJson<string[]>(rendered.container, 'selected')
-    const committedState = readJson<{ cadCommandMode: string | null; commandPreviewShapes: Shape[] }>(rendered.container, 'tool-state')
-    if (shapes[0].type !== 'line') throw new Error('Expected a committed trimmed line')
-    expect(shapes[0].start.x).toBe(0)
-    expect(shapes[0].end.x).toBe(6)
-    expect(selected).toEqual(['trim-line'])
-    expect(committedState.cadCommandMode).toBeNull()
-    expect(committedState.commandPreviewShapes).toEqual([])
+    dispatchPointer(canvas!, 'pointerdown', { clientX: 7, clientY: 0 })
+    expect(readJson<LineShape[]>(rendered.container, 'shapes')[0].end).toEqual({ x: 4, y: 0 })
+    const after = readJson<ToolProbe>(rendered.container, 'tool-state')
+    expect(after.cadCommandMode).toBe('trim')
+    expect(after.commandPreviewShapes).toEqual([])
 
     click(rendered.container.querySelectorAll('button')[1])
-    const clearedState = readJson<{ cadCommandMode: string | null; commandPreviewShapes: Shape[] }>(rendered.container, 'tool-state')
-    expect(clearedState.cadCommandMode).toBeNull()
-    expect(clearedState.commandPreviewShapes).toEqual([])
+    expect(readJson<ToolProbe>(rendered.container, 'tool-state').cadCommandMode).toBeNull()
   })
 })
 

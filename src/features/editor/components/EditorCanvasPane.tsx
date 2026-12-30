@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type PointerEvent, type PointerEventHandler, type ReactElement, type RefObject } from 'react'
+import { useEffect, useMemo, useState, type PointerEvent, type MouseEventHandler, type PointerEventHandler, type ReactElement, type RefObject } from 'react'
 import { CanvasContextMenu, type ContextMenuItem } from './CanvasContextMenu'
 import type {
   DimensionLine,
@@ -38,7 +38,8 @@ import { CanvasToolHint } from './canvas/CanvasToolHint'
 import { CanvasTouchPad } from './canvas/CanvasTouchPad'
 import { resolveGridStep } from '../ops/reference-grid'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
-import { HoveredShapeOutline } from './canvas/HoveredShapeOutline'
+import { DrawingCheckBar, DrawingCheckMarkers, useDrawingCheckRunner } from './canvas/DrawingCheck'
+import { HoveredShapeOutline, ShapeOutline } from './canvas/HoveredShapeOutline'
 import { LinkedPointMarker } from './canvas/LinkedPointMarker'
 import { COMMAND_HINTS, COMMAND_LABELS } from '../ops/tool-shortcuts'
 import { setHoveredShapeId } from '../ops/shape-picking'
@@ -75,6 +76,7 @@ export type EditorCanvasPaneProps = {
   onPointerDown: PointerEventHandler<SVGSVGElement>
   onPointerMove: PointerEventHandler<SVGSVGElement>
   onPointerUp: PointerEventHandler<SVGSVGElement>
+  onDoubleClick: MouseEventHandler<SVGSVGElement>
   buildCanvasContextMenuItems?: () => ContextMenuItem[]
   showGrid?: boolean
   gridBackgroundMode?: 'light' | 'dark'
@@ -162,6 +164,7 @@ export function EditorCanvasPane({
   onPointerDown,
   onPointerMove,
   onPointerUp,
+  onDoubleClick,
   buildCanvasContextMenuItems,
   showGrid = true,
   gridBackgroundMode = 'light',
@@ -233,10 +236,11 @@ export function EditorCanvasPane({
   drawFirstPos = false,
 }: EditorCanvasPaneProps) {
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null)
-  const { cadCommandMode, commandPreviewHoles, commandPreviewNote, angleGuideLines, commandPreviewShapes, markedSnapPoints, snapIndicator, activeTool, cursorPoint, draftPoints } = useEditorToolSelector((state) => ({
+  const { cadCommandMode, commandPreviewCut, commandPreviewHoles, commandPreviewNote, angleGuideLines, commandPreviewShapes, markedSnapPoints, snapIndicator, activeTool, cursorPoint, draftPoints } = useEditorToolSelector((state) => ({
     cadCommandMode: state.cadCommandMode,
     commandPreviewHoles: state.commandPreviewHoles,
     commandPreviewNote: state.commandPreviewNote,
+    commandPreviewCut: state.commandPreviewCut,
     angleGuideLines: state.angleGuideLines,
     commandPreviewShapes: state.commandPreviewShapes,
     markedSnapPoints: state.markedSnapPoints,
@@ -272,6 +276,7 @@ export function EditorCanvasPane({
     window.addEventListener(CANVAS_VIEW_EVENT, onView)
     return () => window.removeEventListener(CANVAS_VIEW_EVENT, onView)
   }, [onFitView, onResetView])
+  useDrawingCheckRunner(visibleShapes)
   const snapSettings = useOptionalEditorDocumentApi()?.state.snapSettings
   const { canvasRef: gridCanvasRef } = useCanvasGrid({ viewport, gridStepMm: snapSettings?.enabled && snapSettings.grid ? snapSettings.gridStep : 0, displayUnit, showGrid, gridBackgroundMode })
   const shapeStrokeOpacity = sketchWorkspaceMode === 'assembly' ? 0.85 : 1
@@ -456,6 +461,7 @@ export function EditorCanvasPane({
         }}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onDoubleClick={onDoubleClick}
         onContextMenu={(event) => {
           event.preventDefault()
           if (!buildCanvasContextMenuItems) return
@@ -605,6 +611,8 @@ export function EditorCanvasPane({
             </g>
           )}
           <HoveredShapeOutline shapes={visibleShapes} selectedShapeIdSet={selectedShapeIdSet} viewportScale={viewport.scale} />
+          {commandPreviewCut && <ShapeOutline shape={commandPreviewCut} className="canvas-trim-cut" widthPx={3} viewportScale={viewport.scale} />}
+          <DrawingCheckMarkers viewportScale={viewport.scale} />
           <LinkedPointMarker viewportScale={viewport.scale} />
         </g>
       </svg>
@@ -622,6 +630,7 @@ export function EditorCanvasPane({
       {interfacePreferences.toolHints && (
         <CanvasToolHint tool={activeTool} hint={toolHint} selectionCount={selectedShapeIdSet.size} command={cadCommandMode && COMMAND_LABELS[cadCommandMode]} />
       )}
+      <DrawingCheckBar shapes={visibleShapes} layers={layers} />
       <CanvasTouchPad selectionCount={selectedShapeIdSet.size} />
 
       <div className="canvas-view-controls" role="group" aria-label="2D view controls">

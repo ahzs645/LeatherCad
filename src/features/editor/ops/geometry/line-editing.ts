@@ -17,11 +17,6 @@ export type ShapePointHit = {
   t: number
 }
 
-export type TrimPreviewResolution = ShapePointHit & {
-  keepSide: 'start' | 'end'
-  preview: Shape
-}
-
 export type ExtendPreviewResolution = {
   line: LineShape
   target: Shape
@@ -212,30 +207,6 @@ export function nearestPointOnShape(shape: Shape, point: Point): ShapePointHit |
     }
   }
   return best
-}
-
-export function resolveTrimPreview(candidates: Shape[], point: Point): TrimPreviewResolution | null {
-  let best: ShapePointHit | null = null
-  for (const candidate of candidates) {
-    const hit = nearestPointOnShape(candidate, point)
-    if (!hit) {
-      continue
-    }
-    if (!best || hit.distance < best.distance) {
-      best = hit
-    }
-  }
-  if (!best) {
-    return null
-  }
-
-  const keepSide = best.t < 0.5 ? 'end' : 'start'
-  return {
-    ...best,
-    point: { x: round(best.point.x), y: round(best.point.y) },
-    keepSide,
-    preview: trimShapeAtPoint(best.shape, best.point, keepSide),
-  }
 }
 
 export function resolveExtendPreview(

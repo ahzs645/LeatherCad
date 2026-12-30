@@ -269,6 +269,8 @@ export type EditorToolState = {
   cadCommandMode: 'trim' | 'extend' | 'offset' | 'corner' | 'stitch' | null
   commandPreviewShapes: import('../cad/cad-types').Shape[]
   commandPreviewHoles: import('../cad/cad-types').StitchHole[]
+  /** The part a trim would take away. */
+  commandPreviewCut: import('../cad/cad-types').Shape | null
   /** What the command would do here, or why it cannot. */
   commandPreviewNote: string | null
   textDraftValue: string
