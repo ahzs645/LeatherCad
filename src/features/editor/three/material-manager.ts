@@ -129,12 +129,8 @@ export class ThreeMaterialManager {
     this.applyTextureRotation(normal)
     this.applyTextureRotation(roughness)
 
-    for (const material of [
-      this.leftTextureMaterial,
-      this.rightTextureMaterial,
-      this.assembledFrontMaterial,
-      this.assembledSideMaterial,
-    ]) {
+    // Only the leather the texture was put on is drawn with these two.
+    for (const material of [this.leftTextureMaterial, this.rightTextureMaterial]) {
       material.map = albedo
       material.normalMap = normal
       material.roughnessMap = roughness

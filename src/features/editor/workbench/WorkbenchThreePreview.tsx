@@ -286,6 +286,8 @@ export function WorkbenchThreePreviewInspector({
   }
   const shows = (setting: keyof typeof SETTING_MODES) =>
     (SETTING_MODES[setting] as readonly string[]).includes(threePreviewSettings.mode)
+  // Both act on stitched seams. Final Product finds none on a pattern without any.
+  const nothingSewn = threePreviewSettings.mode === 'final' && controller.finalProductSolveResult?.stitchPairs.length === 0
   const closeCoupledTrial = () => {
     coupledRequest.current++
     bridgeRef.current?.closeCoupledTrial()
@@ -482,6 +484,7 @@ export function WorkbenchThreePreviewInspector({
             <input
               type="checkbox"
               checked={threePreviewSettings.showStressOverlay}
+              disabled={nothingSewn}
               onChange={(event) =>
                 onSetThreePreviewSettings((previous) => ({
                   ...previous,
@@ -527,6 +530,7 @@ export function WorkbenchThreePreviewInspector({
             <input
               type="checkbox"
               checked={threePreviewSettings.usePhysicsRelaxation}
+              disabled={nothingSewn}
               onChange={(event) =>
                 onSetThreePreviewSettings((previous) => ({
                   ...previous,
@@ -1024,6 +1028,7 @@ export function WorkbenchThreePreviewInspector({
           <h3>Avatar Assets</h3>
           <span>{activeAvatarId ? 'Custom' : 'Built-in'}</span>
         </summary>
+        {threePreviewSettings.mode !== 'avatar' && <p className="hint">Shown in Avatar mode.</p>}
         <label className="field-row">
           <span>Active avatar</span>
           <select
@@ -1111,7 +1116,7 @@ export function WorkbenchThreePreviewInspector({
       <details className="control-block inspector-disclosure">
         <summary>
           <h3>Texture Source</h3>
-          <span>{`${threeTextureShapeIds.length} assigned`}</span>
+          <span>{threeTextureShapeIds.length > 0 ? 'In use' : 'None'}</span>
         </summary>
         <label className="field-row">
           <span>Texture source URL</span>

@@ -199,4 +199,22 @@ describe('WorkbenchThreePreview', () => {
     expect(lastRender.container.textContent).not.toContain('Fold All 180')
     expect(lastRender.container.textContent).toContain('Use the Final Folds drawer')
   })
+
+  it('offers in each mode only the display settings that change it', () => {
+    const labels = () => [...lastRender!.container.querySelectorAll('label')].map((label) => label.textContent ?? '')
+    const offers = (name: string) => labels().some((label) => label.startsWith(name))
+
+    lastRender = renderForTest(createPreviewHarness({ initialMode: 'final' }))
+    expect(offers('Show seam guides')).toBe(true)
+    expect(offers('Relax seam welds')).toBe(true)
+    for (const name of ['Exploded View', 'Show edge labels', 'Highlight piece outlines', 'Stiffness', 'Neutral Axis Ratio']) {
+      expect(offers(name)).toBe(false)
+    }
+
+    changeValue(lastRender.container.querySelector('select'), 'assembled')
+    for (const name of ['Exploded View', 'Show edge labels', 'Highlight piece outlines', 'Stiffness', 'Neutral Axis Ratio']) {
+      expect(offers(name)).toBe(true)
+    }
+    expect(offers('Relax seam welds')).toBe(false)
+  })
 })

@@ -40,11 +40,14 @@ const distanceToOutline = (polygon: Point[], point: Point) =>
 const offPolygon = (polygon: Point[], point: Point) =>
   pointInPolygon(point, polygon) ? 0 : distanceToOutline(polygon, point)
 
+/** Inside an outline, or on it to within rounding. */
+export const isOnOutline = (polygon: Point[], point: Point) => offPolygon(polygon, point) < 1e-3
+
 /** The outline whose leather a flat point is on: the innermost, and on the given layer when one is known. */
 export function outlineAt(outlines: readonly OutlinePolygon[], point: Point, layerId?: string): OutlinePolygon | null {
   const layered = outlines.filter((outline) => outline.layerId === layerId)
   const candidates = (layered.length > 0 ? layered : outlines)
-    .filter((outline) => pointInPolygon(point, outline.polygon) || distanceToOutline(outline.polygon, point) < 1e-3)
+    .filter((outline) => isOnOutline(outline.polygon, point))
     .map((outline) => ({ outline, area: polygonSize(outline.polygon) }))
   return candidates.sort((left, right) => left.area - right.area)[0]?.outline ?? null
 }

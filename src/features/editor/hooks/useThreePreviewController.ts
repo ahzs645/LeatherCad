@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { sampleShapePoints } from '../cad/cad-geometry'
 import type {
   AvatarSpec,
   AssemblyConnection,
@@ -196,25 +195,6 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     [layers, effectiveHidden3dLayerIds],
   )
 
-  const closedShapeIdSet = useMemo(() => {
-    const result = new Set<string>()
-    for (const shape of shapes) {
-      if (shape.type === 'text') {
-        continue
-      }
-      const sampled = sampleShapePoints(shape, shape.type === 'line' ? 2 : 40)
-      if (sampled.length < 3) {
-        continue
-      }
-      const first = sampled[0]
-      const last = sampled[sampled.length - 1]
-      if (Math.hypot(last.x - first.x, last.y - first.y) <= 0.5) {
-        result.add(shape.id)
-      }
-    }
-    return result
-  }, [shapes])
-
   const outlines = useMemo(() => bridgeOpenOutlines(detectOutlines(shapesIn3dView, lineTypes)), [shapesIn3dView, lineTypes])
 
   const outlinePolygons = useMemo<OutlinePolygon[]>(() => {
@@ -359,9 +339,15 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     ? `${activeAvatar.id}:${activeAvatar.name}:${activeAvatar.sourceUrl}:${activeAvatar.scaleMm}`
     : '__default-avatar__'
 
+  // Leather is textured by the piece, so picking one side of an outline means all of it.
+  const selectedOutlines = useMemo(
+    () => outlines.chains.filter((chain) =>
+      chain.isClosed && chain.shapeIds.some((shapeId) => selectedShapeIds.includes(shapeId))),
+    [outlines, selectedShapeIds],
+  )
   const selectedClosedShapeIds = useMemo(
-    () => selectedShapeIds.filter((shapeId) => closedShapeIdSet.has(shapeId)),
-    [selectedShapeIds, closedShapeIdSet],
+    () => selectedOutlines.flatMap((outline) => outline.shapeIds),
+    [selectedOutlines],
   )
 
   /**
@@ -583,8 +569,8 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
         }
         setTextureStatus(
           threeTextureShapeIds.length > 0
-            ? `Texture loaded for ${threeTextureShapeIds.length} shape${threeTextureShapeIds.length === 1 ? '' : 's'}`
-            : 'Texture loaded (no shapes assigned yet)',
+            ? 'Texture loaded'
+            : 'Texture loaded (nothing uses it yet)',
         )
       } catch (error) {
         if (!textureChanged || cancelled) {
@@ -904,7 +890,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
 
   const applyTextureToSelection = async () => {
     if (selectedClosedShapeIds.length === 0) {
-      setTextureStatus('Select one or more closed shapes in 2D first')
+      setTextureStatus('Select a piece or a closed outline first')
       return
     }
 
@@ -928,9 +914,9 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       return
     }
 
-    const allShapeIds = shapes.filter((shape) => closedShapeIdSet.has(shape.id)).map((shape) => shape.id)
+    const allShapeIds = outlinePolygons.flatMap((outline) => outline.shapeIds)
     if (allShapeIds.length === 0) {
-      setTextureStatus('No closed shapes available for texture application')
+      setTextureStatus('No closed outlines to put a texture on')
       return
     }
 
@@ -942,13 +928,13 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
 
   const clearSelectionTexture = () => {
     if (selectedClosedShapeIds.length === 0) {
-      setTextureStatus('Select one or more closed shapes in 2D first')
+      setTextureStatus('Select a piece or a closed outline first')
       return
     }
     const selectedIdSet = new Set(selectedClosedShapeIds)
     const nextAssignedIds = threeTextureShapeIds.filter((shapeId) => !selectedIdSet.has(shapeId))
     onSetThreeTextureShapeIds(nextAssignedIds)
-    setTextureStatus(`Removed texture assignment from ${selectedClosedShapeIds.length} selected closed shape${selectedClosedShapeIds.length === 1 ? '' : 's'}`)
+    setTextureStatus(`Removed the texture from ${selectedOutlines.length} outline${selectedOutlines.length === 1 ? '' : 's'}`)
   }
 
   const resetMaterial = () => {

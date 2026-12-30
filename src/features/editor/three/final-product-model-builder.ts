@@ -17,6 +17,7 @@ import { buildAssemblyDiagnostics, type AssemblyDiagnostic } from '../assembly/a
 import { compileExplicitSeams } from '../assembly/seam-stitch-compiler'
 import { clearGroup } from './bridge/scene-lifecycle'
 import { findPanelContainingPoint } from './final-product-panel-graph'
+import { isOnOutline } from './leather-selection'
 import { solveFinalProduct, projectSolvedPointForPreview } from './final-product-solver'
 import type { FinalProductDiagnostic, FinalProductSolveResult, SolvedFoldPanel, StitchPair } from './final-product-types'
 import { buildFinalProductRegions } from './final-product-regions'
@@ -237,7 +238,7 @@ function createPanelGeometry(
 function addPanelMeshes(
   group: Group,
   result: FinalProductSolveResult,
-  material: MeshStandardMaterial,
+  materialFor: (panel: SolvedFoldPanel) => MeshStandardMaterial,
   transform: CommonRebuildParams['transform'],
   thicknessMm: number,
 ) {
@@ -247,9 +248,7 @@ function addPanelMeshes(
     if (!geometry) {
       continue
     }
-    const panelMaterial = material.clone()
-    panelMaterial.color = material.color.clone()
-    panelMaterial.needsUpdate = true
+    const panelMaterial = materialFor(panel).clone()
     const mesh = new Mesh(geometry, panelMaterial)
     mesh.name = `final-product-panel-${panel.id}`
     mesh.userData.layerId = panel.layerId
@@ -478,7 +477,7 @@ function addHingeBendSurfaces(
   result: FinalProductSolveResult,
   transform: CommonRebuildParams['transform'],
   thicknessMm: number,
-  material: MeshStandardMaterial,
+  materialFor: (panel: SolvedFoldPanel) => MeshStandardMaterial,
 ) {
   for (const hinge of result.hinges) {
     const fromPanel = result.panels.find((panel) => panel.id === hinge.fromPanelId)
@@ -563,7 +562,7 @@ function addHingeBendSurfaces(
       transform.scale,
     )
     geometry.computeVertexNormals()
-    const band = new Mesh(geometry, material.clone())
+    const band = new Mesh(geometry, materialFor(fromPanel).clone())
     band.name = `final-product-fold-band-${hinge.id}`
     band.userData.layerId = fromPanel.layerId
     group.add(band)
@@ -677,6 +676,8 @@ export function rebuildFinalProductModel({
   previewSettings,
   transform,
   threadColor,
+  texturedShapeIdSet,
+  hasActiveTexture,
   materials,
   preservedMaterials,
   fitControlsToModel,
@@ -748,9 +749,17 @@ export function rebuildFinalProductModel({
     })
   }
 
-  addPanelMeshes(finalProductGroup, result, materials.assembledFrontMaterial, transform, previewSettings.thicknessMm)
+  const materialFor = (panel: SolvedFoldPanel) =>
+    hasActiveTexture && outlinePolygons.some((outline) =>
+      outline.layerId === panel.layerId &&
+      outline.shapeIds.some((shapeId) => texturedShapeIdSet.has(shapeId)) &&
+      panel.polygon.every((point) => isOnOutline(outline.polygon, point)))
+      ? materials.leftTextureMaterial
+      : materials.assembledFrontMaterial
+
+  addPanelMeshes(finalProductGroup, result, materialFor, transform, previewSettings.thicknessMm)
   addStitchHoles(finalProductGroup, result, transform, threadColor, relaxation)
-  addHingeBendSurfaces(finalProductGroup, result, transform, previewSettings.thicknessMm, materials.assembledFrontMaterial)
+  addHingeBendSurfaces(finalProductGroup, result, transform, previewSettings.thicknessMm, materialFor)
   if (previewSettings.showSeams) {
     addSeamGuides(finalProductGroup, result, transform, previewSettings.showStressOverlay, relaxation, threadColor)
     addHingeGuides(finalProductGroup, result, transform, previewSettings.thicknessMm)
