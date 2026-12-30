@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react'
+import { useLinePalette } from '../../hooks/useLinePalette'
 import type { Point, Shape, Tool, Viewport } from '../../cad/cad-types'
 import { transformNativeCurve } from '../../cad/native-curve-ops'
 import { useEditorGlobalBindings } from '../../hooks/useEditorGlobalBindings'
@@ -66,10 +67,12 @@ export function useEditorGlobalShortcuts({
   const { setDisplayUnit, setShowOptionsModal } = useEditorUIActions()
   const displayUnit = useEditorUISelector((state) => state.displayUnit)
   const selection = useOptionalEditorSelection()
+  const linePalette = useLinePalette()
   const faceJoins = useOptionalEditorDocumentApi()?.state.faceJoins
   const pickedJoin = faceJoins?.some((join) => join.id === selection?.state.selectedSeamId) ?? false
   useEditorGlobalBindings({
     handleSelectTool: setActiveTool,
+    handleUseLineType: linePalette?.useNumber,
     handleToggleDisplayUnit: () => {
       const next = displayUnit === 'mm' ? 'in' : 'mm'
       setDisplayUnit(next)

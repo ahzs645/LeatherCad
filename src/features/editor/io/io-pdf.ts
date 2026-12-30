@@ -73,6 +73,12 @@ function pdfString(text: string) {
 }
 
 function dashPattern(style: LineTypeStyle) {
+  if (style === 'center') {
+    return '[15 4 4 4] 0 d'
+  }
+  if (style === 'dash-dot') {
+    return '[9 4 1.2 4] 0 d'
+  }
   if (style === 'dash-dot-dot') {
     return '[9 4 1.2 3 1.2 3] 0 d'
   }

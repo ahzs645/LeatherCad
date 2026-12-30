@@ -1,4 +1,5 @@
 import type { UseEditorScreenShellsParams } from '../../editorScreenShellTypes'
+import { useLinePalette } from '../../hooks/useLinePalette'
 import { useEditorTopbarViewModel } from '../../view-models/useEditorTopbarViewModel'
 import { resolveSeamSpans } from '../../assembly/seam-spans'
 
@@ -103,7 +104,6 @@ export function useEditorScreenTopbarProps({
     selectionActions,
     transformActions,
     layerActions,
-    lineTypeActions,
     stitchActions,
     geometryActions,
     mobileActions,
@@ -162,7 +162,7 @@ export function useEditorScreenTopbarProps({
     handleToggleLayerIgnored,
     handleToggleIndependentLayer,
   } = layerActions
-  const { handleToggleActiveLineTypeVisibility } = lineTypeActions
+  const linePalette = useLinePalette()
   const {
     handleAutoPlacePreferredPitchStitchHoles,
     handleAutoPlaceFixedPitchStitchHoles,
@@ -310,7 +310,7 @@ export function useEditorScreenTopbarProps({
     handleSendSelectionToBack,
     handleBringSelectionToFront,
     showLineTypeSection: layout.showLineTypeSection,
-    handleToggleActiveLineTypeVisibility,
+    handleToggleActiveLineTypeVisibility: () => { if (linePalette?.active) linePalette.toggle(linePalette.active.id) },
     showStitchSection: layout.showStitchSection,
     handleAutoPlacePreferredPitchStitchHoles,
     handleAutoPlaceFixedPitchStitchHoles,

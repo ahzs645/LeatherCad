@@ -28,7 +28,7 @@ export type Point = {
 
 export type LineTypeRole = 'cut' | 'stitch' | 'fold' | 'guide' | 'mark'
 
-export type LineTypeStyle = 'solid' | 'dashed' | 'dotted' | 'dash-dot-dot'
+export type LineTypeStyle = 'solid' | 'dashed' | 'dotted' | 'dash-dot' | 'dash-dot-dot' | 'center'
 
 export type LineType = {
   id: string

@@ -23,9 +23,10 @@ const UNIT_SCALES: Record<number, number> = { 1: 25.4, 2: 304.8, 3: 1609344, 4: 
 const ACI: Record<number, string> = { 1: '#ff0000', 2: '#ffff00', 3: '#00ff00', 4: '#00ffff', 5: '#0000ff', 6: '#ff00ff', 7: '#ffffff', 8: '#808080', 9: '#c0c0c0' }
 function lineStyle(name: string): LineTypeStyle {
   const value = name.toUpperCase()
-  if (value.includes('DASH') && value.includes('DOT')) return 'dash-dot-dot'
+  if (value.includes('DASH') && value.includes('DOT')) return /DOT.*DOT/.test(value) ? 'dash-dot-dot' : 'dash-dot'
+  if (value.includes('CENTER')) return 'center'
   if (value.includes('DOT')) return 'dotted'
-  return /DASH|HIDDEN|CENTER/.test(value) ? 'dashed' : 'solid'
+  return /DASH|HIDDEN/.test(value) ? 'dashed' : 'solid'
 }
 function aciColor(index: number): string | undefined {
   if (ACI[index]) return ACI[index]

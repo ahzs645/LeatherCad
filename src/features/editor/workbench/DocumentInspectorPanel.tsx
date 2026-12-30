@@ -1,12 +1,12 @@
 import { GridStepSelect } from '../components/GridStepSelect'
 import type { ChangeEvent } from 'react'
-import type { Layer, LeatherImageFill, LineTypeRole, LineTypeStyle } from '../cad/cad-types'
+import type { Layer, LeatherImageFill } from '../cad/cad-types'
 import type { DisplayUnit } from '../ops/unit-ops'
 import type { SketchWorkspaceMode, ThemeMode } from '../editor-types'
 import { GridOptions } from '../components/GridOptions'
 import { LayerColorSettingsSection } from '../components/LayerColorSettingsSection'
 import { LeatherImageFillSection } from '../components/LeatherImageFillSection'
-import { LineTypeManagerSection } from '../components/LineTypeManagerSection'
+import { LinePaletteSection } from '../components/LinePaletteSection'
 import { WorkbenchIcon } from './workbench-icons'
 import type { WorkbenchIconName } from './workbench-types'
 
@@ -38,22 +38,7 @@ export type DocumentInspectorPanelProps = {
   onSetThemeMode: (mode: ThemeMode) => void
   projectMemo: string
   onProjectMemoChange: (value: string) => void
-  activeLineType: import('../cad/cad-types').LineType | null
-  lineTypes: import('../cad/cad-types').LineType[]
-  shapeCountsByLineType: Record<string, number>
   selectedShapeCount: number
-  onAssignSelectedToActiveType: () => void
-  onClearSelection: () => void
-  onIsolateActiveType: () => void
-  onSelectShapesByActiveType: () => void
-  onSetActiveLineTypeId: (lineTypeId: string) => void
-  onShowAllTypes: () => void
-  onToggleLineTypeVisibility: (lineTypeId: string) => void
-  onUpdateActiveLineTypeColor: (color: string) => void
-  onUpdateActiveLineTypeIgnoreInPrint: (ignoreInPrint: boolean) => void
-  onUpdateActiveLineTypeRole: (role: LineTypeRole) => void
-  onUpdateActiveLineTypeStyle: (style: LineTypeStyle) => void
-  onUpdateActiveLineTypeStrokeWidthMm: (strokeWidthMm: number) => void
   leatherImageFills: LeatherImageFill[]
   activeLeatherImageFill: LeatherImageFill | null
   onSetActiveLeatherImageFillId: (fillId: string | null) => void
@@ -90,22 +75,7 @@ export function DocumentInspectorPanel({
   onSetThemeMode,
   projectMemo,
   onProjectMemoChange,
-  activeLineType,
-  lineTypes,
-  shapeCountsByLineType,
   selectedShapeCount,
-  onAssignSelectedToActiveType,
-  onClearSelection,
-  onIsolateActiveType,
-  onSelectShapesByActiveType,
-  onSetActiveLineTypeId,
-  onShowAllTypes,
-  onToggleLineTypeVisibility,
-  onUpdateActiveLineTypeColor,
-  onUpdateActiveLineTypeIgnoreInPrint,
-  onUpdateActiveLineTypeRole,
-  onUpdateActiveLineTypeStyle,
-  onUpdateActiveLineTypeStrokeWidthMm,
   leatherImageFills,
   activeLeatherImageFill,
   onSetActiveLeatherImageFillId,
@@ -128,6 +98,11 @@ export function DocumentInspectorPanel({
 }: DocumentInspectorPanelProps) {
   return (
     <>
+      <div className="control-block">
+        <h3>Line Types</h3>
+        <LinePaletteSection />
+      </div>
+
       <div className="control-block">
         <h3>View + Grid</h3>
         <div className="workbench-field-grid">
@@ -213,28 +188,6 @@ export function DocumentInspectorPanel({
           value={projectMemo}
           onChange={(event) => onProjectMemoChange(event.target.value.slice(0, 8000))}
           placeholder="Global project notes for this pattern..."
-        />
-      </div>
-
-      <div className="control-block">
-        <h3>Line Types</h3>
-        <LineTypeManagerSection
-          activeLineType={activeLineType}
-          lineTypes={lineTypes}
-          shapeCountsByLineType={shapeCountsByLineType}
-          selectedShapeCount={selectedShapeCount}
-          onAssignSelectedToActiveType={onAssignSelectedToActiveType}
-          onClearSelection={onClearSelection}
-          onIsolateActiveType={onIsolateActiveType}
-          onSelectShapesByActiveType={onSelectShapesByActiveType}
-          onSetActiveLineTypeId={onSetActiveLineTypeId}
-          onShowAllTypes={onShowAllTypes}
-          onToggleLineTypeVisibility={onToggleLineTypeVisibility}
-          onUpdateActiveLineTypeColor={onUpdateActiveLineTypeColor}
-          onUpdateActiveLineTypeIgnoreInPrint={onUpdateActiveLineTypeIgnoreInPrint}
-          onUpdateActiveLineTypeRole={onUpdateActiveLineTypeRole}
-          onUpdateActiveLineTypeStyle={onUpdateActiveLineTypeStyle}
-          onUpdateActiveLineTypeStrokeWidthMm={onUpdateActiveLineTypeStrokeWidthMm}
         />
       </div>
 

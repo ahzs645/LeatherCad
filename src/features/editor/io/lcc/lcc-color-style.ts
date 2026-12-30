@@ -35,7 +35,8 @@ export function resolveLccDash(dash: string): LineTypeStyle {
   const lower = dash.toLowerCase()
   if (lower === 'dash') return 'dashed'
   if (lower === 'dot') return 'dotted'
-  if (lower === 'dashdot' || lower === 'dashdotdot') return 'dash-dot-dot'
+  if (lower === 'dashdot') return 'dash-dot'
+  if (lower === 'dashdotdot') return 'dash-dot-dot'
   return 'solid'
 }
 
@@ -82,6 +83,7 @@ export function hexToLccColor(hex: string): string {
 export function styleToLccDash(style: LineTypeStyle): string {
   if (style === 'dashed') return 'Dash'
   if (style === 'dotted') return 'Dot'
+  if (style === 'dash-dot' || style === 'center') return 'DashDot'
   if (style === 'dash-dot-dot') return 'DashDotDot'
   return 'Solid'
 }

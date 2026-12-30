@@ -13,21 +13,7 @@ import { useEditorToolActions, useEditorToolSelector } from '../state/providers/
 import { useEditorUIActions, useEditorUISelector } from '../state/providers/EditorUIStateProvider'
 
 export type UseEditorModalStackPropsParams = {
-  shapeCountsByLineType: Record<string, number>
   selectedShapeCount: number
-  handleShowAllLineTypes: () => void
-  handleIsolateActiveLineType: () => void
-  handleUpdateActiveLineTypeRole: (role: import('../cad/cad-types').LineTypeRole) => void
-  handleUpdateActiveLineTypeStyle: (style: import('../cad/cad-types').LineTypeStyle) => void
-  handleUpdateActiveLineTypeColor: (color: string) => void
-  handleUpdateActiveLineTypeStrokeWidthMm: (strokeWidthMm: number) => void
-  handleUpdateActiveLineTypeIgnoreInPrint: (ignoreInPrint: boolean) => void
-  handleSelectShapesByActiveLineType: () => void
-  handleAssignSelectedToActiveLineType: () => void
-  handleClearShapeSelection: () => void
-  handleLinePaletteSelectAllVisible: () => void
-  handleLinePaletteUnselectActive: () => void
-  handleLinePaletteUnselectOtherThanActive: () => void
   layerColorsById: Record<string, string>
   handleSetLayerColorOverride: (layerId: string, nextColor: string) => void
   handleClearLayerColorOverride: (layerId: string) => void
@@ -142,21 +128,7 @@ export type UseEditorModalStackPropsParams = {
 
 export function useEditorModalStackProps(params: UseEditorModalStackPropsParams): ComponentProps<typeof EditorModalStack> {
   const {
-    shapeCountsByLineType,
     selectedShapeCount,
-    handleShowAllLineTypes,
-    handleIsolateActiveLineType,
-    handleUpdateActiveLineTypeRole,
-    handleUpdateActiveLineTypeStyle,
-    handleUpdateActiveLineTypeColor,
-    handleUpdateActiveLineTypeStrokeWidthMm,
-    handleUpdateActiveLineTypeIgnoreInPrint,
-    handleSelectShapesByActiveLineType,
-    handleAssignSelectedToActiveLineType,
-    handleClearShapeSelection,
-    handleLinePaletteSelectAllVisible,
-    handleLinePaletteUnselectActive,
-    handleLinePaletteUnselectOtherThanActive,
     layerColorsById,
     handleSetLayerColorOverride,
     handleClearLayerColorOverride,
@@ -451,8 +423,6 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
     setBackLayerColor,
   } = useEditorLayerActions()
   const {
-    lineTypes,
-    activeLineTypeId,
     snapSettings,
     sketchGroups,
     activeSketchGroupId,
@@ -474,8 +444,6 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
     seamAllowanceCount: state.seamAllowances.length,
   }))
   const {
-    setLineTypes,
-    setActiveLineTypeId,
     setSnapSettings,
     setActiveSketchGroupId,
     setShowAnnotations,
@@ -488,10 +456,6 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
   }))
   const { setSelectedPresetId, setStatus, setExportIncludeText, setExportIncludeTemplateMetadata } = useEditorUIActions()
 
-  const activeLineType = useMemo(
-    () => lineTypes.find((lineType) => lineType.id === activeLineTypeId) ?? lineTypes[0] ?? null,
-    [activeLineTypeId, lineTypes],
-  )
   const activeSketchGroup = useMemo(
     () => (activeSketchGroupId ? sketchGroups.find((group) => group.id === activeSketchGroupId) ?? null : null),
     [activeSketchGroupId, sketchGroups],
@@ -504,36 +468,7 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
   return {
     lineTypePaletteProps: {
       open: showLineTypePalette,
-      lineTypes,
-      activeLineType,
-      shapeCountsByLineType,
-      selectedShapeCount,
       onClose: () => setShowLineTypePalette(false),
-      onSetActiveLineTypeId: setActiveLineTypeId,
-      onToggleLineTypeVisibility: (lineTypeId) =>
-        setLineTypes((previous) =>
-          previous.map((lineType) =>
-            lineType.id === lineTypeId
-              ? {
-                  ...lineType,
-                  visible: !lineType.visible,
-                }
-              : lineType,
-          ),
-        ),
-      onShowAllTypes: handleShowAllLineTypes,
-      onIsolateActiveType: handleIsolateActiveLineType,
-      onUpdateActiveLineTypeRole: handleUpdateActiveLineTypeRole,
-      onUpdateActiveLineTypeStyle: handleUpdateActiveLineTypeStyle,
-      onUpdateActiveLineTypeColor: handleUpdateActiveLineTypeColor,
-      onUpdateActiveLineTypeStrokeWidthMm: handleUpdateActiveLineTypeStrokeWidthMm,
-      onUpdateActiveLineTypeIgnoreInPrint: handleUpdateActiveLineTypeIgnoreInPrint,
-      onSelectShapesByActiveType: handleSelectShapesByActiveLineType,
-      onAssignSelectedToActiveType: handleAssignSelectedToActiveLineType,
-      onClearSelection: handleClearShapeSelection,
-      onSelectAllOnVisibleLineTypes: handleLinePaletteSelectAllVisible,
-      onUnselectActiveLineType: handleLinePaletteUnselectActive,
-      onUnselectOtherLineTypes: handleLinePaletteUnselectOtherThanActive,
     },
     helpModalProps: {
       open: showHelpModal,

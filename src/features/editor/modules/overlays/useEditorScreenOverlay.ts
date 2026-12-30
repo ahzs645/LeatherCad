@@ -223,8 +223,6 @@ export function useEditorScreenOverlay({
   } = screenRefs
   const {
     activeLayer,
-    activeLineType,
-    shapeCountsByLineType,
     selectedShapeCount,
     selectedShapeIdSet,
     selectedStitchHole,
@@ -243,7 +241,6 @@ export function useEditorScreenOverlay({
     fileActions,
     selectionActions,
     transformActions,
-    lineTypeActions,
     layerColorActions,
     constraintActions,
     sketchGroupActions,
@@ -279,21 +276,6 @@ export function useEditorScreenOverlay({
     handleMoveSelectionByDistance,
     handleCopySelectionByDistance,
   } = selectionActions
-  const {
-    handleShowAllLineTypes,
-    handleIsolateActiveLineType,
-    handleUpdateActiveLineTypeRole,
-    handleUpdateActiveLineTypeStyle,
-    handleUpdateActiveLineTypeColor,
-    handleUpdateActiveLineTypeStrokeWidthMm,
-    handleUpdateActiveLineTypeIgnoreInPrint,
-    handleSelectShapesByActiveLineType,
-    handleAssignSelectedToActiveLineType,
-    handleClearShapeSelection,
-    handleLinePaletteSelectAll,
-    handleLinePaletteUnselectLineType,
-    handleLinePaletteUnselectOthers,
-  } = lineTypeActions
   const {
     handleSetLayerColorOverride,
     handleClearLayerColorOverride,
@@ -409,25 +391,7 @@ export function useEditorScreenOverlay({
 
   return useEditorOverlayViewModel({
     modalStack: {
-      shapeCountsByLineType,
       selectedShapeCount,
-      handleShowAllLineTypes,
-      handleIsolateActiveLineType,
-      handleUpdateActiveLineTypeRole,
-      handleUpdateActiveLineTypeStyle,
-      handleUpdateActiveLineTypeColor,
-      handleUpdateActiveLineTypeStrokeWidthMm,
-      handleUpdateActiveLineTypeIgnoreInPrint,
-      handleSelectShapesByActiveLineType,
-      handleAssignSelectedToActiveLineType,
-      handleClearShapeSelection,
-      handleLinePaletteSelectAllVisible: () => handleLinePaletteSelectAll(lineTypes),
-      handleLinePaletteUnselectActive: () => {
-        if (activeLineType) handleLinePaletteUnselectLineType(activeLineType.id)
-      },
-      handleLinePaletteUnselectOtherThanActive: () => {
-        if (activeLineType) handleLinePaletteUnselectOthers(activeLineType.id)
-      },
       layerColorsById,
       handleSetLayerColorOverride,
       handleClearLayerColorOverride,

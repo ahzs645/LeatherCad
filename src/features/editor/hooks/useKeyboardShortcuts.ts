@@ -33,6 +33,8 @@ type UseKeyboardShortcutsParams = {
   /** Activate a drawing tool from its single-key shortcut. */
   handleSelectTool?: (tool: Tool) => void
   handleToggleDisplayUnit?: () => void
+  /** Use the line type with this number, 1 to 10. */
+  handleUseLineType?: (number: number) => void
   handleOpenOptions?: () => void
   /** True while shapes are selected: arrows nudge instead of panning. */
   hasSelection?: boolean
@@ -65,6 +67,7 @@ export function useKeyboardShortcuts(params: UseKeyboardShortcutsParams) {
     handleToggleStitchParity,
     handleSelectTool,
     handleToggleDisplayUnit,
+    handleUseLineType,
     handleOpenOptions,
     hasSelection = false,
   } = params
@@ -176,6 +179,12 @@ export function useKeyboardShortcuts(params: UseKeyboardShortcutsParams) {
           if ((event.key === 'n' || event.key === 'N') && !event.shiftKey && handleToggleDisplayUnit) {
             event.preventDefault()
             handleToggleDisplayUnit()
+            return
+          }
+          // As in the reference: 1 to 9, and 0 for the tenth. Not while a shape is being drawn.
+          if (/^[0-9]$/.test(event.key) && !event.shiftKey && handleUseLineType && draftPointCount === 0 && !cadCommandMode) {
+            event.preventDefault()
+            handleUseLineType(Number(event.key) || 10)
             return
           }
           if ((event.key === 'z' || event.key === 'Z') && !event.shiftKey) {
@@ -359,6 +368,7 @@ export function useKeyboardShortcuts(params: UseKeyboardShortcutsParams) {
     hasSelection,
     handleSelectTool,
     handleToggleDisplayUnit,
+    handleUseLineType,
     handleOpenOptions,
     handleDeleteSelection,
     handleUndo,

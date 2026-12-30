@@ -199,6 +199,11 @@ export function useEditorPanelActions() {
   return useRequiredContext(useContext(EditorPanelActionsContext), 'EditorPanelActionsContext')
 }
 
+/** Panel actions inside the editor providers, otherwise null (standalone UI and tests). */
+export function useOptionalEditorPanelActions() {
+  return useContext(EditorPanelActionsContext)
+}
+
 export function useEditorPanelStateApi(): EditorPanelStateApi {
   const state = useRequiredContext(useContext(EditorPanelStateContext), 'EditorPanelStateContext')
   const actions = useRequiredContext(useContext(EditorPanelActionsContext), 'EditorPanelActionsContext')

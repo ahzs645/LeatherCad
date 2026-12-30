@@ -1,10 +1,15 @@
+import { useMemo } from 'react'
 import { GridOptionsButton } from '../components/GridOptionsButton'
 import { GridStepSelect } from '../components/GridStepSelect'
+import { useLinePalette } from '../hooks/useLinePalette'
 import { useTranslate } from '../hooks/useTranslate'
+import { lineTypeName, lineTypesOf } from '../ops/line-type-ops'
 import { updateDrawingCheck, useDrawingCheck } from '../ops/drawing-check-store'
 import { requestCanvasView } from '../ops/editor-events'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
+import { useOptionalSelectedShapeIds } from '../state/providers/EditorSelectionStateProvider'
 import { useOptionalEditorUIApi } from '../state/providers/EditorUIStateProvider'
+import { useOptionalEditorPanelActions } from '../state/providers/EditorPanelStateProvider'
 import { useOptionalEditorToolState } from '../state/providers/EditorToolStateProvider'
 import { useInterfacePreferences } from '../ops/interface-preferences'
 import { toDisplayValue } from '../ops/unit-ops'
@@ -41,6 +46,14 @@ export function WorkbenchStatusbar({
   const toolState = useOptionalEditorToolState()
   const { faults } = useDrawingCheck()
   const { invertYAxis } = useInterfacePreferences()
+  const palette = useLinePalette()
+  const panel = useOptionalEditorPanelActions()
+  const selectedIds = useOptionalSelectedShapeIds()
+  const { shapes, lineTypes } = documentApi?.state ?? {}
+  const selected = useMemo(() => {
+    const ids = new Set(selectedIds)
+    return lineTypesOf(shapes?.filter((shape) => ids.has(shape.id)) ?? [], lineTypes ?? [])
+  }, [shapes, lineTypes, selectedIds])
   const snapEnabled = documentApi?.state.snapSettings.enabled
   const showGrid = ui?.state.showGrid
   const cursor = toolState?.cursorPoint ?? null
@@ -110,7 +123,17 @@ export function WorkbenchStatusbar({
         </button>
       )}
       <span>{`${t('Layer')} ${activeLayerName}`}</span>
-      <span>{`${t('Type')} ${activeLineTypeName}`}</span>
+      {palette && panel ? (
+        <button
+          type="button" className="statusbar-toggle" data-testid="statusbar-line-type"
+          title={t(selectedIds.length > 0 ? 'Line type of the selected shapes, and how long their lines are together' : 'Line type to draw with. Click to choose another (1–9, 0)')}
+          onClick={() => panel.setShowLineTypePalette(true)}
+        >
+          {selected.numbers.length > 0
+            ? `${t('Line Type')} ${selected.numbers.join(', ')} · ${coordinate(selected.lengthMm)} ${displayUnit}`
+            : `${t('Line Type')} ${palette.lineTypes.findIndex((lineType) => lineType.id === palette.active?.id) + 1}${palette.active && lineTypeName(palette.active) ? ` · ${lineTypeName(palette.active)}` : ''}`}
+        </button>
+      ) : <span>{`${t('Type')} ${activeLineTypeName}`}</span>}
       {statusText && (
         <span
           className="workbench-status-message"

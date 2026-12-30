@@ -1,5 +1,7 @@
 import type { LineType, LineTypeRole, LineTypeStyle } from './cad-types'
 
+export const LINE_TYPE_STYLES = ['solid', 'dashed', 'dotted', 'dash-dot', 'dash-dot-dot', 'center'] as const satisfies readonly LineTypeStyle[]
+
 const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i
 const MIN_LINE_TYPE_STROKE_WIDTH_MM = 0.1
 const MAX_LINE_TYPE_STROKE_WIDTH_MM = 20
@@ -60,6 +62,15 @@ const EXTRA_PALETTE_HUES = [
   '#fcd34d',
 ]
 
+/** Most of the spare ones are plain; the last ten are drawn differently, for lines that are not cut. */
+function spareLook(slot: number): Pick<LineType, 'role' | 'style'> {
+  if (slot <= 30) return { role: 'cut', style: 'solid' }
+  if (slot <= 33) return { role: 'guide', style: 'dashed' }
+  if (slot <= 36) return { role: 'mark', style: 'dotted' }
+  if (slot <= 38) return { role: 'guide', style: 'dash-dot' }
+  return { role: 'guide', style: slot === 39 ? 'dash-dot-dot' : 'center' }
+}
+
 function buildExtraLineTypes(): LineType[] {
   const extras: LineType[] = []
   for (let slot = 11; slot <= LINE_TYPE_PALETTE_SLOT_COUNT; slot += 1) {
@@ -67,8 +78,7 @@ function buildExtraLineTypes(): LineType[] {
     extras.push({
       id: extraLineTypeId(slot),
       name: `${slot} - Custom`,
-      role: 'cut',
-      style: 'solid',
+      ...spareLook(slot),
       color,
       visible: true,
       strokeWidthMm: DEFAULT_LINE_TYPE_STROKE_WIDTH_MM,
@@ -214,7 +224,7 @@ function isLineTypeRole(value: unknown): value is LineTypeRole {
 }
 
 function isLineTypeStyle(value: unknown): value is LineTypeStyle {
-  return value === 'solid' || value === 'dashed' || value === 'dotted' || value === 'dash-dot-dot'
+  return LINE_TYPE_STYLES.some((style) => style === value)
 }
 
 function fallbackLineTypeAt(index: number) {
@@ -328,6 +338,12 @@ export function resolveShapeLineTypeId(
 }
 
 export function lineTypeStrokeDasharray(style: LineTypeStyle) {
+  if (style === 'center') {
+    return '20 5 6 5'
+  }
+  if (style === 'dash-dot') {
+    return '12 5 2 5'
+  }
   if (style === 'dash-dot-dot') {
     return '12 5 2 5 2 5'
   }

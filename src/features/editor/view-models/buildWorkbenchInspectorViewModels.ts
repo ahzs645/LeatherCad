@@ -3,9 +3,6 @@ import type {
   HardwareMarker,
   Layer,
   LeatherImageFill,
-  LineType,
-  LineTypeRole,
-  LineTypeStyle,
   PatternPiece,
   PieceGrainline,
   PieceLabel,
@@ -222,22 +219,7 @@ type BuildDocumentInspectorPropsInput = {
   handleSetThemeMode: (mode: ThemeMode) => void
   projectMemo: string
   setProjectMemo: (value: string) => void
-  activeLineType: LineType | null
-  lineTypes: LineType[]
-  shapeCountsByLineType: Record<string, number>
   selectedShapeCount: number
-  handleAssignSelectedToActiveLineType: () => void
-  handleClearShapeSelection: () => void
-  handleIsolateActiveLineType: () => void
-  handleSelectShapesByActiveLineType: () => void
-  setActiveLineTypeId: (lineTypeId: string) => void
-  handleShowAllLineTypes: () => void
-  setLineTypes: Dispatch<SetStateAction<LineType[]>>
-  handleUpdateActiveLineTypeColor: (color: string) => void
-  handleUpdateActiveLineTypeIgnoreInPrint: (ignoreInPrint: boolean) => void
-  handleUpdateActiveLineTypeRole: (role: LineTypeRole) => void
-  handleUpdateActiveLineTypeStyle: (style: LineTypeStyle) => void
-  handleUpdateActiveLineTypeStrokeWidthMm: (strokeWidthMm: number) => void
   leatherImageFills: LeatherImageFill[]
   activeLeatherImageFill: LeatherImageFill | null
   setActiveLeatherImageFillId: (fillId: string | null) => void
@@ -274,22 +256,7 @@ export function buildDocumentInspectorProps({
   handleSetThemeMode,
   projectMemo,
   setProjectMemo,
-  activeLineType,
-  lineTypes,
-  shapeCountsByLineType,
   selectedShapeCount,
-  handleAssignSelectedToActiveLineType,
-  handleClearShapeSelection,
-  handleIsolateActiveLineType,
-  handleSelectShapesByActiveLineType,
-  setActiveLineTypeId,
-  handleShowAllLineTypes,
-  setLineTypes,
-  handleUpdateActiveLineTypeColor,
-  handleUpdateActiveLineTypeIgnoreInPrint,
-  handleUpdateActiveLineTypeRole,
-  handleUpdateActiveLineTypeStyle,
-  handleUpdateActiveLineTypeStrokeWidthMm,
   leatherImageFills,
   activeLeatherImageFill,
   setActiveLeatherImageFillId,
@@ -325,27 +292,7 @@ export function buildDocumentInspectorProps({
     onSetThemeMode: handleSetThemeMode,
     projectMemo,
     onProjectMemoChange: setProjectMemo,
-    activeLineType,
-    lineTypes,
-    shapeCountsByLineType,
     selectedShapeCount,
-    onAssignSelectedToActiveType: handleAssignSelectedToActiveLineType,
-    onClearSelection: handleClearShapeSelection,
-    onIsolateActiveType: handleIsolateActiveLineType,
-    onSelectShapesByActiveType: handleSelectShapesByActiveLineType,
-    onSetActiveLineTypeId: setActiveLineTypeId,
-    onShowAllTypes: handleShowAllLineTypes,
-    onToggleLineTypeVisibility: (lineTypeId: string) =>
-      setLineTypes((previous) =>
-        previous.map((lineType) =>
-          lineType.id === lineTypeId ? { ...lineType, visible: !lineType.visible } : lineType,
-        ),
-      ),
-    onUpdateActiveLineTypeColor: handleUpdateActiveLineTypeColor,
-    onUpdateActiveLineTypeIgnoreInPrint: handleUpdateActiveLineTypeIgnoreInPrint,
-    onUpdateActiveLineTypeRole: handleUpdateActiveLineTypeRole,
-    onUpdateActiveLineTypeStyle: handleUpdateActiveLineTypeStyle,
-    onUpdateActiveLineTypeStrokeWidthMm: handleUpdateActiveLineTypeStrokeWidthMm,
     leatherImageFills,
     activeLeatherImageFill,
     onSetActiveLeatherImageFillId: setActiveLeatherImageFillId,

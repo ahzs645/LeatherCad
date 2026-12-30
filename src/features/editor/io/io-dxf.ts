@@ -39,7 +39,7 @@ function dxfLineweight(widthMm: number): number {
 }
 type Segment = EntityAppearance & {
   layerName: string
-  lineTypeName: 'CONTINUOUS' | 'DASHED' | 'DOTTED' | 'DASHDOTDOT'
+  lineTypeName: keyof typeof LTYPES
   x1: number
   y1: number
   x2: number
@@ -54,17 +54,18 @@ function sanitizeLayerName(value: string) {
   return [...trimmed.replace(/[<>/\\":;?*|=,]/g, '_')].map(character => character.charCodeAt(0) < 32 ? '_' : character).join('')
 }
 
-function dxfLineTypeFromStyle(style: LineTypeStyle) {
-  if (style === 'dash-dot-dot') {
-    return 'DASHDOTDOT' as const
-  }
-  if (style === 'dashed') {
-    return 'DASHED' as const
-  }
-  if (style === 'dotted') {
-    return 'DOTTED' as const
-  }
-  return 'CONTINUOUS' as const
+/** What each line type looks like: how long a dash, a gap (below 0) or a dot (0) is, over and over. */
+const LTYPES = {
+  CONTINUOUS: { label: 'Solid line', dashes: [] },
+  DASHED: { label: 'Dashed', dashes: [0.5, -0.25] },
+  DOTTED: { label: 'Dotted', dashes: [0, -0.2] },
+  DASHDOT: { label: 'Dash dot', dashes: [1, -0.3, 0, -0.3] },
+  DASHDOTDOT: { label: 'Dash dot dot', dashes: [1, -0.3, 0, -0.3, 0, -0.3] },
+  CENTER: { label: 'Center', dashes: [1.25, -0.25, 0.25, -0.25] },
+} satisfies Record<string, { label: string; dashes: number[] }>
+
+const LTYPE_OF_STYLE: Record<LineTypeStyle, keyof typeof LTYPES> = {
+  solid: 'CONTINUOUS', dashed: 'DASHED', dotted: 'DOTTED', 'dash-dot': 'DASHDOT', 'dash-dot-dot': 'DASHDOTDOT', center: 'CENTER',
 }
 
 function createSegment(
@@ -120,7 +121,7 @@ function buildShapeSegmentMeta(
     layerName: options.layerNames?.[shape.layerId] ?? sanitizeLayerName(shape.layerId),
     color: type?.color,
     strokeWidthMm: shape.strokeWidthOverride ?? type?.strokeWidthMm,
-    lineTypeName: options.forceSolidLineStyle ? ('CONTINUOUS' as const) : dxfLineTypeFromStyle(style),
+    lineTypeName: options.forceSolidLineStyle ? ('CONTINUOUS' as const) : LTYPE_OF_STYLE[style],
   }
 }
 
@@ -399,118 +400,12 @@ function encodeLineEntity(segment: Segment, version: DxfVersion) {
 }
 
 function encodeLtypeEntry(name: Segment['lineTypeName']) {
-  if (name === 'DASHDOTDOT') {
-    return [
-      '0',
-      'LTYPE',
-      '2',
-      'DASHDOTDOT',
-      '70',
-      '0',
-      '3',
-      'Dash dot dot',
-      '72',
-      '65',
-      '73',
-      '6',
-      '40',
-      '1.9',
-      '49',
-      '1.0',
-      '74',
-      '0',
-      '49',
-      '-0.3',
-      '74',
-      '0',
-      '49',
-      '0.0',
-      '74',
-      '0',
-      '49',
-      '-0.3',
-      '74',
-      '0',
-      '49',
-      '0.0',
-      '74',
-      '0',
-      '49',
-      '-0.3',
-      '74',
-      '0',
-    ]
-  }
-
-  if (name === 'DASHED') {
-    return [
-      '0',
-      'LTYPE',
-      '2',
-      'DASHED',
-      '70',
-      '0',
-      '3',
-      'Dashed',
-      '72',
-      '65',
-      '73',
-      '2',
-      '40',
-      '0.75',
-      '49',
-      '0.5',
-      '74',
-      '0',
-      '49',
-      '-0.25',
-      '74',
-      '0',
-    ]
-  }
-
-  if (name === 'DOTTED') {
-    return [
-      '0',
-      'LTYPE',
-      '2',
-      'DOTTED',
-      '70',
-      '0',
-      '3',
-      'Dotted',
-      '72',
-      '65',
-      '73',
-      '2',
-      '40',
-      '0.2',
-      '49',
-      '0.0',
-      '74',
-      '0',
-      '49',
-      '-0.2',
-      '74',
-      '0',
-    ]
-  }
-
+  const { label, dashes }: { label: string; dashes: number[] } = LTYPES[name]
+  const length = (value: number) => (Number.isInteger(value) ? value.toFixed(1) : String(Number(value.toFixed(6))))
   return [
-    '0',
-    'LTYPE',
-    '2',
-    'CONTINUOUS',
-    '70',
-    '0',
-    '3',
-    'Solid line',
-    '72',
-    '65',
-    '73',
-    '0',
-    '40',
-    '0.0',
+    '0', 'LTYPE', '2', name, '70', '0', '3', label, '72', '65', '73', String(dashes.length),
+    '40', length(dashes.reduce((sum, dash) => sum + Math.abs(dash), 0)),
+    ...dashes.flatMap((dash) => ['49', length(dash), '74', '0']),
   ]
 }
 

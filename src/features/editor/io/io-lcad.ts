@@ -7,7 +7,7 @@ import { LCAD_DEFAULT_PALETTE, lcadPaletteName, lcadPaletteSlotNumber, lcadRoleF
 import { planLcadStitchChains, type LcadHoleRecord } from './lcad/lcad-stitch-chains'
 import { parseCommunityProvenance } from '../ops/community-provenance'
 import { validateGroupHierarchy } from '../ops/shape-access'
-import { resolveLineTypeStrokeWidthMm } from '../cad/line-types'
+import { LINE_TYPE_STYLES, resolveLineTypeStrokeWidthMm } from '../cad/line-types'
 import { assertImportGeometryBudget, assertImportLayerBudget, assertImportTextBudget, assertImportTreeBudget } from './import-budget'
 
 export type LcadImportResult = {
@@ -18,7 +18,7 @@ export type LcadImportResult = {
 
 const stringValue = (value: unknown, fallback: string) => typeof value === 'string' && value.length > 0 ? value : fallback
 const idValue = (value: unknown) => typeof value === 'string' || typeof value === 'number' ? String(value) : ''
-const styleValue = (value: unknown): LineType['style'] => value === 'dashed' || value === 'dotted' || value === 'dash-dot-dot' ? value : value === 'dash-dot' || value === 'center' ? 'dash-dot-dot' : 'solid'
+const styleValue = (value: unknown): LineType['style'] => LINE_TYPE_STYLES.find((style) => style === value) ?? 'solid'
 const widthValue = (record: LcadRecord): number | undefined => {
   if (record.strokeWidth === undefined) return undefined
   const width = numberField(record, 'strokeWidth')

@@ -70,6 +70,7 @@ const TABS: Array<{ id: HelpModalTab; label: string }> = [
 
 const SHORTCUTS = [
   'Tools: A select, L line, Shift+L polyline, R rectangle, E circle, Shift+E ellipse, V arc, B Bézier, Shift+B cubic, T text, P stitch, F fold, Shift+F freehand, H hardware, W seam, Shift+W seam+, U notch, C cut, # dimension',
+  '1–9 and 0: use line type 1 to 10, or give it to the selected shapes; Ctrl/Cmd-click a line type to hide or show it',
   'Escape: cancel the shape in progress → back to Select → clear the selection → return to the previous tool',
   'Enter (with a selection): edit position and size in the inspector',
   'Arrows nudge the selection 1 mm (Shift 0.1 mm); with nothing selected they pan',

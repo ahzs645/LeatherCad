@@ -1,6 +1,13 @@
 import type { TranslationMap } from './translation-ops'
 
 export const JAPANESE_OPTIONS: TranslationMap = {
+  'Used for': '用途', 'What you use it for': '何に使うか', 'Cut line': '裁断線', 'Stitch line': '縫い線', 'Fold line': '折り線', 'Guide line': '補助線', Mark: '印',
+  'Dash dot': '一点鎖線', 'Dash dot dot': '二点鎖線', 'Centre line': '中心線（長短）', 'Color code': 'カラーコード', 'Leave out of prints': '印刷しない', 'not printed': '印刷なし', hidden: '非表示',
+  'Reset this line type': 'この線種を元に戻す', 'Reset all': 'すべて元に戻す', '{n} shape': '図形 {n} 個', '{n} shapes': '図形 {n} 個', 'Press one to give it to what is selected.': '押すと、選択中の図形がその線種になります。',
+  'Press one to draw with it. Double-click to edit it, right-click for more.': '押すと、その線種で描きます。ダブルクリックで編集、右クリックでその他の操作。',
+  'Edit this line type': 'この線種を編集', 'Hide this line type': 'この線種を隠す', 'Show this line type': 'この線種を表示', 'Show only this line type': 'この線種だけ表示', 'Show all line types': 'すべての線種を表示',
+  'Select all its shapes ({n})': 'この線種の図形をすべて選択（{n}）', 'Take its shapes out of the selection': 'この線種の図形を選択から外す', 'Keep only its shapes selected': 'この線種の図形だけ選択に残す', 'Line type actions': '線種の操作',
+  'Line type of the selected shapes, and how long their lines are together': '選択中の図形の線種と、線の長さの合計', 'Line type to draw with. Click to choose another (1–9, 0)': '描くときの線種。クリックで変更（1～9、0）',
   '+ Layer': '＋レイヤー', 'Activate Selected': '選択図形のレイヤーを編集',
   'Activate the layer containing the selected shape': '選択した図形のレイヤーを編集対象にする',
   'Add Backdrop': '背景画像を追加', 'Align B': '下揃え', 'Align L': '左揃え',

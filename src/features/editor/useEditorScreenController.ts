@@ -22,7 +22,6 @@ import { useMobileActions } from './hooks/useMobileActions'
 import { useResponsiveLayout } from './hooks/useResponsiveLayout'
 import { useEditorAutomationEffects } from './hooks/useEditorAutomationEffects'
 import { useLeatherImageFillActions } from './hooks/useLeatherImageFillActions'
-import { useLineTypeActions } from './hooks/useLineTypeActions'
 import { useLayerColorActions } from './hooks/useLayerColorActions'
 import { useEditorConsistencyEffects } from './hooks/useEditorConsistencyEffects'
 import { useCombinedDraftAndSnapElement } from './hooks/useDraftCanvasElements'
@@ -970,16 +969,6 @@ export function useEditorScreenController() {
     handleFlattenAllLayers,
   } = layerActions
 
-  const lineTypeActions = useLineTypeActions({
-    activeLineType,
-    shapes,
-    selectedShapeIdSet,
-    setLineTypes,
-    setShapes,
-    setSelectedShapeIds,
-    setStatus,
-  })
-
   const leatherImageFillActions = useLeatherImageFillActions({
     leatherImageFills, activeLeatherImageFill: leatherImageFills.find((fill) => fill.id === activeLeatherImageFillId) ?? null,
     shapes, lineTypes, selectedShapeIdSet, setLeatherImageFills, setActiveLeatherImageFillId, setStatus,
@@ -1237,7 +1226,7 @@ export function useEditorScreenController() {
   })
   const screenActions: EditorScreenShellActions = {
     editorStateActions, documentCommands, exportActions, fileActions, interchangePanels, historyActions, selectionActions, transformActions,
-    layerActions, lineTypeActions, leatherImageFillActions, layerColorActions, constraintActions, sketchGroupActions,
+    layerActions, leatherImageFillActions, layerColorActions, constraintActions, sketchGroupActions,
     patternPieceCommands, hardwareMarkerActions, stitchActions, geometryActions, creationController, mobileActions, themeActions,
   }
 

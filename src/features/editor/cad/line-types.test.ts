@@ -35,7 +35,10 @@ describe('line type metadata', () => {
     ])
     expect(lineTypes.slice(10)).toHaveLength(30)
     expect(lineTypes[10]).toMatchObject({ id: 'type-extra-11', name: '11 - Custom', role: 'cut', style: 'solid' })
-    expect(lineTypes[39]).toMatchObject({ id: 'type-extra-40', name: '40 - Custom', role: 'cut', style: 'solid' })
+    expect(lineTypes[29]).toMatchObject({ id: 'type-extra-30', name: '30 - Custom', role: 'cut', style: 'solid' })
+    expect(lineTypes[39]).toMatchObject({ id: 'type-extra-40', name: '40 - Custom', role: 'guide', style: 'center' })
+    expect(new Set(lineTypes.slice(30).map(({ style }) => style))).toEqual(new Set(['dashed', 'dotted', 'dash-dot', 'dash-dot-dot', 'center']))
+    expect(lineTypes.map((lineType, index) => parseLineType(lineType, index)?.style)).toEqual(lineTypes.map(({ style }) => style))
   })
 
   it('parses and clamps stroke width metadata from documents', () => {
