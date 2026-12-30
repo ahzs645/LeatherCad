@@ -31,6 +31,7 @@ import type { CanvasInteractionPreview, HandlePointKey } from '../hooks/useCanva
 import { LayerLegendPanel } from './LayerLegendPanel'
 import { shownDimensions } from '../ops/dimension-drawing'
 import { CanvasAnnotationLayer } from './canvas/CanvasAnnotationLayer'
+import { CanvasLabelLayer } from './canvas/CanvasLabelLayer'
 import { CanvasHardwareLayer } from './canvas/CanvasHardwareLayer'
 import { CanvasInteractionOverlay } from './canvas/CanvasInteractionOverlay'
 import { CanvasLeatherImageFillLayer } from './canvas/CanvasLeatherImageFillLayer'
@@ -517,7 +518,6 @@ export function EditorCanvasPane({
             viewportScale={viewport.scale}
             pieceEdgeLabelEntities={renderModel.entities.pieceEdgeLabels}
             seamGuideEntities={renderModel.entities.seamGuides}
-            annotationLabelEntities={renderModel.entities.annotationLabels}
             dimensionLabelEntities={renderModel.entities.dimensionLabels}
             dimensionLineEntities={renderModel.entities.dimensionLines}
             outlineChainLabelEntities={renderModel.entities.outlineChainLabels}
@@ -633,8 +633,17 @@ export function EditorCanvasPane({
           <CanvasHardwareLayer
             renderableHardwareMarkers={renderableHardwareMarkers}
             selectedHardwareMarkerId={selectedHardwareMarkerId}
-            viewportScale={viewport.scale}
             onHardwarePointerDown={onHardwarePointerDown}
+          />
+
+          <CanvasLabelLayer
+            entities={renderModel.entities}
+            markers={renderableHardwareMarkers}
+            selectedMarkerId={selectedHardwareMarkerId}
+            foldLines={renderableFoldLines}
+            grainlines={renderablePieceGrainlineSegments}
+            shapes={visibleShapes}
+            scale={viewport.scale}
           />
 
           <FaceJoinLayer shapes={visibleShapes} markers={renderableHardwareMarkers} viewportScale={viewport.scale} pickable={activeTool === 'pan' && !cadCommandMode} />

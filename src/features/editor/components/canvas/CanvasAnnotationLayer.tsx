@@ -1,4 +1,3 @@
-import { round } from '../../cad/cad-geometry'
 import type { CanvasRenderEntity } from '../../render/canvas-render-model'
 import { resolveAdaptiveTextFontSize } from './canvas-geometry'
 import { DimensionGraphic } from './DimensionGraphic'
@@ -8,7 +7,6 @@ type CanvasAnnotationLayerProps = {
   viewportScale: number
   pieceEdgeLabelEntities: Extract<CanvasRenderEntity, { kind: 'piece-edge-label' }>[]
   seamGuideEntities: Extract<CanvasRenderEntity, { kind: 'seam-guide' }>[]
-  annotationLabelEntities: Extract<CanvasRenderEntity, { kind: 'annotation-label' }>[]
   dimensionLabelEntities: Extract<CanvasRenderEntity, { kind: 'dimension-label' }>[]
   dimensionLineEntities: Extract<CanvasRenderEntity, { kind: 'dimension-line' }>[]
   outlineChainLabelEntities: Extract<CanvasRenderEntity, { kind: 'outline-chain-label' }>[]
@@ -22,7 +20,6 @@ export function CanvasAnnotationLayer({
   viewportScale,
   pieceEdgeLabelEntities,
   seamGuideEntities,
-  annotationLabelEntities,
   dimensionLabelEntities,
   dimensionLineEntities,
   outlineChainLabelEntities,
@@ -36,14 +33,7 @@ export function CanvasAnnotationLayer({
     <>
       <g className="canvas-guide-layer">
         {seamGuideEntities.map((entry) => (
-          <g key={entry.id}>
-            <path d={entry.payload.d} className={entry.paint.lineClassName} />
-            {showAnnotations && entry.paint.labelVisible && (
-              <text x={entry.payload.labelPoint.x + 5} y={entry.payload.labelPoint.y + 5} className={entry.paint.labelClassName}>
-                {entry.paint.labelText}
-              </text>
-            )}
-          </g>
+          <path key={entry.id} d={entry.payload.d} className={entry.paint.lineClassName} />
         ))}
         {pieceEdgeLabelEntities.map((entry) => (
           <g key={entry.id} style={{ pointerEvents: 'none' }}>
@@ -72,23 +62,6 @@ export function CanvasAnnotationLayer({
           </g>
         ))}
       </g>
-
-      {annotationLabelEntities.map((entry) => {
-        const label = entry.payload
-        return (
-        <text
-          key={label.id}
-          x={label.point.x}
-          y={label.point.y}
-          textAnchor="middle"
-          className={entry.paint.className}
-          style={label.fontSizeMm ? { fontSize: `${Math.max(4, label.fontSizeMm)}px` } : undefined}
-          transform={label.rotationDeg ? `rotate(${round(label.rotationDeg)} ${label.point.x} ${label.point.y})` : undefined}
-        >
-          {label.text}
-        </text>
-        )
-      })}
 
       {showAnnotations && outlineChainLabelEntities.map((entry) => {
         const { centroid, endpointRadius, first, labelSize, last, text } = entry.payload

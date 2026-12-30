@@ -1,14 +1,9 @@
 import { useMemo } from 'react'
-import { faceLinePoints, faceLineRuns, pointAlong, polylineLengthMm } from '../../assembly/face-join-spots'
+import { faceLinePoints } from '../../assembly/face-join-spots'
 import type { FaceLine, HardwareMarker, Point, Shape } from '../../cad/cad-types'
 import { useFaceJoinActions } from '../../hooks/useFaceJoinActions'
+import { faceJoinBadges } from '../../ops/face-join-badges'
 import { useFaceJoinDraft } from '../../ops/face-join-draft'
-
-type Badge = { key: string; joinId: string; letter: string; at: Point; dx: number; dy: number }
-
-/** Where a letter can stand, in screen pixels from its spot. The size is written up and to the right. */
-const ROOM_AT_MARKER = [[-11, 11], [-11, -11], [11, 11], [-15, 0], [0, 17], [-28, 11], [-28, -11], [11, 28]]
-const ROOM_ON_LINE = Array.from({ length: 9 }, (_, index) => [index * 18, 0])
 
 const pointsText = (points: readonly Point[]) => points.map(({ x, y }) => `${x},${y}`).join(' ')
 
@@ -27,31 +22,9 @@ export function FaceJoinLayer({ shapes, markers, viewportScale, pickable }: {
   const { draft } = useFaceJoinDraft()
   const px = 1 / Math.max(viewportScale, 0.01)
   const shapeById = useMemo(() => new Map(shapes.map((shape) => [shape.id, shape])), [shapes])
-  const markerById = useMemo(() => new Map(markers.map((marker) => [marker.id, marker])), [markers])
   if (listed.length === 0 && !draft) return null
 
-  const badges = listed.flatMap(({ join, letter }): Badge[] => {
-    if (join.kind === 'fixing') {
-      return [join.markerId, join.ontoMarkerId].flatMap((id) => {
-        const marker = markerById.get(id)
-        return marker ? [{ key: `${join.id}:${id}`, joinId: join.id, letter, at: marker.point, dx: -11, dy: 11 }] : []
-      })
-    }
-    return [join.lines, join.ontoLines].flatMap((lines, index) => {
-      const run = faceLineRuns(lines, shapeById)[0]
-      return run ? [{ key: `${join.id}:${index}`, joinId: join.id, letter, at: pointAlong(run, polylineLengthMm(run) / 2), dx: 0, dy: 0 }] : []
-    })
-  })
-  // Several joins can sit on one line or close together. Each letter takes the nearest free room.
-  const taken: Badge[] = []
-  for (const badge of badges) {
-    const onLine = badge.dx === 0
-    const places = onLine ? ROOM_ON_LINE : ROOM_AT_MARKER
-    const free = places.find(([dx, dy]) => taken.every((other) =>
-      Math.abs((badge.at.x - other.at.x) / px + dx - other.dx) >= 17 || Math.abs((badge.at.y - other.at.y) / px + dy - other.dy) >= 17))
-    const [dx, dy] = free ?? places[0]
-    taken.push({ ...badge, dx, dy })
-  }
+  const taken = faceJoinBadges(listed, shapes, markers, viewportScale)
 
   const line = (entry: FaceLine, className: string) => {
     const points = faceLinePoints(entry, shapeById)

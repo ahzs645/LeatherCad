@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import type {
+  FoldLine,
   HardwareMarker,
   Layer,
   PatternPiece,
@@ -12,6 +13,7 @@ import type {
   SketchGroup,
 } from '../cad/cad-types'
 import type { AnnotationLabel, PiecePlacementGuide, SeamGuide } from '../editor-types'
+import { placePieceNames } from '../ops/canvas-labels'
 import type { OutlineChain } from '../ops/outline-detection'
 import { computeBoundsFromShapes, getShapeAnchorPoint } from '../ops/pattern-ops'
 import {
@@ -46,6 +48,7 @@ type UseEditorDerivedAnnotationsParams = {
   visibleLayerIdSet: Set<string>
   visibleShapeIdSet: Set<string>
   shapesById: Record<string, Shape>
+  foldLines: FoldLine[]
 }
 
 type UseEditorDerivedAnnotationsResult = {
@@ -76,6 +79,7 @@ export function useEditorDerivedAnnotations(
     visibleLayerIdSet,
     visibleShapeIdSet,
     shapesById,
+    foldLines,
   } = params
 
   const seamGuides = useMemo<SeamGuide[]>(
@@ -110,7 +114,7 @@ export function useEditorDerivedAnnotations(
     [seamAllowances, patternPiecesById, visibleLayerIdSet, patternPieceChains.byShapeId, visibleShapeIdSet, shapesById],
   )
 
-  const annotationLabels = useMemo<AnnotationLabel[]>(() => {
+  const wantedLabels = useMemo<AnnotationLabel[]>(() => {
     if (!showAnnotations) {
       return []
     }
@@ -177,6 +181,8 @@ export function useEditorDerivedAnnotations(
           rotationDeg: label.rotationDeg,
           fontSizeMm: label.fontSizeMm,
           kind: label.kind,
+          within: chain.polygon,
+          isMoved: label.isMoved,
         })),
       )
     }
@@ -216,6 +222,11 @@ export function useEditorDerivedAnnotations(
             .filter((entry): entry is PieceDerivedGrainline => entry !== null)
         : [],
     [showAnnotations, patternPieces, visibleLayerIdSet, patternPieceChains.byShapeId, visibleShapeIdSet, pieceGrainlines],
+  )
+
+  const annotationLabels = useMemo(
+    () => placePieceNames(wantedLabels, { markers: workspaceHardwareMarkers, foldLines, grainlines: pieceGrainlineSegments, shapes: workspaceShapes }),
+    [wantedLabels, workspaceHardwareMarkers, foldLines, pieceGrainlineSegments, workspaceShapes],
   )
 
   const pieceNotchLines = useMemo(

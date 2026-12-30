@@ -425,6 +425,7 @@ export function useEditorDerivedState(params: UseEditorDerivedStateParams) {
     visibleLayerIdSet,
     visibleShapeIdSet,
     shapesById,
+    foldLines,
   })
 
   const lineTypeStylesById = useMemo(

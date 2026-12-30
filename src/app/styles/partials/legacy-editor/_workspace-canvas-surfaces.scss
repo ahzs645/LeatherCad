@@ -548,16 +548,6 @@
   vector-effect: non-scaling-stroke;
 }
 
-.seam-guide-label {
-  fill: var(--text-muted-strong);
-  font-size: 3.6px;
-  paint-order: stroke;
-  stroke: rgba(15, 23, 42, 0.8);
-  stroke-width: 0.45;
-  pointer-events: none;
-  user-select: none;
-}
-
 .hardware-marker {
   fill: rgba(250, 204, 21, 0.12);
   stroke: #facc15;
@@ -592,14 +582,19 @@
   stroke: #0ea5e9;
 }
 
-.hardware-marker-label {
+/* Names of pieces, hardware and seams. CanvasLabelLayer gives the size. */
+.canvas-label {
   fill: var(--text-muted-strong);
-  font-size: 3.5px;
+  font-weight: 600;
   paint-order: stroke;
-  stroke: rgba(15, 23, 42, 0.8);
-  stroke-width: 0.45;
-  pointer-events: none;
+  stroke: var(--canvas-text-halo);
+  stroke-linejoin: round;
   user-select: none;
+
+  &.is-seam {
+    fill: var(--text-muted);
+    font-weight: 400;
+  }
 }
 
 .annotation-label {
@@ -607,7 +602,7 @@
   font-size: 3.8px;
   font-weight: 600;
   paint-order: stroke;
-  stroke: rgba(15, 23, 42, 0.85);
+  stroke: var(--canvas-text-halo);
   stroke-width: 0.5;
   pointer-events: none;
   user-select: none;

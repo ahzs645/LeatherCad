@@ -21,6 +21,9 @@ export {
   polygonCenter,
 } from './pattern-piece-seam-geometry'
 
+/** A pattern label starts this far under the name of its piece. */
+const PATTERN_LABEL_OFFSET_MM = 10
+
 export type PieceDerivedLabel = {
   id: string
   text: string
@@ -28,6 +31,8 @@ export type PieceDerivedLabel = {
   rotationDeg: number
   fontSizeMm: number
   kind: PieceLabel['kind']
+  /** Moved by hand: it stays where it was put. */
+  isMoved: boolean
 }
 
 export type PieceDerivedGrainline = {
@@ -121,7 +126,7 @@ export function createDefaultPieceLabels(piece: PatternPiece): PieceLabel[] {
       rotationDeg: 0,
       anchor: 'center',
       offsetX: 0,
-      offsetY: 10,
+      offsetY: PATTERN_LABEL_OFFSET_MM,
       fontSizeMm: 6,
     },
   ]
@@ -299,6 +304,7 @@ export function buildPieceDerivedLabels(
       rotationDeg: label.rotationDeg,
       fontSizeMm: label.fontSizeMm,
       kind: label.kind,
+      isMoved: label.offsetX !== 0 || label.offsetY !== (label.kind === 'pattern' ? PATTERN_LABEL_OFFSET_MM : 0),
     }))
     .filter((label) => label.text.length > 0)
 }

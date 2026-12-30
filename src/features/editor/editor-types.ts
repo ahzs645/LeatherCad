@@ -113,6 +113,10 @@ export type AnnotationLabel = {
   rotationDeg?: number
   fontSizeMm?: number
   kind?: 'generic' | 'piece' | 'pattern'
+  /** The outline of its piece; the text stays inside. */
+  within?: Point[]
+  /** Moved by hand: it stays where it was put. */
+  isMoved?: boolean
 }
 
 export type PiecePlacementGuide = {
