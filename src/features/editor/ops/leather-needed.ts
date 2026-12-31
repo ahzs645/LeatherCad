@@ -3,7 +3,7 @@
  * their own areas added up. A corner between two round pieces is leather that is bought too.
  */
 
-import { nestSearch } from '@atelier/geometry'
+import { nestSearch, type NestSearchItem } from '@atelier/geometry'
 import type { Point } from '../cad/cad-types'
 import type { CuttingList } from './cutting-list'
 
@@ -30,8 +30,14 @@ const boundsOf = (points: readonly Point[]) => {
 
 /** The smallest piece of leather these were found to fit on, or null when they are too many to try. */
 export function layOutPieces(pieces: ReadonlyArray<{ id: string; polygon: Point[]; quantity: number }>): LeatherLayout | null {
-  const items = pieces.flatMap(({ id, polygon, quantity }) => Array.from({ length: quantity }, (_, index) => ({ id, instanceId: `${id}-${index}`, shape: polygon })))
-  if (items.length === 0 || items.length > MOST_LAID_OUT) return null
+  const items: NestSearchItem[] = []
+  for (const { id, polygon, quantity } of pieces) {
+    // Check the limit before allocating copies. A quantity can exceed an array's maximum length.
+    const copies = Math.floor(quantity)
+    if (items.length + copies > MOST_LAID_OUT) return null
+    for (let index = 0; index < copies; index += 1) items.push({ id, instanceId: `${id}-${index}`, shape: polygon })
+  }
+  if (items.length === 0) return null
   const sizes = items.map(({ shape }) => boundsOf(shape))
   const narrowest = Math.max(...sizes.map(({ width, height }) => Math.min(width, height)))
   const longest = Math.max(...sizes.map(({ width, height }) => Math.max(width, height)))

@@ -26,3 +26,8 @@ it('gives up on more than anyone would wait for, and on none', () => {
   expect(layOutPieces([box('a', 10, 10, 500)])).toBeNull()
   expect(layOutPieces([])).toBeNull()
 })
+
+it('checks the total before expanding a large cutting list into individual copies', () => {
+  expect(layOutPieces([box('a', 10, 10, Number.MAX_SAFE_INTEGER)])).toBeNull()
+  expect(layOutPieces([box('a', 10, 10, 20), box('b', 10, 10, 21)])).toBeNull()
+})
