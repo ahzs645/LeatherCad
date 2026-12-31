@@ -57,7 +57,7 @@ export function StitchSimulatorModal({
       <div className="window-section">
         <p className="field-row"><span>{t('Stitch holes')}</span> <strong>{stitchHoleCount}</strong></p>
         {threadLength !== null && (
-          <p className="field-row"><span>{t('Estimated thread length')}</span> <strong>{threadLength.toFixed(1)} {t('mm')}</strong></p>
+          <p className="field-row"><span>{t('Estimated thread length')}</span> <strong>{threadLength.toFixed(1)} mm</strong></p>
         )}
         <p className="field-row"><span>{t('Selected hole')}</span> <strong>{selectedHoleLabel ?? t('None')}</strong></p>
         <p className="field-row"><span>{t('Active stitch end')}</span> <strong>{terminalHoleLabel ?? t('Path end')}</strong></p>
@@ -88,7 +88,7 @@ export function StitchSimulatorModal({
               type="text"
               value={draftSettings.threadColor}
               onChange={(e) => change({ threadColor: e.target.value })}
-              placeholder={t('#000000')}
+              placeholder="#000000"
               aria-label={t('Thread color (hex)')}
             />
           </span>
@@ -106,7 +106,7 @@ export function StitchSimulatorModal({
                 type="text"
                 value={draftSettings.secondThreadColor}
                 onChange={(e) => change({ secondThreadColor: e.target.value })}
-                placeholder={t('#000000')}
+                placeholder="#000000"
                 aria-label={t('Second thread color (hex)')}
               />
             </span>

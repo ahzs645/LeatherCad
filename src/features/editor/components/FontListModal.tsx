@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
 import { ModalWindow } from './ModalWindow'
 import './FontListModal.css'
 
@@ -27,6 +28,7 @@ export function FontListModal({
   onSelect,
   onClose,
 }: FontListModalProps) {
+  const t = useTranslate()
   const [draft, setDraft] = useState('')
   const draftRef = useRef<HTMLInputElement>(null)
   const importRef = useRef<HTMLInputElement>(null)
@@ -52,11 +54,12 @@ export function FontListModal({
     URL.revokeObjectURL(url)
   }
 
+  const [beforeExample, afterExample] = t('Add CSS font-family names (e.g. {example}). The list is persisted per-browser and shown in text-tool font pickers.').split('{example}')
+
   return (
-    <ModalWindow title="Edit font list" onClose={onClose} initialFocusRef={draftRef}>
+    <ModalWindow title={t('Edit font list')} onClose={onClose} initialFocusRef={draftRef}>
       <p className="hint">
-        Add CSS font-family names (e.g. <code>Helvetica, sans-serif</code>). The list is
-        persisted per-browser and shown in text-tool font pickers.
+        {beforeExample}<code>Helvetica, sans-serif</code>{afterExample}
       </p>
       <div className="window-section">
         <div className="font-list-add">
@@ -65,7 +68,7 @@ export function FontListModal({
             type="text"
             value={draft}
             placeholder="Helvetica, sans-serif"
-            aria-label="New font family"
+            aria-label={t('New font family')}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
@@ -73,26 +76,26 @@ export function FontListModal({
               }
             }}
           />
-          <button type="button" onClick={handleAdd} disabled={!draft.trim()}>Add</button>
+          <button type="button" onClick={handleAdd} disabled={!draft.trim()}>{t('Add')}</button>
         </div>
-        {fonts.length === 0 ? <p className="hint">No fonts added yet.</p> : (
+        {fonts.length === 0 ? <p className="hint">{t('No fonts added yet.')}</p> : (
           <ul className="font-list">
             {fonts.map((font) => (
               <li key={font}>
                 <span style={{ fontFamily: font }}>{font}</span>
                 <div className="button-row">
-                  <button type="button" onClick={() => onSelect(font)}>Use</button>
+                  <button type="button" onClick={() => onSelect(font)}>{t('Use')}</button>
                   <button
                     type="button"
                     onClick={() => {
-                      const next = window.prompt('Font family', font)
+                      const next = window.prompt(t('Font family'), font)
                       if (next) onRename(font, next)
                     }}
                   >
-                    Rename
+                    {t('Rename')}
                   </button>
-                  <button type="button" onClick={() => onDuplicate(font)}>Duplicate</button>
-                  <button type="button" onClick={() => onRemove(font)}>Remove</button>
+                  <button type="button" onClick={() => onDuplicate(font)}>{t('Duplicate')}</button>
+                  <button type="button" onClick={() => onRemove(font)}>{t('Remove')}</button>
                 </div>
               </li>
             ))}
@@ -100,8 +103,8 @@ export function FontListModal({
         )}
       </div>
       <div className="button-row">
-        <button type="button" onClick={() => importRef.current?.click()}>Import</button>
-        <button type="button" onClick={handleExport}>Export</button>
+        <button type="button" onClick={() => importRef.current?.click()}>{t('Import')}</button>
+        <button type="button" onClick={handleExport}>{t('Export')}</button>
         <input
           ref={importRef}
           type="file"

@@ -34,13 +34,13 @@ export function SpreadFields({ displayUnit }: { displayUnit: DisplayUnit }) {
         </select>
       </label>
       {spread.by === 'length' && (
-        <ExpressionField label="Length" value={toDisplayValue(spread.lengthMm, displayUnit)} unit={unit} lengthUnit={displayUnit} testId="spread-length" onLiveChange={setLength} onCommit={setLength} />
+        <ExpressionField label={t('Length')} value={toDisplayValue(spread.lengthMm, displayUnit)} unit={unit} lengthUnit={displayUnit} testId="spread-length" onLiveChange={setLength} onCommit={setLength} />
       )}
       {spread.by === 'angle' && (
-        <ExpressionField label="Angle" value={spread.angleDeg} unit="°" testId="spread-angle" onLiveChange={setAngle} onCommit={setAngle} />
+        <ExpressionField label={t('Angle')} value={spread.angleDeg} unit="°" testId="spread-angle" onLiveChange={setAngle} onCommit={setAngle} />
       )}
       {spread.by !== 'pointer' && <span className="tool-option-field tool-option-aside">{t('Below 0 closes')}</span>}
-      <ExpressionField label="Cuts" value={spread.cuts} min={1} testId="spread-cuts" onLiveChange={setCuts} onCommit={setCuts} />
+      <ExpressionField label={t('Cuts')} value={spread.cuts} min={1} testId="spread-cuts" onLiveChange={setCuts} onCommit={setCuts} />
       <label className="tool-option-field">
         <span>{t('Moves')}</span>
         <select value={spread.moves} data-testid="spread-moves" onChange={(event) => setSpread({ moves: event.target.value as SpreadSettings['moves'] })}>
@@ -76,7 +76,7 @@ export function DartFields({ displayUnit }: { displayUnit: DisplayUnit }) {
   )
   return (
     <>
-      <ExpressionField label="Darts" value={dart.count} min={0} testId="dart-count" onLiveChange={setCount} onCommit={setCount} />
+      <ExpressionField label={t('Darts')} value={dart.count} min={0} testId="dart-count" onLiveChange={setCount} onCommit={setCount} />
       {size('Width', 'widthMm', 'dart-width')}
       {size('Depth', 'depthMm', 'dart-depth')}
       <label className="tool-option-field">

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
 import { ModalWindow } from './ModalWindow'
 import './HelpModal.css'
 
@@ -117,15 +118,16 @@ function copyToClipboard(value: string) {
 }
 
 export function HelpModal({ open, onClose }: HelpModalProps) {
+  const t = useTranslate()
   const [activeTab, setActiveTab] = useState<HelpModalTab>('about')
   if (!open) {
     return null
   }
 
   return (
-    <ModalWindow title="Help and about" size="l" className="help-window" onClose={onClose}>
+    <ModalWindow title={t('Help and about')} size="l" className="help-window" onClose={onClose}>
       <div className="window-with-nav">
-        <div className="window-nav" role="tablist" aria-label="Help sections" aria-orientation="vertical">
+        <div className="window-nav" role="tablist" aria-label={t('Help sections')} aria-orientation="vertical">
           {TABS.map((tab) => (
             <button
               key={tab.id}
@@ -134,27 +136,26 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
               aria-selected={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
             >
-              {tab.label}
+              {t(tab.label)}
             </button>
           ))}
         </div>
 
         {activeTab === 'about' && (
           <section className="window-section">
-            <h3>About LeatherCad</h3>
+            <h3>{t('About LeatherCad')}</h3>
             <p>
-              LeatherCad is an open web reimplementation of Leathercraft CAD (Taiwan Studio, 2024).
-              Built with React, TypeScript, and Three.js.
+              {t('LeatherCad is an open web reimplementation of Leathercraft CAD (Taiwan Studio, 2024). Built with React, TypeScript, and Three.js.')}
             </p>
           </section>
         )}
 
         {activeTab === 'shortcuts' && (
           <section className="window-section">
-            <h3>Keyboard shortcuts</h3>
+            <h3>{t('Keyboard shortcuts')}</h3>
             <ul>
               {SHORTCUTS.map((shortcut) => (
-                <li key={shortcut}>{shortcut}</li>
+                <li key={shortcut}>{t(shortcut)}</li>
               ))}
             </ul>
           </section>
@@ -162,10 +163,10 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
 
         {activeTab === 'release' && (
           <section className="window-section">
-            <h3>Release notes</h3>
+            <h3>{t('Release notes')}</h3>
             <ul>
               {RELEASE_NOTES.map((note) => (
-                <li key={note}>{note}</li>
+                <li key={note}>{t(note)}</li>
               ))}
             </ul>
           </section>
@@ -173,10 +174,10 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
 
         {activeTab === 'parity' && (
           <section className="window-section">
-            <h3>Source-app parity</h3>
+            <h3>{t('Source-app parity')}</h3>
             <ul>
               {PARITY_NOTES.map((note) => (
-                <li key={note}>{note}</li>
+                <li key={note}>{t(note)}</li>
               ))}
             </ul>
           </section>
@@ -184,24 +185,23 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
 
         {activeTab === 'readme' && (
           <section className="window-section">
-            <h3>Read me</h3>
-            <pre className="help-text">{README_TEXT}</pre>
+            <h3>{t('Read me')}</h3>
+            <pre className="help-text">{t('help.readme', README_TEXT)}</pre>
           </section>
         )}
 
         {activeTab === 'license' && (
           <section className="window-section">
-            <h3>License agreement</h3>
+            <h3>{t('License agreement')}</h3>
             <pre className="help-text">{LICENSE_TEXT}</pre>
           </section>
         )}
 
         {activeTab === 'donation' && (
           <section className="window-section">
-            <h3>Support development</h3>
+            <h3>{t('Support development')}</h3>
             <p>
-              LeatherCad is free and open-source. If you find it useful, you can donate via the
-              following methods.
+              {t('LeatherCad is free and open-source. If you find it useful, you can donate via the following methods.')}
             </p>
             <ul>
               <li>
@@ -211,11 +211,11 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
               </li>
               <li>
                 <a href="https://www.leathercraftcad.com/donation" target="_blank" rel="noreferrer noopener">
-                  Other payment options
+                  {t('Other payment options')}
                 </a>
               </li>
             </ul>
-            <h4>Crypto wallets</h4>
+            <h4>{t('Crypto wallets')}</h4>
             <div className="help-wallets">
               {CRYPTO_WALLETS.map((wallet) => (
                 <div key={wallet.label}>
@@ -224,27 +224,27 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
                   <button
                     type="button"
                     onClick={() => copyToClipboard(wallet.address)}
-                    title="Copy wallet address"
+                    title={t('Copy wallet address')}
                   >
-                    Copy
+                    {t('Copy')}
                   </button>
                 </div>
               ))}
             </div>
             <p className="hint">
-              Wallet addresses shown are placeholders — replace with project owner's actual addresses.
+              {t("Wallet addresses shown are placeholders — replace with project owner's actual addresses.")}
             </p>
           </section>
         )}
 
         {activeTab === 'links' && (
           <section className="window-section">
-            <h3>Resources</h3>
+            <h3>{t('Resources')}</h3>
             <ul>
               {EXTERNAL_LINKS.map((link) => (
                 <li key={link.url}>
                   <a href={link.url} target="_blank" rel="noreferrer noopener">
-                    {link.label}
+                    {t(link.label)}
                   </a>
                 </li>
               ))}

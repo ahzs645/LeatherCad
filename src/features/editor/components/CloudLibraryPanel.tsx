@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { DocFile } from '../cad/cad-types'
 import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 import { createCloudLifecycleClient, type CloudDrawingSummary } from '../localdb/cloud-lifecycle-client'
 import { emptyCloudPage, mergeCloudPage } from '../localdb/cloud-types'
 import { getEditorCloudState, getEditorCloudTransport } from '../localdb/editor-cloud-connection'
@@ -55,7 +56,7 @@ export function CloudLibraryPanel({ currentDoc, saveLocalCopy, onChanged, onStat
         const seen = new Set<string>()
         for (let page = 0; page < 2000; page++) {
           const result = await client.indexLegacyPage(cursor); count += result.indexed
-          if (result.isDone) return `${count} drawings indexed`
+          if (result.isDone) return fillText(t('{count} drawings indexed'), { count })
           if (!result.continueCursor || seen.has(result.continueCursor)) throw new Error('Cloud indexing did not advance')
           seen.add(result.continueCursor); cursor = result.continueCursor
         }
@@ -95,7 +96,7 @@ export function CloudLibraryPanel({ currentDoc, saveLocalCopy, onChanged, onStat
         </div></div>}
       </>}
     </section>}
-    {error && <p className="window-notice is-problem" role="alert">{error}</p>}
+    {error && <p className="window-notice is-problem" role="alert">{t(error)}</p>}
     {error.includes('changed') && <p>{t('cloudLibrary.conflictHint', 'Your local drawing is unchanged. Refresh the list, select the latest cloud revision to retry, or use Save new private cloud copy to keep both versions.')}</p>}
     {message && <p role="status">{message}</p>}{busy && <p role="status">{t('common.working', 'Working…')}</p>}
   </section>

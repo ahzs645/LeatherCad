@@ -157,7 +157,7 @@ export function LinePaletteSection() {
       {lineTypes.some((lineType) => !lineType.visible) && (
         <button type="button" onClick={palette.showAll}>{t('Show all line types')}</button>
       )}
-      <CanvasContextMenu open={menu !== null} x={menu?.x ?? 0} y={menu?.y ?? 0} items={items} label="Line type actions" onClose={() => setMenu(null)} />
+      <CanvasContextMenu open={menu !== null} x={menu?.x ?? 0} y={menu?.y ?? 0} items={items} label={t('Line type actions')} onClose={() => setMenu(null)} />
     </div>
   )
 }

@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 import type { DocFile } from '../cad/cad-types'
 import {
   appendAssistantTurn,
@@ -58,6 +60,13 @@ type AiBuilderValidationOptions = {
   preview?: boolean
 }
 
+const agentName = ({ mode, model }: { mode: string; model?: string | null }) => (model ? `${mode} (${model})` : mode)
+
+function leftAfterRepair(errors: number, passes: number) {
+  if (passes === 1) return errors === 1 ? 'Completed with {count} preflight error left after {passes} repair pass' : 'Completed with {count} preflight errors left after {passes} repair pass'
+  return errors === 1 ? 'Completed with {count} preflight error left after {passes} repair passes' : 'Completed with {count} preflight errors left after {passes} repair passes'
+}
+
 async function copyTextToClipboard(value: string) {
   if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
     await navigator.clipboard.writeText(value)
@@ -90,6 +99,7 @@ export function AiBuilderModal({
   onInsertDocument,
   onSetStatus,
 }: AiBuilderModalProps) {
+  const t = useTranslate()
   const requestRef = useRef<HTMLTextAreaElement | null>(null)
   const [request, setRequest] = useState('')
   const [rawJson, setRawJson] = useState('')
@@ -162,9 +172,9 @@ export function AiBuilderModal({
     if (nextRawJson.trim().length === 0) {
       setValidationState({
         kind: 'invalid',
-        errors: [{ path: '$', message: 'paste AI Builder JSON before validating' }],
+        errors: [{ path: '$', message: t('paste AI Builder JSON before validating') }],
       })
-      onSetStatus('Paste AI Builder JSON before validating')
+      onSetStatus(t('Paste AI Builder JSON before validating'))
       return false
     }
 
@@ -174,7 +184,7 @@ export function AiBuilderModal({
         kind: 'invalid',
         errors: parseResult.errors,
       })
-      onSetStatus(`AI Builder validation failed with ${parseResult.errors.length} error${parseResult.errors.length === 1 ? '' : 's'}`)
+      onSetStatus(fillText(t(parseResult.errors.length === 1 ? 'AI Builder validation failed with {count} error' : 'AI Builder validation failed with {count} errors'), { count: parseResult.errors.length }))
       lastIssuesRef.current = parseResult.errors.map((error) => `${error.path}: ${error.message}`)
       return false
     }
@@ -194,16 +204,11 @@ export function AiBuilderModal({
       documentName: parseResult.document.document_name,
       compileResult,
     })
-    if (options.preview) {
-      onLoadDocument(compileResult.doc, parseResult.document.document_name)
-      onSetStatus(
-        `Live AI preview loaded (${compileResult.summary.shapeCount} shapes, ${compileResult.summary.patternPieceCount} pieces, ${compileResult.summary.stitchHoleCount} stitch holes, ${compileResult.summary.preflightErrorCount} preflight errors)`,
-      )
-    } else {
-      onSetStatus(
-        `AI Builder JSON is valid (${compileResult.summary.shapeCount} shapes, ${compileResult.summary.patternPieceCount} pieces, ${compileResult.summary.stitchHoleCount} stitch holes, ${compileResult.summary.preflightErrorCount} preflight errors)`,
-      )
-    }
+    if (options.preview) onLoadDocument(compileResult.doc, parseResult.document.document_name)
+    const { shapeCount: shapes, patternPieceCount: pieces, stitchHoleCount: holes, preflightErrorCount: errors } = compileResult.summary
+    onSetStatus(fillText(t(options.preview
+      ? 'Live AI preview loaded ({shapes} shapes, {pieces} pieces, {holes} stitch holes, {errors} preflight errors)'
+      : 'AI Builder JSON is valid ({shapes} shapes, {pieces} pieces, {holes} stitch holes, {errors} preflight errors)'), { shapes, pieces, holes, errors }))
     return true
   }
 
@@ -218,8 +223,8 @@ export function AiBuilderModal({
         })
         break
       case 'turn.started':
-        appendAgentLog(`Started ${event.mode}${event.model ? ` (${event.model})` : ''}`)
-        onSetStatus('Native AI agent started')
+        appendAgentLog(fillText(t('Started {agent}'), { agent: agentName(event) }))
+        onSetStatus(t('Native AI agent started'))
         break
       case 'agent.progress':
         appendAgentLog(event.message)
@@ -231,7 +236,9 @@ export function AiBuilderModal({
           remember: event.final,
           preview: true,
         })
-        appendAgentLog(`${valid ? 'Loaded' : 'Rejected'} snapshot ${event.stage}${event.final ? ' final' : ''}`)
+        appendAgentLog(fillText(t(valid
+          ? event.final ? 'Loaded snapshot {stage} final' : 'Loaded snapshot {stage}'
+          : event.final ? 'Rejected snapshot {stage} final' : 'Rejected snapshot {stage}'), { stage: event.stage }))
         break
       }
       case 'turn.completed': {
@@ -242,29 +249,26 @@ export function AiBuilderModal({
         const issues = lastIssuesRef.current
         if (issues.length > 0 && repairsSpentRef.current < MAX_REPAIR_PASSES) {
           repairsSpentRef.current += 1
-          appendAgentLog(
-            `Completed with ${issues.length} preflight error${issues.length === 1 ? '' : 's'};`
-              + ` repair pass ${repairsSpentRef.current} of ${MAX_REPAIR_PASSES}`,
-          )
-          onSetStatus(`Native AI agent repairing ${issues.length} preflight error${issues.length === 1 ? '' : 's'}`)
+          appendAgentLog(fillText(t(issues.length === 1
+            ? 'Completed with {count} preflight error; repair pass {pass} of {passes}'
+            : 'Completed with {count} preflight errors; repair pass {pass} of {passes}'), { count: issues.length, pass: repairsSpentRef.current, passes: MAX_REPAIR_PASSES }))
+          onSetStatus(fillText(t(issues.length === 1 ? 'Native AI agent repairing {count} preflight error' : 'Native AI agent repairing {count} preflight errors'), { count: issues.length }))
           startTurn(runningRequestRef.current, {
             currentJson: rawJsonRef.current.trim().length > 0 ? rawJsonRef.current.trim() : undefined,
             preflightIssues: issues,
           })
           break
         }
-        appendAgentLog(
-          issues.length > 0
-            ? `Completed with ${issues.length} preflight error${issues.length === 1 ? '' : 's'} left after ${repairsSpentRef.current} repair pass${repairsSpentRef.current === 1 ? '' : 'es'}`
-            : 'Completed',
-        )
-        onSetStatus('Native AI agent completed')
+        appendAgentLog(issues.length > 0
+          ? fillText(t(leftAfterRepair(issues.length, repairsSpentRef.current)), { count: issues.length, passes: repairsSpentRef.current })
+          : t('Completed'))
+        onSetStatus(t('Native AI agent completed'))
         break
       }
       case 'turn.failed':
         setAgentRunning(false)
-        appendAgentLog(`Failed: ${event.message}`)
-        onSetStatus(`Native AI agent failed: ${event.message}`)
+        appendAgentLog(fillText(t('Failed: {reason}'), { reason: event.message }))
+        onSetStatus(fillText(t('Native AI agent failed: {reason}'), { reason: event.message }))
         break
     }
   }
@@ -275,7 +279,7 @@ export function AiBuilderModal({
     // turn's findings, or a failed repair would loop against stale errors.
     lastIssuesRef.current = []
     setAgentRunning(true)
-    appendAgentLog('Connecting to native agent')
+    appendAgentLog(t('Connecting to native agent'))
     agentControllerRef.current = startAiAgentTurn({
       request: agentRequest,
       currentJson: options.currentJson,
@@ -283,8 +287,8 @@ export function AiBuilderModal({
       onEvent: handleAgentEvent,
       onError: (message) => {
         setAgentRunning(false)
-        appendAgentLog(`Error: ${message}`)
-        onSetStatus(message)
+        appendAgentLog(fillText(t('Error: {reason}'), { reason: t(message) }))
+        onSetStatus(t(message))
       },
       onClose: () => {
         setAgentRunning(false)
@@ -308,16 +312,16 @@ export function AiBuilderModal({
     agentControllerRef.current?.stop()
     agentControllerRef.current = null
     setAgentRunning(false)
-    appendAgentLog('Stopped')
-    onSetStatus('Native AI agent stopped')
+    appendAgentLog(t('Stopped'))
+    onSetStatus(t('Native AI agent stopped'))
   }
 
   const handleCopyPrompt = async () => {
     try {
       await copyTextToClipboard(promptPreview)
-      onSetStatus('AI Builder prompt copied')
+      onSetStatus(t('AI Builder prompt copied'))
     } catch (error) {
-      onSetStatus(`Could not copy AI Builder prompt: ${error instanceof Error ? error.message : 'unknown error'}`)
+      onSetStatus(fillText(t('Could not copy AI Builder prompt: {reason}'), { reason: t(error instanceof Error ? error.message : 'unknown error') }))
     }
   }
 
@@ -328,7 +332,7 @@ export function AiBuilderModal({
   const handleResetHistory = () => {
     setHistory(EMPTY_AI_BUILDER_HISTORY)
     setLastHistoryRawJson('')
-    onSetStatus('AI Builder refinement context reset')
+    onSetStatus(t('AI Builder refinement context reset'))
   }
 
   const handleLoadDocument = () => {
@@ -350,85 +354,85 @@ export function AiBuilderModal({
   const valid = validationState?.kind === 'valid' ? validationState : null
   const summary = valid?.compileResult.summary
   const facts: Array<[string, string | number]> = valid && summary ? [
-    ['Document', valid.documentName],
-    ['Layers', summary.layerCount],
-    ['Entities', summary.entityCount],
-    ['Shapes', summary.shapeCount],
-    ['Fold lines', summary.foldCount],
-    ['Stitch holes', summary.stitchHoleCount],
-    ['Pieces', summary.patternPieceCount],
-    ['Seams', summary.seamConnectionCount],
-    ['Hardware', summary.hardwareMarkerCount],
-    ['Refs', valid.compileResult.refs.length],
-    ['Preflight errors / warnings', `${summary.preflightErrorCount} / ${summary.preflightWarningCount}`],
+    [t('Document'), valid.documentName],
+    [t('Layers'), summary.layerCount],
+    [t('Entities'), summary.entityCount],
+    [t('Shapes'), summary.shapeCount],
+    [t('Fold lines'), summary.foldCount],
+    [t('Stitch holes'), summary.stitchHoleCount],
+    [t('Pieces'), summary.patternPieceCount],
+    [t('Seams'), summary.seamConnectionCount],
+    [t('Hardware'), summary.hardwareMarkerCount],
+    [t('Refs'), valid.compileResult.refs.length],
+    [t('Preflight errors / warnings'), `${summary.preflightErrorCount} / ${summary.preflightWarningCount}`],
   ] : []
 
   return (
     <ModalWindow
-      title="AI builder" size="l" onClose={onClose} initialFocusRef={requestRef}
-      subtitle={savedDocumentCount > 0 ? `${savedDocumentCount} saved refinement turn${savedDocumentCount === 1 ? '' : 's'}` : 'Prompt out, JSON in'}
+      title={t('AI builder')} size="l" onClose={onClose} initialFocusRef={requestRef}
+      subtitle={savedDocumentCount > 0 ? fillText(t(savedDocumentCount === 1 ? '{count} saved refinement turn' : '{count} saved refinement turns'), { count: savedDocumentCount }) : t('Prompt out, JSON in')}
       footer={<>
-        <button type="button" onClick={onClose}>Cancel</button>
-        <button type="button" onClick={handleInsertDocument} disabled={!valid}>Insert into current</button>
-        <button type="button" className="button-primary" onClick={handleLoadDocument} disabled={!valid}>Load as document</button>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        <button type="button" onClick={handleInsertDocument} disabled={!valid}>{t('Insert into current')}</button>
+        <button type="button" className="button-primary" onClick={handleLoadDocument} disabled={!valid}>{t('Load as document')}</button>
       </>}
     >
       <div className="window-section">
-        <h3>Request</h3>
+        <h3>{t('Request')}</h3>
         <p className="hint">
-          Describe the pattern, copy the generated prompt into any AI service, then paste the returned JSON here for strict validation and import.
+          {t('Describe the pattern, copy the generated prompt into any AI service, then paste the returned JSON here for strict validation and import.')}
         </p>
         <label className="field-stack" htmlFor="ai-builder-request">
-          <span>Pattern description</span>
+          <span>{t('Pattern description')}</span>
           <textarea
             ref={requestRef}
             id="ai-builder-request"
             value={request}
             onChange={(event) => setRequest(event.target.value)}
-            placeholder="Example: Create a bifold wallet shell with an outer rectangle, a center fold, one curved card slot, and a small brand mark."
+            placeholder={t('Example: Create a bifold wallet shell with an outer rectangle, a center fold, one curved card slot, and a small brand mark.')}
           />
         </label>
       </div>
 
       <div className="window-section">
-        <h3>Live agent</h3>
+        <h3>{t('Live agent')}</h3>
         <p className="hint">
           {agentStatus.mode === 'checking'
-            ? 'Checking local agent server...'
+            ? t('Checking local agent server...')
             : agentStatus.available
-              ? `Connected: ${agentStatus.mode}${agentStatus.model ? ` (${agentStatus.model})` : ''}`
-              : agentStatus.message ?? 'Start with npm run agent to enable live generation.'}
+              ? fillText(t('Connected: {agent}'), { agent: agentName(agentStatus) })
+              : t(agentStatus.message ?? 'Start with npm run agent to enable live generation.')}
         </p>
         {agentLog.length > 0 && (
-          <ol className="ai-builder-log" aria-label="Native agent progress">
+          <ol className="ai-builder-log" aria-label={t('Native agent progress')}>
             {agentLog.map((entry, index) => (
               <li key={`${entry}-${index}`}>{entry}</li>
             ))}
           </ol>
         )}
         <div className="button-row">
-          <button type="button" onClick={handleRunNativeAgent} disabled={agentRunning || !agentStatus.available}>Run live</button>
-          <button type="button" onClick={handleStopNativeAgent} disabled={!agentRunning}>Stop</button>
+          <button type="button" onClick={handleRunNativeAgent} disabled={agentRunning || !agentStatus.available}>{t('Run live')}</button>
+          <button type="button" onClick={handleStopNativeAgent} disabled={!agentRunning}>{t('Stop')}</button>
         </div>
       </div>
 
       <div className="window-columns">
         <div className="window-section">
-          <h3>Prompt preview</h3>
+          <h3>{t('Prompt preview')}</h3>
           <label className="field-stack" htmlFor="ai-builder-prompt-preview">
-            <span>Generated prompt</span>
+            <span>{t('Generated prompt')}</span>
             <textarea id="ai-builder-prompt-preview" className="ai-builder-code" value={promptPreview} readOnly />
           </label>
           <div className="button-row">
-            <button type="button" onClick={handleCopyPrompt}>Copy prompt</button>
-            <button type="button" onClick={handleResetHistory} disabled={savedDocumentCount === 0}>Reset context</button>
+            <button type="button" onClick={handleCopyPrompt}>{t('Copy prompt')}</button>
+            <button type="button" onClick={handleResetHistory} disabled={savedDocumentCount === 0}>{t('Reset context')}</button>
           </div>
         </div>
 
         <div className="window-section">
-          <h3>Paste JSON</h3>
+          <h3>{t('Paste JSON')}</h3>
           <label className="field-stack" htmlFor="ai-builder-json-input">
-            <span>AI output JSON</span>
+            <span>{t('AI output JSON')}</span>
             <textarea
               id="ai-builder-json-input"
               className="ai-builder-code"
@@ -442,16 +446,16 @@ export function AiBuilderModal({
             />
           </label>
           <div className="button-row">
-            <button type="button" onClick={handleValidate} disabled={rawJson.trim().length === 0}>Validate</button>
+            <button type="button" onClick={handleValidate} disabled={rawJson.trim().length === 0}>{t('Validate')}</button>
           </div>
         </div>
       </div>
 
       <div className="window-section">
-        <h3>Validation summary</h3>
+        <h3>{t('Validation summary')}</h3>
         {!validationState && (
           <p className="hint">
-            No validation run yet. Validate pasted JSON to see strict schema errors or compile counts.
+            {t('No validation run yet. Validate pasted JSON to see strict schema errors or compile counts.')}
           </p>
         )}
 
@@ -474,7 +478,7 @@ export function AiBuilderModal({
             <ul>
               {valid.compileResult.preflight.slice(0, 8).map((issue, index) => (
                 <li key={`${issue.code}-${index}`}>
-                  <strong>{issue.severity === 'error' ? 'Error' : 'Warning'} {issue.code}</strong>: {issue.message}
+                  <strong>{t(issue.severity === 'error' ? 'Error' : 'Warning')} {issue.code}</strong>: {issue.message}
                   {issue.ref ? ` ${issue.ref}` : ''}
                 </li>
               ))}
@@ -484,7 +488,7 @@ export function AiBuilderModal({
 
         {valid && valid.compileResult.refs.length > 0 && (
           <p className="hint">
-            Refs: {valid.compileResult.refs.slice(0, 6).map((entry) => entry.ref).join(', ')}
+            {fillText(t('Refs: {names}'), { names: valid.compileResult.refs.slice(0, 6).map((entry) => entry.ref).join(', ') })}
             {valid.compileResult.refs.length > 6 ? ' ...' : ''}
           </p>
         )}

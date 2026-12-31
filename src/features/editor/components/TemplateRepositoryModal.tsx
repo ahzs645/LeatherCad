@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useTranslate, type Translator } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 import type {
   TemplateRepositoryEntry,
   TemplateRepositoryFolder,
@@ -79,7 +81,7 @@ type CatalogPreviewEntry = {
   item: CatalogRepositoryItem
 }
 
-function joinCatalogItemDetails(item: CatalogRepositoryItem): string {
+function joinCatalogItemDetails(item: CatalogRepositoryItem, t: Translator): string {
   const details: string[] = []
   if (item.category) {
     details.push(item.category)
@@ -89,7 +91,7 @@ function joinCatalogItemDetails(item: CatalogRepositoryItem): string {
     details.push(priceWithUnit)
   }
   if (item.hasImage) {
-    details.push(item.imageDpi ? `image @ ${item.imageDpi} dpi` : 'image included')
+    details.push(item.imageDpi ? fillText(t('image @ {dpi} dpi'), { dpi: item.imageDpi }) : t('image included'))
   }
   return details.join(' · ')
 }
@@ -154,6 +156,7 @@ export function TemplateRepositoryModal({
   onDeleteCatalogItem,
   onMoveCatalogItemToGroup,
 }: TemplateRepositoryModalProps) {
+  const t = useTranslate()
   const [activeTab, setActiveTab] = useState<TemplateRepositoryTab>('templates')
   const [selectedCatalogItemKey, setSelectedCatalogItemKey] = useState<string | null>(null)
   const [catalogPreviewImageUrlsByKey, setCatalogPreviewImageUrlsByKey] = useState<Record<string, string>>({})
@@ -344,35 +347,35 @@ export function TemplateRepositoryModal({
 
   return (
     <ModalWindow
-      title="Template repository" size="xl" className="repository-window" onClose={onClose}
-      subtitle="Save reusable patterns, import/export catalogs, or insert template pieces into the current document."
+      title={t('Template repository')} size="xl" className="repository-window" onClose={onClose}
+      subtitle={t('Save reusable patterns, import/export catalogs, or insert template pieces into the current document.')}
       footerStart={activeTab === 'templates'
-        ? <button type="button" className="button-danger" onClick={() => templateId && onDeleteTemplate(templateId)} disabled={!templateId}>Delete template</button>
-        : <button type="button" className="button-danger" onClick={() => catalogId && onDeleteCatalogShop(catalogId)} disabled={!selectedCatalogShop || selectedCatalogShop.isBundled}>Delete catalog</button>}
+        ? <button type="button" className="button-danger" onClick={() => templateId && onDeleteTemplate(templateId)} disabled={!templateId}>{t('Delete template')}</button>
+        : <button type="button" className="button-danger" onClick={() => catalogId && onDeleteCatalogShop(catalogId)} disabled={!selectedCatalogShop || selectedCatalogShop.isBundled}>{t('Delete catalog')}</button>}
       footer={activeTab === 'templates' ? <>
-        <button type="button" onClick={onClose}>Cancel</button>
-        <button type="button" onClick={onInsertIntoDocument} disabled={!selectedTemplateEntry}>Insert into current</button>
-        <button type="button" className="button-primary" onClick={onLoadAsDocument} disabled={!selectedTemplateEntry}>Load as document</button>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        <button type="button" onClick={onInsertIntoDocument} disabled={!selectedTemplateEntry}>{t('Insert into current')}</button>
+        <button type="button" className="button-primary" onClick={onLoadAsDocument} disabled={!selectedTemplateEntry}>{t('Load as document')}</button>
       </> : undefined}
     >
-      <div className="segmented" role="tablist" aria-label="Template repository tabs">
-        {tab('templates', 'Templates')}
-        {tab('catalog', 'Catalog')}
+      <div className="segmented" role="tablist" aria-label={t('Template repository tabs')}>
+        {tab('templates', t('Templates'))}
+        {tab('catalog', t('Catalog'))}
       </div>
 
       {activeTab === 'templates' ? (
         <>
           <div className="button-row">
-            <button type="button" onClick={onSaveTemplate}>Save current as template</button>
-            <button type="button" onClick={onImportRepository}>Import repository</button>
-            <button type="button" onClick={onExportRepository} disabled={templateRepository.length === 0}>Export repository</button>
+            <button type="button" onClick={onSaveTemplate}>{t('Save current as template')}</button>
+            <button type="button" onClick={onImportRepository}>{t('Import repository')}</button>
+            <button type="button" onClick={onExportRepository} disabled={templateRepository.length === 0}>{t('Export repository')}</button>
           </div>
           <div className="repository-templates">
             <div className="window-section">
-              <h3>Folders</h3>
-              <div className="window-list" role="group" aria-label="Template folders">
+              <h3>{t('Folders')}</h3>
+              <div className="window-list" role="group" aria-label={t('Template folders')}>
                 <button type="button" className="repository-folder" aria-pressed={selectedTemplateFolderId === null} onClick={() => onSelectTemplateFolder(null)}>
-                  <span className="window-list-name">Repository root</span>
+                  <span className="window-list-name">{t('Repository root')}</span>
                   <small>{templateRepository.filter((entry) => (entry.parentFolderId ?? null) === null).length}</small>
                 </button>
                 {sortedTemplateFolders.map((folder) => (
@@ -390,13 +393,13 @@ export function TemplateRepositoryModal({
                 ))}
               </div>
               <label className="field-stack">
-                <span>Folder parent</span>
+                <span>{t('Folder parent')}</span>
                 <select
                   value={selectedTemplateFolder?.parentFolderId ?? ''}
                   disabled={!selectedTemplateFolder}
                   onChange={(event) => selectedTemplateFolder && onMoveTemplateFolderToFolder(selectedTemplateFolder.id, event.target.value || null)}
                 >
-                  <option value="">Repository root</option>
+                  <option value="">{t('Repository root')}</option>
                   {sortedTemplateFolders
                     .filter((folder) => folder.id !== selectedTemplateFolder?.id)
                     .map((folder) => (
@@ -407,20 +410,20 @@ export function TemplateRepositoryModal({
                 </select>
               </label>
               <div className="button-row">
-                <button type="button" onClick={onCreateTemplateFolder}>New folder</button>
-                <button type="button" onClick={() => selectedTemplateFolderId && onRenameTemplateFolder(selectedTemplateFolderId)} disabled={!selectedTemplateFolderId}>Rename folder</button>
-                <button type="button" className="button-danger" onClick={() => selectedTemplateFolderId && onDeleteTemplateFolder(selectedTemplateFolderId)} disabled={!selectedTemplateFolderId}>Delete folder</button>
+                <button type="button" onClick={onCreateTemplateFolder}>{t('New folder')}</button>
+                <button type="button" onClick={() => selectedTemplateFolderId && onRenameTemplateFolder(selectedTemplateFolderId)} disabled={!selectedTemplateFolderId}>{t('Rename folder')}</button>
+                <button type="button" className="button-danger" onClick={() => selectedTemplateFolderId && onDeleteTemplateFolder(selectedTemplateFolderId)} disabled={!selectedTemplateFolderId}>{t('Delete folder')}</button>
               </div>
             </div>
 
             <div className="window-column">
               <div className="window-section">
-                <h3>Templates</h3>
+                <h3>{t('Templates')}</h3>
                 {templateRepository.length === 0 ? (
-                  <p className="hint">No templates saved yet.</p>
+                  <p className="hint">{t('No templates saved yet.')}</p>
                 ) : filteredTemplateRepository.length === 0 ? (
                   <p className="hint">
-                    No templates in {selectedTemplateFolder ? `"${selectedTemplateFolder.name}"` : 'the repository root'}.
+                    {selectedTemplateFolder ? fillText(t('No templates in "{folder}".'), { folder: selectedTemplateFolder.name }) : t('No templates in the repository root.')}
                   </p>
                 ) : (
                   <div className="window-list">
@@ -428,28 +431,28 @@ export function TemplateRepositoryModal({
                       <label key={entry.id}>
                         <input type="radio" name="template-entry" checked={selectedTemplateEntryId === entry.id} onChange={() => onSelectTemplateEntry(entry.id)} />
                         <span className="window-list-name">{entry.name}</span>
-                        <small>{entry.doc.objects.length} shapes, {entry.doc.layers.length} layers</small>
+                        <small>{fillText(t('{shapes} shapes, {layers} layers'), { shapes: entry.doc.objects.length, layers: entry.doc.layers.length })}</small>
                       </label>
                     ))}
                   </div>
                 )}
                 <div className="button-row">
-                  <button type="button" onClick={() => templateId && onMoveTemplate(templateId, 'up')} disabled={!templateId}>Move up</button>
-                  <button type="button" onClick={() => templateId && onMoveTemplate(templateId, 'down')} disabled={!templateId}>Move down</button>
-                  <button type="button" onClick={() => onSortTemplates('name')} disabled={templateRepository.length < 2}>Sort A–Z</button>
-                  <button type="button" onClick={() => onSortTemplates('updated')} disabled={templateRepository.length < 2}>Sort newest</button>
+                  <button type="button" onClick={() => templateId && onMoveTemplate(templateId, 'up')} disabled={!templateId}>{t('Move up')}</button>
+                  <button type="button" onClick={() => templateId && onMoveTemplate(templateId, 'down')} disabled={!templateId}>{t('Move down')}</button>
+                  <button type="button" onClick={() => onSortTemplates('name')} disabled={templateRepository.length < 2}>{t('Sort A–Z')}</button>
+                  <button type="button" onClick={() => onSortTemplates('updated')} disabled={templateRepository.length < 2}>{t('Sort newest')}</button>
                 </div>
               </div>
               <div className="window-section">
-                <h3>Selected template</h3>
+                <h3>{t('Selected template')}</h3>
                 <label className="field-row">
-                  <span>Move to folder</span>
+                  <span>{t('Move to folder')}</span>
                   <select
                     value={selectedTemplateEntry?.parentFolderId ?? ''}
                     disabled={!templateId}
                     onChange={(event) => templateId && onMoveTemplateToFolder(templateId, event.target.value || null)}
                   >
-                    <option value="">Repository root</option>
+                    <option value="">{t('Repository root')}</option>
                     {sortedTemplateFolders.map((folder) => (
                       <option key={folder.id} value={folder.id}>
                         {buildTemplateFolderPath(templateRepositoryFolders, folder.id)}
@@ -458,19 +461,19 @@ export function TemplateRepositoryModal({
                   </select>
                 </label>
                 <div className="button-row">
-                  <button type="button" onClick={() => templateId && onFlipTemplate?.(templateId, 'horizontal')} disabled={!templateId || !onFlipTemplate} title="Mirror this template's shapes left↔right">Flip horizontal</button>
-                  <button type="button" onClick={() => templateId && onFlipTemplate?.(templateId, 'vertical')} disabled={!templateId || !onFlipTemplate} title="Mirror this template's shapes top↔bottom">Flip vertical</button>
+                  <button type="button" onClick={() => templateId && onFlipTemplate?.(templateId, 'horizontal')} disabled={!templateId || !onFlipTemplate} title={t("Mirror this template's shapes left↔right")}>{t('Flip horizontal')}</button>
+                  <button type="button" onClick={() => templateId && onFlipTemplate?.(templateId, 'vertical')} disabled={!templateId || !onFlipTemplate} title={t("Mirror this template's shapes top↔bottom")}>{t('Flip vertical')}</button>
                   {onStampAlongSelectedShape ? (
                     <button
                       type="button"
                       onClick={onStampAlongSelectedShape}
                       disabled={!templateId}
-                      title="Stamp this template along the currently selected host shape, rotating each copy to the local tangent"
+                      title={t('Stamp this template along the currently selected host shape, rotating each copy to the local tangent')}
                     >
-                      Stamp along selected shape…
+                      {t('Stamp along selected shape…')}
                     </button>
                   ) : null}
-                  <button type="button" onClick={onSeparateIntoShapes} title="Explode an inserted template into individual shapes">Separate template into shapes</button>
+                  <button type="button" onClick={onSeparateIntoShapes} title={t('Explode an inserted template into individual shapes')}>{t('Separate template into shapes')}</button>
                 </div>
               </div>
             </div>
@@ -479,19 +482,19 @@ export function TemplateRepositoryModal({
       ) : activeTab === 'catalog' ? (
         <>
           <div className="button-row">
-            <button type="button" onClick={onImportCatalog}>Import catalog</button>
-            <button type="button" onClick={onCreateCatalogShop}>New catalog</button>
-            <button type="button" onClick={() => catalogId && onExportCatalog(catalogId)} disabled={!selectedCatalogShop || selectedCatalogShop.groups.length === 0}>Export catalog</button>
-            <button type="button" onClick={() => onSortCatalogShops('name')} disabled={catalogRepository.length < 2}>Sort A–Z</button>
-            <button type="button" onClick={() => onSortCatalogShops('imported')} disabled={catalogRepository.length < 2}>Sort newest</button>
-            <button type="button" onClick={() => catalogId && onMoveCatalogShop(catalogId, 'up')} disabled={!selectedCatalogShop || selectedCatalogShop.isBundled}>Move up</button>
-            <button type="button" onClick={() => catalogId && onMoveCatalogShop(catalogId, 'down')} disabled={!selectedCatalogShop || selectedCatalogShop.isBundled}>Move down</button>
+            <button type="button" onClick={onImportCatalog}>{t('Import catalog')}</button>
+            <button type="button" onClick={onCreateCatalogShop}>{t('New catalog')}</button>
+            <button type="button" onClick={() => catalogId && onExportCatalog(catalogId)} disabled={!selectedCatalogShop || selectedCatalogShop.groups.length === 0}>{t('Export catalog')}</button>
+            <button type="button" onClick={() => onSortCatalogShops('name')} disabled={catalogRepository.length < 2}>{t('Sort A–Z')}</button>
+            <button type="button" onClick={() => onSortCatalogShops('imported')} disabled={catalogRepository.length < 2}>{t('Sort newest')}</button>
+            <button type="button" onClick={() => catalogId && onMoveCatalogShop(catalogId, 'up')} disabled={!selectedCatalogShop || selectedCatalogShop.isBundled}>{t('Move up')}</button>
+            <button type="button" onClick={() => catalogId && onMoveCatalogShop(catalogId, 'down')} disabled={!selectedCatalogShop || selectedCatalogShop.isBundled}>{t('Move down')}</button>
           </div>
           <div className="repository-catalog">
             <div className="window-section repository-picker">
-              <h3>Shops</h3>
+              <h3>{t('Shops')}</h3>
               {catalogRepository.length === 0 ? (
-                <p className="hint">No catalogs available yet.</p>
+                <p className="hint">{t('No catalogs available yet.')}</p>
               ) : (
                 <div className="window-list">
                   {catalogRepository.map((shop) => (
@@ -499,7 +502,7 @@ export function TemplateRepositoryModal({
                       <input type="radio" name="catalog-shop" checked={selectedCatalogShopId === shop.id} onChange={() => onSelectCatalogShop(shop.id)} />
                       <span className="window-list-name">
                         {shop.name}<br />
-                        <small>{typeof shop.groupCount === 'number' ? shop.groupCount : shop.groups.length} groups, {getCatalogItemCount(shop)} items</small>
+                        <small>{fillText(t('{groups} groups, {items} items'), { groups: shop.groupCount ?? shop.groups.length, items: getCatalogItemCount(shop) })}</small>
                       </span>
                     </label>
                   ))}
@@ -507,39 +510,39 @@ export function TemplateRepositoryModal({
               )}
             </div>
             {!selectedCatalogShop ? (
-              <p className="hint">Select a shop to browse its items.</p>
+              <p className="hint">{t('Select a shop to browse its items.')}</p>
             ) : catalogPreviewItems.length === 0 && !catalogSearch.trim() ? (
               <p className="hint">
-                This catalog only includes summary metadata. Import the source `.ctlg` file to preview individual items.
+                {t('This catalog only includes summary metadata. Import the source `.ctlg` file to preview individual items.')}
               </p>
             ) : (
               <>
                 <div className="window-section repository-picker">
-                  <h3>Items</h3>
+                  <h3>{t('Items')}</h3>
                   <label className="field-stack">
-                    <span>Search</span>
-                    <input type="search" value={catalogSearch} onChange={(event) => setCatalogSearch(event.target.value)} placeholder="Name, group, category" />
+                    <span>{t('Search')}</span>
+                    <input type="search" value={catalogSearch} onChange={(event) => setCatalogSearch(event.target.value)} placeholder={t('Name, group, category')} />
                   </label>
                   <label className="field-stack">
-                    <span>Item sort</span>
+                    <span>{t('Item sort')}</span>
                     <select value={catalogItemSort} onChange={(event) => setCatalogItemSort(event.target.value as CatalogItemSort)}>
-                      <option value="group">Group order</option>
-                      <option value="name">Name</option>
-                      <option value="category">Category</option>
-                      <option value="image">Images first</option>
+                      <option value="group">{t('Group order')}</option>
+                      <option value="name">{t('Name')}</option>
+                      <option value="category">{t('Category')}</option>
+                      <option value="image">{t('Images first')}</option>
                     </select>
                   </label>
                   <label className="check-row">
                     <input type="checkbox" checked={catalogThumbnailGrid} onChange={(event) => setCatalogThumbnailGrid(event.target.checked)} />
-                    <span>Thumbnail grid</span>
+                    <span>{t('Thumbnail grid')}</span>
                   </label>
-                  {catalogPreviewItems.length === 0 ? <p className="hint">No items match the search.</p> : (
-                    <div className={`window-list${catalogThumbnailGrid ? ' repository-thumbs' : ''}`} role="listbox" aria-label="Catalog items">
+                  {catalogPreviewItems.length === 0 ? <p className="hint">{t('No items match the search.')}</p> : (
+                    <div className={`window-list${catalogThumbnailGrid ? ' repository-thumbs' : ''}`} role="listbox" aria-label={t('Catalog items')}>
                       {catalogPreviewItems.map((entry) => {
-                        const itemDetails = joinCatalogItemDetails(entry.item)
+                        const itemDetails = joinCatalogItemDetails(entry.item, t)
                         return (
                           <button key={entry.key} type="button" role="option" onClick={() => setSelectedCatalogItemKey(entry.key)} aria-selected={resolvedSelectedCatalogItemKey === entry.key}>
-                            {catalogThumbnailGrid ? <span className="repository-thumb">{entry.item.hasImage ? 'Image' : 'No image'}</span> : null}
+                            {catalogThumbnailGrid ? <span className="repository-thumb">{t(entry.item.hasImage ? 'Image' : 'No image')}</span> : null}
                             <span className="window-list-name">
                               {entry.item.name}<br />
                               <small>{entry.groupName}{itemDetails ? ` • ${itemDetails}` : ''}</small>
@@ -553,21 +556,21 @@ export function TemplateRepositoryModal({
                 <div className="window-column">
                   <div className="window-section">
                     <h3>{selectedCatalogShop.name}</h3>
-                    <p className="hint">{selectedCatalogShopGroupCount} groups, {selectedCatalogShopItemCount} items</p>
+                    <p className="hint">{fillText(t('{groups} groups, {items} items'), { groups: selectedCatalogShopGroupCount, items: selectedCatalogShopItemCount })}</p>
                     <div className="button-row">
-                      <button type="button" onClick={() => catalogId && onCreateCatalogGroup(catalogId)} disabled={!selectedCatalogIsEditable}>New group</button>
-                      <button type="button" onClick={onGroup(onDuplicateCatalogGroup)} disabled={groupLocked}>Duplicate group</button>
-                      <button type="button" onClick={onGroup((shop, group) => onMoveCatalogGroup(shop, group, 'up'))} disabled={groupLocked || !selectedCatalogPreviewItem || selectedCatalogPreviewItem.groupIndex <= 0}>Group up</button>
-                      <button type="button" onClick={onGroup((shop, group) => onMoveCatalogGroup(shop, group, 'down'))} disabled={groupLocked || !selectedCatalogPreviewItem || selectedCatalogPreviewItem.groupIndex >= selectedCatalogShop.groups.length - 1}>Group down</button>
-                      <button type="button" className="button-danger" onClick={onGroup(onDeleteCatalogGroup)} disabled={groupLocked || selectedCatalogShop.groups.length <= 1}>Delete group</button>
+                      <button type="button" onClick={() => catalogId && onCreateCatalogGroup(catalogId)} disabled={!selectedCatalogIsEditable}>{t('New group')}</button>
+                      <button type="button" onClick={onGroup(onDuplicateCatalogGroup)} disabled={groupLocked}>{t('Duplicate group')}</button>
+                      <button type="button" onClick={onGroup((shop, group) => onMoveCatalogGroup(shop, group, 'up'))} disabled={groupLocked || !selectedCatalogPreviewItem || selectedCatalogPreviewItem.groupIndex <= 0}>{t('Group up')}</button>
+                      <button type="button" onClick={onGroup((shop, group) => onMoveCatalogGroup(shop, group, 'down'))} disabled={groupLocked || !selectedCatalogPreviewItem || selectedCatalogPreviewItem.groupIndex >= selectedCatalogShop.groups.length - 1}>{t('Group down')}</button>
+                      <button type="button" className="button-danger" onClick={onGroup(onDeleteCatalogGroup)} disabled={groupLocked || selectedCatalogShop.groups.length <= 1}>{t('Delete group')}</button>
                     </div>
                     <div className="button-row">
-                      <button type="button" onClick={onGroup(onCreateCatalogItem)} disabled={groupLocked}>New item</button>
-                      <button type="button" onClick={onItem(onDuplicateCatalogItem)} disabled={groupLocked || !selectedCatalogPreviewItem}>Duplicate item</button>
-                      <button type="button" className="button-danger" onClick={onItem(onDeleteCatalogItem)} disabled={groupLocked || !selectedCatalogPreviewItem}>Delete item</button>
+                      <button type="button" onClick={onGroup(onCreateCatalogItem)} disabled={groupLocked}>{t('New item')}</button>
+                      <button type="button" onClick={onItem(onDuplicateCatalogItem)} disabled={groupLocked || !selectedCatalogPreviewItem}>{t('Duplicate item')}</button>
+                      <button type="button" className="button-danger" onClick={onItem(onDeleteCatalogItem)} disabled={groupLocked || !selectedCatalogPreviewItem}>{t('Delete item')}</button>
                     </div>
                     <label className="field-row">
-                      <span>Move item to</span>
+                      <span>{t('Move item to')}</span>
                       <select
                         value={groupId ?? ''}
                         disabled={groupLocked || !selectedCatalogPreviewItem}
@@ -603,47 +606,47 @@ export function TemplateRepositoryModal({
                         categories={catalogCategories}
                       />
                       <div className="window-section">
-                        <h3>Details</h3>
+                        <h3>{t('Details')}</h3>
                         <dl className="fact-list">
-                          <dt>Category</dt>
-                          <dd>{selectedCatalogPreviewItem.item.category || 'Uncategorized'}</dd>
-                          <dt>Price / Unit</dt>
+                          <dt>{t('Category')}</dt>
+                          <dd>{selectedCatalogPreviewItem.item.category || t('Uncategorized')}</dd>
+                          <dt>{t('Price / Unit')}</dt>
                           <dd>
                             {[selectedCatalogPreviewItem.item.unitPrice, selectedCatalogPreviewItem.item.unitStr]
                               .filter((value) => value.trim().length > 0)
-                              .join(' ') || 'Not specified'}
+                              .join(' ') || t('Not specified')}
                           </dd>
-                          <dt>Image</dt>
+                          <dt>{t('Image')}</dt>
                           <dd>
                             {selectedCatalogPreviewItem.item.hasImage
                               ? selectedCatalogPreviewItem.item.imageDpi
-                                ? `Included (${selectedCatalogPreviewItem.item.imageDpi} dpi)`
-                                : 'Included'
-                              : 'No image'}
+                                ? fillText(t('Included ({dpi} dpi)'), { dpi: selectedCatalogPreviewItem.item.imageDpi })
+                                : t('Included')
+                              : t('No image')}
                           </dd>
-                          <dt>Preview</dt>
+                          <dt>{t('Preview')}</dt>
                           <dd>
                             {catalogPreviewImageSizesByKey[selectedCatalogPreviewItem.key]
                               ? `${catalogPreviewImageSizesByKey[selectedCatalogPreviewItem.key].width} x ${
                                   catalogPreviewImageSizesByKey[selectedCatalogPreviewItem.key].height
                                 } px`
                               : selectedCatalogPreviewItem.item.hasImage
-                                ? 'Pending'
-                                : 'N/A'}
+                                ? t('Pending')
+                                : t('N/A')}
                           </dd>
-                          <dt>Source</dt>
-                          <dd>{selectedCatalogShop.sourceFileName || 'Unknown'}</dd>
+                          <dt>{t('Source')}</dt>
+                          <dd>{selectedCatalogShop.sourceFileName || t('Unknown')}</dd>
                           <dt>GUID</dt>
-                          <dd>{selectedCatalogPreviewItem.item.guid || 'N/A'}</dd>
+                          <dd>{selectedCatalogPreviewItem.item.guid || t('N/A')}</dd>
                         </dl>
                         {selectedCatalogPreviewItem.item.memo ? <p>{selectedCatalogPreviewItem.item.memo}</p> : null}
                         {selectedCatalogPreviewItem.item.url ? (
-                          <a href={selectedCatalogPreviewItem.item.url} target="_blank" rel="noreferrer">Open product URL</a>
+                          <a href={selectedCatalogPreviewItem.item.url} target="_blank" rel="noreferrer">{t('Open product URL')}</a>
                         ) : null}
                       </div>
                     </>
                   ) : (
-                    <p className="hint">No items to preview in this catalog.</p>
+                    <p className="hint">{t('No items to preview in this catalog.')}</p>
                   )}
                 </div>
               </>

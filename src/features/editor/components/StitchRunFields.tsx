@@ -83,7 +83,7 @@ export function StitchRunFields({ displayUnit }: { displayUnit: DisplayUnit }) {
       </label>
       {preferences.stitchSpacing === 'count' ? (
         <ExpressionField
-          label="Holes"
+          label={t('Holes')}
           value={preferences.stitchCount}
           min={2}
           testId="stitch-count"
@@ -92,7 +92,7 @@ export function StitchRunFields({ displayUnit }: { displayUnit: DisplayUnit }) {
         />
       ) : (
         <>
-          <ExpressionField label="Pitch" value={toDisplayValue(pitchMm, displayUnit)} unit={displayUnit} lengthUnit={displayUnit} testId="stitch-pitch" onLiveChange={setPitch} onCommit={setPitch} />
+          <ExpressionField label={t('Pitch')} value={toDisplayValue(pitchMm, displayUnit)} unit={displayUnit} lengthUnit={displayUnit} testId="stitch-pitch" onLiveChange={setPitch} onCommit={setPitch} />
           <select
             className="stitch-pitch-presets"
             aria-label={t('Common pitches')}

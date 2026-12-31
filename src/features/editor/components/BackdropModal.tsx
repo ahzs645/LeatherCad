@@ -1,4 +1,6 @@
 import type { ChangeEvent, RefObject } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 import type { Backdrop } from '../cad/cad-types'
 import { getBackdropRedoDepth, getBackdropUndoDepth } from '../ops/backdrop-ops'
 import { ModalWindow } from './ModalWindow'
@@ -32,20 +34,21 @@ export function BackdropModal({
   fileInputRef,
   onFileChange,
 }: BackdropModalProps) {
+  const t = useTranslate()
   if (!open) return null
 
   return (
     <ModalWindow
-      title="Backdrops" subtitle="Reference pictures that are saved in the drawing." onClose={onClose}
-      footerStart={<button type="button" className="button-danger" onClick={onDeleteActiveBackdrop} disabled={!activeBackdrop}>Delete backdrop</button>}
+      title={t('Backdrops')} subtitle={t('Reference pictures that are saved in the drawing.')} onClose={onClose}
+      footerStart={<button type="button" className="button-danger" onClick={onDeleteActiveBackdrop} disabled={!activeBackdrop}>{t('Delete backdrop')}</button>}
     >
       <div className="window-section">
         <div className="button-row">
-          <button type="button" onClick={onImportBackdrop}>Import image…</button>
+          <button type="button" onClick={onImportBackdrop}>{t('Import image…')}</button>
         </div>
         <input ref={fileInputRef} type="file" accept="image/*" hidden onChange={onFileChange} />
         {backdrops.length === 0
-          ? <p className="hint">No backdrops. Import an image to embed a permanent reference layer.</p>
+          ? <p className="hint">{t('No backdrops. Import an image to embed a permanent reference layer.')}</p>
           : (
             <div className="window-list">
               {backdrops.map((backdrop) => (
@@ -61,14 +64,14 @@ export function BackdropModal({
 
       {activeBackdrop && (
         <div className="window-section">
-          <h3>Selected: {activeBackdrop.name}</h3>
+          <h3>{fillText(t('Selected: {name}'), { name: activeBackdrop.name })}</h3>
           <label className="check-row">
             <input
               type="checkbox"
               checked={activeBackdrop.visible}
               onChange={(e) => onUpdateBackdrop(activeBackdrop.id, { visible: e.target.checked })}
             />
-            <span>Visible</span>
+            <span>{t('Visible')}</span>
           </label>
           <label className="check-row">
             <input
@@ -76,10 +79,10 @@ export function BackdropModal({
               checked={activeBackdrop.locked}
               onChange={(e) => onUpdateBackdrop(activeBackdrop.id, { locked: e.target.checked })}
             />
-            <span>Locked (prevent drag)</span>
+            <span>{t('Locked (prevent drag)')}</span>
           </label>
           <label className="field-row">
-            <span>X (mm)</span>
+            <span>{t('X (mm)')}</span>
             <input
               type="number"
               step={0.5}
@@ -92,7 +95,7 @@ export function BackdropModal({
             />
           </label>
           <label className="field-row">
-            <span>Y (mm)</span>
+            <span>{t('Y (mm)')}</span>
             <input
               type="number"
               step={0.5}
@@ -105,7 +108,7 @@ export function BackdropModal({
             />
           </label>
           <label className="field-row">
-            <span>Width (mm)</span>
+            <span>{t('Width (mm)')}</span>
             <input
               type="number"
               step={1}
@@ -115,7 +118,7 @@ export function BackdropModal({
             />
           </label>
           <label className="field-row">
-            <span>Height (mm)</span>
+            <span>{t('Height (mm)')}</span>
             <input
               type="number"
               step={1}
@@ -125,7 +128,7 @@ export function BackdropModal({
             />
           </label>
           <label className="field-row">
-            <span>Angle (deg)</span>
+            <span>{t('Angle (deg)')}</span>
             <input
               type="number"
               step={1}
@@ -134,7 +137,7 @@ export function BackdropModal({
             />
           </label>
           <label className="field-row">
-            <span>Opacity</span>
+            <span>{t('Opacity')}</span>
             <input
               type="number"
               step={0.05}
@@ -145,7 +148,7 @@ export function BackdropModal({
             />
           </label>
           <label className="field-row">
-            <span>DPI (optional, sets the size in mm)</span>
+            <span>{t('DPI (optional, sets the size in mm)')}</span>
             <input
               type="number"
               step={1}
@@ -159,10 +162,10 @@ export function BackdropModal({
           </label>
           <div className="button-row">
             <button type="button" onClick={() => onBackdropUndo(activeBackdrop.id)} disabled={getBackdropUndoDepth(activeBackdrop.id) === 0}>
-              Undo ({getBackdropUndoDepth(activeBackdrop.id)})
+              {t('Undo')} ({getBackdropUndoDepth(activeBackdrop.id)})
             </button>
             <button type="button" onClick={() => onBackdropRedo(activeBackdrop.id)} disabled={getBackdropRedoDepth(activeBackdrop.id) === 0}>
-              Redo ({getBackdropRedoDepth(activeBackdrop.id)})
+              {t('Redo')} ({getBackdropRedoDepth(activeBackdrop.id)})
             </button>
           </div>
         </div>

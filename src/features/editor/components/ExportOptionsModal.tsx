@@ -160,7 +160,7 @@ export function ExportOptionsModal({
       </div>
 
       <div className="window-section">
-        <h3>{t('DXF')}</h3>
+        <h3>DXF</h3>
         <label className="field-row">
           <span>{t('Version')}</span>
           <select value={dxfVersion} onChange={(event) => onDxfVersionChange(event.target.value as DxfVersion)}>

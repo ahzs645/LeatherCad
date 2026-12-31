@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 import type { PatternPiece, PieceGrainline, Shape } from '../cad/cad-types'
 import type { OutlineChain } from '../ops/outline-detection'
 import { nestPieces, patternPiecesToNestingPieces, type NestingResult, type NestingConfig, DEFAULT_NESTING_CONFIG } from '../ops/nesting-ops'
@@ -29,6 +31,7 @@ export function NestingModal({
   activeLineTypeId,
   onApplyNesting,
 }: NestingModalProps) {
+  const t = useTranslate()
   const [hideWidth, setHideWidth] = useState(900)
   const [hideHeight, setHideHeight] = useState(600)
   const [spacing, setSpacing] = useState(DEFAULT_NESTING_CONFIG.spacing)
@@ -60,7 +63,7 @@ export function NestingModal({
       config,
     )
     if (pieces.length === 0) {
-      setStatus('No valid pattern pieces found. Select piece boundaries or mark pieces for layout.')
+      setStatus(t('No valid pattern pieces found. Select piece boundaries or mark pieces for layout.'))
       setResult(null)
       return
     }
@@ -71,12 +74,11 @@ export function NestingModal({
       (piece) => piece.allowedRotations?.length && piece.allowedRotations.length < config.rotations.length,
     ).length
     setResult(nestResult)
-    setStatus(
-      `Placed ${nestResult.placements.length} piece(s), ` +
-      `waste: ${nestResult.wastePercent.toFixed(1)}%, ` +
-      `${nestResult.unplaced.length} unplaced` +
-      (constrainedPieceCount > 0 ? `, ${constrainedPieceCount} with grain/orientation limits` : ''),
-    )
+    setStatus(fillText(t(constrainedPieceCount > 0
+      ? 'Placed {placed} piece(s), waste: {waste}%, {unplaced} unplaced, {limited} with grain/orientation limits'
+      : 'Placed {placed} piece(s), waste: {waste}%, {unplaced} unplaced'), {
+      placed: nestResult.placements.length, waste: nestResult.wastePercent.toFixed(1), unplaced: nestResult.unplaced.length, limited: constrainedPieceCount,
+    }))
   }
 
   function applyResult() {
@@ -112,74 +114,77 @@ export function NestingModal({
     }
 
     onApplyNesting(created)
-    setStatus(`Applied nesting: ${created.length} shapes created`)
+    setStatus(fillText(t('Applied nesting: {count} shapes created'), { count: created.length }))
   }
 
-  const count = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`
+  const count = selectedShapeIds.size || patternPieces.length
+  const runLabel = selectedShapeIds.size > 0
+    ? count === 1 ? 'Run nesting ({count} selected shape)' : 'Run nesting ({count} selected shapes)'
+    : count === 1 ? 'Run nesting ({count} piece)' : 'Run nesting ({count} pieces)'
 
   return (
     <ModalWindow
-      title="Pattern nesting"
-      subtitle="Lays the pattern pieces out on a hide with little waste."
+      title={t('Pattern nesting')}
+      subtitle={t('Lays the pattern pieces out on a hide with little waste.')}
       onClose={onClose}
       footer={<>
-        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
         <button type="button" className={result ? undefined : 'button-primary'} onClick={runNesting}>
-          Run nesting ({selectedShapeIds.size > 0 ? count(selectedShapeIds.size, 'selected shape') : count(patternPieces.length, 'piece')})
+          {fillText(t(runLabel), { count })}
         </button>
-        {result && <button type="button" className="button-primary" onClick={applyResult}>Apply layout</button>}
+        {result && <button type="button" className="button-primary" onClick={applyResult}>{t('Apply layout')}</button>}
       </>}
     >
       <div className="window-section">
-        <h3>Hide dimensions</h3>
+        <h3>{t('nesting.hideDimensions', 'Hide dimensions')}</h3>
         <label className="field-row">
-          <span>Width (mm)</span>
+          <span>{t('Width (mm)')}</span>
           <input type="number" step={10} min={100} value={hideWidth} onChange={(e) => setHideWidth(Number(e.target.value))} />
         </label>
         <label className="field-row">
-          <span>Height (mm)</span>
+          <span>{t('Height (mm)')}</span>
           <input type="number" step={10} min={100} value={hideHeight} onChange={(e) => setHideHeight(Number(e.target.value))} />
         </label>
       </div>
 
       <div className="window-section">
-        <h3>Nesting settings</h3>
+        <h3>{t('Nesting settings')}</h3>
         <label className="field-row">
-          <span>Spacing (mm)</span>
+          <span>{t('Spacing (mm)')}</span>
           <input type="number" step={0.5} min={0} value={spacing} onChange={(e) => setSpacing(Number(e.target.value))} />
         </label>
         <label className="field-row">
-          <span>Iterations</span>
+          <span>{t('Iterations')}</span>
           <input type="number" step={1} min={1} max={20} value={iterations} onChange={(e) => setIterations(Number(e.target.value))} />
         </label>
         <label className="field-row">
-          <span>Rotations (deg)</span>
+          <span>{t('Rotations (deg)')}</span>
           <input type="text" value={rotations} onChange={(e) => setRotations(e.target.value)} placeholder="0,90,180,270" />
         </label>
         <label className="check-row">
           <input type="checkbox" checked={respectGrainline} onChange={(e) => setRespectGrainline(e.target.checked)} />
-          <span>Respect piece grainlines</span>
+          <span>{t('Respect piece grainlines')}</span>
         </label>
         <label className="field-row">
-          <span>Hide grain axis</span>
+          <span>{t('Hide grain axis')}</span>
           <select value={hideGrainAxis} onChange={(e) => setHideGrainAxis(e.target.value as NestingConfig['hideGrainAxis'])} disabled={!respectGrainline}>
-            <option value="vertical">Vertical</option>
-            <option value="horizontal">Horizontal</option>
+            <option value="vertical">{t('Vertical')}</option>
+            <option value="horizontal">{t('Horizontal')}</option>
           </select>
         </label>
-        <p className="hint">Piece orientation and fixed/auto grainline settings can reduce each piece’s allowed rotations.</p>
+        <p className="hint">{t('Piece orientation and fixed/auto grainline settings can reduce each piece’s allowed rotations.')}</p>
       </div>
 
       {status && (
         <div className="window-section">
-          <h3>Result</h3>
+          <h3>{t('Result')}</h3>
           <p role="status">{status}</p>
-          {result && <p className="hint">Used area: {result.usedArea.toFixed(0)} mm²</p>}
+          {result && <p className="hint">{fillText(t('Used area: {area} mm²'), { area: result.usedArea.toFixed(0) })}</p>}
           {result && result.unplaced.length > 0 && (
-            <p className="window-notice is-problem">Unplaced pieces: {result.unplaced.join(', ')}</p>
+            <p className="window-notice is-problem">{fillText(t('Unplaced pieces: {names}'), { names: result.unplaced.join(', ') })}</p>
           )}
           {result && (
-            <svg className="nesting-picture" viewBox={`-5 -5 ${hideWidth + 10} ${hideHeight + 10}`} role="img" aria-label="Pieces laid out on the hide">
+            <svg className="nesting-picture" viewBox={`-5 -5 ${hideWidth + 10} ${hideHeight + 10}`} role="img" aria-label={t('Pieces laid out on the hide')}>
               <rect className="nesting-hide" x={0} y={0} width={hideWidth} height={hideHeight} />
               {result.placements.map((p, i) => (
                 <polygon key={i} points={p.polygon.map((pt) => `${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ')} />

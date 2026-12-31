@@ -8,6 +8,7 @@ import {
 import { makeAttributedPatternCopy, uploadLocalProjects } from '../localdb/cloud-sync'
 import type { EditorCloudState } from '../localdb/editor-cloud-connection'
 import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 import { CloudStoragePanel } from './CloudStoragePanel'
 import { CloudLibraryPanel } from './CloudLibraryPanel'
 import { CloudWorkspacePanel } from './CloudWorkspacePanel'
@@ -103,7 +104,7 @@ function CloudCommunitySession({ open, onClose, currentDoc, onLoadDocument, onSt
       throw new Error('The drawing, cloud dialog or sign-in session changed; the pending copy was cancelled')
     }
     onLoadDocument?.(copy)
-    return `Created local copy: ${name}`
+    return fillText(t('Created local copy: {name}'), { name })
   }
   const copyPattern = (pattern: PublishedPatternSummary) => run(async () => {
     const generation = copyLifetime.current.generation
@@ -118,7 +119,7 @@ function CloudCommunitySession({ open, onClose, currentDoc, onLoadDocument, onSt
       description: useForm ? description : existing?.description ?? description, license: useForm ? license : existing?.license ?? license,
       attribution: useForm ? attribution : existing?.attribution ?? attribution, visibility: useForm ? (isPublic ? 'public' : 'private') : existing?.visibility ?? (isPublic ? 'public' : 'private'), doc: currentDoc,
     })
-    return `Saved ${published.visibility} pattern: ${published.title}, version ${published.version}`
+    return fillText(t(published.visibility === 'public' ? 'Saved public pattern: {title}, version {version}' : 'Saved private pattern: {title}, version {version}'), { title: published.title, version: published.version })
   })
 
   return (
@@ -126,13 +127,13 @@ function CloudCommunitySession({ open, onClose, currentDoc, onLoadDocument, onSt
       title={t('Cloud & Community', 'Cloud and community')} size="l" className="cloud-window"
       onClose={busy ? () => undefined : close} closeOnEscape={!busy} closeOnBackdrop={!busy}
       footerStart={busy || message || error ? <div className="cloud-status">
-        {busy && <p role="status">{t('Working…')}</p>}{message && <p role="status">{message}</p>}{error && <p className="window-notice is-problem" role="alert">{error}</p>}
+        {busy && <p role="status">{t('Working…')}</p>}{message && <p role="status">{message}</p>}{error && <p className="window-notice is-problem" role="alert">{t(error)}</p>}
       </div> : undefined}
     >
       {!cloud.configured ? <p>{t('Cloud sharing is not available in this installation. Your projects remain on this device.')}</p> : <>
         <div className="window-section">
           <div className="button-row">
-            {cloud.user ? <><span>Signed in as {cloud.user.displayName}</span><button disabled={busy} onClick={() => void run(signOutOfEditorCloud)}>{t('Sign out')}</button></>
+            {cloud.user ? <><span>{fillText(t('Signed in as {name}'), { name: cloud.user.displayName })}</span><button disabled={busy} onClick={() => void run(signOutOfEditorCloud)}>{t('Sign out')}</button></>
               : <button disabled={busy || !cloud.authConfigured} onClick={() => void run(signInToEditorCloud)}>{t('Sign in')}</button>}
             <button disabled={busy} onClick={() => void run(refresh)}>{t('Refresh')}</button>
           </div>
@@ -146,13 +147,13 @@ function CloudCommunitySession({ open, onClose, currentDoc, onLoadDocument, onSt
             <div className="button-row">
               <button disabled={busy} onClick={() => void run(async () => {
                 const saved = await getEditorCloudClients().documents.documents.create({ name: currentDoc.documentName ?? 'Untitled project', doc: currentDoc })
-                return `Saved a private cloud copy: ${saved.name}`
+                return fillText(t('Saved a private cloud copy: {name}'), { name: saved.name })
               })}>{t('Save new private cloud copy')}</button>
               <button disabled={busy} onClick={() => void run(async () => {
                 const local = getEditorLocalDataClient()
                 if (!local) throw new Error('Local project storage is unavailable')
                 const result = await uploadLocalProjects(local, getEditorCloudClients().documents)
-                return `Uploaded ${result.uploaded}; unchanged ${result.unchanged}; conflicts skipped ${result.conflicts.length}`
+                return fillText(t('Uploaded {uploaded}; unchanged {unchanged}; conflicts skipped {conflicts}'), { uploaded: result.uploaded, unchanged: result.unchanged, conflicts: result.conflicts.length })
               })}>{t('Upload local projects')}</button>
             </div>
           </section>
@@ -177,14 +178,14 @@ function CloudCommunitySession({ open, onClose, currentDoc, onLoadDocument, onSt
           {(mine.page.length > 0 || !mine.isDone) && <section className="window-section">
             <h3>{t('My shared patterns')}</h3>
             {mine.page.length > 0 && <div className="window-list">{mine.page.map(pattern => <article key={pattern.id}>
-              <span className="window-list-name">{pattern.title} <small>v{pattern.version} · {pattern.retired ? t('content retired') : pattern.visibility}</small></span>
+              <span className="window-list-name">{pattern.title} <small>v{pattern.version} · {pattern.retired ? t('content retired') : t(pattern.visibility)}</small></span>
               <div className="button-row">
               <button disabled={busy || pattern.retired} onClick={() => { setEditingPattern(pattern); setTitle(pattern.title); setDescription(pattern.description); setLicense(pattern.license); setAttribution(pattern.attribution); setIsPublic(pattern.visibility === 'public') }}>{t('Edit pattern details')}</button>
               <button disabled={busy || pattern.retired} onClick={() => void publish(pattern)}>{t('Publish current drawing as next version')}</button>
               <button disabled={busy || pattern.retired} onClick={() => void run(async () => {
                 await getEditorCloudClients().community.setVisibility(pattern.id, pattern.visibility === 'public' ? 'private' : 'public', pattern)
-                return 'Pattern visibility updated'
-              })}>Make {pattern.visibility === 'public' ? 'private' : 'public'}</button>
+                return t('Pattern visibility updated')
+              })}>{t(pattern.visibility === 'public' ? 'Make private' : 'Make public')}</button>
               {!pattern.retired && <button className="button-danger" disabled={busy} onClick={() => setRetiringPattern(pattern)}>{t('Retire downloadable content')}</button>}
               </div>
             </article>)}</div>}
@@ -196,7 +197,7 @@ function CloudCommunitySession({ open, onClose, currentDoc, onLoadDocument, onSt
           <h3>{t('Public pattern gallery')}</h3>
           <form className="cloud-inline-form" onSubmit={event => { event.preventDefault(); setGallerySearch(search.trim()) }}><label className="field-stack"><span>{t('Search public pattern titles')}</span><input maxLength={160} value={search} onChange={event => setSearch(event.target.value)} /></label><button disabled={busy}>{t('Search patterns')}</button></form>
           {patterns.page.length === 0 ? <p className="hint">{t('No public patterns available.')}</p> : <div className="window-list">{patterns.page.map(pattern => <article key={pattern.id}>
-            <div className="window-list-name"><strong>{pattern.title}</strong><p>{pattern.description}</p><small>By {pattern.author} · {pattern.license} · {pattern.attribution}</small></div>
+            <div className="window-list-name"><strong>{pattern.title}</strong><p>{pattern.description}</p><small>{fillText(t('By {author}'), { author: pattern.author })} · {pattern.license} · {pattern.attribution}</small></div>
             <div className="button-row">
               <label className="check-row">{t('Version')} <input className="cloud-version" type="number" min={1} max={pattern.version} value={versions[pattern.id] ?? pattern.version}
                 onChange={event => setVersions(previous => ({ ...previous, [pattern.id]: Math.max(1, Math.min(pattern.version, Number(event.target.value) || 1)) }))} /></label>

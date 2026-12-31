@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
 import type { BoxStitchParams } from '../ops/box-stitch-ops'
 import { ModalWindow } from './ModalWindow'
 
@@ -17,6 +18,7 @@ export function BoxStitchModal({
   defaultLayerId,
   defaultLineTypeId,
 }: BoxStitchModalProps) {
+  const t = useTranslate()
   const [width, setWidth] = useState(100)
   const [depth, setDepth] = useState(80)
   const [height, setHeight] = useState(50)
@@ -43,21 +45,19 @@ export function BoxStitchModal({
 
   return (
     <ModalWindow
-      title="Box stitch pattern"
+      title={t('Box stitch pattern')}
       onClose={onClose}
       footer={<>
-        <button type="button" onClick={onClose}>Cancel</button>
-        <button type="button" className="button-primary" onClick={handleGenerate}>Generate</button>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        <button type="button" className="button-primary" onClick={handleGenerate}>{t('Generate')}</button>
       </>}
     >
       <p className="hint">
-        Generate stitch guide lines and holes for a box construction. The pattern creates
-        four stitch lines offset from each edge of the bottom panel, with evenly spaced
-        stitch holes along each line.
+        {t('Generate stitch guide lines and holes for a box construction. The pattern creates four stitch lines offset from each edge of the bottom panel, with evenly spaced stitch holes along each line.')}
       </p>
       <div className="window-section">
         <label className="field-row">
-          <span>Width (mm)</span>
+          <span>{t('Width (mm)')}</span>
           <input
             type="number"
             min={1}
@@ -67,7 +67,7 @@ export function BoxStitchModal({
           />
         </label>
         <label className="field-row">
-          <span>Depth (mm)</span>
+          <span>{t('Depth (mm)')}</span>
           <input
             type="number"
             min={1}
@@ -77,7 +77,7 @@ export function BoxStitchModal({
           />
         </label>
         <label className="field-row">
-          <span>Height (mm)</span>
+          <span>{t('Height (mm)')}</span>
           <input
             type="number"
             min={1}
@@ -87,7 +87,7 @@ export function BoxStitchModal({
           />
         </label>
         <label className="field-row">
-          <span>Stitch pitch (mm)</span>
+          <span>{t('Stitch pitch (mm)')}</span>
           <input
             type="number"
             min={1}
@@ -98,7 +98,7 @@ export function BoxStitchModal({
           />
         </label>
         <label className="field-row">
-          <span>Corner margin (mm)</span>
+          <span>{t('Corner margin (mm)')}</span>
           <input
             type="number"
             min={0}
@@ -109,7 +109,7 @@ export function BoxStitchModal({
           />
         </label>
         <label className="field-row">
-          <span>Material thickness (mm)</span>
+          <span>{t('Material thickness (mm)')}</span>
           <input
             type="number"
             min={0.5}

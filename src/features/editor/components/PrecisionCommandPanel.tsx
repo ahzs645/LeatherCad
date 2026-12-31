@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
 import { ModalWindow } from './ModalWindow'
 import './PrecisionCommandPanel.css'
 
@@ -23,6 +24,7 @@ export function PrecisionCommandPanel({
   onRunCommand,
   variant = 'modal',
 }: PrecisionCommandPanelProps) {
+  const t = useTranslate()
   const [command, setCommand] = useState('')
   const [logs, setLogs] = useState<CommandLogLine[]>([])
   const [history, setHistory] = useState<string[]>([])
@@ -130,7 +132,7 @@ export function PrecisionCommandPanel({
   const content = (
     <>
       <form className="precision-form" onSubmit={run}>
-        {isStrip && <span className="precision-strip-prompt">Command</span>}
+        {isStrip && <span className="precision-strip-prompt">{t('Command')}</span>}
         <input
           ref={inputRef}
           type="text"
@@ -140,13 +142,13 @@ export function PrecisionCommandPanel({
             setHistoryIndex(null)
           }}
           onKeyDown={handleCommandKeyDown}
-          placeholder={isStrip ? "l, rect, offset 3, mirror h, trim, extend, x,y" : "x,y  |  @x,y  |  r<deg"}
-          aria-label={isStrip ? 'CAD command input' : 'Precision command input'}
+          placeholder={isStrip ? 'l, rect, offset 3, mirror h, trim, extend, x,y' : 'x,y  |  @x,y  |  r<deg'}
+          aria-label={t(isStrip ? 'CAD command input' : 'Precision command input')}
         />
-        <button type="submit" className={isWindow ? 'button-primary' : undefined}>Run</button>
+        <button type="submit" className={isWindow ? 'button-primary' : undefined}>{t('Run')}</button>
       </form>
-      {!isStrip && <p className="precision-help">Commands: <code>help</code>, <code>finish</code>, <code>x,y</code>, <code>@x,y</code>, <code>r&lt;deg</code></p>}
-      {toolHint && <p className="precision-hint">{toolHint}</p>}
+      {!isStrip && <p className="precision-help">{t('Commands:')} <code>help</code>, <code>finish</code>, <code>x,y</code>, <code>@x,y</code>, <code>r&lt;deg</code></p>}
+      {toolHint && <p className="precision-hint">{t(toolHint)}</p>}
       {logs.length > 0 && !isStrip && (
         <div className="precision-log">
           {logs.map((line) => (
@@ -162,7 +164,7 @@ export function PrecisionCommandPanel({
 
   if (isWindow) {
     return (
-      <ModalWindow title="Precision input" size="m" className="precision-window" onClose={onClose} initialFocusRef={inputRef}>
+      <ModalWindow title={t('Precision input')} size="m" className="precision-window" onClose={onClose} initialFocusRef={inputRef}>
         {content}
       </ModalWindow>
     )
@@ -172,13 +174,13 @@ export function PrecisionCommandPanel({
     <section
       className={`precision-panel ${isStrip ? 'precision-strip' : 'precision-drawer'}`}
       role={isStrip ? 'search' : 'dialog'}
-      aria-label={isStrip ? 'CAD command line' : 'Precision input'}
+      aria-label={t(isStrip ? 'CAD command line' : 'Precision input')}
       onMouseDown={(event) => event.stopPropagation()}
     >
       {!isStrip && (
         <div className="precision-drawer-header">
-          <strong>Precision input</strong>
-          <button type="button" aria-label="Close" title="Close" onClick={onClose}><span aria-hidden="true">×</span></button>
+          <strong>{t('Precision input')}</strong>
+          <button type="button" aria-label={t('Close')} title={t('Close')} onClick={onClose}><span aria-hidden="true">×</span></button>
         </div>
       )}
       {content}

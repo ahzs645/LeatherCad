@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
 import { ModalWindow } from './ModalWindow'
 
 type SpecifyRotationModalProps = {
@@ -8,6 +9,7 @@ type SpecifyRotationModalProps = {
 }
 
 export function SpecifyRotationModal({ open, onClose, onApply }: SpecifyRotationModalProps) {
+  const t = useTranslate()
   const [angleDeg, setAngleDeg] = useState('0')
   const angleRef = useRef<HTMLInputElement>(null)
 
@@ -24,17 +26,17 @@ export function SpecifyRotationModal({ open, onClose, onApply }: SpecifyRotation
 
   return (
     <ModalWindow
-      title="Specify rotation angle"
+      title={t('Specify rotation angle')}
       size="s"
       onClose={onClose}
       initialFocusRef={angleRef}
       footer={<>
-        <button type="button" onClick={onClose}>Cancel</button>
-        <button type="button" className="button-primary" onClick={apply}>Rotate</button>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        <button type="button" className="button-primary" onClick={apply}>{t('Rotate')}</button>
       </>}
     >
       <label className="field-row">
-        <span>Angle (degrees, CCW positive)</span>
+        <span>{t('Angle (degrees, CCW positive)')}</span>
         <input
           type="number"
           step={0.1}

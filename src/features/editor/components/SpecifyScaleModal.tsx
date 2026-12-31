@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
 import { ModalWindow } from './ModalWindow'
 
 type SpecifyScaleModalProps = {
@@ -9,6 +10,7 @@ type SpecifyScaleModalProps = {
 }
 
 export function SpecifyScaleModal({ open, axis, onClose, onApply }: SpecifyScaleModalProps) {
+  const t = useTranslate()
   const [percentX, setPercentX] = useState('100')
   const [percentY, setPercentY] = useState('100')
   const [uniform, setUniform] = useState(axis === 'both')
@@ -49,20 +51,20 @@ export function SpecifyScaleModal({ open, axis, onClose, onApply }: SpecifyScale
 
   return (
     <ModalWindow
-      title={title}
+      title={t(title)}
       size="s"
       onClose={onClose}
       initialFocusRef={firstRef}
       footer={<>
-        <button type="button" onClick={onClose}>Cancel</button>
-        <button type="button" className="button-primary" onClick={apply}>Scale</button>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        <button type="button" className="button-primary" onClick={apply}>{t('Scale')}</button>
       </>}
     >
       <div className="window-section">
         {axis === 'both' ? (
           <>
             <label className="field-row">
-              <span>Horizontal scale (%)</span>
+              <span>{t('Horizontal scale (%)')}</span>
               <input
                 type="number"
                 min={0.01}
@@ -78,7 +80,7 @@ export function SpecifyScaleModal({ open, axis, onClose, onApply }: SpecifyScale
               />
             </label>
             <label className="field-row">
-              <span>Vertical scale (%)</span>
+              <span>{t('Vertical scale (%)')}</span>
               <input
                 type="number"
                 min={0.01}
@@ -99,12 +101,12 @@ export function SpecifyScaleModal({ open, axis, onClose, onApply }: SpecifyScale
                   }
                 }}
               />
-              <span>Uniform (same X and Y)</span>
+              <span>{t('Uniform (same X and Y)')}</span>
             </label>
           </>
         ) : axis === 'vertical' ? (
           <label className="field-row">
-            <span>Vertical scale (%)</span>
+            <span>{t('Vertical scale (%)')}</span>
             <input
               type="number"
               min={0.01}
@@ -116,7 +118,7 @@ export function SpecifyScaleModal({ open, axis, onClose, onApply }: SpecifyScale
           </label>
         ) : (
           <label className="field-row">
-            <span>Horizontal scale (%)</span>
+            <span>{t('Horizontal scale (%)')}</span>
             <input
               type="number"
               min={0.01}

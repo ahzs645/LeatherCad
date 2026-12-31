@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { DocFile } from '../cad/cad-types'
 import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 import { createCloudWorkspaceClient, type CloudDocumentRevision, type CloudFolder, type CloudWorkspaceDocument } from '../localdb/cloud-workspace-client'
 import { getEditorCloudState, getEditorCloudTransport, subscribeEditorCloudState } from '../localdb/editor-cloud-connection'
 import { emptyCloudPage, mergeCloudPage } from '../localdb/cloud-types'
@@ -127,7 +128,7 @@ export function CloudWorkspacePanel({ onLoadDocument, onStatus, onChanged }: Clo
         {[...folders].sort((a, b) => folderPath(a.id).localeCompare(folderPath(b.id))).map(item => <option key={item.id} value={item.id}>{folderPath(item.id)}</option>)}
       </select>
     </label>
-    {error && <p className="window-notice is-problem" role="alert">{error}</p>}
+    {error && <p className="window-notice is-problem" role="alert">{t(error)}</p>}
     {message && <p role="status">{message}</p>}
     {children.length > 0 && <ul className="window-list" aria-label={t('cloudWorkspace.folders', 'Folders')}>
       {children.map(item => <li key={item.id}>
@@ -157,9 +158,9 @@ export function CloudWorkspacePanel({ onLoadDocument, onStatus, onChanged }: Clo
       {history.length === 0 && <p className="hint">{t('cloudWorkspace.noHistory', 'No saved revisions are available yet. The next cloud save will record this drawing’s history.')}</p>}
       {history.length > 0 && <ul className="window-list">{history.map(revision => <li key={revision.revision}>
         <span className="window-list-name">{t('cloudWorkspace.revision', 'Revision')} {revision.revision} · {new Date(revision.savedAt).toLocaleString()}{' '}
-        {revision.restoredFromRevision !== null && <span>({t('cloudWorkspace.restoredFrom', 'restored from revision')} {revision.restoredFromRevision})</span>}</span>
+        {revision.restoredFromRevision !== null && <span>({fillText(t('cloudWorkspace.restoredFrom', 'restored from revision {revision}'), { revision: revision.restoredFromRevision })})</span>}</span>
         <div className="button-row"><button disabled={busy} onClick={() => void openCopy(revision)}>{t('cloudWorkspace.openCopy', 'Open local copy')}</button>
-        <button disabled={busy || revision.revision === selected.revision} onClick={() => void run(async () => { const restored = await client.documents.restore(selected, revision.revision); return `${t('cloudWorkspace.restored', 'Restored as new revision')} ${restored.revision}` })}>{t('cloudWorkspace.restore', 'Restore as new revision')}</button></div>
+        <button disabled={busy || revision.revision === selected.revision} onClick={() => void run(async () => { const restored = await client.documents.restore(selected, revision.revision); return fillText(t('cloudWorkspace.restored', 'Restored as new revision {revision}'), { revision: restored.revision }) })}>{t('cloudWorkspace.restore', 'Restore as new revision')}</button></div>
       </li>)}</ul>}
       {!historyPage.isDone && <div className="button-row"><button disabled={busy} onClick={() => void run(async () => { const next = await client.documents.historyPage(selected.id, historyPage.continueCursor); if (getEditorCloudState().sessionKey !== cloud.sessionKey) return; setHistoryPage(previous => ({ ...next, page: [...previous.page, ...next.page] })); setHistory(previous => [...previous, ...next.page]) }, false)}>{t('cloudWorkspace.moreHistory', 'Load more revisions')}</button></div>}
     </section>}

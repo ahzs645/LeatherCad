@@ -38,7 +38,7 @@ export function CloudStoragePanel() {
     </li>)}</ul>}
     <div className="button-row"><button disabled={busy} onClick={() => void run(() => load())}>{t('common.refresh', 'Refresh')}</button>
     {!page.isDone && <button disabled={busy} onClick={() => void run(() => load(page.continueCursor))}>{t('cloudStorage.more', 'Load more files')}</button>}</div>
-    {error && <p className="window-notice is-problem" role="alert">{error}</p>}
+    {error && <p className="window-notice is-problem" role="alert">{t(error)}</p>}
     </div>
   </details>
 }

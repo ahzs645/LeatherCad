@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { getEditorLocalDataClient } from '../localdb/editor-local-data-client'
 import { createLibraryBackup, parseLibraryBackup, restoreLibraryBackup, type LibraryBackup } from '../localdb/library-backup'
 import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 
 function downloadBackup(backup: LibraryBackup) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
@@ -32,7 +33,7 @@ export function LibraryBackupPanel({ onStatus }: { onStatus: (message: string) =
     </div>
     <input ref={input} type="file" accept=".json,application/json" hidden onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ''; if (file) void run(async () => { if (file.size > 100 * 1024 * 1024) throw new Error(t('Library backup exceeds the 100 MB limit.')); setPending(parseLibraryBackup(await file.text())); setConfirmed(false) }) }} />
     {pending ? <>
-      <p>{pending.data.documents.length} {t('projects')}, {pending.data.templateRepository.length} {t('templates')}, {pending.data.catalogRepository.length} {t('catalogs')} · {new Date(pending.createdAt).toLocaleString()}</p>
+      <p>{fillText(t('{projects} projects, {templates} templates, {catalogs} catalogs'), { projects: pending.data.documents.length, templates: pending.data.templateRepository.length, catalogs: pending.data.catalogRepository.length })} · {new Date(pending.createdAt).toLocaleString()}</p>
       <label className="field-stack"><span>{t('Restore mode')}</span><select value={mode} disabled={busy} onChange={(event) => { setMode(event.target.value as 'merge' | 'replace'); setConfirmed(false) }}><option value="merge">{t('Merge — keep current records on ID conflicts')}</option><option value="replace">{t('Replace the saved local library')}</option></select></label>
       <p className="hint">{mode === 'replace' ? t('Replace removes the saved local library and restores this backup. Download a current backup before proceeding.') : t('Merge adds missing IDs. Existing projects, templates, catalogs and setting keys are kept.')}</p>
       <p className="hint">{t('Database restore uses one transaction. Browser preferences are restored separately with rollback on reported failures; keep the backup until you verify the result.')}</p>

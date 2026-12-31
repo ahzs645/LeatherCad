@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
 import { lineTypeStrokeDasharray } from '../cad/line-types'
 import { safeLocalStorageGet, safeLocalStorageSet } from '../ops/safe-storage'
 
@@ -50,6 +51,7 @@ export function LayerLegendPanel({
   stitchStrokeColor,
   foldStrokeColor,
 }: LayerLegendPanelProps) {
+  const t = useTranslate()
   // The legend starts folded (it would otherwise cover part of the drawing)
   // and remembers when the user opens it.
   const [collapsed, setCollapsedState] = useState(() => safeLocalStorageGet(LEGEND_OPEN_KEY) !== '1')
@@ -64,7 +66,7 @@ export function LayerLegendPanel({
     return (
       <div className="legend-stack legend-collapsed">
         <button type="button" className="legend-expand" aria-expanded={false} onClick={() => setCollapsed(false)}>
-          Legend
+          {t('Legend')}
         </button>
       </div>
     )
@@ -79,25 +81,25 @@ export function LayerLegendPanel({
       <div
         className="legend-panel legend-single"
         aria-label={
-          isSketchWorkspace ? 'Line type legend' : legendMode === 'layer' ? 'Layer order legend' : 'Stack height legend'
+          t(isSketchWorkspace ? 'Line type legend' : legendMode === 'layer' ? 'Layer order legend' : 'Stack height legend')
         }
       >
         <div className="layer-legend-header">
-          <span>{isSketchWorkspace ? 'Line type legend' : legendMode === 'layer' ? 'Layer legend' : 'Stack legend'}</span>
-          <span>{isSketchWorkspace ? 'Sketch view' : legendMode === 'layer' ? 'Front -> Back' : 'Height'}</span>
-          <button type="button" className="legend-collapse" aria-label="Hide legend" aria-expanded title="Hide legend" onClick={() => setCollapsed(true)}>
+          <span>{t(isSketchWorkspace ? 'Line type legend' : legendMode === 'layer' ? 'Layer legend' : 'Stack legend')}</span>
+          <span>{t(isSketchWorkspace ? 'Sketch view' : legendMode === 'layer' ? 'Front -> Back' : 'Height')}</span>
+          <button type="button" className="legend-collapse" aria-label={t('Hide legend')} aria-expanded title={t('Hide legend')} onClick={() => setCollapsed(true)}>
             ×
           </button>
         </div>
 
         {!isSketchWorkspace && (
           <>
-            <div className="legend-mode-tabs" role="tablist" aria-label="Legend mode">
+            <div className="legend-mode-tabs" role="tablist" aria-label={t('Legend mode')}>
               <button className={legendMode === 'layer' ? 'active' : ''} onClick={() => onSetLegendMode('layer')} aria-pressed={legendMode === 'layer'}>
-                Layer
+                {t('Layer')}
               </button>
               <button className={legendMode === 'stack' ? 'active' : ''} onClick={() => onSetLegendMode('stack')} aria-pressed={legendMode === 'stack'}>
-                Stack
+                {t('Stack')}
               </button>
             </div>
 
@@ -116,7 +118,7 @@ export function LayerLegendPanel({
                       />
                       <span className="layer-legend-label">
                         {index + 1}. {layer.name}
-                        {layer.visible ? '' : ' (hidden)'}
+                        {layer.visible ? '' : t(' (hidden)')}
                       </span>
                     </div>
                   )
@@ -155,25 +157,25 @@ export function LayerLegendPanel({
                       }}
                     />
                   </svg>
-                  <span>{`${lineType.name} (${lineType.role})`}</span>
+                  <span>{`${lineType.name} (${t(lineType.role)})`}</span>
                 </div>
               ))
             ) : (
-              <div className="legend-empty-note">No line types available.</div>
+              <div className="legend-empty-note">{t('No line types available.')}</div>
             )
           ) : (
             <>
               <div className="legend-key-item">
                 <span className="layer-legend-swatch" style={{ backgroundColor: cutStrokeColor }} />
-                <span>Cut lines</span>
+                <span>{t('Cut lines')}</span>
               </div>
               <div className="legend-key-item">
                 <span className="layer-legend-swatch" style={{ backgroundColor: stitchStrokeColor }} />
-                <span>Stitch lines</span>
+                <span>{t('Stitch lines')}</span>
               </div>
               <div className="legend-key-item">
                 <span className="layer-legend-swatch" style={{ backgroundColor: foldStrokeColor }} />
-                <span>Bend lines / areas</span>
+                <span>{t('Bend lines / areas')}</span>
               </div>
             </>
           )}

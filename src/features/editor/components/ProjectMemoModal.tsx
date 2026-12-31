@@ -1,4 +1,5 @@
 import { useRef } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
 import { ModalWindow } from './ModalWindow'
 import './ProjectMemoModal.css'
 
@@ -10,6 +11,7 @@ export type ProjectMemoModalProps = {
 }
 
 export function ProjectMemoModal({ open, onClose, value, onChange }: ProjectMemoModalProps) {
+  const t = useTranslate()
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
 
   if (!open) {
@@ -17,15 +19,15 @@ export function ProjectMemoModal({ open, onClose, value, onChange }: ProjectMemo
   }
 
   return (
-    <ModalWindow title="Project memo" onClose={onClose} initialFocusRef={textareaRef}>
+    <ModalWindow title={t('Project memo')} onClose={onClose} initialFocusRef={textareaRef}>
       <label className="field-stack">
-        <span>Notes</span>
+        <span>{t('Notes')}</span>
         <textarea
           ref={textareaRef}
           className="project-memo-text"
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          placeholder="Global project notes for this pattern…"
+          placeholder={t('Global project notes for this pattern…')}
         />
       </label>
     </ModalWindow>

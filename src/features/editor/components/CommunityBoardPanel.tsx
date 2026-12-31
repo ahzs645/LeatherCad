@@ -205,6 +205,6 @@ function CommunityBoardSession({ client, signedIn, onStatus, connectionError }: 
       <div className="button-row"><button type="button" disabled={busy} onClick={() => setRemoving(null)}>{t('board.keep', 'Keep content')}</button><button type="button" className="button-danger" disabled={busy} onClick={() => void remove()}>{t('board.confirm', 'Confirm removal')}</button></div>
     </div>}
     {busy && <p role="status">{t('board.loading', 'Loading discussions…')}</p>}
-    {error && <p className="window-notice is-problem" role="alert">{error}</p>}
+    {error && <p className="window-notice is-problem" role="alert">{t(error)}</p>}
   </section>
 }

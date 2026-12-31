@@ -59,7 +59,7 @@ export function EditCommandBar({ mode, displayUnit, selectionCount, onRunCommand
             </label>
           )}
           <ExpressionField
-            label={mode === 'offset' ? 'Distance' : preferences.cornerStyle === 'round' ? 'Radius' : 'Cut'}
+            label={t(mode === 'offset' ? 'Distance' : preferences.cornerStyle === 'round' ? 'Radius' : 'Cut')}
             value={toDisplayValue(size, displayUnit)}
             unit={unit}
             lengthUnit={displayUnit}

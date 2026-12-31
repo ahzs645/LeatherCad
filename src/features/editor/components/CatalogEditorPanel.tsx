@@ -5,6 +5,8 @@ import type {
   CatalogRepositoryShop,
   CatalogShopPatch,
 } from '../templates/catalog-repository'
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 
 type CatalogEditorPanelProps = {
   shop: CatalogRepositoryShop
@@ -54,6 +56,7 @@ export function CatalogEditorPanel({
   onUpdateGroup,
   onUpdateItem,
 }: CatalogEditorPanelProps) {
+  const t = useTranslate()
   const group = shop.groups[groupIndex]
   const updateItem = (patch: CatalogItemPatch) => onUpdateItem(shop.id, group.id, item.id, patch)
 
@@ -74,9 +77,9 @@ export function CatalogEditorPanel({
   return (
     <>
       <div className="window-section">
-        <h3>Shop</h3>
+        <h3>{t('Shop')}</h3>
         <label className="field-row">
-          <span>Name</span>
+          <span>{t('Name')}</span>
           <input type="text" value={shop.name} disabled={!canEdit} onChange={(event) => onUpdateShop(shop.id, { name: event.target.value })} />
         </label>
         <label className="field-row">
@@ -84,15 +87,15 @@ export function CatalogEditorPanel({
           <input type="url" value={shop.url} disabled={!canEdit} onChange={(event) => onUpdateShop(shop.id, { url: event.target.value })} />
         </label>
         <label className="field-stack">
-          <span>Memo</span>
+          <span>{t('Memo')}</span>
           <textarea value={shop.memo} disabled={!canEdit} onChange={(event) => onUpdateShop(shop.id, { memo: event.target.value })} />
         </label>
       </div>
 
       <div className="window-section">
-        <h3>Group</h3>
+        <h3>{t('Group')}</h3>
         <label className="field-row">
-          <span>Name</span>
+          <span>{t('Name')}</span>
           <input
             type="text"
             value={group.name}
@@ -101,20 +104,20 @@ export function CatalogEditorPanel({
           />
         </label>
         <label className="field-stack">
-          <span>Memo</span>
+          <span>{t('Memo')}</span>
           <textarea value={group.memo} disabled={!canEdit} onChange={(event) => onUpdateGroup(shop.id, group.id, { memo: event.target.value })} />
         </label>
       </div>
 
       <div className="window-section">
-        <h3>Item</h3>
-        <p className="hint">Group: {groupName}</p>
+        <h3>{t('Item')}</h3>
+        <p className="hint">{fillText(t('Group: {name}'), { name: groupName })}</p>
         <label className="field-row">
-          <span>Name</span>
+          <span>{t('Name')}</span>
           <input type="text" value={item.name} disabled={!canEdit} onChange={(event) => updateItem({ name: event.target.value })} />
         </label>
         <label className="field-row">
-          <span>Category</span>
+          <span>{t('Category')}</span>
           <input
             type="text"
             list="catalog-category-options"
@@ -129,11 +132,11 @@ export function CatalogEditorPanel({
           </datalist>
         </label>
         <label className="field-row">
-          <span>Unit price</span>
+          <span>{t('Unit price')}</span>
           <input type="text" value={item.unitPrice} disabled={!canEdit} onChange={(event) => updateItem({ unitPrice: event.target.value })} />
         </label>
         <label className="field-row">
-          <span>Unit label</span>
+          <span>{t('Unit label')}</span>
           <input type="text" value={item.unitStr} disabled={!canEdit} onChange={(event) => updateItem({ unitStr: event.target.value })} />
         </label>
         <label className="field-row">
@@ -141,7 +144,7 @@ export function CatalogEditorPanel({
           <input type="url" value={item.url} disabled={!canEdit} onChange={(event) => updateItem({ url: event.target.value })} />
         </label>
         <label className="field-stack">
-          <span>Memo</span>
+          <span>{t('Memo')}</span>
           <textarea value={item.memo} disabled={!canEdit} onChange={(event) => updateItem({ memo: event.target.value })} />
         </label>
       </div>
@@ -152,24 +155,24 @@ export function CatalogEditorPanel({
             <img
               className="repository-image"
               src={imageUrl}
-              alt={`${item.name} thumbnail`}
+              alt={fillText(t('{name} thumbnail'), { name: item.name })}
               onLoad={(event) => {
                 const image = event.currentTarget
                 onImageSize(itemKey, { width: image.naturalWidth, height: image.naturalHeight })
               }}
             />
           ) : item.zipBmpBase64 ? (
-            <p className="hint">{imageLoading ? 'Loading thumbnail…' : imageError || 'Thumbnail preview is unavailable for this item.'}</p>
+            <p className="hint">{t(imageLoading ? 'Loading thumbnail…' : imageError || 'Thumbnail preview is unavailable for this item.')}</p>
           ) : (
-            <p className="hint">Thumbnail payload is unavailable. Re-import the original `.ctlg` file to view it.</p>
+            <p className="hint">{t('Thumbnail payload is unavailable. Re-import the original `.ctlg` file to view it.')}</p>
           )}
         </div>
       ) : null}
 
       <div className="window-section">
-        <h3>Image calibration</h3>
+        <h3>{t('Image calibration')}</h3>
         <label className="field-row">
-          <span>Import image</span>
+          <span>{t('Import image')}</span>
           <input
             type="file"
             accept="image/*"
@@ -185,11 +188,11 @@ export function CatalogEditorPanel({
           <input type="number" min={1} max={2400} step={1} value={item.imageDpi ?? 300} disabled={!canEdit} onChange={(event) => updateItem({ imageDpi: Number(event.target.value) || null })} />
         </label>
         <label className="field-row">
-          <span>Scale (%)</span>
+          <span>{t('Scale (%)')}</span>
           <input type="number" min={1} max={1000} step={1} value={item.imageScalePercent ?? 100} disabled={!canEdit} onChange={(event) => updateItem({ imageScalePercent: Number(event.target.value) || 100 })} />
         </label>
         <label className="field-row">
-          <span>Ruler length (mm)</span>
+          <span>{t('Ruler length (mm)')}</span>
           <input
             type="number"
             min={0}
@@ -200,23 +203,23 @@ export function CatalogEditorPanel({
           />
         </label>
         <label className="field-row">
-          <span>Rotation</span>
+          <span>{t('Rotation')}</span>
           <input type="number" step={1} value={item.imageRotationDeg ?? 0} disabled={!canEdit} onChange={(event) => updateItem({ imageRotationDeg: Number(event.target.value) || 0 })} />
         </label>
         <label className="field-row">
-          <span>Crop</span>
+          <span>{t('Crop')}</span>
           <select value={item.imageCropMode ?? 'original'} disabled={!canEdit} onChange={(event) => updateItem({ imageCropMode: event.target.value as CatalogRepositoryItem['imageCropMode'] })}>
-            <option value="original">Original</option>
-            <option value="square">Square</option>
-            <option value="max">Max fit</option>
+            <option value="original">{t('Original')}</option>
+            <option value="square">{t('Square')}</option>
+            <option value="max">{t('Max fit')}</option>
           </select>
         </label>
         <div className="button-row">
           <button type="button" disabled={!canEdit} onClick={() => updateItem({ imageScalePercent: 100, imageRulerLengthMm: null, imageRotationDeg: 0, imageCropMode: 'original' })}>
-            Reset image
+            {t('Reset image')}
           </button>
-          <button type="button" disabled={!canEdit} onClick={() => updateItem({ imageCropMode: 'square' })}>Square</button>
-          <button type="button" disabled={!canEdit} onClick={() => updateItem({ imageCropMode: 'max' })}>Max</button>
+          <button type="button" disabled={!canEdit} onClick={() => updateItem({ imageCropMode: 'square' })}>{t('Square')}</button>
+          <button type="button" disabled={!canEdit} onClick={() => updateItem({ imageCropMode: 'max' })}>{t('Max')}</button>
         </div>
       </div>
     </>

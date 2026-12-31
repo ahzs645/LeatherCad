@@ -10,6 +10,7 @@ import type {
   SnapSettings,
   TextTransformMode,
 } from '../cad/cad-types'
+import { useTranslate } from '../hooks/useTranslate'
 import type { BooleanOp, OffsetJoinType } from '../ops/clipper-ops'
 import { ModalWindow } from './ModalWindow'
 import './PatternToolsModal.css'
@@ -203,14 +204,15 @@ export function PatternToolsModal({
   onOpenAiBuilder,
   onOpenNesting,
 }: PatternToolsModalProps) {
+  const t = useTranslate()
   if (!open) {
     return null
   }
 
   return (
     <ModalWindow
-      title="Pattern tools"
-      subtitle="Sub-sketches, constraints, seam offsets, snapping, annotations and hardware markers in one place."
+      title={t('Pattern tools')}
+      subtitle={t('Sub-sketches, constraints, seam offsets, snapping, annotations and hardware markers in one place.')}
       size="l"
       className="pattern-tools-window"
       onClose={onClose}

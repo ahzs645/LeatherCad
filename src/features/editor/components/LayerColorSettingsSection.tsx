@@ -1,4 +1,6 @@
 import type { Layer } from '../cad/cad-types'
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 import { DEFAULT_FRONT_LAYER_COLOR } from '../editor-constants'
 import './LayerColorSettingsSection.css'
 
@@ -28,31 +30,32 @@ export function LayerColorSettingsSection({
   onClearLayerColorOverride,
   onResetLayerColors,
 }: LayerColorSettingsSectionProps) {
+  const t = useTranslate()
   return (
     <div className="layer-colors">
-      {onResetLayerColors && <p className="hint">Layer 1 is treated as front. Lower rows move toward back.</p>}
+      {onResetLayerColors && <p className="hint">{t('Layer 1 is treated as front. Lower rows move toward back.')}</p>}
 
       <div className="layer-colors-ends">
         <label className="layer-colors-row">
-          <span>Front color</span>
+          <span>{t('Front color')}</span>
           <input type="color" value={frontLayerColor} onChange={(event) => onFrontLayerColorChange(event.target.value)} />
           <input
             type="text"
             value={frontLayerColor}
             onChange={(event) => onFrontLayerColorChange(event.target.value)}
             placeholder="#000000"
-            aria-label="Front color (hex)"
+            aria-label={t('Front color (hex)')}
           />
         </label>
         <label className="layer-colors-row">
-          <span>Back color</span>
+          <span>{t('Back color')}</span>
           <input type="color" value={backLayerColor} onChange={(event) => onBackLayerColorChange(event.target.value)} />
           <input
             type="text"
             value={backLayerColor}
             onChange={(event) => onBackLayerColorChange(event.target.value)}
             placeholder="#000000"
-            aria-label="Back color (hex)"
+            aria-label={t('Back color (hex)')}
           />
         </label>
         <div className="layer-colors-blend" style={{ background: `linear-gradient(90deg, ${frontLayerColor}, ${backLayerColor})` }} />
@@ -65,28 +68,28 @@ export function LayerColorSettingsSection({
           return (
             <div key={layer.id} className="layer-colors-row">
               <span><small>{index + 1}</small> {layer.name}</span>
-              <input type="color" value={color} aria-label={`${layer.name} color`} onChange={(event) => onSetLayerColorOverride(layer.id, event.target.value)} />
+              <input type="color" value={color} aria-label={fillText(t('{name} color'), { name: layer.name })} onChange={(event) => onSetLayerColorOverride(layer.id, event.target.value)} />
               <input
                 type="text"
                 value={color}
                 onChange={(event) => onSetLayerColorOverride(layer.id, event.target.value)}
                 placeholder="#000000"
-                aria-label={`${layer.name} color (hex)`}
+                aria-label={fillText(t('{name} color (hex)'), { name: layer.name })}
               />
               <button
                 type="button"
                 onClick={() => onClearLayerColorOverride(layer.id)}
                 disabled={!hasOverride}
-                title={hasOverride ? 'Remove custom color override' : 'Using continuum color'}
+                title={t(hasOverride ? 'Remove custom color override' : 'Using continuum color')}
               >
-                Auto
+                {t('Auto')}
               </button>
             </div>
           )
         })}
       </div>
 
-      {onResetLayerColors && <div className="button-row"><button type="button" onClick={onResetLayerColors}>Reset colors</button></div>}
+      {onResetLayerColors && <div className="button-row"><button type="button" onClick={onResetLayerColors}>{t('Reset colors')}</button></div>}
     </div>
   )
 }

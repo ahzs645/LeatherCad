@@ -73,7 +73,7 @@ export function SelectedFaceJoinFields() {
       <LieFields side={join.side} faceDown={join.faceDown === true} onChange={(patch) => update(join.id, patch)} />
       <Group>
         {join.kind === 'fixing' && alone && (
-          <ExpressionField label="Angle" value={join.turnDeg ?? null} unit="°" placeholder={t('as it is')} testId="face-join-angle" onCommit={(value) => update(join.id, { turnDeg: value })} />
+          <ExpressionField label={t('Angle')} value={join.turnDeg ?? null} unit="°" placeholder={t('as it is')} testId="face-join-angle" onCommit={(value) => update(join.id, { turnDeg: value })} />
         )}
         {join.kind === 'sewn' && (
           <label className="tool-option-field" title={t('Lays the piece on the same lines from their other end')}>

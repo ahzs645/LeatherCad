@@ -44,7 +44,7 @@ export function TangentFields({ displayUnit }: { displayUnit: DisplayUnit }) {
       </label>
       {tangentMode === 'radius' && (
         <ExpressionField
-          label="Radius"
+          label={t('Radius')}
           value={toDisplayValue(tangentRadiusMm, displayUnit)}
           unit={displayUnit === 'in' ? 'in' : 'mm'}
           lengthUnit={displayUnit}

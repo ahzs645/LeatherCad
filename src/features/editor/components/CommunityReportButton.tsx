@@ -11,7 +11,7 @@ export function CommunityReportButton({ target }: { target: CommunityReportTarge
     {open && <form className="window-section cloud-report" onSubmit={event => {
       event.preventDefault(); setBusy(true); setMessage('')
       void (async () => { await getEditorCloudTransport().mutation('communityModeration:report', { target, reason }) })().then(() => { setOpen(false); setReason(''); setMessage(t('community.reported', 'Report submitted for review')) })
-        .catch(error => setMessage(error instanceof Error ? error.message : 'Report could not be submitted')).finally(() => setBusy(false))
+        .catch(error => setMessage(error instanceof Error ? error.message : t('Report could not be submitted'))).finally(() => setBusy(false))
     }}><label className="field-stack"><span>{t('community.reportReason', 'Reason for reporting')}</span><textarea maxLength={1000} value={reason} disabled={busy} onChange={event => setReason(event.target.value)} /></label>
       <div className="button-row">
         <button type="button" disabled={busy} onClick={() => setOpen(false)}>{t('common.cancel', 'Cancel')}</button>

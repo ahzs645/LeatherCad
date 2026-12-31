@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'rea
 import type { Layer, LineType, Point, TracingOverlay } from '../cad/cad-types'
 import { usePhotoTrace, type PhotoTraceModel, type SheetId } from '../hooks/usePhotoTrace'
 import { useTranslate, type Translator } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 import { suggestedLineType } from '../ops/photo-trace/photo-trace-commit'
 import { distanceSlip, KNOWN_SHEETS, shapeMismatch } from '../ops/photo-trace/photo-size'
 import { tracedPathData } from '../ops/photo-trace/photo-trace-shapes'
@@ -25,10 +26,6 @@ export type PhotoTraceDialogProps = {
   onCreate: (model: PhotoTraceModel, target: PhotoTraceTarget) => Promise<void>
   onClose: () => void
 }
-
-/** Put values into a translated sentence. */
-const fill = (text: string, values: Record<string, string | number>) =>
-  Object.entries(values).reduce((sentence, [name, value]) => sentence.replace(`{${name}}`, String(value)), text)
 
 export function PhotoTraceDialog(props: PhotoTraceDialogProps) {
   const { overlay, overlays, layers, activeLayerId, lineTypes, activeLineTypeId, unit, onCreate, onClose } = props
@@ -88,7 +85,7 @@ export function PhotoTraceDialog(props: PhotoTraceDialogProps) {
           </div>
           {overlays.length > 0 && <div className="button-row">
             {overlays.map((entry) => (
-              <button type="button" key={entry.id} disabled={model.opening} onClick={() => void model.openOverlay(entry)}>{fill(t('Use the tracing “{name}”'), { name: entry.name })}</button>
+              <button type="button" key={entry.id} disabled={model.opening} onClick={() => void model.openOverlay(entry)}>{fillText(t('Use the tracing “{name}”'), { name: entry.name })}</button>
             ))}
           </div>}
           {model.opening && <p role="status">{t('Opening…')}</p>}
@@ -116,7 +113,7 @@ export function PhotoTraceDialog(props: PhotoTraceDialogProps) {
                     <legend>{t('Put them')}</legend>
                     <label className="check-row"><input type="radio" name="photo-trace-layer" checked={layerId === null} onChange={() => setOwnLayer(true)} /><span>{t('On a new layer')}</span></label>
                     <label className="check-row"><input type="radio" name="photo-trace-layer" checked={layerId !== null} disabled={!activeLayer || activeLayer.locked} onChange={() => setOwnLayer(false)} />
-                      <span>{fill(t('On the active layer, “{name}”'), { name: activeLayer?.name ?? '' })}{activeLayer?.locked ? ` ${t('(it is locked)')}` : ''}</span></label>
+                      <span>{fillText(t('On the active layer, “{name}”'), { name: activeLayer?.name ?? '' })}{activeLayer?.locked ? ` ${t('(it is locked)')}` : ''}</span></label>
                     <label className="field-row"><span>{t('Line type')}</span>
                       <select value={lineTypeId} onChange={(event) => setLineType(event.target.value)}>
                         {lineTypes.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}
@@ -159,7 +156,7 @@ function SizeStage({ model, held, onHold, t }: StagePartProps) {
               <path d={outline(usedCorners ?? corners)} className="photo-trace-under" strokeWidth={3.5 * unit} />
               <path d={outline(usedCorners ?? corners)} className={snapping && snap.fresh && snap.value?.found.every(Boolean) ? 'photo-trace-sheet photo-trace-found' : 'photo-trace-sheet'} strokeWidth={1.5 * unit} />
               {corners.map((p, k) => (
-                <PhotoTraceHandle key={k} at={p} unit={unit} label={fill(t('Corner {number}'), { number: k + 1 })} onHold={onHold}
+                <PhotoTraceHandle key={k} at={p} unit={unit} label={fillText(t('Corner {number}'), { number: k + 1 })} onHold={onHold}
                   onMove={(to) => setChoice((previous) => ({ ...previous, corners: (previous.corners ?? corners).map((old, j) => (j === k ? inside(to) : old)) }))} />
               ))}
             </>
@@ -169,7 +166,7 @@ function SizeStage({ model, held, onHold, t }: StagePartProps) {
               <path d={`M${ends[0].x} ${ends[0].y}L${ends[1].x} ${ends[1].y}`} className="photo-trace-under" strokeWidth={3.5 * unit} />
               <path d={`M${ends[0].x} ${ends[0].y}L${ends[1].x} ${ends[1].y}`} className="photo-trace-sheet" strokeWidth={1.5 * unit} />
               {ends.map((p, k) => (
-                <PhotoTraceHandle key={k} at={p} unit={unit} label={fill(t('Point {number}'), { number: k + 1 })} onHold={onHold}
+                <PhotoTraceHandle key={k} at={p} unit={unit} label={fillText(t('Point {number}'), { number: k + 1 })} onHold={onHold}
                   onMove={(to) => setChoice((previous) => {
                     const [a, b] = previous.ends ?? ends
                     return { ...previous, ends: k === 0 ? [inside(to), b] : [a, inside(to)] }
@@ -195,7 +192,7 @@ function SizeControls({ model, unit, t }: PartProps & { unit: DisplayUnit }) {
           : problem === 'untouched' ? (choice.kind === 'corners'
             ? t('Drag the four round handles onto the corners of the sheet. Near enough is good enough: the edges are found from there.')
             : t('Drag the two handles onto points you have measured, as far apart as you can. This does not straighten a tilted photo.'))
-            : choice.kind === 'corners' && snapping && snap.fresh ? (foundSides === 4 ? t('All four edges found.') : fill(t('{count} of 4 edges found. Zoom in and put the corners on by eye where the line is off the edge.'), { count: foundSides }))
+            : choice.kind === 'corners' && snapping && snap.fresh ? (foundSides === 4 ? t('All four edges found.') : fillText(t('{count} of 4 edges found. Zoom in and put the corners on by eye where the line is off the edge.'), { count: foundSides }))
               : ''}
       </p>
       {source?.pages && (
@@ -220,8 +217,8 @@ function SizeControls({ model, unit, t }: PartProps & { unit: DisplayUnit }) {
             </select></label>
           {choice.sheet === 'other' ? (
             <>
-              <label className="field-row"><span>{fill(t('Width, along the top ({unit})'), { unit })}</span><LengthInput valueMm={choice.acrossMm} onChangeMm={(acrossMm) => change({ acrossMm })} unit={unit} minMm={1} /></label>
-              <label className="field-row"><span>{fill(t('Height, down the side ({unit})'), { unit })}</span><LengthInput valueMm={choice.downMm} onChangeMm={(downMm) => change({ downMm })} unit={unit} minMm={1} /></label>
+              <label className="field-row"><span>{fillText(t('Width, along the top ({unit})'), { unit })}</span><LengthInput valueMm={choice.acrossMm} onChangeMm={(acrossMm) => change({ acrossMm })} unit={unit} minMm={1} /></label>
+              <label className="field-row"><span>{fillText(t('Height, down the side ({unit})'), { unit })}</span><LengthInput valueMm={choice.downMm} onChangeMm={(downMm) => change({ downMm })} unit={unit} minMm={1} /></label>
             </>
           ) : (
             <label className="field-row"><span>{t('It lies')}</span>
@@ -236,8 +233,8 @@ function SizeControls({ model, unit, t }: PartProps & { unit: DisplayUnit }) {
       )}
       {choice.kind === 'distance' && (
         <>
-          <label className="field-row"><span>{fill(t('Real distance ({unit})'), { unit })}</span><LengthInput valueMm={choice.lengthMm} onChangeMm={(lengthMm) => change({ lengthMm })} unit={unit} minMm={0.1} /></label>
-          {size?.kind === 'distance' && problem === null && <p className="hint">{fill(t('A slip of one pixel at each end changes every length by {percent}%.'), { percent: (distanceSlip(size) * 200).toFixed(2) })}</p>}
+          <label className="field-row"><span>{fillText(t('Real distance ({unit})'), { unit })}</span><LengthInput valueMm={choice.lengthMm} onChangeMm={(lengthMm) => change({ lengthMm })} unit={unit} minMm={0.1} /></label>
+          {size?.kind === 'distance' && problem === null && <p className="hint">{fillText(t('A slip of one pixel at each end changes every length by {percent}%.'), { percent: (distanceSlip(size) * 200).toFixed(2) })}</p>}
         </>
       )}
       {choice.kind === 'scale' && (
@@ -253,9 +250,9 @@ function SizeControls({ model, unit, t }: PartProps & { unit: DisplayUnit }) {
       {problem === 'too-close' && <p className="window-notice is-problem" role="alert">{t('The two points are closer than 10 pixels. Put them further apart.')}</p>}
       {problem === 'not-four-corners' && <p className="window-notice is-problem" role="alert">{t('These four points do not make a sheet: one lies inside the others, or three are in a line.')}</p>}
       {mismatch !== null && Math.abs(mismatch - 1) > 0.07 && (
-        <p className="window-notice is-problem" role="alert">{fill(t('The corners look like a sheet {percent}% {way} than this size. Check the size, which way it lies, and the corners.'), { percent: Math.round(Math.abs(mismatch - 1) * 100), way: mismatch > 1 ? t('wider') : t('narrower') })}</p>
+        <p className="window-notice is-problem" role="alert">{fillText(t('The corners look like a sheet {percent}% {way} than this size. Check the size, which way it lies, and the corners.'), { percent: Math.round(Math.abs(mismatch - 1) * 100), way: mismatch > 1 ? t('wider') : t('narrower') })}</p>
       )}
-      {loaded && loaded.shrink > 1 && <p className="hint">{fill(t('This photo has {count} million pixels. It is worked on at 16 million.'), { count: Math.round((loaded.width * loaded.height) / 1e6) })}</p>}
+      {loaded && loaded.shrink > 1 && <p className="hint">{fillText(t('This photo has {count} million pixels. It is worked on at 16 million.'), { count: Math.round((loaded.width * loaded.height) / 1e6) })}</p>}
     </>
   )
 }
@@ -380,26 +377,26 @@ function Findings({ model, result, pieces, unit, t }: PartProps & { result: Phot
   const largest = result.paths.reduce((most, path) => Math.max(most, path.maxError), 0)
   const closed = result.paths.filter((path) => path.closed || path.circle).length
   const cut = result.paths.filter((path) => path.touchesBorder).length
-  const pixel = fill(t('One pixel is {length}.'), { length: formatDisplayDistance(result.mmPerPixel, unit, unit === 'in' ? 4 : 3) })
+  const pixel = fillText(t('One pixel is {length}.'), { length: formatDisplayDistance(result.mmPerPixel, unit, unit === 'in' ? 4 : 3) })
   const warnings = [
     pieces === 0 && (settings.mode === 'outline'
       ? t('Nothing was found. Check that the object lies inside the dashed frame, or tell whether it is lighter or darker.')
       : t('No lines were found. Check the dashed frame, or let paler lines count.')),
     cut > 0 && settings.mode === 'outline' && t('An outline, dashed in the picture, runs off the part being traced and follows its edge. Make the frame larger, or move the object.'),
-    result.leftOut > 0 && fill(t('{count} more shapes were left out. This is usually the grain of a table: trace a smaller part, or ignore larger marks.'), { count: result.leftOut }),
+    result.leftOut > 0 && fillText(t('{count} more shapes were left out. This is usually the grain of a table: trace a smaller part, or ignore larger marks.'), { count: result.leftOut }),
     settings.mode === 'outline' && result.leftOut === 0 && result.paths.length > 25 && t('So many outlines are usually the grain of a table or a pattern on it. Try telling the object apart by colour, or ignore larger marks.'),
     settings.mode === 'outline' && pieces > 0 && result.clarity < 0.9 && t('The object and what it lies on are hard to tell apart here. Look along the whole edge before you use it, or photograph it on something of another colour.'),
-    settings.toleranceMm < result.mmPerPixel && fill(t('The tolerance is finer than the photo shows: {length} is one pixel.'), { length: length(result.mmPerPixel) }),
+    settings.toleranceMm < result.mmPerPixel && fillText(t('The tolerance is finer than the photo shows: {length} is one pixel.'), { length: length(result.mmPerPixel) }),
     pieces > 0 && largest > settings.toleranceMm * 1.15 && t('One place is further off than the tolerance. It is ringed in the picture.'),
   ].filter((text): text is string => typeof text === 'string')
   return (
     <div className="photo-trace-findings">
       <p role="status" data-testid="photo-trace-findings">
-        <strong>{fill(t('Shapes: {count}'), { count: pieces })}</strong>{' · '}
-        {closed > 0 && `${fill(t('closed outlines: {count}'), { count: closed })} · `}
-        {closed < result.paths.length && `${fill(t('open lines: {count}'), { count: result.paths.length - closed })} · `}
-        {fill(t('largest error {length}'), { length: length(largest) })}{' · '}{pixel}
-        {result.specks > 0 && ` · ${fill(t('{count} small marks ignored'), { count: result.specks })}`}
+        <strong>{fillText(t('Shapes: {count}'), { count: pieces })}</strong>{' · '}
+        {closed > 0 && `${fillText(t('closed outlines: {count}'), { count: closed })} · `}
+        {closed < result.paths.length && `${fillText(t('open lines: {count}'), { count: result.paths.length - closed })} · `}
+        {fillText(t('largest error {length}'), { length: length(largest) })}{' · '}{pixel}
+        {result.specks > 0 && ` · ${fillText(t('{count} small marks ignored'), { count: result.specks })}`}
         {result.skippedReference && ` · ${t('the sheet or card is left out')}`}
         {working && ` · ${t('working…')}`}
       </p>

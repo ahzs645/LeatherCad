@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { clamp } from '../cad/cad-geometry'
 import type { TracingOverlay } from '../cad/cad-types'
 import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 import { openPhotoTrace } from '../ops/photo-trace/photo-trace-store'
 import { ModalWindow } from './ModalWindow'
 import './TracingModal.css'
@@ -95,17 +96,17 @@ export function TracingModal({
 
   return (
     <ModalWindow
-      title="Tracing overlays" size="l" onClose={onClose}
-      footerStart={<button type="button" className="button-danger" onClick={onDeleteActiveTracing} disabled={!activeTracingOverlay}>Delete tracing</button>}
+      title={t('Tracing overlays')} size="l" onClose={onClose}
+      footerStart={<button type="button" className="button-danger" onClick={onDeleteActiveTracing} disabled={!activeTracingOverlay}>{t('Delete tracing')}</button>}
     >
       <div className="window-section">
         <div className="button-row">
-          <button type="button" onClick={onImportTracing}>Import image or PDF</button>
+          <button type="button" onClick={onImportTracing}>{t('Import image or PDF')}</button>
           <button type="button" onClick={() => { onClose(); openPhotoTrace(activeTracingOverlay?.id ?? null) }}>{t('Turn into lines…')}</button>
         </div>
         {tracingOverlays.length > 0 && (
           <label className="field-row">
-            <span>Active tracing</span>
+            <span>{t('Active tracing')}</span>
             <select
               value={activeTracingOverlay?.id ?? ''}
               onChange={(event) => onSetActiveTracingOverlayId(event.target.value || null)}
@@ -130,30 +131,30 @@ export function TracingModal({
                 onPointerUp={handlePreviewPointerUp}
                 onPointerCancel={handlePreviewPointerUp}
                 data-drag={activeTracingOverlay.locked ? 'locked' : isDragging ? 'on' : 'off'}
-                title={activeTracingOverlay.locked ? 'Tracing is locked' : 'Drag to reposition (updates offset X/Y)'}
+                title={t(activeTracingOverlay.locked ? 'Tracing is locked' : 'Drag to reposition (updates offset X/Y)')}
               >
                 <img src={activeTracingOverlay.sourceUrl} alt={activeTracingOverlay.name} draggable={false} />
               </div>
               <p className="hint">
-                {activeTracingOverlay.kind === 'pdf' ? `PDF page ${pdfPageNumber}/${pdfPageCount}` : 'Image'}
+                {activeTracingOverlay.kind === 'pdf' ? fillText(t('PDF page {page}/{pages}'), { page: pdfPageNumber, pages: pdfPageCount }) : t('Image')}
                 {' · '}{Math.round(activeTracingOverlay.width)} × {Math.round(activeTracingOverlay.height)} px
-                {' · '}{activeTracingOverlay.dpi ? `${activeTracingOverlay.dpi} dpi` : 'DPI unset'}
+                {' · '}{activeTracingOverlay.dpi ? `${activeTracingOverlay.dpi} dpi` : t('DPI unset')}
               </p>
-              <p className="hint">Drag the image to reposition</p>
+              <p className="hint">{t('Drag the image to reposition')}</p>
             </div>
             {activeTracingOverlay.kind === 'pdf' && pdfPageCount > 1 && (
               <div className="window-section">
                 <label className="field-row">
-                  <span>PDF page</span>
+                  <span>{t('PDF page')}</span>
                   <select value={pdfPageNumber} onChange={(event) => onSetPdfTracingPage(activeTracingOverlay, Number(event.target.value))}>
                     {Array.from({ length: pdfPageCount }, (_, index) => index + 1).map((pageNumber) => (
-                      <option key={pageNumber} value={pageNumber}>Page {pageNumber}</option>
+                      <option key={pageNumber} value={pageNumber}>{fillText(t('Page {page}'), { page: pageNumber })}</option>
                     ))}
                   </select>
                 </label>
                 <div className="button-row">
-                  <button type="button" onClick={() => onSetPdfTracingPage(activeTracingOverlay, pdfPageNumber - 1)} disabled={pdfPageNumber <= 1}>Previous</button>
-                  <button type="button" onClick={() => onSetPdfTracingPage(activeTracingOverlay, pdfPageNumber + 1)} disabled={pdfPageNumber >= pdfPageCount}>Next</button>
+                  <button type="button" onClick={() => onSetPdfTracingPage(activeTracingOverlay, pdfPageNumber - 1)} disabled={pdfPageNumber <= 1}>{t('Previous')}</button>
+                  <button type="button" onClick={() => onSetPdfTracingPage(activeTracingOverlay, pdfPageNumber + 1)} disabled={pdfPageNumber >= pdfPageCount}>{t('Next')}</button>
                 </div>
               </div>
             )}
@@ -164,7 +165,7 @@ export function TracingModal({
                   checked={activeTracingOverlay.visible}
                   onChange={(event) => onUpdateTracingOverlay(activeTracingOverlay.id, { visible: event.target.checked })}
                 />
-                <span>Visible</span>
+                <span>{t('Visible')}</span>
               </label>
               <label className="check-row">
                 <input
@@ -172,15 +173,15 @@ export function TracingModal({
                   checked={activeTracingOverlay.locked}
                   onChange={(event) => onUpdateTracingOverlay(activeTracingOverlay.id, { locked: event.target.checked })}
                 />
-                <span>Lock editing</span>
+                <span>{t('Lock editing')}</span>
               </label>
             </div>
           </div>
           <div className="window-column">
             <div className="window-section">
-              <h3>Place</h3>
+              <h3>{t('Place')}</h3>
               <label className="field-row">
-                <span>Offset X</span>
+                <span>{t('Offset X')}</span>
                 <input
                   type="number"
                   step={1}
@@ -194,7 +195,7 @@ export function TracingModal({
                 />
               </label>
               <label className="field-row">
-                <span>Offset Y</span>
+                <span>{t('Offset Y')}</span>
                 <input
                   type="number"
                   step={1}
@@ -208,7 +209,7 @@ export function TracingModal({
                 />
               </label>
               <label className="field-row">
-                <span>Rotation (deg)</span>
+                <span>{t('Rotation (deg)')}</span>
                 <input
                   type="number"
                   step={1}
@@ -221,7 +222,7 @@ export function TracingModal({
                 />
               </label>
               <label className="field-row">
-                <span>Opacity</span>
+                <span>{t('Opacity')}</span>
                 <input
                   type="range"
                   min={0.05}
@@ -237,9 +238,9 @@ export function TracingModal({
               </label>
             </div>
             <div className="window-section">
-              <h3>Size</h3>
+              <h3>{t('Size')}</h3>
               <label className="field-row">
-                <span>Scale</span>
+                <span>{t('Scale')}</span>
                 <input
                   type="number"
                   min={0.001}
@@ -254,12 +255,12 @@ export function TracingModal({
                 />
               </label>
               <label className="field-row">
-                <span>DPI (physical scale)</span>
+                <span>{t('DPI (physical scale)')}</span>
                 <input
                   type="number"
                   min={1}
                   step={1}
-                  placeholder="(unset)"
+                  placeholder={t('(unset)')}
                   value={activeTracingOverlay.dpi ?? ''}
                   onChange={(event) => {
                     const value = Number(event.target.value)
@@ -280,31 +281,30 @@ export function TracingModal({
                     onUpdateTracingOverlay(activeTracingOverlay.id, { scale: mmPerPixel })
                   }}
                   disabled={!activeTracingOverlay.dpi}
-                  title="Set scale from DPI"
+                  title={t('Set scale from DPI')}
                 >
-                  Apply DPI
+                  {t('Apply DPI')}
                 </button>
               </div>
               <details>
-                <summary>Calibrate by ruler</summary>
+                <summary>{t('Calibrate by ruler')}</summary>
                 <div className="window-section">
                   <p className="hint">
-                    Pick two points on the image (in image pixels) whose real-world distance you know,
-                    then enter that distance below. Apply derives a DPI and rescales the overlay.
+                    {t('Pick two points on the image (in image pixels) whose real-world distance you know, then enter that distance below. Apply derives a DPI and rescales the overlay.')}
                   </p>
                   <div className="button-row">
                   <button
                     type="button"
                     onClick={() => {
-                      const sx = Number(window.prompt('Start X (px)', '0'))
+                      const sx = Number(window.prompt(t('Start X (px)'), '0'))
                       if (!Number.isFinite(sx)) return
-                      const sy = Number(window.prompt('Start Y (px)', '0'))
+                      const sy = Number(window.prompt(t('Start Y (px)'), '0'))
                       if (!Number.isFinite(sy)) return
-                      const ex = Number(window.prompt('End X (px)', '100'))
+                      const ex = Number(window.prompt(t('End X (px)'), '100'))
                       if (!Number.isFinite(ex)) return
-                      const ey = Number(window.prompt('End Y (px)', '0'))
+                      const ey = Number(window.prompt(t('End Y (px)'), '0'))
                       if (!Number.isFinite(ey)) return
-                      const mm = Number(window.prompt('Measured length (mm)', '100'))
+                      const mm = Number(window.prompt(t('Measured length (mm)'), '100'))
                       if (!Number.isFinite(mm) || mm <= 0) return
                       const pixelDist = Math.hypot(ex - sx, ey - sy)
                       if (pixelDist < 1) return
@@ -316,7 +316,7 @@ export function TracingModal({
                       })
                     }}
                   >
-                    Calibrate…
+                    {t('Calibrate…')}
                   </button>
                   </div>
                 </div>
@@ -325,7 +325,7 @@ export function TracingModal({
           </div>
         </div>
       ) : (
-        <p className="hint">Import a tracing file to begin.</p>
+        <p className="hint">{t('Import a tracing file to begin.')}</p>
       )}
     </ModalWindow>
   )

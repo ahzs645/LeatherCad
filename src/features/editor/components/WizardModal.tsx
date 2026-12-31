@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { useGeneratedPattern } from '../hooks/useGeneratedPattern'
 import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 import type { GeneratedPattern } from '../ops/generated-patterns'
 import {
   cleanValues,
@@ -111,7 +112,7 @@ function GeneratorWindow({ onClose, onGenerate, defaultLayerId, defaultLineTypeI
     if (replace) onGenerate(generator.type, params, replace)
     else onGenerate(generator.type, params)
   }
-  const amount = (problem: GeneratorProblem) => t(problem.message).replace('{amount}', String(Number((problem.amount ?? 0).toFixed(2))))
+  const amount = (problem: GeneratorProblem) => fillText(t(problem.message), { amount: Number((problem.amount ?? 0).toFixed(2)) })
 
   return (
     <ModalWindow
@@ -178,7 +179,7 @@ function GeneratorWindow({ onClose, onGenerate, defaultLayerId, defaultLineTypeI
         <div className="generator-view">
           <GeneratorPreview result={result} measure={pointed ? result?.measures[decided ?? pointed.key] : undefined} outdated={problems.length > 0} />
           <p className="generator-note" data-testid="generator-note">
-            {decided ? `${t(pointed!.label)}: ${t('counts towards')} ${t(generator.fields.find((field) => field.key === decided)!.label)}.` : pointed?.note ? t(pointed.note) : ''}
+            {decided ? fillText(t('{setting}: counts towards {total}.'), { setting: t(pointed!.label), total: t(generator.fields.find((field) => field.key === decided)!.label) }) : pointed?.note ? t(pointed.note) : ''}
           </p>
         </div>
 

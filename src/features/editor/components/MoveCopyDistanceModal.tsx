@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 import { ModalWindow } from './ModalWindow'
 
 export type MoveCopyDistanceMode = 'move' | 'copy'
@@ -18,6 +20,7 @@ export function MoveCopyDistanceModal({
   onClose,
   onApply,
 }: MoveCopyDistanceModalProps) {
+  const t = useTranslate()
   const [dx, setDx] = useState(10)
   const [dy, setDy] = useState(0)
   const [operation, setOperation] = useState<MoveCopyDistanceMode>(mode)
@@ -42,27 +45,27 @@ export function MoveCopyDistanceModal({
 
   return (
     <ModalWindow
-      title={operation === 'copy' ? 'Copy by distance' : 'Move by distance'}
-      subtitle={`${selectedShapeCount} selected shape${selectedShapeCount === 1 ? '' : 's'}`}
+      title={t(operation === 'copy' ? 'Copy by distance' : 'Move by distance')}
+      subtitle={fillText(t(selectedShapeCount === 1 ? '{count} selected shape' : '{count} selected shapes'), { count: selectedShapeCount })}
       size="s"
       onClose={onClose}
-      footerStart={<button type="button" onClick={handleReset}>Reset</button>}
+      footerStart={<button type="button" onClick={handleReset}>{t('Reset')}</button>}
       footer={<>
-        <button type="button" onClick={onClose}>Cancel</button>
-        <button type="button" className="button-primary" onClick={handleApply} disabled={!canApply}>Apply</button>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        <button type="button" className="button-primary" onClick={handleApply} disabled={!canApply}>{t('Apply')}</button>
       </>}
     >
-      <div className="segmented" role="group" aria-label="Move or copy operation">
+      <div className="segmented" role="group" aria-label={t('Move or copy operation')}>
         <button type="button" className={operation === 'move' ? 'active' : ''} aria-pressed={operation === 'move'} onClick={() => setOperation('move')}>
-          Move
+          {t('Move')}
         </button>
         <button type="button" className={operation === 'copy' ? 'active' : ''} aria-pressed={operation === 'copy'} onClick={() => setOperation('copy')}>
-          Copy
+          {t('Copy')}
         </button>
       </div>
       <div className="window-section">
         <label className="field-row">
-          <span>X distance (mm)</span>
+          <span>{t('X distance (mm)')}</span>
           <input
             type="number"
             step={0.1}
@@ -71,7 +74,7 @@ export function MoveCopyDistanceModal({
           />
         </label>
         <label className="field-row">
-          <span>Y distance (mm)</span>
+          <span>{t('Y distance (mm)')}</span>
           <input
             type="number"
             step={0.1}

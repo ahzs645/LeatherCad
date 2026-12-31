@@ -1,4 +1,5 @@
 import type { Layer } from '../cad/cad-types'
+import { useTranslate } from '../hooks/useTranslate'
 
 type LayerSidePanelProps = {
   activeLayer: Layer | null
@@ -79,6 +80,7 @@ export function LayerSidePanel({
   onFlattenAllLayers,
   onOpenLayerColorModal,
 }: LayerSidePanelProps) {
+  const t = useTranslate()
   return (
     <div className="layer-side-panel">
       <div className="layer-side-list">
@@ -97,7 +99,7 @@ export function LayerSidePanel({
               <button
                 type="button"
                 className="layer-side-toggle"
-                title={layer.visible ? 'Hide layer' : 'Show layer'}
+                title={t(layer.visible ? 'Hide layer' : 'Show layer')}
                 onClick={(e) => {
                   e.stopPropagation()
                   onSetActiveLayerId(layer.id)
@@ -109,7 +111,7 @@ export function LayerSidePanel({
               <button
                 type="button"
                 className="layer-side-toggle"
-                title={layer.locked ? 'Unlock layer' : 'Lock layer'}
+                title={t(layer.locked ? 'Unlock layer' : 'Lock layer')}
                 onClick={(e) => {
                   e.stopPropagation()
                   onSetActiveLayerId(layer.id)
@@ -131,47 +133,47 @@ export function LayerSidePanel({
         })}
       </div>
       <div className="layer-side-toolbar">
-        <button type="button" onClick={onAddLayer} title="Add layer">
+        <button type="button" onClick={onAddLayer} title={t('Add layer')}>
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
             <line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />
           </svg>
         </button>
-        <button type="button" onClick={onRenameActiveLayer} disabled={!activeLayer} title="Rename layer">
-          Rename
+        <button type="button" onClick={onRenameActiveLayer} disabled={!activeLayer} title={t('Rename layer')}>
+          {t('Rename')}
         </button>
-        <button type="button" onClick={onMoveLayerUp} disabled={!activeLayer || layers.length < 2} title="Move layer up">
+        <button type="button" onClick={onMoveLayerUp} disabled={!activeLayer || layers.length < 2} title={t('Move layer up')}>
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="18 15 12 9 6 15" />
           </svg>
         </button>
-        <button type="button" onClick={onMoveLayerDown} disabled={!activeLayer || layers.length < 2} title="Move layer down">
+        <button type="button" onClick={onMoveLayerDown} disabled={!activeLayer || layers.length < 2} title={t('Move layer down')}>
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="6 9 12 15 18 9" />
           </svg>
         </button>
-        <button type="button" onClick={onOpenLayerColorModal} disabled={layers.length === 0} title="Layer colors">
-          Colors
+        <button type="button" onClick={onOpenLayerColorModal} disabled={layers.length === 0} title={t('Layer colors')}>
+          {t('Colors')}
         </button>
-        <button type="button" onClick={onShowAllLayers} disabled={layers.length === 0} title="Show all layers">
-          Show All
+        <button type="button" onClick={onShowAllLayers} disabled={layers.length === 0} title={t('Show all layers')}>
+          {t('Show All')}
         </button>
-        <button type="button" onClick={onHideOtherLayers} disabled={!activeLayer || layers.length < 2} title="Hide other layers">
-          Hide Others
+        <button type="button" onClick={onHideOtherLayers} disabled={!activeLayer || layers.length < 2} title={t('Hide other layers')}>
+          {t('Hide Others')}
         </button>
-        <button type="button" onClick={onSelectActiveLayerShapes} disabled={!activeLayer} title="Select all shapes on active layer">
-          Select Layer
+        <button type="button" onClick={onSelectActiveLayerShapes} disabled={!activeLayer} title={t('Select all shapes on active layer')}>
+          {t('Select Layer')}
         </button>
-        <button type="button" onClick={onMoveSelectionToActiveLayer} disabled={!activeLayer} title="Move selected shapes to active layer">
-          Assign Sel
+        <button type="button" onClick={onMoveSelectionToActiveLayer} disabled={!activeLayer} title={t('Move selected shapes to active layer')}>
+          {t('Assign Sel')}
         </button>
-        <button type="button" onClick={onMergeActiveLayerIntoBelow} disabled={!activeLayer || layers.length < 2} title="Merge active layer into below">
-          Merge Below
+        <button type="button" onClick={onMergeActiveLayerIntoBelow} disabled={!activeLayer || layers.length < 2} title={t('Merge active layer into below')}>
+          {t('Merge Below')}
         </button>
-        <button type="button" onClick={onFlattenAllLayers} disabled={layers.length < 2} title="Flatten all layers">
-          Flatten
+        <button type="button" onClick={onFlattenAllLayers} disabled={layers.length < 2} title={t('Flatten all layers')}>
+          {t('Flatten')}
         </button>
-        <button type="button" onClick={onDeleteLayer} disabled={!activeLayer || layers.length < 2} title="Delete layer">
+        <button type="button" onClick={onDeleteLayer} disabled={!activeLayer || layers.length < 2} title={t('Delete layer')}>
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
             <polyline points="3 6 5 6 21 6" />
             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />

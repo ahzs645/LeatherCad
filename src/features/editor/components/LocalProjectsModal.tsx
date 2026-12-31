@@ -1,4 +1,5 @@
-import { useTranslate } from '../hooks/useTranslate'
+import { useTranslate, type Translator } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 import { useEffect, useMemo, useState } from 'react'
 import type { StoredEditorDocument } from '../localdb/app-data-client'
 import { withEditorLocalDataClient } from '../localdb/editor-local-data-client'
@@ -22,10 +23,13 @@ function formatDate(timestamp: number) {
   })
 }
 
-function projectMeta(project: StoredEditorDocument) {
+function projectMeta(project: StoredEditorDocument, t: Translator) {
   const shapeCount = project.doc.objects.length
   const layerCount = project.doc.layers.length
-  return `${shapeCount} shape${shapeCount === 1 ? '' : 's'}, ${layerCount} layer${layerCount === 1 ? '' : 's'}`
+  return fillText(t('{contents} · updated {date}'), {
+    contents: [fillText(t(shapeCount === 1 ? '{count} shape' : '{count} shapes'), { count: shapeCount }), fillText(t(layerCount === 1 ? '{count} layer' : '{count} layers'), { count: layerCount })].join(', '),
+    date: formatDate(project.updatedAt),
+  })
 }
 
 export function LocalProjectsModal({
@@ -108,9 +112,9 @@ export function LocalProjectsModal({
               />
               <span className="window-list-name">
                 {project.name}
-                {t(activeLocalDocumentId === project.id ? ' (current)' : '')}
+                {activeLocalDocumentId === project.id && t(' (current)')}
               </span>
-              <small>{projectMeta(project)} {t('· updated')} {formatDate(project.updatedAt)}</small>
+              <small>{projectMeta(project, t)}</small>
             </label>
           ))}
         </div>

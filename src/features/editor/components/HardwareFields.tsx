@@ -90,7 +90,7 @@ export function HardwarePartFields({ value, onChange: change, withHalf = true }:
       {kind !== 'clasp' && number('thicknessMm', 'Thickness')}
       {kind === 'clasp' && part.half !== 'lining' && number('reachMm', 'Post goes through')}
       {!isRound && (
-        <ExpressionField label="Rotation" value={part.rotationDeg} unit="°" testId="hardware-rotation" onCommit={(deg) => deg !== null && onChange({ rotationDeg: deg })} />
+        <ExpressionField label={t('Rotation')} value={part.rotationDeg} unit="°" testId="hardware-rotation" onCommit={(deg) => deg !== null && onChange({ rotationDeg: deg })} />
       )}
       {kind !== 'clasp' && (
         <label className="tool-option-field">
@@ -134,7 +134,7 @@ export function NextHardwareFields({ kinds, withHalf }: { kinds: readonly Hardwa
           </select>
         </label>
         {shown === 'custom' && (
-          <ExpressionField label="Hole" value={customHardwareDiameterMm} unit="mm" min={0.1} onCommit={(value) => value !== null && setCustomHardwareDiameterMm(value)} />
+          <ExpressionField label={t('Hole')} value={customHardwareDiameterMm} unit="mm" min={0.1} onCommit={(value) => value !== null && setCustomHardwareDiameterMm(value)} />
         )}
       </Group>
       {shown !== '' && isPart(shown) && (

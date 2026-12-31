@@ -57,6 +57,6 @@ export function CommunityOperationsPanel() {
       {!audit.isDone && <div className="button-row"><button disabled={busy} onClick={() => void run(async () => { const next = checkedCloudPage(await transport.query<CloudPage<Audit>>('communityModeration:audit', { cursor: audit.continueCursor })); if (active.current) setAudit(previous => mergeCloudPage(previous, next)) })}>{t('community.moreAudit', 'Load more audit records')}</button></div>}
       </div>
     </details>}
-    {error && <p className="window-notice is-problem" role="alert">{error}</p>}
+    {error && <p className="window-notice is-problem" role="alert">{t(error)}</p>}
   </section>
 }

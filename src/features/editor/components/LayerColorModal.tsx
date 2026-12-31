@@ -1,4 +1,5 @@
 import type { Layer } from '../cad/cad-types'
+import { useTranslate } from '../hooks/useTranslate'
 import { LayerColorSettingsSection } from './LayerColorSettingsSection'
 import { ModalWindow } from './ModalWindow'
 
@@ -31,16 +32,17 @@ export function LayerColorModal({
   onClearLayerColorOverride,
   onResetLayerColors,
 }: LayerColorModalProps) {
+  const t = useTranslate()
   if (!open) {
     return null
   }
 
   return (
     <ModalWindow
-      title="Layer colors"
-      subtitle="Layer 1 is treated as front. Lower rows move toward back."
+      title={t('Layer colors')}
+      subtitle={t('Layer 1 is treated as front. Lower rows move toward back.')}
       onClose={onClose}
-      footerStart={<button type="button" onClick={onResetLayerColors}>Reset colors</button>}
+      footerStart={<button type="button" onClick={onResetLayerColors}>{t('Reset colors')}</button>}
     >
       <LayerColorSettingsSection
         layers={layers}

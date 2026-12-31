@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 import { ModalWindow } from './ModalWindow'
 
 export type LengthAdjustMode = 'none' | 'length' | 'ratio'
@@ -16,6 +18,7 @@ export function LengthAdjustModal({
   onApply,
   onClose,
 }: LengthAdjustModalProps) {
+  const t = useTranslate()
   const [mode, setMode] = useState<LengthAdjustMode>('length')
   const [lengthMm, setLengthMm] = useState(String(currentLengthMm.toFixed(2)))
   const [ratioPercent, setRatioPercent] = useState('100')
@@ -44,13 +47,13 @@ export function LengthAdjustModal({
 
   return (
     <ModalWindow
-      title="Adjust length"
-      subtitle={`Current length: ${currentLengthMm.toFixed(2)} mm`}
+      title={t('Adjust length')}
+      subtitle={fillText(t('Current length: {length} mm'), { length: currentLengthMm.toFixed(2) })}
       size="s"
       onClose={onClose}
       footer={<>
-        <button type="button" onClick={onClose}>Cancel</button>
-        <button type="button" className="button-primary" onClick={apply}>Apply</button>
+        <button type="button" onClick={onClose}>{t('Cancel')}</button>
+        <button type="button" className="button-primary" onClick={apply}>{t('Apply')}</button>
       </>}
     >
       <div className="window-section">
@@ -61,7 +64,7 @@ export function LengthAdjustModal({
             checked={mode === 'none'}
             onChange={() => setMode('none')}
           />
-          <span>No adjustment</span>
+          <span>{t('No adjustment')}</span>
         </label>
         <label className="check-row">
           <input
@@ -70,7 +73,7 @@ export function LengthAdjustModal({
             checked={mode === 'length'}
             onChange={() => setMode('length')}
           />
-          <span>Use length</span>
+          <span>{t('Use length')}</span>
         </label>
         <label className="check-row">
           <input
@@ -79,12 +82,12 @@ export function LengthAdjustModal({
             checked={mode === 'ratio'}
             onChange={() => setMode('ratio')}
           />
-          <span>Use ratio</span>
+          <span>{t('Use ratio')}</span>
         </label>
       </div>
       <div className="window-section">
         <label className="field-row">
-          <span>Target length (mm)</span>
+          <span>{t('Target length (mm)')}</span>
           <input
             type="number"
             min={0.01}
@@ -95,7 +98,7 @@ export function LengthAdjustModal({
           />
         </label>
         <label className="field-row">
-          <span>Scale (%)</span>
+          <span>{t('Scale (%)')}</span>
           <input
             type="number"
             min={0.01}

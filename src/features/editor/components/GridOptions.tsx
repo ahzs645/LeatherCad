@@ -37,7 +37,7 @@ export function GridOptions() {
         {check('Rulers', preferences.edgeRulers, (edgeRulers) => updateInterfacePreferences({ edgeRulers }), 'grid-rulers')}
       </div>
       <div className="grid-options-row">
-        <GridStepSelect className="grid-options-field" label="Spacing" />
+        <GridStepSelect className="grid-options-field" label={t('Spacing')} />
         <label className="grid-options-field">
           <span>{t('Unit')}</span>
           <select data-testid="grid-unit" value={ui.state.displayUnit} onChange={(event) => ui.actions.setDisplayUnit(event.target.value as DisplayUnit)}>
