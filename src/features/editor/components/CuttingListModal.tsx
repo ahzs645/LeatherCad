@@ -1,3 +1,4 @@
+import { lazyResource } from 'document-kit'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { openPrintWindow, printPages } from '../documents/document-pages'
 import { downloadFile } from '../editor-utils'
@@ -43,6 +44,7 @@ function dateIn(language: string) {
   return /[^\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Greek}\p{Script=Common}]/u.test(named) ? today.toLocaleDateString(language) : named
 }
 
+type PageRequest = () => Promise<SheetPages>
 const WORD = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 /** The pages wait for the typing to stop. */
 const PAUSE_MS = 200
@@ -61,7 +63,8 @@ export function CuttingListModal({ sheet, onClose }: { sheet: PrintedSheet; onCl
   const [title, setTitle] = useState((drawing.documentName ?? '').replace(/(\.doc)?\.(json|lcad|lcc)$/i, ''))
   const [notice, setNotice] = useState('')
   const hasPages = useRef(false)
-  const [shown, setShown] = useState<{ options: SheetOptions; sheet: PrintedSheet; laid: SheetPages } | null>(null)
+  const activeRequest = useRef<PageRequest | null>(null)
+  const [shown, setShown] = useState<{ request: PageRequest; laid: SheetPages } | null>(null)
 
   const { shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins, making, thicknessMm } = drawing
   const document = useMemo(() => ({ objects: shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins, making }),
@@ -72,29 +75,36 @@ export function CuttingListModal({ sheet, onClose }: { sheet: PrintedSheet; onCl
     title: title.trim() || t('Untitled pattern'), thicknessMm, unit: displayUnit, paper, prices, t, date: dateIn(language), own,
   }), [title, thicknessMm, displayUnit, paper, prices, t, language, own])
 
-  const layOut = useCallback(() => (sheet === 'list' ? layOutCuttingList(list, options) : layOutInstructions(list, document, options)), [document, list, options, sheet])
+  // A print or download can start before the preview finishes, even
+  // before its timer runs. Share one layout per drawing, sheet and settings.
+  const request = useMemo(() => lazyResource(() => sheet === 'list'
+    ? layOutCuttingList(list, options)
+    : layOutInstructions(list, document, options)), [document, list, options, sheet])
+  const laidNow = useCallback(async () => {
+    const laid = await request()
+    // A successful retry from Save or Print also restores a failed preview.
+    if (activeRequest.current === request) {
+      hasPages.current = true
+      setShown((last) => last?.request === request ? last : { request, laid })
+      setNotice('')
+    }
+    return laid
+  }, [request])
 
-  // The pages on screen are the pages of the file: they come from the same layout.
   useEffect(() => {
     if (list.pieces.length === 0) return
-    let isWanted = true
+    activeRequest.current = request
     const timer = setTimeout(() => {
-      layOut().then((laid) => {
-        if (!isWanted) return
-        hasPages.current = true
-        setShown({ options, sheet, laid })
-        setNotice('')
-      }, () => {
-        if (isWanted) setNotice(t('The page could not be made. Check the connection and try again.'))
+      void laidNow().catch(() => {
+        if (activeRequest.current === request) setNotice(t('The page could not be made. Check the connection and try again.'))
       })
     }, hasPages.current ? PAUSE_MS : 0)
     return () => {
-      isWanted = false
+      activeRequest.current = null
       clearTimeout(timer)
     }
-  }, [layOut, list, options, sheet, t])
-  const isCurrent = shown?.options === options && shown.sheet === sheet
-  const laidNow = () => (isCurrent ? Promise.resolve(shown.laid) : layOut())
+  }, [laidNow, list, request, t])
+  const isCurrent = shown?.request === request
 
   const save = async (kind: 'pdf' | 'docx') => {
     try {
