@@ -13,6 +13,7 @@ import type {
 } from '../cad/cad-types'
 import type { PieceMeshData } from './piece-mesh'
 import type { LeatherSkins } from './leather-skins'
+import type { LeatherStamps } from './leather-stamps'
 import type { SharedMaterials } from './shared-materials'
 import { ThreeFoldManager } from './fold-manager'
 import type { StitchPair } from './final-product-types'
@@ -59,6 +60,8 @@ export type ModelBuilderMaterials = {
   assembledSideMaterial: MeshStandardMaterial
   /** Leather laid on the pattern; it goes before every other material of the piece it is on. */
   leather?: LeatherSkins
+  /** Letters pressed into the pieces. */
+  stamps?: LeatherStamps
 }
 
 export type CommonRebuildParams = {

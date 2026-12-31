@@ -14,6 +14,7 @@ import {
   Vector3,
 } from 'three'
 import { fitSkin, type LeatherSkin } from './leather-skins'
+import { stampMesh, type LeatherStamp } from './leather-stamps'
 import type { OutlinePolygon } from './three-bridge-types'
 import type { FoldLine, StitchHole } from '../cad/cad-types'
 import { buildAssemblyDiagnostics, type AssemblyDiagnostic } from '../assembly/assembly-diagnostics'
@@ -65,7 +66,7 @@ function panelNormal(points: Vector3[]) {
 }
 
 /** What a panel is covered in, and the skin its mesh has to be fitted to when that is leather from the pattern. */
-type PanelLook = (panel: SolvedFoldPanel) => { material: MeshStandardMaterial; skin: LeatherSkin | null }
+type PanelLook = (panel: SolvedFoldPanel) => { material: MeshStandardMaterial; skin: LeatherSkin | null; stamp: LeatherStamp | null }
 
 /** Names an outline to the leather laid on the pattern. */
 export const outlineLeatherKey = (outline: OutlinePolygon) => `${outline.layerId}:${outline.shapeIds.join('+')}`
@@ -264,6 +265,8 @@ function addPanelMeshes(
     mesh.name = `final-product-panel-${panel.id}`
     mesh.userData.layerId = panel.layerId
     group.add(mesh)
+    const letters = look.stamp && stampMesh(geometry, look.stamp)
+    if (letters) group.add(letters)
     if ((panel.stackLevel ?? 0) === 0) {
       addPanelEdgeFinishing(group, panel, panelMaterial, transform, thicknessMm, result.hinges.map((hinge) => hinge.foldLine), maxStackLevel)
     }
@@ -796,12 +799,13 @@ export function rebuildFinalProductModel({
   const lookFor: PanelLook = (panel) => {
     const outlines = outlinePolygons.filter((outline) =>
       outline.layerId === panel.layerId && panel.polygon.every((point) => isOnOutline(outline.polygon, point)))
+    const stamp = outlines.reduce<LeatherStamp | null>((found, outline) => found ?? materials.stamps?.stampFor(outlineLeatherKey(outline)) ?? null, null)
     for (const outline of outlines) {
       const skin = materials.leather?.skinFor(outlineLeatherKey(outline), materials.assembledFrontMaterial)
-      if (skin) return { material: skin.front, skin }
+      if (skin) return { material: skin.front, skin, stamp }
     }
     const textured = hasActiveTexture && outlines.some((outline) => outline.shapeIds.some((shapeId) => texturedShapeIdSet.has(shapeId)))
-    return { material: textured ? materials.leftTextureMaterial : materials.assembledFrontMaterial, skin: null }
+    return { material: textured ? materials.leftTextureMaterial : materials.assembledFrontMaterial, skin: null, stamp }
   }
 
   addPanelMeshes(finalProductGroup, result, lookFor, transform, previewSettings.thicknessMm)

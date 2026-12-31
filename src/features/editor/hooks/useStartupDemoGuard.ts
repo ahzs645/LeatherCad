@@ -20,3 +20,14 @@ export function useStartupDemoGuard(buildDoc: () => unknown) {
     return () => !interacted.current && JSON.stringify(latest.current()) === initial
   }, [])
 }
+
+/** Remembers the drawings the app itself puts on the screen when it starts, so
+ * that a sample nobody touched is not kept as if it were somebody's work. */
+export function useUntouchedStart(buildDoc: () => unknown) {
+  const latest = useRef(buildDoc), started = useRef(new Set<string>())
+  useLayoutEffect(() => { latest.current = buildDoc })
+  const noteStart = useCallback(() => { started.current.add(JSON.stringify(latest.current())) }, [])
+  useEffect(noteStart, [noteStart])
+  const isUntouched = useCallback((raw: string) => started.current.has(raw), [])
+  return { noteStart, isUntouched }
+}

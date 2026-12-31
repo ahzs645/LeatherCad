@@ -8,6 +8,8 @@ type UseAutoSaveParams<TDoc> = {
   buildDoc: () => TDoc
   setStatus: (value: string) => void
   localDocumentId?: string | null
+  /** A drawing nobody has worked on yet, such as the sample the app starts with. */
+  isUntouched?: (serializedDoc: string) => boolean
   onFailure?: (serializedDoc: string, message: string) => void
 }
 
@@ -31,6 +33,10 @@ export function useAutoSave<TDoc>(params: UseAutoSaveParams<TDoc>) {
   })
 
   useEffect(() => {
+    /** Nothing to save: it is saved already, or it is only what the app started with. */
+    const isKept = (raw: string, localDocumentId: string | null) => acknowledged.current
+      ? acknowledged.current.raw === raw && acknowledged.current.localDocumentId === localDocumentId
+      : Boolean(optionsRef.current.isUntouched?.(raw))
     if (!enabled || typeof window === 'undefined') {
       return
     }
@@ -42,6 +48,7 @@ export function useAutoSave<TDoc>(params: UseAutoSaveParams<TDoc>) {
       try {
         serialized = JSON.stringify(buildDocRef.current())
         const localDocumentId = optionsRef.current.localDocumentId ?? null
+        if (isKept(serialized, localDocumentId)) return
         await writeAutoSaveSnapshot(serialized, localDocumentId)
         acknowledged.current = { raw: serialized, localDocumentId }
         if (!disposed) setStatusRef.current(`Auto-saved at ${new Date().toLocaleTimeString()}`)
@@ -58,7 +65,7 @@ export function useAutoSave<TDoc>(params: UseAutoSaveParams<TDoc>) {
     const saveAtExit = () => {
       try {
         const raw = JSON.stringify(buildDocRef.current()), localDocumentId = optionsRef.current.localDocumentId ?? null
-        if (acknowledged.current?.raw === raw && acknowledged.current.localDocumentId === localDocumentId) return true
+        if (isKept(raw, localDocumentId)) return true
         const saved = persistExitDraft(raw, localDocumentId)
         if (saved) acknowledged.current = { raw, localDocumentId }
         return saved

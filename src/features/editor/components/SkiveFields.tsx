@@ -25,7 +25,7 @@ export function SkiveFields({ skive, onChange }: { skive?: PieceSkive; onChange:
       </label>
       {skive && field('toMm', 'Down to (mm)', 10, 0.1)}
       {skive && field('widthMm', 'Strip width (mm)', WIDEST_SKIVE_MM, 1)}
-      <p className="hint">Added to the making steps. The 3D view keeps the full thickness.</p>
+      <p className="hint">Added to the making steps. The sewn edges are drawn thinner in 3D.</p>
     </>
   )
 }

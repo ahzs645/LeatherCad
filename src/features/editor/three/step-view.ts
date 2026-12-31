@@ -17,6 +17,8 @@ export type StepLine = { pieceId: string; points: readonly Point[]; as: 'edge' |
 export type StepView = {
   pieceIds: ReadonlySet<string>
   raised: { pieceIds: ReadonlySet<string>; pieceId: string; ontoPieceId: string; side: PieceFace; onto: (point: Point) => Point; liftMm: number } | null
+  /** All that is sewn in the end, which says what edges are pared for it. */
+  whole: Pick<ThreeBridgeDocument, 'stitchHoles' | 'seamConnections' | 'faceJoins'>
   /** Holes that are punched and have no thread in them yet. */
   emptyHoleIds: ReadonlySet<string>
   /** Those that are made in this very step. */
@@ -39,11 +41,14 @@ export function viewAtStep({ document, steps, index, study: { lying, meshById },
   const step = steps[index]
   const standing = standingAfter(steps, index + 1)
   const done = steps.slice(0, index + 1).filter(({ isHidden }) => !isHidden)
-  const pieces = document.patternPieces
+  // What has not been done to a piece yet does not show on it.
+  const ahead = new Set(steps.slice(index + 1).filter(({ isHidden }) => !isHidden).map(({ id }) => id))
+  const pieces = document.patternPieces.map((piece) => (piece.skive && ahead.has(`skive:${piece.id}`) ? { ...piece, skive: undefined } : piece))
+  const shapes = document.shapes.filter(({ id }) => !ahead.has(`stamp:${id}`))
   const whole = pieces.filter(({ goesWith }) => !goesWith).map(({ id }) => id)
   if (standing.isShut) {
     const none: ReadonlySet<string> = new Set()
-    return { document, opened: openedAt(1), view: { pieceIds: new Set(whole), raised: null, emptyHoleIds: none, newHoleIds: none, lines: [], up: null, key: 'shut' } }
+    return { document, opened: openedAt(1), view: { pieceIds: new Set(whole), raised: null, whole: document, emptyHoleIds: none, newHoleIds: none, lines: [], up: null, key: 'shut' } }
   }
   const isTrial = step.id === 'dry-fit'
   const allGlue = steps.filter(({ glue }) => glue)
@@ -82,7 +87,7 @@ export function viewAtStep({ document, steps, index, study: { lying, meshById },
   const up = entry ? { pieceId: entry.ontoPieceId, side: entry.side } : lastEntry && !isTrial ? { pieceId: lastEntry.ontoPieceId, side: lastEntry.side } : null
   return {
     document: {
-      ...document, foldLines, stitchHoles: visibleHoles,
+      ...document, patternPieces: pieces, shapes, foldLines, stitchHoles: visibleHoles,
       seamConnections: document.seamConnections.filter(({ from, to }) => isTogether(from.pieceId, to.pieceId)),
       stitchPairs: standing.sews.size > 0 ? document.stitchPairs : [],
       faceJoins: document.faceJoins?.filter(({ pieceId, ontoPieceId, opens }) => pairs.has(pairOf(pieceId, ontoPieceId)) || (!opens && isTogether(pieceId, ontoPieceId))),
@@ -92,6 +97,7 @@ export function viewAtStep({ document, steps, index, study: { lying, meshById },
     view: {
       pieceIds: shown,
       raised: entry ? { pieceIds: new Set(before([entry.pieceId])), pieceId: entry.pieceId, ontoPieceId: entry.ontoPieceId, side: entry.side, onto: entry.onto, liftMm: LIFT_MM } : null,
+      whole: document,
       emptyHoleIds: new Set(visibleHoles.flatMap(({ id }) => (standing.sews.has(id) ? [] : [id]))),
       newHoleIds: new Set(step.does.punches),
       lines, up,

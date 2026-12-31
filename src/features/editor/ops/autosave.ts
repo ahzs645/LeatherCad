@@ -1,11 +1,12 @@
 import { safeLocalStorageGet, safeLocalStorageSet } from './safe-storage'
 import { withEditorLocalDataClient } from '../localdb/editor-local-data-client'
-import { createDraftSnapshot, discardRecoveryDrafts, DRAFT_KEYS, persistDraftSnapshot, readRecoveryDrafts, type DraftWriteResult } from './draft-recovery'
+import { createDraftSnapshot, discardRecoveryDrafts, draftKey, persistDraftSnapshot, readRecoveryDrafts, type DraftWriteResult } from './draft-recovery'
 
 export const AUTOSAVE_STORAGE_KEY = 'leathercad-autosave-v1'
 export const AUTOSAVE_PREF_KEY = 'leathercad-autosave-enabled-v1'
 
-export function loadAutoSaveEnabled(defaultValue = false): boolean {
+/** On unless it was switched off here. */
+export function loadAutoSaveEnabled(defaultValue = true): boolean {
   if (typeof window === 'undefined') {
     return defaultValue
   }
@@ -33,7 +34,7 @@ export function readAutoSaveSnapshot(): string | null {
     return null
   }
   try {
-    const snapshot = JSON.parse(safeLocalStorageGet(DRAFT_KEYS.autosave) ?? 'null') as { serializedDoc?: unknown } | null
+    const snapshot = JSON.parse(safeLocalStorageGet(draftKey('autosave')) ?? 'null') as { serializedDoc?: unknown } | null
     if (typeof snapshot?.serializedDoc === 'string') return snapshot.serializedDoc
   } catch { /* Legacy snapshots remain readable. */ }
   return safeLocalStorageGet(AUTOSAVE_STORAGE_KEY)
@@ -43,7 +44,7 @@ export function clearAutoSaveSnapshot(): Promise<void> {
   return discardRecoveryDrafts(['autosave'])
 }
 
-export async function loadAutoSaveEnabledFromLocalDb(defaultValue = false): Promise<boolean> {
+export async function loadAutoSaveEnabledFromLocalDb(defaultValue = true): Promise<boolean> {
   const stored = await withEditorLocalDataClient((client) => client.settings.get(AUTOSAVE_PREF_KEY))
   if (stored === 'true') {
     return true

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { resolveAdaptiveTextFontSize, resolveTextShapeFontSize, shapeBounds, shapeHandleEntries, textLinePitchMm, withGenericFontFallback, withPreviewApplied } from './canvas-geometry'
+import { resolveAdaptiveTextFontSize, resolveTextShapeFontSize, shapeBounds, shapeHandleEntries, withPreviewApplied } from './canvas-geometry'
+import { textLinePitchMm, withGenericFontFallback } from '../../ops/text-shape-ops'
 import type { CubicShape, EllipseShape } from '../../cad/cad-types'
 
 const cubic: CubicShape = { id: 'cubic', type: 'cubic', layerId: 'layer', lineTypeId: 'cut', start: { x: 0, y: 0 }, control1: { x: 0, y: 100 }, control2: { x: 100, y: 100 }, end: { x: 100, y: 0 } }

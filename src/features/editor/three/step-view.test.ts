@@ -11,7 +11,7 @@ const list = buildCuttingList({
   hardwareMarkers: doc.hardwareMarkers ?? [], seamConnections: doc.seamConnections ?? [], faceJoins: doc.faceJoins ?? [],
 }, 1.2)
 const document = {
-  patternPieces: doc.patternPieces, foldLines: doc.foldLines, stitchHoles: doc.stitchHoles ?? [], seamConnections: [], stitchPairs: [], faceJoins: doc.faceJoins!.map((join) => ({ ...join, opens: join.kind === 'fixing' })),
+  shapes: doc.objects, patternPieces: doc.patternPieces, foldLines: doc.foldLines, stitchHoles: doc.stitchHoles ?? [], seamConnections: [], stitchPairs: [], faceJoins: doc.faceJoins!.map((join) => ({ ...join, opens: join.kind === 'fixing' })),
   piecePlacements3d: [], hardware: doc.hardwareMarkers!.map((marker) => ({ marker, pieceId: '' })),
 } as unknown as ThreeBridgeDocument
 const at = (index: number) => viewAtStep({ document, steps: list.steps, index, study: list.study, openedAt: (closed) => ({ foldLines: doc.foldLines.map((fold) => ({ ...fold, angleDeg: fold.angleDeg * closed })), placements: [], releasedJoinIds: [] }) })
