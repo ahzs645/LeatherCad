@@ -1,11 +1,11 @@
-import { i as e, n as t, r as n, t as r } from "./theme-C87xaQr7.js";
-import { _ as i, a, b as o, c as s, d as c, f as l, g as u, h as d, i as f, l as p, m, n as h, o as g, p as _, r as v, s as y, t as b, u as x, v as S, y as C } from "./custom-Cvxvj91C.js";
-import { i as w, n as T, r as E, t as D } from "./kerning-BN1oFvGt.js";
-import { i as O, n as k, r as A, t as ee } from "./image-oEe3CmVt.js";
-import { a as te, c as ne, i as re, n as ie, o as ae, r as oe, s as se, t as ce } from "./textRules-BQb8FV78.js";
-import { a as le, c as ue, i as de, l as fe, n as pe, o as me, r as he, s as ge, t as j, u as M } from "./styles-9hSD3i_E.js";
-import { t as N } from "./complete-BlhOVNMF.js";
-import { a as P, i as F, n as I, r as L, t as _e } from "./fonts-Brbx2xHK.js";
+import { a as e, i as t, n, o as r, r as i, t as a } from "./fonts-C28bxV7E.js";
+import { i as o, n as s, r as c, t as l } from "./theme-C87xaQr7.js";
+import { i as u, n as d, r as f, t as p } from "./kerning-BN1oFvGt.js";
+import { i as m, n as h, r as g, t as _ } from "./image-oEe3CmVt.js";
+import { a as v, c as y, i as b, n as x, o as S, r as C, s as w, t as T } from "./textRules-BQb8FV78.js";
+import { a as E, c as D, i as O, l as ee, n as te, o as ne, r as re, s as ie, t as ae, u as oe } from "./styles-9hSD3i_E.js";
+import { t as se } from "./complete-BlhOVNMF.js";
+import { _ as k, a as ce, b as A, c as j, d as le, f as ue, g as de, h as fe, i as pe, l as me, m as he, n as ge, o as M, p as N, r as P, s as F, t as I, u as L, v as _e, y as ve } from "./custom-Cvxvj91C.js";
 // src/model/dark.ts
 var R = (e) => {
 	let t = /^#?([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(e.trim());
@@ -39,7 +39,7 @@ var U = (e) => {
 }, W = (e, t) => {
 	let [n, r] = [U(e), U(t)];
 	return (Math.max(n, r) + .05) / (Math.min(n, r) + .05);
-}, ve = [
+}, ye = [
 	1,
 	1,
 	1
@@ -64,7 +64,7 @@ function q(e = {}) {
 	let t = R(e.background ?? "0c0e11"), n = R(e.ink ?? "f1f3f5");
 	if (!t || !n) throw Error("document-kit: a dark page takes hex colours for its background and ink");
 	let [r, i] = [V(n)[0], V(t)[0]], a = (e) => {
-		let r = W(e, ve);
+		let r = W(e, ye);
 		return r < 3 ? 0 : Math.min(W(n, t), Math.max(5, r));
 	};
 	return (e, o = "fill") => {
@@ -84,104 +84,104 @@ function q(e = {}) {
 		return K(f);
 	};
 }
-var ye = /^(shading|\w+Fill)$/, be = /^(dark|black$|blue$)/, xe = (e) => "style" in e && ("width" in e || "space" in e) && !("type" in e);
-function Se(t, n = {}) {
-	let r = q(n), i = /* @__PURE__ */ new Map(), a = (e) => {
+var be = /^(shading|\w+Fill)$/, xe = /^(dark|black$|blue$)/, Se = (e) => "style" in e && ("width" in e || "space" in e) && !("type" in e);
+function Ce(e, t = {}) {
+	let n = q(t), r = /* @__PURE__ */ new Map(), i = (e) => {
 		if (typeof e != "object" || !e || ArrayBuffer.isView(e) || e instanceof ArrayBuffer || e instanceof Date) return e;
-		let t = i.get(e);
-		if (t) return t;
+		let a = r.get(e);
+		if (a) return a;
 		if (Array.isArray(e)) {
 			let t = [];
-			i.set(e, t);
-			for (let n of e) t.push(a(n));
+			r.set(e, t);
+			for (let n of e) t.push(i(n));
 			return t;
 		}
-		if ("bytes" in e && ArrayBuffer.isView(e.bytes)) return n.picture ? n.picture(e) : e;
-		let o = xe(e), s = {};
-		i.set(e, s);
-		for (let [t, n] of Object.entries(e)) s[t] = t === "workbook" ? n : typeof n == "string" ? t === "color" ? n && r(n, o ? "fill" : "text") : ye.test(t) ? n && r(n) : n : a(n);
-		return typeof s.highlight == "string" && !be.test(s.highlight) && (s.color = "111111"), s;
-	}, { page: o, ...s } = e(t.theme);
+		if ("bytes" in e && ArrayBuffer.isView(e.bytes)) return t.picture ? t.picture(e) : e;
+		let o = Se(e), s = {};
+		r.set(e, s);
+		for (let [t, r] of Object.entries(e)) s[t] = t === "workbook" ? r : typeof r == "string" ? t === "color" ? r && n(r, o ? "fill" : "text") : be.test(t) ? r && n(r) : r : i(r);
+		return typeof s.highlight == "string" && !xe.test(s.highlight) && (s.color = "111111"), s;
+	}, { page: a, ...s } = o(e.theme);
 	return {
-		...t,
+		...e,
 		theme: {
-			...a(s),
+			...i(s),
 			page: {
-				...o,
-				background: n.background ?? "0c0e11"
+				...a,
+				background: t.background ?? "0c0e11"
 			}
 		},
-		...t.styles ? { styles: a(t.styles) } : {},
-		...t.textRules ? { textRules: a(t.textRules) } : {},
-		sections: a(t.sections)
+		...e.styles ? { styles: i(e.styles) } : {},
+		...e.textRules ? { textRules: i(e.textRules) } : {},
+		sections: i(e.sections)
 	};
 }
 // src/model/builders.ts
-var Ce = (e, t = {}) => ({
+var we = (e, t = {}) => ({
 	...t,
 	sections: e
-}), we = (e, t = {}) => ({
+}), Te = (e, t = {}) => ({
 	...t,
 	body: e
 }), J = (e, t = {}) => ({
 	...t,
 	type: "text",
 	text: e
-}), Te = (e, t = {}) => J(e, {
-	...t,
-	bold: !0
 }), Ee = (e, t = {}) => J(e, {
 	...t,
-	italic: !0
+	bold: !0
 }), De = (e, t = {}) => J(e, {
 	...t,
-	superscript: !0
+	italic: !0
 }), Oe = (e, t = {}) => J(e, {
 	...t,
+	superscript: !0
+}), ke = (e, t = {}) => J(e, {
+	...t,
 	subscript: !0
-}), ke = (e, t, n = {}) => J(e, {
+}), Ae = (e, t, n = {}) => J(e, {
 	...n,
 	link: t
-}), Ae = () => ({ type: "break" }), je = () => ({ type: "tab" }), Me = (e = {}) => ({
+}), Y = () => ({ type: "break" }), je = () => ({ type: "tab" }), Me = (e = {}) => ({
 	...e,
 	type: "field",
 	field: "page"
-}), Y = (e = {}) => ({
-	...e,
-	type: "field",
-	field: "pages"
 }), Ne = (e = {}) => ({
 	...e,
 	type: "field",
+	field: "pages"
+}), Pe = (e = {}) => ({
+	...e,
+	type: "field",
 	field: "sectionPages"
-}), Pe = (e, t = {}) => ({
+}), Fe = (e, t = {}) => ({
 	...t,
 	type: "blank",
 	...e === void 0 ? {} : { what: e }
-}), Fe = (e, t, n, r) => ({
+}), Ie = (e, t, n, r) => ({
 	type: "image",
 	image: e,
 	width: t,
 	height: n,
 	...r === void 0 ? {} : { alt: r }
-}), Ie = (e, t = {}) => ({
+}), Le = (e, t = {}) => ({
 	...t,
 	type: "checkbox",
 	checked: e
-}), Le = (e, t = {}) => ({
+}), Re = (e, t = {}) => ({
 	...t,
 	type: "blank",
 	what: e,
 	show: "placeholder"
-}), Re = (e, t, n = {}) => ({
+}), ze = (e, t, n = {}) => ({
 	...n,
 	type: "sentence",
 	template: e,
 	values: t
-}), ze = (...e) => e.flatMap((e, t) => t ? [" ", e] : [e]), Be = (e, t = {}) => ({
+}), Be = (...e) => e.flatMap((e, t) => t ? [" ", e] : [e]), Ve = (e, t = {}) => ({
 	...t,
 	bytes: e
-}), Ve = (e, t, n = {}) => ({
+}), He = (e, t, n = {}) => ({
 	...n,
 	type: "heading",
 	level: e,
@@ -190,108 +190,108 @@ var Ce = (e, t = {}) => ({
 	...t,
 	type: "paragraph",
 	content: e
-}), He = (e, t = {}) => X(e, {
-	...t,
-	style: "title"
 }), Ue = (e, t = {}) => X(e, {
 	...t,
-	style: "subtitle"
+	style: "title"
 }), We = (e, t = {}) => X(e, {
+	...t,
+	style: "subtitle"
+}), Ge = (e, t = {}) => X(e, {
 	...t,
 	style: "note"
 }), Z = (e, t = {}) => ({
 	...t,
 	type: "list",
 	items: e
-}), Ge = (e, t = {}) => Z(e, {
+}), Ke = (e, t = {}) => Z(e, {
 	...t,
 	ordered: !0
-}), Ke = (e, t, n) => ({
+}), qe = (e, t, n) => ({
 	content: e,
 	...t ? { items: t } : {},
 	...n === void 0 ? {} : { ordered: n }
-}), qe = (e, t, n = {}) => ({
+}), Je = (e, t, n = {}) => ({
 	...n,
 	label: e,
 	value: t === void 0 || t === "" ? null : t
-}), Je = (e, t = {}) => ({
+}), Ye = (e, t = {}) => ({
 	...t,
 	type: "fields",
 	rows: e
-}), Ye = (e, t = {}) => ({
+}), Xe = (e, t = {}) => ({
 	...t,
 	content: e
-}), Xe = (e, t = {}) => ({
+}), Ze = (e, t = {}) => ({
 	...t,
 	cells: e
 }), Q = (e) => (t, n = {}) => ({
 	...n,
 	role: e,
 	cells: t
-}), Ze = Q("header"), Qe = Q("group"), $e = (e, t = {}) => ({
+}), Qe = Q("header"), $e = Q("group"), et = (e, t = {}) => ({
 	...t,
 	role: "note",
 	cells: [e]
-}), et = (e = {}) => ({
+}), tt = (e = {}) => ({
 	...e,
 	role: "spacer",
 	cells: []
-}), tt = (e, t = {}) => ({
+}), nt = (e, t = {}) => ({
 	...t,
 	type: "table",
 	rows: e
-}), nt = (e, t = {}) => ({
+}), rt = (e, t = {}) => ({
 	...t,
 	type: "spreadsheet",
 	workbook: e instanceof Uint8Array ? { bytes: e } : e
-}), rt = (e, t) => ({
+}), it = (e, t) => ({
 	text: e,
 	...t === void 0 ? {} : { numbered: t }
-}), it = (e, t = {}) => ({
+}), at = (e, t = {}) => ({
 	...t,
 	type: "figure",
 	image: e
-}), at = (e, t, n = {}) => ({
+}), ot = (e, t, n = {}) => ({
 	...n,
 	type: "figureGrid",
 	items: e,
 	columns: t
-}), ot = (e = {}) => ({
+}), st = (e = {}) => ({
 	...e,
 	type: "signature"
-}), st = (e, t, n = {}) => ({
+}), ct = (e, t, n = {}) => ({
 	...n,
 	type: "choices",
 	options: e,
 	...t === void 0 ? {} : { chosen: t }
-}), ct = (e, t = {}) => ({
+}), lt = (e, t = {}) => ({
 	...t,
 	type: "pinned",
 	blocks: e
-}), lt = (e, t, n = {}) => ({
+}), ut = (e, t, n = {}) => ({
 	...n,
 	type: "frame",
 	blocks: e,
 	...t
-}), ut = (e, t, n = {}) => ({
+}), dt = (e, t, n = {}) => ({
 	...n,
 	type: "floatingImage",
 	image: e,
 	box: t
-}), dt = () => ({ type: "pageBreak" }), ft = (e = {}) => ({
+}), ft = () => ({ type: "pageBreak" }), pt = (e = {}) => ({
 	...e,
 	type: "toc"
-}), pt = (e) => ({
+}), mt = (e) => ({
 	type: "spacer",
 	height: e
-}), mt = (e, t, n = {}) => ({
+}), ht = (e, t, n = {}) => ({
 	...n,
 	type: "custom",
 	kind: e,
 	data: t
 });
 // src/model/report.ts
-function ht(e, t) {
+function gt(e, t) {
 	return t.map(({ master: t, body: n }) => {
 		if (!Object.hasOwn(e, t)) throw Error("Unknown page master: " + t);
 		return {
@@ -303,50 +303,57 @@ function ht(e, t) {
 	});
 }
 function $(e, t, n = {}) {
-	let { edgeRows: r = 2, keepFraction: a = .6, measure: o = (e, t, n) => e.length * t * (n ? .61 : .57) } = n;
-	if (!(a >= 0 && a <= 1 && Number.isInteger(r) && r > 0)) throw Error("Invalid report table pagination options");
-	let c = t.contentWidth * (e.width ?? 100) / 100, { columns: l, cells: u } = s(e);
-	if (!l || !e.rows.length || e.autoFit || u.some(({ cell: e, colSpan: t, rowSpan: n }) => t > 1 || n > 1 || e.blocks || e.textDirection)) return e;
-	let d = e.columnWidths ?? Array(l).fill(1), f = d.reduce((e, t) => e + t, 0);
-	if (!(c > 0 && t.contentHeight > 0 && f > 0) || d.some((e) => !(e > 0))) throw Error("Invalid report table dimensions");
-	let p = d.map((e) => e * c / f), m = p.map(() => 0), h = e.size ?? 10.5, g = e.cellPadding, _ = (g?.left ?? 9) + (g?.right ?? 9), v = (g?.top ?? 7) + (g?.bottom ?? 7), y = e.line, b = typeof y == "object" ? "exact" in y ? y.exact : Math.max(h, y.atLeast) : h * (y ?? 1.22), x = u.map(({ row: t, column: n, cell: r }) => {
-		let a = e.rows[t].role === "header", s = i(r.content);
-		for (let e of s.split(/\s+/)) m[n] = Math.max(m[n], o(e, h, a) + _);
+	let { edgeRows: r = 2, keepFraction: i = .6, measure: a = (e, t, n) => e.length * t * (n ? .61 : .57) } = n;
+	if (!(i >= 0 && i <= 1 && Number.isInteger(r) && r > 0)) throw Error("Invalid report table pagination options");
+	let o = t.contentWidth * (e.width ?? 100) / 100, { columns: s, cells: c } = j(e);
+	if (!s || !e.rows.length || e.autoFit || c.some(({ cell: e, colSpan: t, rowSpan: n }) => t > 1 || n > 1 || e.blocks || e.textDirection)) return e;
+	let l = e.columnWidths ?? Array(s).fill(1), u = l.reduce((e, t) => e + t, 0);
+	if (!(o > 0 && t.contentHeight > 0 && u > 0) || l.some((e) => !(e > 0))) throw Error("Invalid report table dimensions");
+	let d = l.map((e) => e * o / u), f = d.map(() => 0), p = e.size ?? 10.5, m = e.cellPadding, h = (m?.left ?? 9) + (m?.right ?? 9), g = (m?.top ?? 7) + (m?.bottom ?? 7), _ = e.line, v = typeof _ == "object" ? "exact" in _ ? _.exact : Math.max(p, _.atLeast) : p * (_ ?? 1.22), y = c.map(({ row: t, column: n, cell: r }) => {
+		let i = e.rows[t].role === "header", o = k(r.content);
+		for (let e of o.split(/\s+/)) f[n] = Math.max(f[n], a(e, p, i) + h);
 		return {
 			row: t,
 			column: n,
-			header: a,
-			content: s
+			header: i,
+			content: o
 		};
-	}), S = p.map((e, t) => Math.max(0, e - m[t])), C = S.reduce((e, t) => e + t, 0), w = p.reduce((e, t, n) => e + Math.max(0, m[n] - t), 0), T = w > 0 && C >= w ? p.map((e, t) => Math.max(e, m[t]) - S[t] * w / C) : p, E = e.rows.map((e) => e.height ?? 0);
-	for (let { row: e, column: t, header: n, content: r } of x) {
-		let i = Math.max(1, T[t] - _), a = r.split("\n").reduce((e, t) => e + Math.max(1, Math.ceil(o(t, h, n) / i)), 0);
-		E[e] = Math.max(E[e], a * b + v);
+	}), b = d.map((e, t) => Math.max(0, e - f[t])), x = b.reduce((e, t) => e + t, 0), S = d.reduce((e, t, n) => e + Math.max(0, f[n] - t), 0), C = S > 0 && x >= S ? d.map((e, t) => Math.max(e, f[t]) - b[t] * S / x) : d, w = e.rows.map((e) => e.height ?? 0);
+	for (let { row: e, column: t, header: n, content: r } of y) {
+		let i = Math.max(1, C[t] - h), o = r.split("\n").reduce((e, t) => e + Math.max(1, Math.ceil(a(t, p, n) / i)), 0);
+		w[e] = Math.max(w[e], o * v + g);
 	}
-	let D = e.keepTogether ?? E.reduce((e, t) => e + t, 0) <= a * t.contentHeight, O = e.rows.findIndex((e) => e.role !== "header"), k = e.rows.length - 1, A = e.rows.map((t, n) => ({
+	let T = e.keepTogether ?? w.reduce((e, t) => e + t, 0) <= i * t.contentHeight, E = e.rows.findIndex((e) => e.role !== "header"), D = e.rows.length - 1, O = e.rows.map((t, n) => ({
 		...t,
 		cantSplit: t.cantSplit ?? e.cantSplit ?? !0,
-		keepWithNext: t.keepWithNext ?? (n < k && (D || n < O + r - 1 || n > k - r))
+		keepWithNext: t.keepWithNext ?? (n < D && (T || n < E + r - 1 || n > D - r))
 	}));
 	return {
 		...e,
-		rows: A,
-		keepTogether: D,
-		columnWidths: T,
+		rows: O,
+		keepTogether: T,
+		columnWidths: C,
 		repeatHeader: e.repeatHeader ?? !0
 	};
 }
-function gt(t, n) {
-	let r = e(t.theme);
+function _t(e, t) {
+	let n = o(e.theme);
 	return {
-		...t,
-		sections: t.sections.map((e) => {
-			let t = o(e.page, r);
+		...e,
+		sections: e.sections.map((e) => {
+			let r = A(e.page, n);
 			return {
 				...e,
-				body: e.body.map((e) => e.type === "table" ? $(e, t, n) : e)
+				body: e.body.map((e) => e.type === "table" ? $(e, r, t) : e)
 			};
 		})
 	};
 }
-export { x as CHECKED_BOX, r as DEFAULT_MARGINS, t as DEFAULT_THEME, c as EMPTY_BOX, b as MAX_CUSTOM_DEPTH, n as PAPER, ee as POINTS_PER_PIXEL, j as StyleError, ce as TEXT_RULE_LIMITS, pe as THEME_STYLE_IDS, ie as TextRuleError, h as UnknownCustomBlockError, oe as applyTextRules, Pe as blank, Te as bold, rt as caption, me as captionKind, ge as captionLabel, ue as captionPrefix, Ye as cell, he as characterStyleId, Ie as checkbox, st as choices, re as compileTextRules, mt as custom, q as darkColor, Se as darkDocument, v as defineCustomBlocks, Ce as document, f as expandBlocks, a as expandDocument, _e as familyKey, qe as field, Je as fields, it as figure, at as figureGrid, l as fillSlots, k as fitImage, $ as fitReportTable, gt as fitReportTables, ut as floatingImage, I as fontEmbeddingReport, L as fontFileInfo, F as fontSlot, lt as frame, P as groupFonts, Qe as groupRow, g as hasCustomBlocks, Ze as headerRow, Ve as heading, Be as image, A as imageInfo, Fe as inlineImage, _ as inlines, m as isEmptyText, E as isFixedLineHeight, d as isRichText, Ee as italic, Ke as item, D as kerningFrom, T as kernsAt, Ae as lineBreak, ke as link, te as linkHref, Z as list, We as note, $e as noteRow, fe as numberCaptions, Ge as orderedList, o as pageBox, dt as pageBreak, Y as pageCount, Me as pageNumber, X as paragraph, de as paragraphStyleId, ct as pinned, Le as placeholder, u as placeholderSentence, i as plainText, w as readLineHeight, ht as reportSections, O as resolveImage, S as resolveSentences, e as resolveTheme, Xe as row, ae as ruleText, we as section, Ne as sectionPageCount, Re as sentence, C as sentenceText, ze as sentences, ot as signature, pt as spacer, et as spacerRow, nt as spreadsheet, le as styleTable, Oe as sub, Ue as subtitle, De as sup, je as tab, tt as table, y as tableColumns, s as tableGrid, M as takesNumber, J as text, He as title, p as toCell, N as toComplete, ft as toc, se as walkBlocks, ne as walkDocument };
+// src/index.ts
+function vt(e) {
+	let t;
+	return () => t ??= Promise.resolve().then(e).catch((e) => {
+		throw t = void 0, e;
+	});
+}
+export { L as CHECKED_BOX, l as DEFAULT_MARGINS, s as DEFAULT_THEME, le as EMPTY_BOX, I as MAX_CUSTOM_DEPTH, c as PAPER, _ as POINTS_PER_PIXEL, ae as StyleError, T as TEXT_RULE_LIMITS, te as THEME_STYLE_IDS, x as TextRuleError, ge as UnknownCustomBlockError, C as applyTextRules, Fe as blank, Ee as bold, it as caption, ne as captionKind, ie as captionLabel, D as captionPrefix, Xe as cell, re as characterStyleId, Le as checkbox, ct as choices, b as compileTextRules, ht as custom, q as darkColor, Ce as darkDocument, P as defineCustomBlocks, we as document, pe as expandBlocks, ce as expandDocument, a as familyKey, Je as field, Ye as fields, at as figure, ot as figureGrid, ue as fillSlots, h as fitImage, $ as fitReportTable, _t as fitReportTables, dt as floatingImage, n as fontCharacters, i as fontEmbeddingReport, t as fontFileInfo, e as fontSlot, ut as frame, r as groupFonts, $e as groupRow, M as hasCustomBlocks, Qe as headerRow, He as heading, Ve as image, g as imageInfo, Ie as inlineImage, N as inlines, he as isEmptyText, f as isFixedLineHeight, fe as isRichText, De as italic, qe as item, p as kerningFrom, d as kernsAt, vt as lazyResource, Y as lineBreak, Ae as link, v as linkHref, Z as list, Ge as note, et as noteRow, ee as numberCaptions, Ke as orderedList, A as pageBox, ft as pageBreak, Ne as pageCount, Me as pageNumber, X as paragraph, O as paragraphStyleId, lt as pinned, Re as placeholder, de as placeholderSentence, k as plainText, u as readLineHeight, gt as reportSections, m as resolveImage, _e as resolveSentences, o as resolveTheme, Ze as row, S as ruleText, Te as section, Pe as sectionPageCount, ze as sentence, ve as sentenceText, Be as sentences, st as signature, mt as spacer, tt as spacerRow, rt as spreadsheet, E as styleTable, ke as sub, We as subtitle, Oe as sup, je as tab, nt as table, F as tableColumns, j as tableGrid, oe as takesNumber, J as text, Ue as title, me as toCell, se as toComplete, pt as toc, w as walkBlocks, y as walkDocument };

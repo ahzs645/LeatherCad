@@ -4,22 +4,18 @@
  * and its layout are fetched when a document is first laid out.
  */
 
-import type { Document } from 'document-kit'
+import { lazyResource, type Document } from 'document-kit'
 import type { LaidOut } from 'document-kit/layout'
 import type { Typeface } from './typeface'
 
-const fetchKit = () => Promise.all([import('document-kit/docx'), import('document-kit/layout')]).then(([{ writeDocx }, { layoutDocx }]) => ({ writeDocx, layoutDocx }))
-let fetching: ReturnType<typeof fetchKit> | null = null
-/** Fetches the kit once; again after a failure. */
-export function loadKit() {
-  fetching ??= fetchKit()
-  fetching.catch(() => { fetching = null })
-  return fetching
-}
+export const loadKit = lazyResource(async () => {
+  const [{ writeDocx }, { layoutDocx }] = await Promise.all([import('document-kit/docx'), import('document-kit/layout')])
+  return { writeDocx, layoutDocx }
+})
 
 export async function layOutDocument(document: Document, type: Typeface): Promise<LaidOut> {
   const { writeDocx, layoutDocx } = await loadKit()
-  return layoutDocx(await writeDocx(document, { creator: 'LeatherCad' }), { namedFonts: type.fonts })
+  return layoutDocx(await writeDocx(document, { creator: 'LeatherCad' }), { namedFonts: type.fonts, cacheNamedFonts: true })
 }
 
 /** A Word file, with the fonts in it that are small enough. Word uses one of its own for Japanese. */

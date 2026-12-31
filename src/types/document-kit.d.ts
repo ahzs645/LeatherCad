@@ -3,6 +3,9 @@
  * comes as built JavaScript with no types of its own. Measures are in points.
  */
 declare module 'document-kit' {
+  export type FontCharacters = { has(codePoint: number): boolean }
+  export function fontCharacters(bytes: Uint8Array): FontCharacters
+  export function lazyResource<T>(load: () => Promise<T>): () => Promise<T>
   export type Line = number | { exact: number }
   export type TextLook = { font?: string; size?: number; color?: string; bold?: boolean; italic?: boolean }
   export type TextRun = TextLook & { type: 'text'; text: string }
@@ -65,5 +68,5 @@ declare module 'document-kit/layout' {
     toPages(): { pages: string[] }
     toPdf(options?: { info?: { title?: string; subject?: string; creator?: string; producer?: string; creationDate?: Date } }): { bytes: Uint8Array<ArrayBuffer> }
   }
-  export function layoutDocx(docx: Uint8Array, options?: { namedFonts?: Array<{ family: string; bytes: Uint8Array; weight?: number }>; tagged?: boolean }): Promise<LaidOut>
+  export function layoutDocx(docx: Uint8Array, options?: { namedFonts?: Array<{ family: string; bytes: Uint8Array; weight?: number }>; cacheNamedFonts?: boolean; tagged?: boolean }): Promise<LaidOut>
 }

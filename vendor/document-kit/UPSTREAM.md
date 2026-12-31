@@ -1,7 +1,7 @@
 # document-kit
 
 Vendored from the document-kit repository at commit
-`de7b02a5fd23681442d99e0958643584f52d0b18` (MIT; `LICENSE`). Its layout engine
+`7d53afe2db082fb878a3a5209e9b0e9afab20a36` (MIT; `LICENSE`). Its layout engine
 is reamkit (MIT, Alexandr Krassavin; `NOTICE-REAMKIT.md`).
 
 `runtime/` is the kit's own library build (`vite build --minify` with its

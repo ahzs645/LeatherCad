@@ -1,4 +1,4 @@
-import { $ as e, A as t, At as n, B as r, C as i, Ct as a, D as o, E as s, Et as c, F as l, Ft as u, Gt as d, H as f, Ht as p, I as m, It as h, J as g, Kt as _, L as v, M as y, Mt as b, N as x, Nt as S, O as C, Ot as w, P as T, Q as E, Qt as D, R as ee, S as O, St as k, T as A, Tt as j, U as te, V as M, Vt as N, W as P, Wt as ne, X as re, Xt as ie, Y as ae, Yt as oe, Zt as se, _t as ce, a as le, an as ue, at as de, b as fe, bt as F, c as pe, cn as me, ct as he, dt as ge, ft as I, g as _e, gt as ve, ht as ye, i as be, in as L, j as xe, jt as Se, k as Ce, kt as we, l as Te, lt as Ee, mt as R, nt as De, ot as Oe, p as ke, pt as Ae, q as je, qt as Me, r as Ne, rn as z, s as Pe, st as Fe, t as Ie, tn as B, tt as Le, ut as Re, vt as V, w as ze, wt as Be, x as Ve, xt as He, y as Ue, yt as H, z as We } from "./pptx-reader-Bqky1fmx.js";
+import { $ as e, A as t, At as n, B as r, C as i, Ct as a, D as o, E as s, Et as c, F as l, Ft as u, Gt as d, H as f, Ht as p, I as m, It as h, J as g, Kt as _, L as v, M as y, Mt as b, N as x, Nt as S, O as C, Ot as w, P as T, Q as E, Qt as D, R as ee, S as O, St as k, T as A, Tt as j, U as te, V as M, Vt as N, W as P, Wt as ne, X as re, Xt as ie, Y as ae, Yt as oe, Zt as se, _t as ce, a as le, an as ue, at as de, b as fe, bt as F, c as pe, cn as me, ct as he, dt as ge, ft as I, g as _e, gt as ve, ht as ye, i as be, in as L, j as xe, jt as Se, k as Ce, kt as we, l as Te, lt as Ee, mt as R, nt as De, ot as Oe, p as ke, pt as Ae, q as je, qt as Me, r as Ne, rn as z, s as Pe, st as Fe, t as Ie, tn as B, tt as Le, ut as Re, vt as V, w as ze, wt as Be, x as Ve, xt as He, y as Ue, yt as H, z as We } from "./pptx-reader-DOCS0fnE.js";
 import { c as Ge, l as Ke, o as qe, r as Je, s as Ye, t as Xe } from "./primitives-BWL0qa3h.js";
 import { C as Ze, S as U, _ as Qe, b as W, d as $e, g as et, h as tt, l as nt, m as rt, p as it, v as at, w as ot, x as G, y as st } from "./document-CN5_WE3A.js";
 import { XMLParser as ct } from "fast-xml-parser";
@@ -2199,7 +2199,7 @@ function Ri(e, t) {
 	return n ? {
 		gids: n.gids,
 		glyphText: Wi(e, t, n)
-	} : { gids: je(t, e.glyphForCodepoint, e.advanceWidths, e.ligatures, e.kerning, e.joiningForms).gids };
+	} : { gids: je(t, e.glyphForCodepoint, e.advanceWidths, e.ligatures, Ii, e.joiningForms).gids };
 }
 var zi = /* @__PURE__ */ new WeakMap();
 function Bi(e) {
