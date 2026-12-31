@@ -33,6 +33,7 @@ import { LayerLegendPanel } from './LayerLegendPanel'
 import { shownDimensions } from '../ops/dimension-drawing'
 import { CanvasAnnotationLayer } from './canvas/CanvasAnnotationLayer'
 import { CanvasLabelLayer } from './canvas/CanvasLabelLayer'
+import { CanvasCutEdges, CanvasFirstStitches } from './canvas/CanvasCutGuides'
 import { CanvasHardwareLayer } from './canvas/CanvasHardwareLayer'
 import { CanvasInteractionOverlay } from './canvas/CanvasInteractionOverlay'
 import { CanvasLeatherImageFillLayer } from './canvas/CanvasLeatherImageFillLayer'
@@ -441,13 +442,6 @@ export function EditorCanvasPane({
   const renderablePieceGrainlineSegments = renderModel.layers.pieceGrainlineSegments
   const renderablePieceNotchLines = renderModel.layers.pieceNotchLines
   const renderablePlacementGuides = renderModel.layers.placementGuides
-  const renderableOutlineChains = useMemo(
-    () =>
-      outlineChains.filter((chain) =>
-        chain.polygon.some((point) => pointInBounds(point, viewBounds, detailPadding)),
-      ),
-    [detailPadding, outlineChains, viewBounds],
-  )
   const renderableFoldLines = renderModel.layers.foldLines
 
   const engineV2 = isEngineV2Enabled()
@@ -577,47 +571,12 @@ export function EditorCanvasPane({
             textBaselineAngleDeg={textBaselineAngleDeg}
           />
 
-          {drawEdges && renderableOutlineChains.length > 0 ? (
-            <g className="canvas-draw-edges-layer" pointerEvents="none">
-              {renderableOutlineChains.map((chain, index) => (
-                <polygon
-                  key={`draw-edge-${index}`}
-                  points={chain.polygon.map((p) => `${p.x},${p.y}`).join(' ')}
-                  fill="none"
-                  stroke="#ef4444"
-                  strokeWidth={1.4 / Math.max(viewport.scale, 0.1)}
-                  strokeDasharray={`${4 / Math.max(viewport.scale, 0.1)} ${2 / Math.max(viewport.scale, 0.1)}`}
-                  opacity={0.85}
-                />
-              ))}
-            </g>
-          ) : null}
-
-          {drawFirstPos && renderableStitchHoles.length > 0 ? (
-            <g className="canvas-first-pos-markers" pointerEvents="none">
-              {(() => {
-                const firstByChain = new Map<string, (typeof renderableStitchHoles)[number]>()
-                for (const hole of renderableStitchHoles) {
-                  const chainKey = hole.chainId ?? hole.shapeId
-                  const current = firstByChain.get(chainKey)
-                  if (!current || hole.sequence < current.sequence) {
-                    firstByChain.set(chainKey, hole)
-                  }
-                }
-                return Array.from(firstByChain.values()).map((hole) => (
-                  <circle
-                    key={`first-pos-${hole.id}`}
-                    cx={hole.point.x}
-                    cy={hole.point.y}
-                    r={2.4 / Math.max(viewport.scale, 0.1)}
-                    fill="none"
-                    stroke="#22c55e"
-                    strokeWidth={0.6 / Math.max(viewport.scale, 0.1)}
-                  />
-                ))
-              })()}
-            </g>
-          ) : null}
+          {drawEdges && (
+            <CanvasCutEdges chains={outlineChains} viewBounds={viewBounds} detailPadding={detailPadding} viewportScale={viewport.scale} />
+          )}
+          {drawFirstPos && (
+            <CanvasFirstStitches holes={visibleStitchHoles} viewBounds={viewBounds} detailPadding={detailPadding} viewportScale={viewport.scale} />
+          )}
 
           <CanvasStitchLayer
             renderableStitchHoles={renderableStitchHoles}
