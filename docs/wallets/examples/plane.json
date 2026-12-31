@@ -1,0 +1,9 @@
+{
+  "field": "widthMm",
+  "source": "Synthetic tilted sheet",
+  "widthPx": 1000,
+  "heightPx": 800,
+  "knownMm": 120,
+  "knownHeightMm": 100,
+  "marksPx": [[100, 100], [700, 100], [583.33333, 500], [83.33333, 500], [136.36364, 318.18182], [590.90909, 318.18182]]
+}

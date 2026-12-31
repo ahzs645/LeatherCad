@@ -24,6 +24,7 @@ dist-ssr
 *.sw?
 test-results/
 artifacts/printer-fit-calibration/
+artifacts/wallet-studio.html
 
 # Scratch worktrees for background agents, not project files.
 .claude/worktrees/

@@ -3,6 +3,7 @@ import type { DocFile } from '../cad/cad-types'
 import { isFound, LIBRARY_PATTERNS, PATTERN_KINDS, pictureOf, type PatternCredit, type PatternKind } from '../data/pattern-library'
 import { useTranslate } from '../hooks/useTranslate'
 import { showPatternLibrary } from '../ops/pattern-library-store'
+import { showWalletStudio } from '../wallet-reference/studio-store'
 import type { PatternSummary } from '../ops/pattern-summary'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 import { useEditorUISelector } from '../state/providers/EditorUIStateProvider'
@@ -103,6 +104,7 @@ export function PatternLibraryModal({ own, onOpenPattern, onOpenOwn, onKeep, onR
       </>}
     >
       <div className="window-nav">
+        <button type="button" onClick={() => { close(); showWalletStudio() }}>{t('Wallet studio')}</button>
         <label className="field-stack"><span>{t('Search')}</span><input type="search" value={looked} onChange={(event) => setLooked(event.target.value)} /></label>
         <nav aria-label={t('Kinds of pattern')}>
           {views.map(([id, label, count]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{label} <small>{count}</small></button>)}

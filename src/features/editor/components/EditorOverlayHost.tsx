@@ -10,6 +10,7 @@ import { EditorInterchangeOverlays, type EditorInterchangeOverlaysProps } from '
 import { ClosureLibraryHost } from './ClosureLibraryHost'
 import { CuttingListHost } from './CuttingListHost'
 import { PhotoTraceHost } from './PhotoTraceHost'
+import { WalletStudioHost } from '../wallet-reference/WalletStudioHost'
 import { DraftRecoveryDialog } from './DraftRecoveryDialog'
 import type { DraftRecoveryDialogProps } from '../hooks/useDraftRecovery'
 
@@ -30,6 +31,7 @@ export type EditorOverlayHostProps = {
   onFontInputChange: ChangeEventHandler<HTMLInputElement>
   interchangeProps?: EditorInterchangeOverlaysProps
   recoveryProps?: DraftRecoveryDialogProps
+  onOpenWallet?: ComponentProps<typeof WalletStudioHost>['onOpen']
 }
 
 export function EditorOverlayHost({
@@ -42,6 +44,7 @@ export function EditorOverlayHost({
   onFontInputChange,
   interchangeProps,
   recoveryProps,
+  onOpenWallet,
 }: EditorOverlayHostProps) {
   return (
     <>
@@ -59,6 +62,7 @@ export function EditorOverlayHost({
         <CuttingListHost />
         <ClosureLibraryHost />
       </ErrorBoundary>
+      {onOpenWallet && <ErrorBoundary><WalletStudioHost onOpen={onOpenWallet} /></ErrorBoundary>}
       <ErrorBoundary>
         <PhotoTraceHost />
       </ErrorBoundary>

@@ -1,0 +1,9 @@
+{
+  "field": "widthMm",
+  "source": "Mini trifold · Transit slot",
+  "timeSec": 4,
+  "widthPx": 720,
+  "heightPx": 1280,
+  "knownMm": 85.6,
+  "marksPx": [[222, 460], [527, 436], [193, 463], [559, 433]]
+}

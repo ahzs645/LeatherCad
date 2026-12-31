@@ -89,6 +89,7 @@ export type MobileFileAction =
   | 'instructions'
   | 'closure-library'
   | 'pattern-library'
+  | 'wallet-studio'
   | 'undo'
   | 'redo'
   | 'copy'

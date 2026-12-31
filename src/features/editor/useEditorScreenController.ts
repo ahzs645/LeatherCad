@@ -1307,6 +1307,7 @@ export function useEditorScreenController() {
     overlay: {
       ...overlay,
       recoveryProps: recovery.props,
+      onOpenWallet: fileActions.handleOpenWallet,
       interchangeProps: {
         panels: interchangePanels,
         documentSessionKey: documentSessionId,

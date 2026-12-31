@@ -225,7 +225,10 @@ describe('buildRibbonModel', () => {
     })
 
     // A drawing starts from a pattern, so that comes before anything else.
-    expect(groups[0]).toMatchObject({ id: 'draft-start', items: [{ id: 'pattern-library', label: 'Patterns' }] })
+    expect(groups[0]).toMatchObject({ id: 'draft-start', items: [
+      { id: 'pattern-library', label: 'Patterns' },
+      { id: 'wallet-studio', label: 'Wallet studio' },
+    ] })
     expect(groups[1]?.id).toBe('draft-cad-aids')
     expect(groups[1]?.items.map((item) => [item.id, item.label, item.icon])).toEqual([
       ['toggle-grid-snap', 'Grid on', 'grid'],

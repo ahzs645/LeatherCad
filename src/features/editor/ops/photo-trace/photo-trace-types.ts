@@ -8,6 +8,9 @@ export type PhotoSize =
   /** Four corners of something flat and rectangular; this also undoes the tilt of the camera. */
   | { kind: 'corners'; corners: Point[]; widthMm: number; heightMm: number }
 
+/** Temporary image handed to the tracing dialog with its original pixel-space scale. */
+export type PhotoTraceFrame = { file: File; size: Exclude<PhotoSize, { kind: 'scale' }> }
+
 /** A rectangle on the straightened picture, in millimetres. */
 export type FlatArea = { x: number; y: number; width: number; height: number }
 

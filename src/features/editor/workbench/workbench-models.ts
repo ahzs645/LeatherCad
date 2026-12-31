@@ -368,7 +368,13 @@ export function buildRibbonModel(params: {
 
   const groupsByTab: Record<WorkbenchRibbonTab, RibbonCommandGroup[]> = {
     draft: [
-      { id: 'draft-start', title: 'Start', items: [{ id: 'pattern-library', label: 'Patterns', icon: 'templates' }] },
+      {
+        id: 'draft-start', title: 'Start',
+        items: [
+          { id: 'pattern-library', label: 'Patterns', icon: 'templates' },
+          { id: 'wallet-studio', label: 'Wallet studio', icon: 'tracing' },
+        ],
+      },
       {
         id: 'draft-cad-aids',
         title: 'CAD aids',

@@ -1,5 +1,6 @@
 /** The pattern library, and the patterns in it. */
 export const JAPANESE_PATTERN_LIBRARY: Record<string, string> = {
+  'Wallet studio': '財布設計スタジオ',
   'Pattern library': '型紙ライブラリ', Patterns: '型紙', 'Choose a pattern to start from': '型紙を選んで始める',
   'All patterns': 'すべての型紙', 'My patterns': '自分の型紙', 'Kinds of pattern': '型紙の種類',
   Wallets: '財布', 'Card holders': 'カードケース', 'Bags and pouches': 'バッグとポーチ', 'Cases and cups': 'ケースとカップ', 'Straps and sheaths': 'ベルトとシース',

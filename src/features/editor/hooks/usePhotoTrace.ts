@@ -3,7 +3,7 @@ import type { Point, TracingOverlay } from '../cad/cad-types'
 import { KNOWN_SHEETS, orderCorners, photoOnFlat, sheetLiesWide, sizeProblem, type SizeProblem } from '../ops/photo-trace/photo-size'
 import { createPhotoTraceClient, openPhoto } from '../ops/photo-trace/photo-trace-client'
 import { photoFromFile, photoFromOverlay, pictureUrl, type PhotoSource } from '../ops/photo-trace/photo-trace-files'
-import { DEFAULT_PHOTO_TRACE_SETTINGS, type FlatArea, type PhotoSize, type PhotoTraceSettings } from '../ops/photo-trace/photo-trace-types'
+import { DEFAULT_PHOTO_TRACE_SETTINGS, type FlatArea, type PhotoSize, type PhotoTraceFrame, type PhotoTraceSettings } from '../ops/photo-trace/photo-trace-types'
 import { useLatestAnswer } from './useLatestAnswer'
 
 export type SheetId = (typeof KNOWN_SHEETS)[number]['id'] | 'other'
@@ -35,12 +35,18 @@ const SHEET_INSET_MM = 4
 export const KEPT_PICTURE_PIXELS = 1_500_000
 
 /** Everything the photo dialog knows: the photo, its size, the part to trace and what came of it. */
-export function usePhotoTrace(overlay: TracingOverlay | null) {
+export function usePhotoTrace(overlay: TracingOverlay | null, frame?: PhotoTraceFrame) {
   const [client] = useState(createPhotoTraceClient)
   const [source, setSource] = useState<PhotoSource | null>(null)
-  const [opening, setOpening] = useState(overlay !== null)
+  const [opening, setOpening] = useState(overlay !== null || !!frame)
   const [openError, setOpenError] = useState(false)
-  const [choice, setChoice] = useState<SizeChoice>(FIRST_CHOICE)
+  const [choice, setChoice] = useState<SizeChoice>(() => {
+    if (!frame) return FIRST_CHOICE
+    const { size } = frame
+    return size.kind === 'distance'
+      ? { ...FIRST_CHOICE, kind: size.kind, ends: [size.from, size.to], lengthMm: size.mm }
+      : { ...FIRST_CHOICE, sheet: 'other', corners: size.corners, acrossMm: size.widthMm, downMm: size.heightMm, snap: false }
+  })
   const [step, setStep] = useState<'size' | 'lines'>('size')
   const [crop, setCrop] = useState<{ key: string; area: FlatArea } | null>(null)
   const [settings, setSettings] = useState<PhotoTraceSettings>(DEFAULT_PHOTO_TRACE_SETTINGS)
@@ -89,9 +95,12 @@ export function usePhotoTrace(overlay: TracingOverlay | null) {
     }
   }, [client])
   const firstOverlay = useRef(overlay)
+  const firstFrame = useRef(frame)
   useEffect(() => {
     const first = firstOverlay.current
-    if (first) void openRef.current(() => photoFromOverlay(first))
+    const still = firstFrame.current
+    if (still) void openRef.current(() => photoFromFile(still.file), true)
+    else if (first) void openRef.current(() => photoFromOverlay(first))
   }, [])
   useEffect(() => () => {
     if (source) URL.revokeObjectURL(source.url)

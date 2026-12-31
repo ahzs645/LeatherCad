@@ -8,6 +8,7 @@ uses no Convex deployment; see [the local workflow](docs/LOCAL_FIRST_WORKFLOW.md
 
 ## Features
 
+- [Wallet studio](docs/WALLET_STUDIO.md) in **Draft → Wallet studio**. Measure stills or video, edit two connected trifold constructions, trace mating seams in 3D, print a full-scale mock-up and export the CAD drawing or GLB.
 - 2D pattern editor with analytic cubic/ellipse geometry, text, nested sketch groups and shape protection/opacity
 - Analytic constraint/dimension engine API, plus editor alignment constraints
 - Pattern grading
