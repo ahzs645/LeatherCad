@@ -12,6 +12,7 @@ import { Box3, Group, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Vector3, 
 import { interactiveBudget, watchVisibility } from '@atelier/core'
 import { Viewport } from '@atelier/viewport'
 import { LeatherStage, type StageThemeMode } from './leather-stage'
+import { shouldLoadRoomMap } from './room-map'
 import type { GroundGridPlacement } from './ground-grid'
 import type { TickLadder } from '../ops/reference-grid'
 import type { DisplayUnit } from '../ops/unit-ops'
@@ -81,11 +82,12 @@ export class EngineRuntime {
     const info = gl.getExtension('WEBGL_debug_renderer_info')
     const device: (Navigator & { deviceMemory?: number }) | undefined = canvas.ownerDocument.defaultView?.navigator
     const rendererName: unknown = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null
-    this.viewport.motionPostPixels = interactiveBudget({
+    const budget = interactiveBudget({
       renderer: typeof rendererName === 'string' ? rendererName : null,
       cores: device?.hardwareConcurrency,
       deviceMemory: device?.deviceMemory,
-    }).previewPixels
+    })
+    this.viewport.motionPostPixels = budget.previewPixels
 
     this.visibility = watchVisibility({
       target: canvas,
@@ -112,7 +114,7 @@ export class EngineRuntime {
       smaa: true,
     })
 
-    this.stage = new LeatherStage(this.viewport)
+    this.stage = new LeatherStage(this.viewport, shouldLoadRoomMap(budget.software, device))
     controls.addEventListener('change', this.updateGrid)
     controls.addEventListener('start', this.keepView)
     this.updateGrid()
@@ -377,6 +379,7 @@ export class EngineRuntime {
   }
 
   captureModelReviewCollage(modelRoot: Group) {
+    this.stage.ensureCaptureLighting()
     const camera = this.perspectiveCamera
     const renderer = this.renderer
     const controls = this.controls

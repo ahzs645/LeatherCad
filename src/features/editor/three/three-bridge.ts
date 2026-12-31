@@ -1109,6 +1109,7 @@ export class ThreeBridge {
     onProgress?: (progress: { stage: string; progress: number }) => void
   }) {
     const { renderStill } = await import('@atelier/render')
+    this.runtimeManager.stage.ensureCaptureLighting()
     const canvas = this.runtimeManager.renderer.domElement
     const width = options?.width ?? Math.max(canvas.width, 640)
     const height = options?.height ?? Math.max(canvas.height, 640)

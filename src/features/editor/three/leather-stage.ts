@@ -18,6 +18,7 @@ import {
 import type { DirectionalLightSpec, Viewport } from '@atelier/viewport'
 import { ResourceScope } from '@atelier/viewport'
 import { GroundGrid, type GroundGridPlacement } from './ground-grid'
+import { loadRoomMap } from './room-map'
 
 export type StageThemeMode = 'dark' | 'light'
 
@@ -77,7 +78,11 @@ export class LeatherStage {
   private beforePlain: StageThemeMode | null = null
   private disposed = false
 
-  constructor(viewport: Viewport) {
+  private readonly preparedRoom: boolean
+  private loadingRoom = false
+
+  constructor(viewport: Viewport, preparedRoom = false) {
+    this.preparedRoom = preparedRoom
     this.viewport = viewport
     this.scene = viewport.scene
 
@@ -114,11 +119,15 @@ export class LeatherStage {
 
     this.viewport.lighting.setBackground(theme.background)
     this.viewport.lighting.setLights(theme.lights)
-    // Room environment gives dyed/burnished leather its reflections. The rig
-    // caches the PMREM texture, so repeat calls only adjust intensity.
-    void this.viewport.lighting
-      .setEnvironment('room', theme.environmentIntensity)
-      .then(() => this.viewport.invalidate())
+    // A theme change during a download needs only the new intensity.
+    if (this.loadingRoom || this.scene.environment) {
+      this.viewport.lighting.setEnvironmentIntensity(theme.environmentIntensity)
+    } else {
+      this.loadingRoom = true
+      void this.viewport.lighting
+        .setEnvironment('room', theme.environmentIntensity, this.preparedRoom ? loadRoomMap : undefined)
+        .finally(() => { this.loadingRoom = false })
+    }
 
     this.ambient.color = new Color(theme.ambientColor)
     this.ambient.intensity = theme.ambientIntensity
@@ -129,12 +138,21 @@ export class LeatherStage {
     this.viewport.invalidate()
   }
 
+  /** A capture cannot wait for the network. A room without a loader is
+   * generated synchronously and supersedes any download still in flight. */
+  ensureCaptureLighting() {
+    if (this.loadingRoom && !this.scene.environment && !this.disposed) {
+      void this.viewport.lighting.setEnvironment('room', THEMES[this.themeMode].environmentIntensity)
+    }
+  }
+
   /** A plain ground in one colour with nothing ruled on it, for pictures. Null brings the workshop back. */
   setPlain(look: { mode: StageThemeMode; color: string } | null) {
     if (this.disposed) return
     if (look) {
       this.beforePlain ??= this.themeMode
       this.applyTheme(look.mode)
+      this.ensureCaptureLighting()
       this.viewport.lighting.setBackground(look.color)
     } else if (this.beforePlain) {
       this.applyTheme(this.beforePlain)
