@@ -1,15 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
-
-async function boot(page: Page) {
-  await page.goto('/?mode=2d')
-  await page.locator('svg.canvas').waitFor()
-  await expect(page.locator('.workbench-inspector-dock')).toContainText(/[1-9]\d* shapes across/)
-  page.once('dialog', (dialog) => void dialog.accept())
-  await page.getByTestId('ribbon-tab-output').click()
-  await page.getByTestId('ribbon-command-new-drawing').click()
-  await expect(page.locator('.workbench-inspector-dock')).toContainText('0 shapes across')
-}
+import { openBlankDrawing } from './blank-drawing'
 
 async function command(page: Page, ...entries: string[]) {
   const input = page.getByLabel('CAD command input')
@@ -35,7 +26,7 @@ const ribbon = async (page: Page, tab: string, id: string) => {
 }
 
 test('mirrors across a line pointed at, and takes a point back with Escape', async ({ page }) => {
-  await boot(page)
+  await openBlankDrawing(page)
   await command(page, 'l', '0,0', '30,20')
   await page.keyboard.press('Escape')
   await command(page, 'l', '50,-10', '50,40')
@@ -56,7 +47,7 @@ test('mirrors across a line pointed at, and takes a point back with Escape', asy
 })
 
 test('exports a rectangle of four lines to a cutter as one closed cut at true size', async ({ page }) => {
-  await boot(page)
+  await openBlankDrawing(page)
   await command(page, 'l', '0,0', '40,0')
   await page.keyboard.press('Escape')
   await command(page, 'l', '40,20', '40,0')

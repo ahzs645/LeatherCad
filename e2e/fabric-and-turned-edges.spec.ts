@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openBlankDrawing } from './blank-drawing'
 
 test('a piece is lined with fabric: it takes up room and is on the cutting list', async ({ page }) => {
   await page.goto('./')
@@ -28,8 +29,7 @@ test('a piece is lined with fabric: it takes up room and is on the cutting list'
 })
 
 test('an edge folds under, and a closed line inside a new piece is a hole', async ({ page }) => {
-  await page.goto('./')
-  await page.locator('svg.canvas').waitFor()
+  await openBlankDrawing(page)
   const command = page.getByLabel('CAD command input')
   const run = async (...lines: string[]) => { for (const line of lines) { await command.fill(line); await command.press('Enter') } }
   await run('rect', '0,0', '@80,60', 'c', '40,35', '8', 'fold', '-2,10', '82,10', 'p')
@@ -46,6 +46,8 @@ test('an edge folds under, and a closed line inside a new piece is a hole', asyn
 
   await page.getByRole('button', { name: '3D assembly', exact: true }).click()
   await page.getByTestId('inspector-tab-preview3d').click()
+  await page.locator('label.field-row', { hasText: /^Mode/ }).locator('select').first().selectOption('assembled')
+  await expect(page.getByTestId('fold-turns-under')).toHaveCount(1)
   await page.getByTestId('fold-turns-under').check()
   await expect(page.getByTestId('fold-turned-note')).toContainText('lies under the piece')
 })

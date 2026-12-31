@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openBlankDrawing } from './blank-drawing'
 
 // WebGPU also runs against an explicitly enabled Chromium adapter on demand.
 const engine = process.env.LEATHER_TEST_WEBGPU === '1' ? 'WebGPU' : 'CPU'
@@ -6,7 +7,7 @@ const engine = process.env.LEATHER_TEST_WEBGPU === '1' ? 'WebGPU' : 'CPU'
 test(`the assembled ${engine} trial can cancel, restart and close without changing the drawing`, async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', error => errors.push(error.message))
-  await page.goto('./')
+  await openBlankDrawing(page)
   const line = page.getByLabel('CAD command input')
   for (const entry of ['rect', '0,0', '@80,60', 'p']) {
     await line.fill(entry)
