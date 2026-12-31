@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { GridOptionsButton } from '../components/GridOptionsButton'
 import { GridStepSelect } from '../components/GridStepSelect'
 import { useLinePalette } from '../hooks/useLinePalette'
+import { useStatusText } from '../hooks/useStatusText'
 import { useTranslate } from '../hooks/useTranslate'
 import { lineTypeName, lineTypesOf } from '../ops/line-type-ops'
 import { updateDrawingCheck, useDrawingCheck } from '../ops/drawing-check-store'
@@ -41,6 +42,7 @@ export function WorkbenchStatusbar({
   onTogglePrecision,
 }: WorkbenchStatusbarProps) {
   const t = useTranslate()
+  const say = useStatusText()
   const ui = useOptionalEditorUIApi()
   const documentApi = useOptionalEditorDocumentApi()
   const toolState = useOptionalEditorToolState()
@@ -139,10 +141,10 @@ export function WorkbenchStatusbar({
           className="workbench-status-message"
           role="status"
           aria-live="polite"
-          title={t(statusText)}
+          title={say(statusText)}
           style={{ minWidth: 0, maxWidth: '45vw', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
         >
-          {t(statusText)}
+          {say(statusText)}
         </span>
       )}
       <button type="button" data-testid="statusbar-precision" onClick={onTogglePrecision}>

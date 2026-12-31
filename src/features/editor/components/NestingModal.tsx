@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useStatusText } from '../hooks/useStatusText'
 import { useTranslate } from '../hooks/useTranslate'
 import { fillText } from '../ops/fill-text'
 import type { PatternPiece, PieceGrainline, Shape } from '../cad/cad-types'
@@ -32,6 +33,7 @@ export function NestingModal({
   onApplyNesting,
 }: NestingModalProps) {
   const t = useTranslate()
+  const say = useStatusText()
   const [hideWidth, setHideWidth] = useState(900)
   const [hideHeight, setHideHeight] = useState(600)
   const [spacing, setSpacing] = useState(DEFAULT_NESTING_CONFIG.spacing)
@@ -178,7 +180,7 @@ export function NestingModal({
       {status && (
         <div className="window-section">
           <h3>{t('Result')}</h3>
-          <p role="status">{status}</p>
+          <p role="status">{say(status)}</p>
           {result && <p className="hint">{fillText(t('Used area: {area} mm²'), { area: result.usedArea.toFixed(0) })}</p>}
           {result && result.unplaced.length > 0 && (
             <p className="window-notice is-problem">{fillText(t('Unplaced pieces: {names}'), { names: result.unplaced.join(', ') })}</p>

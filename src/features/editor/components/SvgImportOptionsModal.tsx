@@ -1,3 +1,4 @@
+import { useStatusText } from '../hooks/useStatusText'
 import { useTranslate } from '../hooks/useTranslate'
 import { fillText } from '../ops/fill-text'
 import { lazy, Suspense, useState, type ComponentProps } from 'react'
@@ -35,6 +36,7 @@ export function SvgImportOptionsModal({
   patternPdfReview,
 }: SvgImportOptionsModalProps) {
   const t = useTranslate()
+  const say = useStatusText()
   const [targetWidthMm, setTargetWidthMm] = useState(Math.max(0.01, sourceWidthMm))
   const [mode, setMode] = useState<SvgImportMode>('grouped')
 
@@ -60,7 +62,7 @@ export function SvgImportOptionsModal({
         {fillText(t(shapeCount === 1 ? '{count} shape' : '{count} shapes'), { count: shapeCount })}
         {warningCount > 0 ? `, ${fillText(t(warningCount === 1 ? '{count} warning' : '{count} warnings'), { count: warningCount })}` : ''}
       </p>
-      {warnings && warnings.length > 0 && <div className="window-notice"><ul role="status">{warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></div>}
+      {warnings && warnings.length > 0 && <div className="window-notice"><ul role="status">{warnings.map(warning => <li key={warning}>{say(warning)}</li>)}</ul></div>}
       <div className="window-section">
         <label className="field-row">
           <span>{t('Import width (mm)')}</span>

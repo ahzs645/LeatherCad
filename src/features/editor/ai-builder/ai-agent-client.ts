@@ -119,13 +119,13 @@ export async function getAiAgentStatus(): Promise<AiAgentStatus> {
       model: typeof payload.model === 'string' ? payload.model : null,
       livePreview: payload.livePreview === true,
     }
-  } catch (error) {
+  } catch {
     return {
       available: false,
       mode: 'unavailable',
       model: null,
       livePreview: false,
-      message: `Start LeatherCad with npm run agent to enable the native agent. ${error instanceof Error ? error.message : ''}`.trim(),
+      message: 'Start LeatherCad with npm run agent to enable the native agent.',
     }
   }
 }

@@ -1,3 +1,4 @@
+import { useStatusText } from '../hooks/useStatusText'
 import { useTranslate } from '../hooks/useTranslate'
 import { useState } from 'react'
 import type { StitchType, StitchSimulatorSettings } from '../ops/stitch-simulator-ops'
@@ -33,6 +34,7 @@ export function StitchSimulatorModal({
   terminalHoleLabel,
 }: StitchSimulatorModalProps) {
   const t = useTranslate()
+  const say = useStatusText()
   const [draftSettings, setDraftSettings] = useState<StitchSimulatorSettings>(settings)
 
   if (!open) {
@@ -59,8 +61,8 @@ export function StitchSimulatorModal({
         {threadLength !== null && (
           <p className="field-row"><span>{t('Estimated thread length')}</span> <strong>{threadLength.toFixed(1)} mm</strong></p>
         )}
-        <p className="field-row"><span>{t('Selected hole')}</span> <strong>{selectedHoleLabel ?? t('None')}</strong></p>
-        <p className="field-row"><span>{t('Active stitch end')}</span> <strong>{terminalHoleLabel ?? t('Path end')}</strong></p>
+        <p className="field-row"><span>{t('Selected hole')}</span> <strong>{selectedHoleLabel ? say(selectedHoleLabel) : t('None')}</strong></p>
+        <p className="field-row"><span>{t('Active stitch end')}</span> <strong>{terminalHoleLabel ? say(terminalHoleLabel) : t('Path end')}</strong></p>
         <p className="hint">{t('Use the stitch-hole inspector to set or clear the terminal stitch hole.')}</p>
       </div>
 

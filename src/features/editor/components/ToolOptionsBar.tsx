@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { StitchHoleRenderShape, Tool } from '../cad/cad-types'
 import { toolLabel } from '../editor-utils'
+import { useStatusText } from '../hooks/useStatusText'
 import { useTranslate } from '../hooks/useTranslate'
 import { requestSelectionGeometryFocus } from '../ops/selection-geometry-focus'
 import { saveEditorPreferences } from '../ops/editor-prefs'
@@ -44,6 +45,7 @@ function Group({ children }: { children: ReactNode }) {
 export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, buildSelectionActions }: ToolOptionsBarProps) {
   const selectionCount = selectedShapeIdSet.size
   const t = useTranslate()
+  const say = useStatusText()
   const { tool, draftPointCount, draftPoints, cursorPoint, cadCommandMode, textDraftValue, textFontFamily, textFontSizeMm, stitchHoleDefaults } = useEditorToolSelector((state) => ({
     tool: state.tool,
     draftPointCount: state.draftPoints.length,
@@ -308,7 +310,7 @@ export function ToolOptionsBar({ displayUnit, selectedShapeIdSet, onRunCommand, 
     <div className="tool-options-bar" role="toolbar" aria-label={t('Tool options')} data-testid="tool-options-bar">
       <span className="tool-options-name" title={shortcut ? `${t(toolLabel(tool))} (${shortcut})` : undefined}>{t(toolLabel(tool))}</span>
       {body ?? <span className="tool-option-note">{t(TOOL_IDLE_HINTS[tool])}</span>}
-      {lastResult && <span className="tool-option-result" role="status">{t(lastResult)}</span>}
+      {lastResult && <span className="tool-option-result" role="status">{say(lastResult)}</span>}
     </div>
   )
 }

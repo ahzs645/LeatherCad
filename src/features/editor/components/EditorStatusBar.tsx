@@ -1,3 +1,4 @@
+import { useStatusText } from '../hooks/useStatusText'
 import { useTranslate } from '../hooks/useTranslate'
 import { fillText } from '../ops/fill-text'
 
@@ -43,6 +44,7 @@ export function EditorStatusBar({
   templateCount,
 }: EditorStatusBarProps) {
   const t = useTranslate()
+  const say = useStatusText()
   const counts: Array<[text: string, count: number]> = [
     [t('{count} layers'), layerCount],
     [t('{count} sub-sketches'), sketchGroupCount],
@@ -58,7 +60,7 @@ export function EditorStatusBar({
   return (
     <footer className="statusbar">
       <span>{fillText(t('Tool: {tool}'), { tool: t(toolLabel) })}</span>
-      <span>{t(status)}</span>
+      <span>{say(status)}</span>
       {selectionInfo ? <span className="statusbar-meta">{selectionInfo}</span> : null}
       <span className="statusbar-meta">{fillText(t('Units: {unit}'), { unit: displayUnit })}</span>
       <span className="statusbar-meta">{fillText(t('{percent}% zoom'), { percent: zoomPercent })}</span>

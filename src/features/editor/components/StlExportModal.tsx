@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { DocFile } from '../cad/cad-types'
+import { useStatusText } from '../hooks/useStatusText'
 import { useTranslate } from '../hooks/useTranslate'
 import { useStlGeneration } from '../hooks/useStlGeneration'
 import type { StlExportOptions, StlExportResult } from '../io/io-stl'
@@ -20,6 +21,7 @@ export type StlExportModalProps = {
 
 export function StlExportModal({ open, onClose, doc, selectedShapeIds, onExported, onManufacturingSettingsChange }: StlExportModalProps) {
   const t = useTranslate()
+  const say = useStatusText()
   const [options, setOptions] = useState<ManufacturingSettings>(() => parseManufacturingSettings(doc.manufacturing ?? DEFAULT_MANUFACTURING_SETTINGS))
   const [onlySelected, setOnlySelected] = useState(false)
   const [fontBuffer, setFontBuffer] = useState<ArrayBuffer | undefined>(() => doc.manufacturing?.engravingFont ? manufacturingFontBuffer(doc.manufacturing.engravingFont) : undefined)
@@ -87,13 +89,13 @@ export function StlExportModal({ open, onClose, doc, selectedShapeIds, onExporte
         <div className="window-section">
           <h3>{t('Result')}</h3>
           {pending && <p role="status">{t('Generating manufacturing mesh… You can keep changing settings or close to cancel.')}</p>}
-          {error && <p className="window-notice is-problem" role="alert">{t(error)}</p>}
+          {error && <p className="window-notice is-problem" role="alert">{say(error)}</p>}
           {result && <>
             <Suspense fallback={<p>{t('stl.loading', 'Loading 3D preview…')}</p>}><StlMeshPreview mesh={result.mesh} color={options.previewColor} materialPreset={options.materialPreset} label={t('stl.preview', 'STL mesh preview')} unavailableMessage={t('stl.previewUnavailable', '3D preview is unavailable in this browser. The validated STL can still be downloaded.')} /></Suspense>
             <p>{t('stl.size', 'Size')}: {result.dimensionsMm.width.toFixed(2)} × {result.dimensionsMm.height.toFixed(2)} × {result.dimensionsMm.depth.toFixed(2)} mm</p>
             <p>{result.triangleCount.toLocaleString()} {t('stl.triangles', 'triangles')} · {result.stitchHoleCount} {t('stl.exportedHoles', 'stitch holes')} · {t('stl.watertight', 'Watertight mesh')}</p>
             <p className="hint">{t('manufacturing.curveWarning', 'Curve tolerance: {tolerance} mm. Mesh checks do not replace slicer inspection or fit calibration.').replace('{tolerance}', String(result.toleranceMm))}</p>
-            {result.warnings.length > 0 && <div className="window-notice"><ul>{result.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></div>}
+            {result.warnings.length > 0 && <div className="window-notice"><ul>{result.warnings.map((warning) => <li key={warning}>{say(warning)}</li>)}</ul></div>}
           </>}
         </div>
         <StlCalibrationDownload />

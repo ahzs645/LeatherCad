@@ -822,7 +822,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       toSpans,
     ), pieceMeshes)
     setSeamConnections((previous) => [...previous, seam])
-    setSeamPickStatus(`Created seam: ${from[0].pieceName} to ${to[to.length - 1].pieceName}`)
+    setSeamPickStatus(sayNow('Created seam: {from} to {to}', { from: from[0].pieceName, to: to[to.length - 1].pieceName }))
   }
 
   const handleViewportSeamPick = (clientX: number, clientY: number) => {
@@ -831,7 +831,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     }
     const picked = bridgeRef.current?.pickSeamEdgeAt(clientX, clientY) ?? null
     if (!picked) {
-      setSeamPickStatus('Seam: click an edge of a piece in the model')
+      setSeamPickStatus(translateNow('Seam: click an edge of a piece in the model'))
       return false
     }
 

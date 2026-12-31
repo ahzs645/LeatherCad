@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useStatusText } from '../hooks/useStatusText'
 import { useTranslate } from '../hooks/useTranslate'
 import { ModalWindow } from './ModalWindow'
 import './PrecisionCommandPanel.css'
@@ -25,6 +26,7 @@ export function PrecisionCommandPanel({
   variant = 'modal',
 }: PrecisionCommandPanelProps) {
   const t = useTranslate()
+  const say = useStatusText()
   const [command, setCommand] = useState('')
   const [logs, setLogs] = useState<CommandLogLine[]>([])
   const [history, setHistory] = useState<string[]>([])
@@ -148,7 +150,7 @@ export function PrecisionCommandPanel({
         <button type="submit" className={isWindow ? 'button-primary' : undefined}>{t('Run')}</button>
       </form>
       {!isStrip && <p className="precision-help">{t('Commands:')} <code>help</code>, <code>finish</code>, <code>x,y</code>, <code>@x,y</code>, <code>r&lt;deg</code></p>}
-      {toolHint && <p className="precision-hint">{t(toolHint)}</p>}
+      {toolHint && <p className="precision-hint">{say(toolHint)}</p>}
       {logs.length > 0 && !isStrip && (
         <div className="precision-log">
           {logs.map((line) => (

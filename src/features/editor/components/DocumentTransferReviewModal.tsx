@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { Shape } from '../cad/cad-types'
 import { sampleShapePoints } from '../cad/cad-geometry'
+import { useStatusText } from '../hooks/useStatusText'
 import { useTranslate } from '../hooks/useTranslate'
 import { ModalWindow } from './ModalWindow'
 import './DocumentTransferReviewModal.css'
@@ -20,6 +21,7 @@ export type DocumentTransferReview = {
 
 export function DocumentTransferReviewModal({ review }: { review: DocumentTransferReview }) {
   const t = useTranslate()
+  const say = useStatusText()
   const [layerIds, setLayerIds] = useState(() => new Set(review.layers?.map(layer => layer.id)))
   const preview = useMemo(() => {
     const shown = review.shapes.filter(shape => !review.layers || layerIds.has(shape.layerId)).slice(0, 500)
@@ -43,10 +45,10 @@ export function DocumentTransferReviewModal({ review }: { review: DocumentTransf
       </svg>
       {review.shapes.length > 500 && <p className="hint">{t('Preview shows the first 500 shapes. All selected geometry will be imported.')}</p>}
     </div>
-    <dl className="fact-list">{review.summary.map(item => <Fragment key={item.label}><dt>{t(item.label)}</dt><dd>{item.value}</dd></Fragment>)}</dl>
+    <dl className="fact-list">{review.summary.map(item => <Fragment key={item.label}><dt>{t(item.label)}</dt><dd>{item.label === 'Layers' ? item.value : say(item.value)}</dd></Fragment>)}</dl>
     {review.layers && <fieldset className="window-section"><legend>{t('Layers to append')}</legend>{review.layers.map(layer => <label className="check-row" key={layer.id}>
       <input type="checkbox" checked={layerIds.has(layer.id)} onChange={event => setLayerIds(previous => { const next = new Set(previous); if (event.target.checked) next.add(layer.id); else next.delete(layer.id); return next })} />{layer.name} ({layer.count})
     </label>)}</fieldset>}
-    {review.warnings.length > 0 && <div className="window-notice window-section" role="status"><h3>{t('Transfer warnings')}</h3><ul>{review.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul></div>}
+    {review.warnings.length > 0 && <div className="window-notice window-section" role="status"><h3>{t('Transfer warnings')}</h3><ul>{review.warnings.map(warning => <li key={warning}>{say(warning)}</li>)}</ul></div>}
   </ModalWindow>, document.querySelector('.app-shell') ?? document.body)
 }

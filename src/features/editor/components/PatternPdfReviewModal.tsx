@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useStatusText } from '../hooks/useStatusText'
 import { useTranslate } from '../hooks/useTranslate'
 import { buildPatternPdfImportFromPage, type PatternPdfImport } from '../ops/pattern-pdf/pattern-pdf-import'
 import { ALL_PAGES } from '../ops/pattern-pdf/pattern-pdf-pages'
@@ -14,6 +15,7 @@ export type PatternPdfReviewModalProps = {
 
 export function PatternPdfReviewModal({ review, onConfirm, onClose }: PatternPdfReviewModalProps) {
   const t = useTranslate()
+  const say = useStatusText()
   const [pageNumber, setPageNumber] = useState(review.suggestedPageNumber)
   const [stitching, setStitching] = useState(true)
   const [folds, setFolds] = useState(true)
@@ -59,7 +61,7 @@ export function PatternPdfReviewModal({ review, onConfirm, onClose }: PatternPdf
           <label className="check-row"><input type="checkbox" checked={folds} onChange={(event) => next(() => setFolds(event.target.checked))} />{t('Use inferred fold lines')}</label>
         </div>
       </> : null}
-      {issues.length ? <div className="window-notice"><ul aria-label={t('Import warnings')}>{issues.map((issue, index) => <li key={index}>{issue}</li>)}</ul></div> : null}
+      {issues.length ? <div className="window-notice"><ul aria-label={t('Import warnings')}>{issues.map((issue, index) => <li key={index}>{say(issue)}</li>)}</ul></div> : null}
       <div className="window-section">
         <p className="hint">{t('Detection is a suggestion. Check outlines, stitch pitch, folds and seams before replacing the drawing.')}</p>
         <label className="check-row"><input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} />{t(pageNumber === ALL_PAGES ? 'I reviewed these pages and their inferred geometry' : 'I reviewed this page and its inferred geometry')}</label>

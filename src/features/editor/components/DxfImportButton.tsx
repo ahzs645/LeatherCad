@@ -1,3 +1,4 @@
+import { useStatusText } from '../hooks/useStatusText'
 import { useTranslate } from '../hooks/useTranslate'
 import { useDxfImportActions, type DxfImportActionsParams } from '../hooks/useDxfImportActions'
 import { DocumentTransferReviewModal } from './DocumentTransferReviewModal'
@@ -5,6 +6,7 @@ import { DocumentTransferReviewModal } from './DocumentTransferReviewModal'
 /** A self-contained import action that can live in either desktop or mobile output controls. */
 export function DxfImportButton(props: DxfImportActionsParams) {
   const t = useTranslate()
+  const say = useStatusText()
   const { inputRef, units, setUnits, isImporting, feedback, review, handleImportDxf, openImportDxf } = useDxfImportActions(props)
   return (
     <div className="window-section">
@@ -22,8 +24,8 @@ export function DxfImportButton(props: DxfImportActionsParams) {
       {review && <DocumentTransferReviewModal key={review.fileName} review={review} />}
       {feedback ? (
         <div className={`window-notice${feedback.kind === 'error' ? ' is-problem' : ''}`} role={feedback.kind === 'error' ? 'alert' : 'status'}>
-          <p>{feedback.message}</p>
-          {feedback.warnings.length ? <ul>{feedback.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul> : null}
+          <p>{say(feedback.message)}</p>
+          {feedback.warnings.length ? <ul>{feedback.warnings.map((warning) => <li key={warning}>{say(warning)}</li>)}</ul> : null}
         </div>
       ) : null}
     </div>

@@ -13,6 +13,7 @@ import { JAPANESE_CLOSURES } from './locale-closures'
 import { JAPANESE_OUTPUT_WINDOWS } from './locale-ja-output-windows'
 import { JAPANESE_PATTERN_LIBRARY } from './locale-ja-patterns'
 import { JAPANESE_WORKBENCH } from './locale-ja-workbench'
+import { JAPANESE_STATUS } from './locale-ja-status'
 import { NATIVE_EDITOR_DICTIONARIES } from './locale-native-editor'
 
 export const EDITOR_LANGUAGES = [
@@ -47,7 +48,7 @@ export function isEditorLocale(value: unknown): value is EditorLocale {
 // UI copy only. Document names, user labels, geometry and file contents must
 // never pass through this dictionary.
 export const JAPANESE_UI: TranslationMap = {
-  ...JAPANESE_CUTTING_LIST, ...JAPANESE_OUTPUT_WINDOWS, ...JAPANESE_PATTERN_LIBRARY, ...JAPANESE_WORKBENCH, ...JAPANESE_WINDOWS,
+  ...JAPANESE_STATUS, ...JAPANESE_CUTTING_LIST, ...JAPANESE_OUTPUT_WINDOWS, ...JAPANESE_PATTERN_LIBRARY, ...JAPANESE_WORKBENCH, ...JAPANESE_WINDOWS,
   ...JAPANESE_MAKING, ...JAPANESE_CLOSURES,
   ...JAPANESE_OPTIONS,
   ...JAPANESE_INTERFACE,
