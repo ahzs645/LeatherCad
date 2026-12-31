@@ -58,6 +58,7 @@ export function createFoldDrapeWorkerSolver(): FoldDrapeSolver | null {
     return null
   }
 
+  const lifetime = new AbortController()
   let session: Promise<DrapeSession> | null = null
   const hosts = new Map<string, Promise<DrapeHost>>()
   let disposed = false
@@ -73,7 +74,7 @@ export function createFoldDrapeWorkerSolver(): FoldDrapeSolver | null {
         createWorker: () =>
           new Worker(new URL('./fold-drape.worker.ts', import.meta.url), { type: 'module' }),
       })
-      session = plugin.prepare(null, {})
+      session = plugin.prepare(null, { signal: lifetime.signal })
     }
     return session
   }
@@ -98,6 +99,19 @@ export function createFoldDrapeWorkerSolver(): FoldDrapeSolver | null {
     return created
   }
 
+  // Retire the session on both disposal and fallback. Preparation can
+  // still be waiting for a worker script that never loaded.
+  const releaseWorker = () => {
+    lifetime.abort()
+    for (const host of hosts.values()) {
+      void host.then(prepared => prepared.dispose()).catch(() => {})
+    }
+    hosts.clear()
+    const prepared = session
+    session = null
+    void prepared?.then(instance => instance.dispose()).catch(() => {})
+  }
+
   return {
     async solve(pieceId, params) {
       if (disposed) {
@@ -114,21 +128,13 @@ export function createFoldDrapeWorkerSolver(): FoldDrapeSolver | null {
           throw error
         }
         solveHere = true
-        hosts.clear()
-        session = null
+        releaseWorker()
         return solveFoldDrapeData(params)
       }
     },
     dispose() {
       disposed = true
-      const pending = [...hosts.values()]
-      hosts.clear()
-      for (const host of pending) {
-        void host.then((prepared) => prepared.dispose()).catch(() => {})
-      }
-      const prepared = session
-      session = null
-      void prepared?.then((instance) => instance.dispose()).catch(() => {})
+      releaseWorker()
     },
   }
 }

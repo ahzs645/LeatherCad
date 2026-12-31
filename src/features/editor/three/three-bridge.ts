@@ -139,7 +139,7 @@ export class ThreeBridge {
   private assembledGroup = new Group()
   private coupledGroup: Group | null = null
   private coupledRequest: AbortController | null = null
-  private coupledHost: Promise<SolveHost<NedoTrialQuery, NedoBrowserState, number>> | null = null
+  private coupledHost: SolveHost<NedoTrialQuery, NedoBrowserState, number> | null = null
   private avatarGroup = new Group()
   private finalProductGroup = new Group()
   private finalProductSolveResult: FinalProductSolveResult | null = null
@@ -719,15 +719,19 @@ export class ThreeBridge {
           cancelMode: 'terminate',
           createWorker: () => new Worker(new URL('./coupled-leather.worker.ts', import.meta.url), { type: 'module' }),
         })
-        this.coupledHost = createSolveHost(plugin, {
-          input: null, cacheKey: query => JSON.stringify(query), maxCacheEntries: 1,
-        }).catch(error => {
-          this.coupledHost = null
-          throw error
+        // The first trial owns startup until the worker is ready. Closing
+        // during that handshake must also let the next trial start afresh.
+        const host = await createSolveHost(plugin, {
+          input: null, context: { signal: controller.signal },
+          cacheKey: query => JSON.stringify(query), maxCacheEntries: 1,
         })
+        if (controller.signal.aborted) {
+          host.dispose()
+          controller.signal.throwIfAborted()
+        }
+        this.coupledHost = host
       }
-      const host = await this.coupledHost
-      const result = await host.solve({ job, execution }, { signal: controller.signal, onProgress })
+      const result = await this.coupledHost.solve({ job, execution }, { signal: controller.signal, onProgress })
       controller.signal.throwIfAborted()
       this.coupledGroup = renderCoupledLeatherTrial(
         surface, result.positionsM, this.transform.scale, this.materialManager.assembledFrontMaterial,
@@ -1144,7 +1148,7 @@ export class ThreeBridge {
   dispose() {
     this.disposed = true
     this.closeCoupledTrial()
-    void this.coupledHost?.then(host => host.dispose()).catch(() => {})
+    this.coupledHost?.dispose()
     this.coupledHost = null
     this.foldDrape.dispose()
     this.avatarManager.invalidate()
