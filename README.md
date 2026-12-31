@@ -103,6 +103,14 @@ The package exposes a `leathercad` bin, so local `npx`/package-runner workflows 
 | `pnpm pattern:pdf <file.pdf>` | Import a pattern PDF into an assembled project |
 | `pnpm test:watch` | Run tests in watch mode |
 
+### Measuring canvas panning
+
+After `pnpm build`, run `node scripts/measure-canvas-pan.mjs > pan.json` from this directory. It uses Playwright Chromium on loopback. Set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` to use an installed Chromium. Add `--headed` to check the browser's acceleration status with a display. Close other busy tabs and keep power and display settings fixed.
+
+The default examples are the starter and the trifold with a hidden snap. Each gets two warmups and six recorded 50-move drags. Pass a different example ID such as `card-case` to test it alone. Repeat with `--reverse` to switch button order. Set `LEATHERCAD_PAN_DIST` to a second production build made with `pnpm build` to compare the same inputs across revisions.
+
+Use the middle of each distribution and check the slowest release separately. Each window includes 300 ms after pointer release. Paint, raster and function totals sum task durations and can overlap. Dropped-frame events are Chromium trace counts. A missing event timestamp is reported as `null`. Compare like-for-like viewport, stitch counts, scale and acceleration state. These browser timings cannot measure physical display latency.
+
 ## Tech Stack
 
 - **React 19** with TypeScript
