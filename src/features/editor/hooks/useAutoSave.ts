@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { writeAutoSaveSnapshot } from '../ops/autosave'
 import { persistExitDraft } from '../ops/draft-recovery'
 
@@ -13,6 +13,8 @@ type UseAutoSaveParams<TDoc> = {
   onFailure?: (serializedDoc: string, message: string) => void
 }
 
+type SaveAttempt = { raw: string; localDocumentId: string | null; acknowledged: boolean }
+
 const DEFAULT_INTERVAL_MS = 60_000
 
 /**
@@ -24,41 +26,55 @@ export function useAutoSave<TDoc>(params: UseAutoSaveParams<TDoc>) {
   const buildDocRef = useRef(buildDoc)
   const setStatusRef = useRef(setStatus)
   const optionsRef = useRef(params)
-  const acknowledged = useRef<{ raw: string; localDocumentId: string | null } | null>(null)
+  const latest = useRef<SaveAttempt | null>(null)
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     buildDocRef.current = buildDoc
     setStatusRef.current = setStatus
     optionsRef.current = params
   })
 
   useEffect(() => {
-    /** Nothing to save: it is saved already, or it is only what the app started with. */
-    const isKept = (raw: string, localDocumentId: string | null) => acknowledged.current
-      ? acknowledged.current.raw === raw && acknowledged.current.localDocumentId === localDocumentId
+    // As soon as a write starts it can replace the previous copy in either
+    // store. Undo back to that drawing needs its own acknowledgement.
+    const isKept = (raw: string, localDocumentId: string | null) => latest.current
+      ? latest.current.acknowledged && latest.current.raw === raw && latest.current.localDocumentId === localDocumentId
       : Boolean(optionsRef.current.isUntouched?.(raw))
     if (!enabled || typeof window === 'undefined') {
       return
     }
-    let saving = false, disposed = false
+    let saving = false, queued = false, disposed = false
     const tick = async () => {
-      if (saving) return
+      if (saving) { queued = true; return }
       saving = true
+      let attempt: SaveAttempt | undefined
       let serialized = ''
       try {
         serialized = JSON.stringify(buildDocRef.current())
         const localDocumentId = optionsRef.current.localDocumentId ?? null
         if (isKept(serialized, localDocumentId)) return
+        attempt = { raw: serialized, localDocumentId, acknowledged: false }
+        latest.current = attempt
         await writeAutoSaveSnapshot(serialized, localDocumentId)
-        acknowledged.current = { raw: serialized, localDocumentId }
+        // Page exit can already have stored a newer drawing synchronously.
+        if (latest.current !== attempt) return
+        attempt.acknowledged = true
         if (!disposed) setStatusRef.current(`Auto-saved at ${new Date().toLocaleTimeString()}`)
       } catch {
-        if (!disposed) {
+        if (!disposed && (!attempt || latest.current === attempt)) {
           const message = 'Auto-save failed. Download a backup of your drawing before leaving this page.'
           setStatusRef.current(message)
           optionsRef.current.onFailure?.(serialized, message)
         }
-      } finally { saving = false }
+      } finally {
+        saving = false
+        // A hidden tab may never get another interval. Coalesce pending triggers
+        // and capture the latest drawing once storage is available again.
+        if (queued && !disposed) {
+          queued = false
+          void tick()
+        }
+      }
     }
     const handle = window.setInterval(() => { void tick() }, intervalMs)
     const handleVisibility = () => { if (document.visibilityState === 'hidden') void tick() }
@@ -67,7 +83,7 @@ export function useAutoSave<TDoc>(params: UseAutoSaveParams<TDoc>) {
         const raw = JSON.stringify(buildDocRef.current()), localDocumentId = optionsRef.current.localDocumentId ?? null
         if (isKept(raw, localDocumentId)) return true
         const saved = persistExitDraft(raw, localDocumentId)
-        if (saved) acknowledged.current = { raw, localDocumentId }
+        if (saved) latest.current = { raw, localDocumentId, acknowledged: true }
         return saved
       }
       catch { return false }
