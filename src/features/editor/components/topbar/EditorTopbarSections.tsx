@@ -1,3 +1,4 @@
+import { showPatternLibrary } from '../../ops/pattern-library-store'
 import { FaceJoinList } from '../FaceJoinBar'
 import { LanguageSelector } from '../LanguageSelector'
 import { useTranslate } from '../../hooks/useTranslate'
@@ -686,7 +687,6 @@ export function FileSection({
   onRunMobileFileAction,
   onOpenLoadJson,
   onOpenImportSvg,
-  onLoadPreset,
   onOpenTracingImport,
   onOpenPatternPdfImport,
   showThreePreview,
@@ -723,7 +723,7 @@ export function FileSection({
             <optgroup label={t('Inputs')}>
               <option value="load-json">{t('Load JSON / LCC')}</option>
               <option value="import-svg">{t('Import SVG')}</option>
-              <option value="load-preset">{t('Load preset')}</option>
+              <option value="pattern-library">{t('Pattern library')}</option>
               <option value="import-tracing">{t('Import image / PDF tracing')}</option>
               <option value="photo-trace">{t('Photo to lines')}</option>
               <option value="import-pattern-pdf">{t('Import pattern PDF')}</option>
@@ -768,7 +768,7 @@ export function FileSection({
             <div className="file-action-row">
               <button onClick={onOpenLoadJson}>{t('Load JSON / LCC')}</button>
               <button onClick={onOpenImportSvg}>{t('Import SVG')}</button>
-              <button onClick={onLoadPreset}>{t('Load preset')}</button>
+              <button onClick={() => showPatternLibrary(true)}>{t('Pattern library')}</button>
               <button onClick={onOpenTracingImport}>{t('Import tracing (image / PDF)')}</button>
               <button onClick={onOpenPatternPdfImport}>{t('Import pattern PDF')}</button>
             </div>

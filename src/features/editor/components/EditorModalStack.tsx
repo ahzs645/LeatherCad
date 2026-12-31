@@ -1,3 +1,4 @@
+import { PatternLibraryHost } from './PatternLibraryHost'
 import { lazy, Suspense, type ComponentProps } from 'react'
 import { LineTypePalette } from './LineTypePalette'
 
@@ -87,6 +88,7 @@ type EditorModalStackProps = {
   exportModalProps: ComponentProps<typeof ExportModal>
   exportOptionsModalProps: ComponentProps<typeof ExportOptionsModal>
   localProjectsModalProps: ComponentProps<typeof LocalProjectsModal>
+  patternLibraryModalProps: ComponentProps<typeof PatternLibraryHost>
   templateRepositoryModalProps: ComponentProps<typeof TemplateRepositoryModal>
   patternToolsModalProps: ComponentProps<typeof PatternToolsModal>
   aiBuilderModalProps: ComponentProps<typeof AiBuilderModal>
@@ -117,6 +119,7 @@ export function EditorModalStack({
   exportModalProps,
   exportOptionsModalProps,
   localProjectsModalProps,
+  patternLibraryModalProps,
   templateRepositoryModalProps,
   patternToolsModalProps,
   aiBuilderModalProps,
@@ -160,6 +163,7 @@ export function EditorModalStack({
       <Suspense fallback={null}>
         <TemplateRepositoryModal {...templateRepositoryModalProps} />
       </Suspense>
+      <PatternLibraryHost {...patternLibraryModalProps} />
       <Suspense fallback={null}>
         <PatternToolsModal {...patternToolsModalProps} />
       </Suspense>

@@ -113,6 +113,9 @@ function makeReferenceDoc(name: string, widthMm: number, heightMm: number, stitc
   }
 }
 
+/** Outlines to draw against, not patterns. */
+export const isBuiltInTemplate = (id: string) => id.startsWith('builtin-template-')
+
 export function createBuiltinTemplateRepository(): TemplateRepositoryEntry[] {
   const entries: Array<{ id: string; name: string; doc: DocFile }> = [
     {

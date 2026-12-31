@@ -111,7 +111,7 @@ export function useEditorScreenTopbarProps({
   const { resetDocument } = editorStateActions
   const { handleEnableStitchOnSelection, handleDisableStitchOnSelection } = documentCommands
   const { handleExportSvg, handleExportPdf, handleExportDxf, handleExportLaserSvg } = exportActions
-  const { handleSaveJson, handleLoadPreset, handleOpenInNewTab } = fileActions
+  const { handleSaveJson, handleOpenInNewTab } = fileActions
   const { handleUndo, handleRedo } = historyActions
   const {
     handleCopySelection,
@@ -255,7 +255,6 @@ export function useEditorScreenTopbarProps({
     selectedShapeCount,
     selectedStitchHoleCount,
     showToolSection: layout.showToolSection,
-    handleLoadPreset,
     handleSetThemeMode,
     showZoomSection: layout.showZoomSection,
     showEditSection: layout.showEditSection,

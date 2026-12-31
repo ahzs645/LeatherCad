@@ -45,8 +45,8 @@ const README_TEXT = `LeatherCad — quick start
 3. Switch line types or assign holes via the Stitch / Line Type panel.
 4. Use File → Save Project to export an .lcc file, or Export → SVG / DXF / PDF
    to send patterns to a laser cutter or printer.
-5. Workspace presets (Cap, Wallet, Pass case, Box joint …) live in
-   Templates → Workspace Presets.
+5. Patterns to start from (wallets, card holders, bags …) are under
+   Draft → Patterns, where you can also keep your own.
 
 For more detail visit https://www.leathercraftcad.com/docs.
 `

@@ -41,7 +41,6 @@ export function resolveRibbonCommandIcon(item: Pick<RibbonCommandItem, 'id' | 'i
       return 'ruler'
     case 'toggle-dimensions':
       return 'dimensions'
-    case 'load-preset':
       return 'preset'
     case 'toggle-annotations':
       return 'notes'

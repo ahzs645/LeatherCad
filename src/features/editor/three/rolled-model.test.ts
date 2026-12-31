@@ -18,14 +18,17 @@ function strip(turn = Math.PI) {
   const holes = new InstancedMesh(new BoxGeometry(0.01, 0.01, 0.01), undefined, 2)
   holes.setMatrixAt(0, new Matrix4().makeTranslation(-0.9, 0.006, 0))
   holes.setMatrixAt(1, new Matrix4().makeTranslation(0.9, 0.006, 0))
-  group.add(leather, thread, stud, holes)
+  // A plate is drawn where it lies instead of being moved there.
+  const plate = new Mesh(new BoxGeometry(6, 2, 6).scale(scale, scale, scale).translate(-0.6, 0.016, 0))
+  plate.userData.stiff = true
+  group.add(leather, thread, stud, holes, plate)
   group.position.set(3, 1, -2)
   const rolled = rollModel({
     group, models: new Map(), pointOn: () => new Vector3(), faceJoins: [], matrix: new Matrix4(), thicknessMm: 1.2,
     transform: { scale, centerX: 100, centerY: 30 },
     plan: { pieceId: 'body', along: { x: 1, y: 0 }, start: 0, end: 200, still: 150, folds: [{ at: 100, turn, step: 0 }], stepCount: 1, flapSteps: 0, joinIds: [] },
   })
-  return { group, leather, thread, stud, holes, rolled }
+  return { group, leather, thread, stud, holes, plate, rolled }
 }
 const area = (geometry: BufferGeometry) => {
   const position = geometry.getAttribute('position')
@@ -77,6 +80,13 @@ describe('a model that rolls with the leather it is on', () => {
     const { min, max } = leather.geometry.boundingBox!
     expect(min.y).toBeGreaterThan(-0.02)
     expect(max.y).toBeGreaterThan(0.8)
+  })
+
+  it.each([0, 0.5, 1])('takes a plate drawn where it lies the same way as a stud (%s)', (closed) => {
+    const { plate, stud, rolled } = strip()
+    rolled.pose(closed)
+    const middle = new Vector3(-0.6, 0.016, 0).applyMatrix4(plate.matrix)
+    expect(middle.distanceTo(new Vector3().setFromMatrixPosition(stud.matrix))).toBeLessThan(1e-6)
   })
 
   it('has no triangle too long to bend', () => {

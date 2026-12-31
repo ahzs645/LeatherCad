@@ -14,7 +14,6 @@ export type UseEditorTopbarPropsParams = {
   selectedShapeCount: number
   selectedStitchHoleCount: number
   showToolSection: boolean
-  handleLoadPreset: () => void
   handleSetThemeMode: (mode: ThemeMode) => void
   showZoomSection: boolean
   showEditSection: boolean
@@ -156,7 +155,6 @@ export function useEditorTopbarProps(params: UseEditorTopbarPropsParams): Editor
     selectedShapeCount,
     selectedStitchHoleCount,
     showToolSection,
-    handleLoadPreset,
     handleSetThemeMode,
     showZoomSection,
     showEditSection,
@@ -413,7 +411,6 @@ export function useEditorTopbarProps(params: UseEditorTopbarPropsParams): Editor
       }),
     mobileOptionsTab,
     onSetMobileOptionsTab: setMobileOptionsTab,
-    onLoadPreset: handleLoadPreset,
     onSetThemeMode: handleSetThemeMode,
     themeMode,
     showZoomSection,

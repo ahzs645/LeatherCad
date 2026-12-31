@@ -14,7 +14,7 @@ Three files per template:
 - `*.doc.json` — a LeatherCad project built from that analysis, with the pieces
   placed in 3D from their seams. Open it with **Open** in the editor.
 
-The wallet's `doc.json` is not only test data: the app ships it as a preset, so
+The wallet's `doc.json` is not only test data: the app ships it in the pattern library, so
 `src/features/editor/data/imported-pattern-presets.ts` imports this exact file.
 There is one copy of it on purpose — regenerating the fixture updates the
 sample the Template Repository loads. Moving or renaming it breaks that import.

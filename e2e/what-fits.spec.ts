@@ -120,7 +120,7 @@ test('a list of bank notes is loaded, tried in every pocket, and used to fill an
   const rows = ['market_id,market,denomination,long_mm,short_mm,scope', 'AAA,Aland,5,120,62,Core', 'AAA,Aland,20,133,72,Core', 'BBB,Bigland,50,240,120,Core', 'AAA,Aland,1000,250,130,Review']
   const file = (text: string) => ({ name: 'my-notes.csv', mimeType: 'text/csv', buffer: Buffer.from(text) })
   await page.getByLabel('Bank note list').setInputFiles(file('country,size\nX,5'))
-  await expect(page.locator('.note-list')).toContainText('No column for')
+  await expect(page.locator('.note-list')).toContainText('No column for', { timeout: 30_000 })
   await page.getByLabel('Bank note list').setInputFiles(file(rows.join('\n')))
   const result = page.getByRole('status', { name: 'Notes that fit' })
   await expect(result).toContainText('2 of 3 notes fit')

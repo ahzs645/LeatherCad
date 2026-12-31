@@ -1,3 +1,4 @@
+import { PRESET_DOCS } from '../data/sample-doc'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { DocFile, HardwareMarker, MakingPlan, Shape } from '../cad/cad-types'
@@ -169,6 +170,15 @@ describe('what is changed about the steps', () => {
     expect(withStep({ changes: { cut: { isDone: true } } }, 'cut', { isDone: false })).toBeUndefined()
     expect(parsePieceSkive({ toMm: 0.6, widthMm: 500 })).toEqual({ skive: { toMm: 0.6, widthMm: 60 } })
     expect(parsePieceSkive({ toMm: 0, widthMm: 8 })).toEqual({})
+  })
+})
+
+describe('pieces joined in a ring', () => {
+  it('come to an end: a bag whose sides all meet each other', () => {
+    const { doc } = PRESET_DOCS.find(({ id }) => id === 'tote-bag')!
+    const { steps, sewing } = buildCuttingList(open(doc), 2)
+    expect(sewing).toHaveLength(5)
+    expect(steps.filter(({ id }) => id.startsWith('sew:'))).toHaveLength(sewing.length)
   })
 })
 

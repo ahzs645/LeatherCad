@@ -198,7 +198,7 @@ export function useEditorScreenWorkbenchModels({
     updateFoldLine,
   } = documentCommands
   const { handleExportSvg, handleExportPdf, handleExportDxf } = exportActions
-  const { handleSaveJson, handleSaveLcad, handleLoadPreset } = fileActions
+  const { handleSaveJson, handleSaveLcad } = fileActions
   const { handleUndo, handleRedo } = historyActions
   const {
     handleCopySelection,
@@ -328,7 +328,6 @@ export function useEditorScreenWorkbenchModels({
     handleResetView,
     setShowCanvasRuler,
     setShowDimensions,
-    handleLoadPreset,
     setShowAnnotations,
     handleCopySelection,
     handlePasteClipboard,

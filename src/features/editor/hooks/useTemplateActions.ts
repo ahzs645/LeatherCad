@@ -135,6 +135,22 @@ export function useTemplateActions(params: UseTemplateActionsParams) {
     setStatus,
   } = params
 
+  const handleOpenKeptPattern = (entryId: string) => {
+    const entry = templateRepository.find(({ id }) => id === entryId)
+    if (!entry) return
+    applyLoadedDocument({ ...entry.doc, documentName: entry.doc.documentName?.trim() || entry.name }, `Loaded template: ${entry.name}`)
+  }
+
+  /** Keeps the drawing among one's own patterns, in the place of one that has its name already. */
+  const handleKeepPattern = (name: string) => {
+    const entry = createTemplateFromDoc(name, { ...buildCurrentDocFile(), documentName: name })
+    setTemplateRepository((previous) => {
+      const same = previous.find((kept) => kept.name === entry.name)
+      return same ? previous.map((kept) => (kept === same ? { ...kept, doc: entry.doc, updatedAt: entry.updatedAt } : kept)) : [entry, ...previous]
+    })
+    setStatus(`Kept "${entry.name}" in your patterns`)
+  }
+
   const handleSaveTemplateToRepository = () => {
     const defaultName = `Template ${templateRepository.length + 1}`
     const inputName = window.prompt('Template name', defaultName)?.trim()
@@ -248,13 +264,7 @@ export function useTemplateActions(params: UseTemplateActionsParams) {
       setStatus('Select a template first')
       return
     }
-    applyLoadedDocument(
-      {
-        ...selectedTemplateEntry.doc,
-        documentName: selectedTemplateEntry.doc.documentName?.trim() || selectedTemplateEntry.name,
-      },
-      `Loaded template: ${selectedTemplateEntry.name}`,
-    )
+    handleOpenKeptPattern(selectedTemplateEntry.id)
   }
 
   const handleInsertTemplateIntoDocument = () => {
@@ -638,6 +648,8 @@ export function useTemplateActions(params: UseTemplateActionsParams) {
   }
 
   return {
+    handleOpenKeptPattern,
+    handleKeepPattern,
     handleSaveTemplateToRepository,
     handleDeleteTemplateFromRepository,
     handleMoveTemplateEntry,

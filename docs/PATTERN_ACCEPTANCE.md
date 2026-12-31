@@ -2,7 +2,7 @@
 
 Seven published leather patterns were rebuilt through the interface, with the pointer, the ribbon and typed sizes, as an acceptance test. Nothing was written into a document by hand.
 
-Only measurements and construction were used. No file, picture, artwork or text from the sources is in this repository. Several sources are licensed for non-commercial use with share-alike: check that before selling anything built from them. Five of the rebuilds ship as samples (Output › Templates › Presets).
+Only measurements and construction were used. No file, picture, artwork or text from the sources is in this repository. Several sources are licensed for non-commercial use with share-alike: check that before selling anything built from them. Five of the rebuilds ship as samples (Draft › Patterns).
 
 ## Sources
 

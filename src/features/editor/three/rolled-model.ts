@@ -68,9 +68,11 @@ export function rollModel({ group, plan, models, pointOn, faceJoins, matrix, tra
     const rigid = isStiff || object.userData.stiff === true
     if (rigid || object instanceof InstancedMesh) {
       const parent = new Matrix4().multiplyMatrices(fromWorld, object instanceof InstancedMesh ? object.matrixWorld : object.parent!.matrixWorld)
+      // A bar is drawn where it lies, not round its own middle.
+      const middle = !(object instanceof InstancedMesh) && object instanceof Mesh ? new Box3().setFromBufferAttribute((object.geometry as BufferGeometry).getAttribute('position') as BufferAttribute).getCenter(new Vector3()) : new Vector3()
       const keep = (index: number, own: Matrix4) => {
         const whole = parent.clone().multiply(own)
-        stiff.push({ object, index, matrix: whole, undo: parent.clone().invert(), at: new Vector3().setFromMatrixPosition(whole).applyMatrix4(toStrip) })
+        stiff.push({ object, index, matrix: whole, undo: parent.clone().invert(), at: middle.clone().applyMatrix4(whole).applyMatrix4(toStrip) })
       }
       if (object instanceof InstancedMesh) {
         for (let index = 0; index < object.count; index += 1) {

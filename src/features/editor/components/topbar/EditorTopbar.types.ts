@@ -46,7 +46,6 @@ export type EditorTopbarProps = {
   onOpenPieceInspector: () => void
   onSelectSeam: (seamId: string) => void
   onDeleteSeamConnection: (seamId: string) => void
-  onLoadPreset: () => void
   onSetThemeMode: (mode: ThemeMode) => void
   themeMode: ThemeMode
   showZoomSection: boolean

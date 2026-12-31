@@ -733,4 +733,4 @@ export const PRESET_DOCS: PresetDefinition[] = [
   ...IMPORTED_PATTERN_PRESETS,
 ]
 
-export const DEFAULT_PRESET_ID = 'trifold'
+export { DEFAULT_PRESET_ID } from './sample-doc-meta'

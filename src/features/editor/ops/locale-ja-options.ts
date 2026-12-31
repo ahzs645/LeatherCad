@@ -55,7 +55,7 @@ export const JAPANESE_OPTIONS: TranslationMap = {
   'Incremental selection (click adds to selection without Shift)': '追加選択（Shift キーなしで選択に追加）',
   'Input actions': '読み込み操作', Inputs: '読み込み', Item: '項目', 'Layer Colors': 'レイヤーの色', 'Length Adjust…': '長さを調整…',
   'Line Symmetry': '線対称', 'Line Type': '線種', 'Line type roles ({count} enabled)': '線種の役割（{count} 件が有効）',
-  'Line palette for new dimensions': '新しい寸法に使う線種', 'Load JSON / LCC': 'JSON / LCC を開く', 'Load Preset': 'プリセットを開く',
+  'Line palette for new dimensions': '新しい寸法に使う線種', 'Load JSON / LCC': 'JSON / LCC を開く',
   'Layer colors': 'レイヤーの色', 'Length adjust…': '長さを調整…', 'Line Type Roles (': '線種の役割（', 'Load preset': 'プリセットを開く',
   'Load the demo project at startup': '起動時にサンプルプロジェクトを開く',
   'Make horiz': '水平にする', 'Make vert': '垂直にする',

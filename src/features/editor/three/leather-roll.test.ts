@@ -74,16 +74,14 @@ describe('leather that rolls round its folds', () => {
     }
   }, 30_000)
 
-  it('lies open to begin with and is shut at the end', () => {
-    for (const [, strip] of CASES) {
-      const roll = rollStrip(strip)
-      const [open, shut] = [roll(0), roll(1)]
-      expect(Math.abs(open.at(strip.end).x - open.at(strip.start).x)).toBeGreaterThan(0.96 * (strip.end - strip.start))
-      expect(Math.abs(shut.at(strip.end).x - shut.at(strip.start).x)).toBeLessThan(0.4 * (strip.end - strip.start))
-      // The stack is no higher than what is in it and the bends round it.
-      const heights = Array.from({ length: Math.floor(strip.end) }, (_, s) => shut.at(s).y)
-      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(13)
-    }
+  it.each(CASES)('%s lies open to begin with and is shut at the end', (_, strip) => {
+    const roll = rollStrip(strip)
+    const [open, shut] = [roll(0), roll(1)]
+    expect(Math.abs(open.at(strip.end).x - open.at(strip.start).x)).toBeGreaterThan(0.96 * (strip.end - strip.start))
+    expect(Math.abs(shut.at(strip.end).x - shut.at(strip.start).x)).toBeLessThan(0.4 * (strip.end - strip.start))
+    // The stack is no higher than what is in it and the bends round it.
+    const heights = Array.from({ length: Math.floor(strip.end) }, (_unused, s) => shut.at(s).y)
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(13)
   })
 
   it('has the halves of a snap together once it is shut', () => {

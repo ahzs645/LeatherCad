@@ -1,6 +1,7 @@
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { MobileFileAction, MobileLayerAction } from '../editor-types'
 import { showClosureLibrary } from '../ops/closure-library-store'
+import { showPatternLibrary } from '../ops/pattern-library-store'
 import { showCuttingList } from '../ops/cutting-list-store'
 import { openPhotoTrace } from '../ops/photo-trace/photo-trace-store'
 
@@ -24,7 +25,6 @@ type UseMobileActionsParams = {
   handleSaveJson: () => void
   handleOpenFileTools: () => void
   handleSaveLcc: () => void
-  handleLoadPreset: () => void
   handleExportSvg: () => void
   handleExportPdf: () => void
   handleExportDxf: () => void
@@ -65,7 +65,6 @@ export function useMobileActions(params: UseMobileActionsParams) {
     handleSaveJson,
     handleOpenFileTools,
     handleSaveLcc,
-    handleLoadPreset,
     handleExportSvg,
     handleExportPdf,
     handleExportDxf,
@@ -169,11 +168,6 @@ export function useMobileActions(params: UseMobileActionsParams) {
       return
     }
 
-    if (mobileFileAction === 'load-preset') {
-      handleLoadPreset()
-      return
-    }
-
     if (mobileFileAction === 'export-svg') {
       handleExportSvg()
       return
@@ -231,6 +225,11 @@ export function useMobileActions(params: UseMobileActionsParams) {
 
     if (mobileFileAction === 'cutting-list') {
       showCuttingList('list')
+      return
+    }
+
+    if (mobileFileAction === 'pattern-library') {
+      showPatternLibrary(true)
       return
     }
 

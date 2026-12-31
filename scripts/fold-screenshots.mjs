@@ -79,6 +79,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { chromium } from '@playwright/test'
+import { openPattern } from './open-pattern.mjs'
 
 const args = new Map()
 for (let index = 2; index < process.argv.length; index += 1) {
@@ -425,17 +426,6 @@ async function inkCoverage(page, buffer) {
   }, `data:image/png;base64,${buffer.toString('base64')}`)
 }
 
-async function loadPreset(page, presetId) {
-  await page.getByRole('tab', { name: 'Output' }).click()
-  await page.getByRole('button', { name: 'Templates', exact: true }).click()
-  await page.getByRole('tab', { name: 'Presets' }).click()
-  await page.getByLabel('Workspace preset').selectOption(presetId)
-  await page.getByRole('button', { name: 'Load Preset' }).click()
-  await page.waitForTimeout(2000)
-  await page.getByRole('button', { name: 'Done' }).click()
-  await page.waitForTimeout(1500)
-}
-
 /**
  * A page with the wallet loaded and the 3D view open, ready to be posed.
  *
@@ -455,7 +445,8 @@ async function openPosedPage(context, presetId, settleMs, failures) {
 
   await page.goto(`${URL}/`, { waitUntil: 'networkidle' })
   await page.waitForTimeout(2500)
-  await loadPreset(page, presetId)
+  await openPattern(page, presetId)
+  await page.waitForTimeout(1500)
   await page.getByRole('button', { name: '3D Assembly' }).click()
   await page.waitForTimeout(settleMs)
 

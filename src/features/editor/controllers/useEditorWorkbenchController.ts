@@ -1,4 +1,5 @@
 import { showClosureLibrary } from '../ops/closure-library-store'
+import { showPatternLibrary } from '../ops/pattern-library-store'
 import { showCuttingList } from '../ops/cutting-list-store'
 import { openPhotoTrace } from '../ops/photo-trace/photo-trace-store'
 import { updateDrawingCheck } from '../ops/drawing-check-store'
@@ -79,7 +80,6 @@ type UseEditorWorkbenchControllerParams = {
   handleResetView: () => void
   setShowCanvasRuler: React.Dispatch<React.SetStateAction<boolean>>
   setShowDimensions: React.Dispatch<React.SetStateAction<boolean>>
-  handleLoadPreset: (presetId?: string) => void | Promise<void>
   setShowAnnotations: React.Dispatch<React.SetStateAction<boolean>>
   handleCopySelection: () => void
   handlePasteClipboard: () => void | Promise<void>
@@ -186,7 +186,6 @@ export function useEditorWorkbenchController({
   handleResetView,
   setShowCanvasRuler,
   setShowDimensions,
-  handleLoadPreset,
   setShowAnnotations,
   handleCopySelection,
   handlePasteClipboard,
@@ -377,12 +376,6 @@ export function useEditorWorkbenchController({
       case 'toggle-dimensions':
         setShowDimensions((previous) => !previous)
         break
-      case 'load-preset':
-        void handleLoadPreset()
-        break
-      case 'load-compact-clasp-preset':
-        void handleLoadPreset('compact-clasp-wallet')
-        break
       case 'toggle-annotations':
         setShowAnnotations((previous) => !previous)
         break
@@ -552,6 +545,9 @@ export function useEditorWorkbenchController({
         break
       case 'instructions':
         showCuttingList('steps')
+        break
+      case 'pattern-library':
+        showPatternLibrary(true)
         break
       case 'closure-library':
         showClosureLibrary(true)

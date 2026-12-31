@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-// Samples rebuilt from published measurements. Each opens from the template list,
+// Samples rebuilt from published measurements. Each opens from the pattern library,
 // and its seams meet in 3D when Close seams is pressed.
 const SAMPLES = [
   ['five-pocket-card-holder', 6, 7],
@@ -15,12 +15,10 @@ for (const [id, pieces, seams] of SAMPLES) {
     await page.goto('/')
     await page.locator('svg.canvas').waitFor()
     await expect(page.locator('.workbench-inspector-dock')).toContainText(/[1-9]\d* shapes across/)
-    await page.getByTestId('ribbon-tab-output').click()
-    await page.getByTestId('ribbon-command-template-repository').click()
-    await page.getByRole('tab', { name: 'Presets' }).click()
-    await page.getByRole('dialog').getByLabel('Workspace preset').selectOption(id)
-    await page.getByRole('button', { name: 'Load Preset' }).click()
-    await page.keyboard.press('Escape')
+    await page.getByTestId('ribbon-tab-draft').click()
+    await page.getByTestId('ribbon-command-pattern-library').click()
+    await page.getByTestId(`pattern-${id}`).click()
+    await page.getByTestId('pattern-open').click()
 
     await page.getByTestId('workspace-mode-3d').click()
     await expect(page.locator('body')).toContainText(`| ${pieces} pieces`)

@@ -233,7 +233,13 @@ function derivedSteps({ document, study, sewing, spots, edges }: Params): Making
     links.set(entry.ontoPieceId, [...(links.get(entry.ontoPieceId) ?? []), { other: entry.pieceId, entry }])
   }
   const seen = new Set<string>()
-  const beyond = (id: string, from: string): string[] => [id, ...(links.get(id) ?? []).flatMap(({ other }) => (other === from ? [] : beyond(other, id)))]
+  /** What hangs on a piece on the far side of the one it is joined to. Pieces may join in a ring, so none is taken twice. */
+  const beyond = (id: string, from: string): string[] => {
+    const found = new Set([from, id])
+    for (const piece of found) if (piece !== from) for (const { other } of links.get(piece) ?? []) found.add(other)
+    found.delete(from)
+    return [...found]
+  }
   /** Everything that goes on a piece, before the piece itself goes on anything. Gives back what now hangs together. */
   const build = (id: string, isBottom: boolean): string[] => {
     seen.add(id)

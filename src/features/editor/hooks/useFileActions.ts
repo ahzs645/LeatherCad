@@ -449,17 +449,20 @@ export function useFileActions(params: UseFileActionsParams) {
     if (shouldApply && (loadIntent.current > 0 || !shouldApply())) return
     const work = beginImport()
     try {
-      const { DEFAULT_PRESET_ID, PRESET_DOCS } = await import('../data/sample-doc')
+      const [{ DEFAULT_PRESET_ID, PRESET_DOCS }, { readLibraryPattern }, { LIBRARY_PATTERNS }] = await Promise.all([import('../data/sample-doc'), import('../data/pattern-library-docs'), import('../data/pattern-library')])
+      const pattern = LIBRARY_PATTERNS.find(({ id }) => id === presetId)
+      const patternDoc = pattern ? await readLibraryPattern(pattern.id) : null
       if (!work.isCurrent()) return
       if (shouldApply && !shouldApply()) return
       const requestedPresetId = presetId || selectedPresetId || DEFAULT_PRESET_ID
       const preset =
+        (pattern && patternDoc ? { id: pattern.id, label: pattern.name, doc: patternDoc } : null) ??
         PRESET_DOCS.find((entry) => entry.id === requestedPresetId) ??
         PRESET_DOCS.find((entry) => entry.id === selectedPresetId) ??
         PRESET_DOCS.find((entry) => entry.id === DEFAULT_PRESET_ID) ??
         PRESET_DOCS[0]
       if (!preset) {
-        setStatus('No presets available')
+        setStatus('No patterns to open')
         return
       }
 
@@ -475,8 +478,8 @@ export function useFileActions(params: UseFileActionsParams) {
 
       const loadedMessage =
         preset.id === requestedPresetId
-          ? `Loaded preset: ${preset.label} (${sample.objects.length} shapes, ${sample.foldLines.length} folds)`
-          : `Requested preset was unavailable. Loaded preset: ${preset.label} (${sample.objects.length} shapes, ${sample.foldLines.length} folds)`
+          ? `Opened ${preset.label} (${sample.objects.length} shapes, ${sample.foldLines.length} folds)`
+          : `That pattern is not there. Opened ${preset.label} (${sample.objects.length} shapes, ${sample.foldLines.length} folds)`
       // This async continuation runs outside a React event. Commit its document
       // epoch and artwork together before a later file-change event can start.
       flushSync(() => applyLoadedDocument(sample, loadedMessage))

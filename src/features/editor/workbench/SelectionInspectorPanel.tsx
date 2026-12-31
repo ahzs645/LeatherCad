@@ -1,3 +1,5 @@
+import { showPatternLibrary } from '../ops/pattern-library-store'
+import { useTranslate } from '../hooks/useTranslate'
 import type { HardwareMarker, Shape, StitchHole, StitchHoleRenderShape, StitchHoleType } from '../cad/cad-types'
 import type { InspectorContext } from './workbench-types'
 import { hasExtractedBoxStitchSource, isBoxStitchSourceEligibleShape } from '../ops/box-stitch-source'
@@ -89,6 +91,7 @@ export function SelectionInspectorPanel({
   onUpdateSelectedHardwareMarker,
   onDeleteSelectedHardwareMarker,
 }: SelectionInspectorPanelProps) {
+  const t = useTranslate()
   const lineCount = context.kind === 'shape-multi'
     ? context.shapes.filter((shape) => shape.type === 'line').length
     : selectedEditableShape?.type === 'line'
@@ -112,6 +115,7 @@ export function SelectionInspectorPanel({
         {context.kind === 'empty' && (
           <p className="hint">{`${shapeCount} shapes across ${layerCount} layers. Select geometry or use the document tree to start editing.`}</p>
         )}
+        {context.kind === 'empty' && shapeCount === 0 && <button type="button" onClick={() => showPatternLibrary(true)}>{t('Choose a pattern to start from')}</button>}
       </div>
 
       {selectedShapeCount > 0 && <SelectionGeometryControls />}

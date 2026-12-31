@@ -16,12 +16,11 @@ import {
   type CatalogShopPatch,
 } from '../templates/catalog-repository'
 import { decodeCatalogZipBmpToObjectUrl } from '../templates/catalog-image-preview'
-import { PRESET_META } from '../data/sample-doc-meta'
 import { CatalogEditorPanel } from './CatalogEditorPanel'
 import { ModalWindow } from './ModalWindow'
 import './TemplateRepositoryModal.css'
 
-type TemplateRepositoryTab = 'templates' | 'catalog' | 'presets'
+type TemplateRepositoryTab = 'templates' | 'catalog'
 type CatalogItemSort = 'group' | 'name' | 'category' | 'image'
 
 type TemplateRepositoryModalProps = {
@@ -34,17 +33,14 @@ type TemplateRepositoryModalProps = {
   selectedTemplateEntry: TemplateRepositoryEntry | null
   selectedTemplateFolderId: string | null
   selectedCatalogShopId: string | null
-  selectedPresetId: string
   onSelectTemplateEntry: (entryId: string) => void
   onSelectTemplateFolder: (folderId: string | null) => void
   onSelectCatalogShop: (shopId: string) => void
-  onSelectPreset: (presetId: string) => void
   onSaveTemplate: () => void
   onExportRepository: () => void
   onImportRepository: () => void
   onImportCatalog: () => void
   onExportCatalog: (shopId: string) => void
-  onLoadPreset: () => void
   onLoadAsDocument: () => void
   onInsertIntoDocument: () => void
   onSeparateIntoShapes: () => void
@@ -121,17 +117,14 @@ export function TemplateRepositoryModal({
   selectedTemplateEntry,
   selectedTemplateFolderId,
   selectedCatalogShopId,
-  selectedPresetId,
   onSelectTemplateEntry,
   onSelectTemplateFolder,
   onSelectCatalogShop,
-  onSelectPreset,
   onSaveTemplate,
   onExportRepository,
   onImportRepository,
   onImportCatalog,
   onExportCatalog,
-  onLoadPreset,
   onLoadAsDocument,
   onInsertIntoDocument,
   onSeparateIntoShapes,
@@ -355,21 +348,16 @@ export function TemplateRepositoryModal({
       subtitle="Save reusable patterns, import/export catalogs, or insert template pieces into the current document."
       footerStart={activeTab === 'templates'
         ? <button type="button" className="button-danger" onClick={() => templateId && onDeleteTemplate(templateId)} disabled={!templateId}>Delete template</button>
-        : activeTab === 'catalog'
-          ? <button type="button" className="button-danger" onClick={() => catalogId && onDeleteCatalogShop(catalogId)} disabled={!selectedCatalogShop || selectedCatalogShop.isBundled}>Delete catalog</button>
-          : undefined}
+        : <button type="button" className="button-danger" onClick={() => catalogId && onDeleteCatalogShop(catalogId)} disabled={!selectedCatalogShop || selectedCatalogShop.isBundled}>Delete catalog</button>}
       footer={activeTab === 'templates' ? <>
         <button type="button" onClick={onClose}>Cancel</button>
         <button type="button" onClick={onInsertIntoDocument} disabled={!selectedTemplateEntry}>Insert into current</button>
         <button type="button" className="button-primary" onClick={onLoadAsDocument} disabled={!selectedTemplateEntry}>Load as document</button>
-      </> : activeTab === 'presets'
-        ? <button type="button" className="button-primary" onClick={onLoadPreset}>Load preset</button>
-        : undefined}
+      </> : undefined}
     >
       <div className="segmented" role="tablist" aria-label="Template repository tabs">
         {tab('templates', 'Templates')}
         {tab('catalog', 'Catalog')}
-        {tab('presets', 'Presets')}
       </div>
 
       {activeTab === 'templates' ? (
@@ -662,20 +650,7 @@ export function TemplateRepositoryModal({
             )}
           </div>
         </>
-      ) : (
-        <div className="window-section">
-          <h3>Workspace presets</h3>
-          <p className="hint">Load a starter layout into the current document.</p>
-          <label className="field-row">
-            <span>Preset</span>
-            <select aria-label="Workspace preset" value={selectedPresetId} onChange={(event) => onSelectPreset(event.target.value)}>
-              {PRESET_META.map((preset) => (
-                <option key={preset.id} value={preset.id}>{preset.label}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-      )}
+      ) : null}
     </ModalWindow>
   )
 }

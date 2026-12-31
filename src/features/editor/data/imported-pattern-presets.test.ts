@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { PRESET_META } from './sample-doc-meta'
 import { PRESET_DOCS } from './sample-doc'
 import { IMPORTED_PATTERN_PRESETS, MAKESUPPLY_KEYCHAIN_SNAP_WALLET_ID } from './imported-pattern-presets'
 
@@ -42,23 +41,5 @@ describe('the imported wallet preset', () => {
 
   it('opens into the assembled view, which is where an import is worth seeing', () => {
     expect(walletPreset().doc.threePreviewSettings?.mode).toBe('assembled')
-  })
-})
-
-describe('preset lists', () => {
-  // Two hand-maintained lists: the dropdown reads the light one and the loader
-  // reads the heavy one, so a preset added to only one either cannot be picked
-  // or silently loads something else.
-  it('offer exactly the presets that can be loaded', () => {
-    expect(PRESET_META.map((preset) => preset.id).sort()).toEqual(
-      PRESET_DOCS.map((preset) => preset.id).sort(),
-    )
-  })
-
-  it('label each preset the same way in both', () => {
-    const labelById = new Map(PRESET_DOCS.map((preset) => [preset.id, preset.label]))
-    for (const preset of PRESET_META) {
-      expect(preset.label).toBe(labelById.get(preset.id))
-    }
   })
 })

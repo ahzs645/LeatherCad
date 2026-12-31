@@ -1,0 +1,25 @@
+.app-shell .pattern-library-window .window-body { grid-template-columns: 180px minmax(0, 1fr) 280px; }
+.app-shell .pattern-library-window .window-nav { align-content: start; padding: 4px; }
+.app-shell .pattern-library-window .window-nav small { color: var(--text-muted); font-size: 12px; }
+.app-shell .pattern-library-found { display: grid; align-content: start; gap: var(--gap-l); padding: 4px; }
+.app-shell .pattern-library-keep { display: flex; align-items: end; gap: var(--gap); }
+.app-shell .pattern-library-keep .field-stack { flex: 1 1 auto; max-width: 320px; }
+
+.app-shell .pattern-library-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+/* The whole card is what one presses. */
+.app-shell .window .pattern-library-cards button { display: grid; align-content: start; gap: var(--gap); width: 100%; height: 100%; padding: 8px; background: var(--surface-modal); color: var(--app-text); font-weight: 600; text-align: left; white-space: normal; }
+.app-shell .window .pattern-library-cards button[aria-pressed='true'] { border-color: var(--cad-accent-strong); background: var(--cad-accent-soft); }
+
+/* Pictures are on light paper in both themes, as leather is hard to see on dark. */
+.app-shell .pattern-library-picture { display: grid; place-items: center; aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--ctl-radius); background: #e9eaee; color: #4b4f58; }
+.app-shell .pattern-library-picture img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.app-shell .pattern-library-chosen { display: grid; align-content: start; gap: var(--gap-l); padding: 4px; }
+
+@media (max-width: 900px) {
+  /* What was picked stands above the cards, or nobody would see that anything happened. */
+  .app-shell .pattern-library-chosen { order: -1; }
+  .app-shell .pattern-library-chosen > .pattern-library-picture { max-width: 240px; width: 100%; }
+}
+@media (max-width: 560px) {
+  .app-shell .pattern-library-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

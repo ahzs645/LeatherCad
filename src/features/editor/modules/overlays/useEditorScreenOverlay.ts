@@ -331,6 +331,8 @@ export function useEditorScreenOverlay({
   } = creationController
   const {
     handleSaveTemplateToRepository,
+    handleOpenKeptPattern,
+    handleKeepPattern,
     handleDeleteTemplateFromRepository,
     handleLoadTemplateAsDocument,
     handleInsertTemplateIntoDocument,
@@ -423,6 +425,8 @@ export function useEditorScreenOverlay({
       setSelectedTemplateFolderId,
       setSelectedCatalogShopId,
       handleSaveTemplateToRepository,
+      handleOpenKeptPattern,
+      handleKeepPattern,
       handleExportTemplateRepository,
       templateImportInputRef,
       catalogImportInputRef,

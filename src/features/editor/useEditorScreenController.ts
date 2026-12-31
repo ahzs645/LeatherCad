@@ -1174,7 +1174,6 @@ export function useEditorScreenController() {
     handleFlattenAllLayers,
     handleSaveJson,
     handleSaveLcc,
-    handleLoadPreset,
     handleExportSvg,
     handleExportPdf,
     handleExportDxf,

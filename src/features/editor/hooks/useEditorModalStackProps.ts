@@ -45,10 +45,12 @@ export type UseEditorModalStackPropsParams = {
   setSelectedTemplateFolderId: Dispatch<SetStateAction<string | null>>
   setSelectedCatalogShopId: Dispatch<SetStateAction<string | null>>
   handleSaveTemplateToRepository: () => void
+  handleOpenKeptPattern: (entryId: string) => void
+  handleKeepPattern: (name: string) => void
   handleExportTemplateRepository: () => void
   templateImportInputRef: RefObject<HTMLInputElement | null>
   catalogImportInputRef: RefObject<HTMLInputElement | null>
-  handleLoadPreset: () => void
+  handleLoadPreset: (id?: string) => void | Promise<void>
   handleLoadTemplateAsDocument: () => void
   handleInsertTemplateIntoDocument: () => void
   handleSeparateTemplateIntoShapes: () => void
@@ -160,6 +162,8 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
     setSelectedTemplateFolderId,
     setSelectedCatalogShopId,
     handleSaveTemplateToRepository,
+    handleOpenKeptPattern,
+    handleKeepPattern,
     handleExportTemplateRepository,
     templateImportInputRef,
     catalogImportInputRef,
@@ -449,12 +453,11 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
     setShowAnnotations,
     setActiveTracingOverlayId,
   } = useEditorDocumentActions()
-  const { selectedPresetId, exportIncludeText, exportIncludeTemplateMetadata } = useEditorUISelector((state) => ({
-    selectedPresetId: state.selectedPresetId,
+  const { exportIncludeText, exportIncludeTemplateMetadata } = useEditorUISelector((state) => ({
     exportIncludeText: state.exportIncludeText,
     exportIncludeTemplateMetadata: state.exportIncludeTemplateMetadata,
   }))
-  const { setSelectedPresetId, setStatus, setExportIncludeText, setExportIncludeTemplateMetadata } = useEditorUIActions()
+  const { setStatus, setExportIncludeText, setExportIncludeTemplateMetadata } = useEditorUIActions()
 
   const activeSketchGroup = useMemo(
     () => (activeSketchGroupId ? sketchGroups.find((group) => group.id === activeSketchGroupId) ?? null : null),
@@ -546,6 +549,13 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
       onLoadProject: handleLoadLocalProject,
       onDeleteProject: handleDeleteLocalProject,
     },
+    patternLibraryModalProps: {
+      own: templateRepository,
+      onOpenPattern: (id: string) => { void handleLoadPreset(id) },
+      onOpenOwn: handleOpenKeptPattern,
+      onKeep: handleKeepPattern,
+      onRemoveOwn: handleDeleteTemplateFromRepository,
+    },
     templateRepositoryModalProps: {
       open: showTemplateRepositoryModal,
       onClose: () => setShowTemplateRepositoryModal(false),
@@ -556,17 +566,14 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
       selectedTemplateEntry,
       selectedTemplateFolderId,
       selectedCatalogShopId,
-      selectedPresetId,
       onSelectTemplateEntry: setSelectedTemplateEntryId,
       onSelectTemplateFolder: setSelectedTemplateFolderId,
       onSelectCatalogShop: setSelectedCatalogShopId,
-      onSelectPreset: setSelectedPresetId,
       onSaveTemplate: handleSaveTemplateToRepository,
       onExportRepository: handleExportTemplateRepository,
       onImportRepository: () => templateImportInputRef.current?.click(),
       onImportCatalog: () => catalogImportInputRef.current?.click(),
       onExportCatalog: handleExportCatalogShop,
-      onLoadPreset: handleLoadPreset,
       onLoadAsDocument: handleLoadTemplateAsDocument,
       onInsertIntoDocument: handleInsertTemplateIntoDocument,
       onSeparateIntoShapes: handleSeparateTemplateIntoShapes,

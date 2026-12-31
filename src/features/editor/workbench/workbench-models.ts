@@ -367,6 +367,7 @@ export function buildRibbonModel(params: {
 
   const groupsByTab: Record<WorkbenchRibbonTab, RibbonCommandGroup[]> = {
     draft: [
+      { id: 'draft-start', title: 'Start', items: [{ id: 'pattern-library', label: 'Patterns', icon: 'templates' }] },
       {
         id: 'draft-cad-aids',
         title: 'CAD aids',
@@ -384,14 +385,6 @@ export function buildRibbonModel(params: {
           { id: 'reset-view', label: 'Reset', icon: 'reset' },
           { id: 'toggle-ruler', label: 'Ruler', icon: 'ruler' },
           { id: 'toggle-dimensions', label: 'Dims', icon: 'dimensions' },
-        ],
-      },
-      {
-        id: 'draft-grid',
-        title: 'Draft',
-        items: [
-          { id: 'load-preset', label: 'Preset', icon: 'preset' },
-          { id: 'load-compact-clasp-preset', label: 'Compact', icon: 'preset' },
           { id: 'toggle-annotations', label: 'Notes', icon: 'notes' },
         ],
       },

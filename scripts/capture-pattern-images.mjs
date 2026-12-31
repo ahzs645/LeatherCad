@@ -23,6 +23,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { chromium } from '@playwright/test'
+import { openPattern } from './open-pattern.mjs'
 
 const args = new Map()
 for (let index = 2; index < process.argv.length; index += 1) {
@@ -90,13 +91,7 @@ function card(page, heading) {
 }
 
 async function loadPreset(page, presetId) {
-  await page.getByRole('tab', { name: 'Output' }).click()
-  await page.getByRole('button', { name: 'Templates', exact: true }).click()
-  await page.getByRole('tab', { name: 'Presets' }).click()
-  await page.getByLabel('Workspace preset').selectOption(presetId)
-  await page.getByRole('button', { name: 'Load Preset' }).click()
-  await page.waitForTimeout(1200)
-  await page.getByRole('button', { name: 'Done' }).click()
+  await openPattern(page, presetId)
   await page.waitForTimeout(1000)
 }
 
@@ -210,7 +205,9 @@ async function captureSewOrderShots(page, patternId) {
 
 async function captureFoldShots(page) {
   process.stdout.write('Trifold Wallet Prototype\n')
-  await loadPreset(page, 'trifold')
+  // The drawing the app starts with.
+  await page.reload()
+  await page.locator('svg.canvas').waitFor()
   await page.getByTestId('workspace-mode-3d').click()
   await page.waitForTimeout(2000)
   await setPreviewMode(page, 'final')

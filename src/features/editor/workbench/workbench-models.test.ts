@@ -224,8 +224,10 @@ describe('buildRibbonModel', () => {
       guideSnapEnabled: true,
     })
 
-    expect(groups[0]?.id).toBe('draft-cad-aids')
-    expect(groups[0]?.items.map((item) => [item.id, item.label, item.icon])).toEqual([
+    // A drawing starts from a pattern, so that comes before anything else.
+    expect(groups[0]).toMatchObject({ id: 'draft-start', items: [{ id: 'pattern-library', label: 'Patterns' }] })
+    expect(groups[1]?.id).toBe('draft-cad-aids')
+    expect(groups[1]?.items.map((item) => [item.id, item.label, item.icon])).toEqual([
       ['toggle-grid-snap', 'Grid on', 'grid'],
       ['toggle-object-snap', 'Snap off', 'snap'],
       ['toggle-guide-snap', 'Guides on', 'ruler'],
