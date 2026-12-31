@@ -28,7 +28,8 @@ export function NoteListPanel({ noteList, pockets, unit, kind, onSetKind, onPick
   const { list, isOwn, said, load, remove } = noteList
   const [search, setSearch] = useState('')
   const input = useRef<HTMLInputElement | null>(null)
-  const markets = useMemo(() => (list ? searchMarkets(marketsOf(list.notes, kind), search) : []), [kind, list, search])
+  const [expanded, setExpanded] = useState(isOwn)
+  const markets = useMemo(() => (expanded && list ? searchMarkets(marketsOf(list.notes, kind), search) : []), [expanded, kind, list, search])
   const check = useMemo(() => checkNotes(pockets, markets.flatMap(({ notes }) => notes)), [markets, pockets])
   const rows = useMemo(() => {
     const missed = new Map<string, typeof check.misses>()
@@ -43,13 +44,14 @@ export function NoteListPanel({ noteList, pockets, unit, kind, onSetKind, onPick
       onChange={(event) => { const [file] = event.target.files ?? []; event.target.value = ''; if (file) void load(file) }}
     />
   )
-  if (!list) {
-    return <div className="note-list">{pick}<button type="button" onClick={() => input.current?.click()}>{t('Use my own list…')}</button>{said && <p className="hint">{said}</p>}</div>
-  }
-  return (
-    <details className="note-list" key={list.name} open={isOwn}>
+  const panel = !list ? (
+    <div className="note-list">
+      <button type="button" onClick={() => input.current?.click()}>{t('Use my own list…')}</button>
+      {said && <p className="hint">{said}</p>}
+    </div>
+  ) : (
+    <details className="note-list" key={list.name} open={isOwn || !!said} onToggle={(event) => setExpanded(event.currentTarget.open)}>
       <summary>{t(isOwn ? 'Every note on my list' : 'Every bank note of the world')}</summary>
-      {pick}
       <p className="hint">
         {isOwn ? `${fillText(t('{list}: {count} notes.'), { list: list.name, count: valueLabel(list.notes.length) })} ` : (
           <>{fillText(t('{count} notes, gathered on 30 December 2026. Measure a note before you cut leather for it.'), { count: valueLabel(list.notes.length) })} <a href={`${import.meta.env.BASE_URL}licenses/bank-notes.txt`} target="_blank" rel="noreferrer">{t('Sources')}</a>. </>
@@ -100,4 +102,7 @@ export function NoteListPanel({ noteList, pockets, unit, kind, onSetKind, onPick
       )}
     </details>
   )
+  // The world list can finish loading while the system file picker is
+  // open. Keep its input in place until the file selection arrives.
+  return <>{pick}{panel}</>
 }

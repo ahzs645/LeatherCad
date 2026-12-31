@@ -114,13 +114,30 @@ test('a card that sticks out into a fold stops it closing, and it says why', asy
 })
 
 test('a list of bank notes is loaded, tried in every pocket, and used to fill and size the wallet', async ({ page }) => {
+  // Resolve the built-in list while the file picker is open. The input
+  // that opened it must still be mounted when the file is chosen.
+  let release!: () => void
+  const ready = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/*bank-notes*.csv*', async route => {
+    await ready
+    await route.continue()
+  })
   await openWallet(page)
   await page.getByTestId('inspector-tab-preview3d').click()
   await page.locator('.what-fits > summary').click()
   const rows = ['market_id,market,denomination,long_mm,short_mm,scope', 'AAA,Aland,5,120,62,Core', 'AAA,Aland,20,133,72,Core', 'BBB,Bigland,50,240,120,Core', 'AAA,Aland,1000,250,130,Review']
   const file = (text: string) => ({ name: 'my-notes.csv', mimeType: 'text/csv', buffer: Buffer.from(text) })
-  await page.getByLabel('Bank note list').setInputFiles(file('country,size\nX,5'))
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.getByRole('button', { name: 'Use my own list…' }).click(),
+  ])
+  release()
+  await expect(page.getByText('Every bank note of the world')).toBeVisible()
+  await expect(page.locator('.note-list-table tr')).toHaveCount(0)
+  expect(await chooser.element().evaluate(input => input.isConnected)).toBe(true)
+  await chooser.setFiles(file('country,size\nX,5'))
   await expect(page.locator('.note-list')).toContainText('No column for', { timeout: 30_000 })
+  await expect(page.getByText(/No column for/)).toBeVisible()
   await page.getByLabel('Bank note list').setInputFiles(file(rows.join('\n')))
   const result = page.getByRole('status', { name: 'Notes that fit' })
   await expect(result).toContainText('2 of 3 notes fit')
