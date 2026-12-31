@@ -155,28 +155,42 @@ function workOut(strip: RollStrip): RollShapes {
 
   const x = new Float64Array(count + 1)
   const y = new Float64Array(count + 1)
+  // Every contact query in a round reads the same segment directions and midpoints.
+  // Keep these buffers private to the solve. Returned poses take their own copy.
+  const cosines = new Float64Array(count)
+  const sines = new Float64Array(count)
+  const midX = new Float64Array(count)
+  const midY = new Float64Array(count)
   const place = (angles: Float64Array) => {
+    for (let index = 0; index < count; index += 1) {
+      cosines[index] = Math.cos(angles[index])
+      sines[index] = Math.sin(angles[index])
+    }
     const from = strip.start + (stillAt + 0.5) * step
-    x[stillAt] = from - (step / 2) * Math.cos(angles[stillAt])
-    y[stillAt] = -(step / 2) * Math.sin(angles[stillAt])
+    x[stillAt] = from - (step / 2) * cosines[stillAt]
+    y[stillAt] = -(step / 2) * sines[stillAt]
     for (let index = stillAt; index < count; index += 1) {
-      x[index + 1] = x[index] + step * Math.cos(angles[index])
-      y[index + 1] = y[index] + step * Math.sin(angles[index])
+      x[index + 1] = x[index] + step * cosines[index]
+      y[index + 1] = y[index] + step * sines[index]
     }
     for (let index = stillAt - 1; index >= 0; index -= 1) {
-      x[index] = x[index + 1] - step * Math.cos(angles[index])
-      y[index] = y[index + 1] - step * Math.sin(angles[index])
+      x[index] = x[index + 1] - step * cosines[index]
+      y[index] = y[index + 1] - step * sines[index]
+    }
+    for (let index = 0; index < count; index += 1) {
+      midX[index] = (x[index] + x[index + 1]) / 2
+      midY[index] = (y[index] + y[index + 1]) / 2
     }
   }
-  const mid = (index: number): [number, number] => [(x[index] + x[index + 1]) / 2, (y[index] + y[index + 1]) / 2]
 
   const slope = new Float64Array(count)
   const matrix = new Float64Array(count * count)
+  const first = new Int32Array(count)
   const row = new Float64Array(count)
 
   /** Adds how a point on length `index`, `height` off it, moves with every angle, seen along (ux, uy). */
-  const addMotion = (angles: Float64Array, index: number, height: number, ux: number, uy: number, sign: number) => {
-    const swing = (at: number, size: number) => { row[at] += sign * size * (-Math.sin(angles[at]) * ux + Math.cos(angles[at]) * uy) }
+  const addMotion = (index: number, height: number, ux: number, uy: number, sign: number) => {
+    const swing = (at: number, size: number) => { row[at] += sign * size * (-sines[at] * ux + cosines[at] * uy) }
     if (index > stillAt) {
       swing(stillAt, step / 2)
       for (let at = stillAt + 1; at < index; at += 1) swing(at, step)
@@ -186,7 +200,7 @@ function workOut(strip: RollStrip): RollShapes {
       for (let at = index + 1; at < stillAt; at += 1) swing(at, -step)
       swing(index, -step / 2)
     }
-    row[index] += sign * height * (-Math.cos(angles[index]) * ux - Math.sin(angles[index]) * uy)
+    row[index] += sign * height * (-cosines[index] * ux - sines[index] * uy)
   }
   const spring = (weight: number, off: number) => {
     let low = 0
@@ -200,6 +214,7 @@ function workOut(strip: RollStrip): RollShapes {
   }
 
   const solve = (angles: Float64Array, shares: readonly number[]) => {
+    const targets = panels.map((_, index) => headingAt(shares, index))
     const shut = strip.isOverfull ? 0 : Math.min(...shares)
     for (let round = 0; round < ROUNDS; round += 1) {
       place(angles)
@@ -226,7 +241,7 @@ function workOut(strip: RollStrip): RollShapes {
           const free = Math.min(index > 0 ? at - from : Infinity, index < panels.length - 1 ? to - 1 - at : Infinity) < (isStill ? Math.min(nearSpine, STILL_FREE_MM / step) : nearSpine)
           if (free) continue
           const weight = (isStill ? HAND * 400 : HAND + (REST_HAND - HAND) * eased(0.92, 1, shut)) / size
-          slope[at] += weight * (angles[at] - headingAt(shares, index))
+          slope[at] += weight * (angles[at] - targets[index])
           matrix[at * count + at] += weight
         }
         if (isStill) return
@@ -234,16 +249,16 @@ function workOut(strip: RollStrip): RollShapes {
         const press = PRESS * eased(0.85, 1, own) * Math.sign(panel.height || 1)
         if (press === 0) return
         for (let at = from; at < to; at += 3) {
-          addMotion(angles, at, 0, 0, 1, 1)
+          addMotion(at, 0, 0, 1, 1)
           for (let k = 0; k < count; k += 1) { slope[k] += press * 3 * step * row[k]; row[k] = 0 }
         }
       })
       if (table) {
         for (let index = 0; index < count; index += 1) {
-          const height = Math.cos(angles[index]) * table > 0 ? -back[index] : front[index]
-          const above = table * (mid(index)[1] + Math.cos(angles[index]) * height) + tableAt
+          const height = cosines[index] * table > 0 ? -back[index] : front[index]
+          const above = table * (midY[index] + cosines[index] * height) + tableAt
           if (above >= 0) continue
-          addMotion(angles, index, height, 0, table, 1)
+          addMotion(index, height, 0, table, 1)
           spring(CONTACT * step, above)
         }
       }
@@ -251,27 +266,26 @@ function workOut(strip: RollStrip): RollShapes {
       for (const { lower, upper, lowerUp, upperUp } of pairs) {
         for (let j = upper.from; j < upper.to; j += 1) {
           const under = upperUp > 0 ? -back[j] : front[j]
-          const [mx, my] = mid(j)
-          const [px, py] = [mx - Math.sin(angles[j]) * under, my + Math.cos(angles[j]) * under]
+          const [mx, my] = [midX[j], midY[j]]
+          const [px, py] = [mx - sines[j] * under, my + cosines[j] * under]
           let best = -1
           let bestOff = step * 0.75
           for (let i = lower.from; i < lower.to; i += 1) {
-            const [qx, qy] = mid(i)
-            const along = Math.abs((px - qx) * Math.cos(angles[i]) + (py - qy) * Math.sin(angles[i]))
+            const along = Math.abs((px - midX[i]) * cosines[i] + (py - midY[i]) * sines[i])
             if (along < bestOff) [best, bestOff] = [i, along]
           }
           if (best < 0) continue
-          const [ux, uy] = [-Math.sin(angles[best]) * lowerUp, Math.cos(angles[best]) * lowerUp]
+          const [ux, uy] = [-sines[best] * lowerUp, cosines[best] * lowerUp]
           // Only where the two faces look at each other.
-          if ((-Math.sin(angles[j]) * ux + Math.cos(angles[j]) * uy) * upperUp < 0.75) continue
+          if ((-sines[j] * ux + cosines[j] * uy) * upperUp < 0.75) continue
           const over = lowerUp > 0 ? front[best] : back[best]
-          const [qx, qy] = mid(best)
+          const [qx, qy] = [midX[best], midY[best]]
           const gap = (px - qx) * ux + (py - qy) * uy - over
           // The end of a part curls up where it turns into a fold: nothing is held down onto that.
           if (Math.abs(uy) > 0.97 && gap > 0 && gap < (nearest.get(j)?.gap ?? Infinity)) nearest.set(j, { gap, under, ux, uy })
           if (gap >= 0 || gap < -6) continue
-          addMotion(angles, j, under, ux, uy, 1)
-          addMotion(angles, best, 0, ux, uy, -1)
+          addMotion(j, under, ux, uy, 1)
+          addMotion(best, 0, ux, uy, -1)
           spring(CONTACT * step, gap)
         }
       }
@@ -287,30 +301,30 @@ function workOut(strip: RollStrip): RollShapes {
           // Only what is on top is moved, or it would lift the end of what it lies on.
           const found = nearest.get(j)
           if (!found) continue
-          addMotion(angles, j, found.under, found.ux, found.uy, 1)
+          addMotion(j, found.under, found.ux, found.uy, 1)
           spring(hold * 2 * step, found.gap)
         }
       })
       // A stack right up against a fold keeps the spine off it, and so does an edge that reaches into it.
       for (const { panel, beside, inward } of spines) {
         for (let i = panel.from; i < panel.to; i += 1) {
-          const [ux, uy] = [-Math.sin(angles[i]) * inward, Math.cos(angles[i]) * inward]
+          const [ux, uy] = [-sines[i] * inward, cosines[i] * inward]
           const over = inward > 0 ? front[i] : back[i]
-          const [qx, qy] = mid(i)
+          const [qx, qy] = [midX[i], midY[i]]
           let [worst, best] = [0, -1]
           for (const other of beside) {
             for (let j = other.from; j < other.to; j += 1) {
               const high = inward > 0 ? front[j] : -back[j]
-              const [mx, my] = mid(j)
-              const [px, py] = [mx - Math.sin(angles[j]) * high, my + Math.cos(angles[j]) * high]
-              if (Math.abs((px - qx) * Math.cos(angles[i]) + (py - qy) * Math.sin(angles[i])) > step * 0.75) continue
+              const [mx, my] = [midX[j], midY[j]]
+              const [px, py] = [mx - sines[j] * high, my + cosines[j] * high]
+              if (Math.abs((px - qx) * cosines[i] + (py - qy) * sines[i]) > step * 0.75) continue
               const gap = (px - qx) * ux + (py - qy) * uy - over
               if (gap < worst && gap > -6) [worst, best] = [gap, j]
             }
           }
           if (best < 0) continue
-          addMotion(angles, best, inward > 0 ? front[best] : -back[best], ux, uy, 1)
-          addMotion(angles, i, 0, ux, uy, -1)
+          addMotion(best, inward > 0 ? front[best] : -back[best], ux, uy, 1)
+          addMotion(i, 0, ux, uy, -1)
           spring(CONTACT * step, worst)
         }
       }
@@ -318,19 +332,18 @@ function workOut(strip: RollStrip): RollShapes {
       if (held > 0) {
         for (const { a, b } of strip.fasteners) {
           const [i, j] = [a, b].map(({ at }) => Math.min(count - 1, Math.max(0, Math.floor((at - strip.start) / step))))
-          const [one, two] = [mid(i), mid(j)]
           const off = [
-            one[0] - Math.sin(angles[i]) * a.height - two[0] + Math.sin(angles[j]) * b.height,
-            one[1] + Math.cos(angles[i]) * a.height - two[1] - Math.cos(angles[j]) * b.height,
+            midX[i] - sines[i] * a.height - midX[j] + sines[j] * b.height,
+            midY[i] + cosines[i] * a.height - midY[j] - cosines[j] * b.height,
           ]
           for (const [axis, [ux, uy]] of [[1, 0], [0, 1]].entries()) {
-            addMotion(angles, i, a.height, ux, uy, 1)
-            addMotion(angles, j, b.height, ux, uy, -1)
+            addMotion(i, a.height, ux, uy, 1)
+            addMotion(j, b.height, ux, uy, -1)
             spring(FASTEN * held, off[axis])
           }
         }
       }
-      const most = descend(matrix, slope, count)
+      const most = descend(matrix, slope, first)
       const share = Math.min(1, 0.12 / Math.max(most, 1e-9))
       for (let index = 0; index < count; index += 1) angles[index] -= slope[index] * share
       if (most < 2e-4) return
@@ -343,13 +356,13 @@ function workOut(strip: RollStrip): RollShapes {
     const apart = Math.ceil(14 / step)
     let deep = 0
     for (let i = 0; i < count; i += 1) {
-      const [mx, my] = mid(i)
+      const [mx, my] = [midX[i], midY[i]]
       for (const height of [front[i], -back[i]]) {
-        const [px, py] = [mx - Math.sin(angles[i]) * height, my + Math.cos(angles[i]) * height]
+        const [px, py] = [mx - sines[i] * height, my + cosines[i] * height]
         for (let j = 0; j < count; j += 1) {
           if (Math.abs(i - j) < apart) continue
-          const [dx, dy] = [px - (x[j] + x[j + 1]) / 2, py - (y[j] + y[j + 1]) / 2]
-          const [c, s] = [Math.cos(angles[j]), Math.sin(angles[j])]
+          const [dx, dy] = [px - midX[j], py - midY[j]]
+          const [c, s] = [cosines[j], sines[j]]
           if (Math.abs(dx * c + dy * s) > step / 2) continue
           const up = dy * c - dx * s
           deep = Math.max(deep, Math.min(front[j] - up, up + back[j]))
@@ -366,7 +379,7 @@ function workOut(strip: RollStrip): RollShapes {
     return (strip.bars ?? []).some(({ from, to, heights }) => {
       const isAfter = to > strip.end
       const end = isAfter ? count - 1 : 0
-      const [c, s] = [Math.cos(angles[end]), Math.sin(angles[end])]
+      const [c, s] = [cosines[end], sines[end]]
       const far = isAfter ? to - strip.end : from - strip.start
       const [ex, ey] = isAfter ? [x[count], y[count]] : [x[0], y[0]]
       return heights.some((height) => {
@@ -435,17 +448,26 @@ function workOut(strip: RollStrip): RollShapes {
 }
 
 /** Solves for the way down, in place, and says how far the furthest goes. */
-function descend(matrix: Float64Array, slope: Float64Array, size: number) {
+function descend(matrix: Float64Array, slope: Float64Array, first: Int32Array) {
+  const size = slope.length
+  // A row that begins with zeros keeps that prefix during Cholesky factorization.
+  // When there are few contacts, most rows only couple neighbouring joints.
+  // Keep the original order of the remaining products, including dense rows.
   for (let a = 0; a < size; a += 1) {
-    matrix[a * size + a] += 0.02
-    for (let b = 0; b <= a; b += 1) {
-      let sum = matrix[a * size + b]
-      for (let k = 0; k < b; k += 1) sum -= matrix[a * size + k] * matrix[b * size + k]
-      matrix[a * size + b] = a === b ? Math.sqrt(Math.max(sum, 1e-9)) : sum / matrix[b * size + b]
+    const row = a * size
+    matrix[row + a] += 0.02
+    let start = 0
+    while (start < a && matrix[row + start] === 0) start += 1
+    first[a] = start
+    for (let b = start; b <= a; b += 1) {
+      let sum = matrix[row + b]
+      const other = b * size
+      for (let k = Math.max(start, first[b]); k < b; k += 1) sum -= matrix[row + k] * matrix[other + k]
+      matrix[row + b] = a === b ? Math.sqrt(Math.max(sum, 1e-9)) : sum / matrix[other + b]
     }
   }
   for (let a = 0; a < size; a += 1) {
-    for (let k = 0; k < a; k += 1) slope[a] -= matrix[a * size + k] * slope[k]
+    for (let k = first[a]; k < a; k += 1) slope[a] -= matrix[a * size + k] * slope[k]
     slope[a] /= matrix[a * size + a]
   }
   let most = 0

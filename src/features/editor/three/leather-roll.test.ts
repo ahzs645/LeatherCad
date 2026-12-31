@@ -84,6 +84,24 @@ describe('leather that rolls round its folds', () => {
     expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(13)
   })
 
+  it('keeps a partial pose when contacts and the snap change which joints move together', () => {
+    const roll = rollStrip(trifold(0.5))
+    const partial = roll(0.39)
+    const first = partial.at(171, -1.8)
+    const closing = roll(0.82)
+    const shut = roll(1)
+
+    // Snap centres in millimetres from the original dense solve. Sample both
+    // flaps, before contact and after it adds long-range terms to the matrix.
+    expect(first.x).toBeCloseTo(117.855784, 4)
+    expect(first.y).toBeCloseTo(33.304740, 4)
+    expect(closing.at(17, 1.8).y).toBeCloseTo(43.720561, 4)
+    expect(shut.at(17, 1.8).x).toBeCloseTo(99.709156, 4)
+    expect(shut.at(171, -1.8).x).toBeCloseTo(100.206137, 4)
+    expect(partial.at(171, -1.8)).toEqual(first)
+    expect(roll(0.39).at(171, -1.8)).toEqual(first)
+  })
+
   it('has the halves of a snap together once it is shut', () => {
     const strip = trifold(0.5)
     const [{ a, b }] = strip.fasteners
