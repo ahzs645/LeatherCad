@@ -531,6 +531,19 @@ describe('rebuildAssembledModel', () => {
       expect(drawnThicknessMm(1, 2)).toBeCloseTo(2, 6)
     })
 
+    it('draws the edge that is sewn thinner once it is skived, and only that edge', () => {
+      const { piece, pieceMesh } = squarePiece()
+      const stitchHoles = Array.from({ length: 12 }, (_, index) => ({ id: `hole-${index}`, shapeId: 'shape-1', point: { x: 2 + index * 3.2, y: 3 }, angleDeg: 0, holeType: 'round' })) as unknown as StitchHole[]
+      const thicknessAt = (skive: PatternPiece['skive'], y: number) => {
+        const { assembledGroup } = runBuilder({ patternPieces: [{ ...piece, skive }], pieceMeshes: [pieceMesh], mode: 'assembled', stitchHoles })
+        const near = drapeSamples(assembledGroup).filter(({ document }) => Math.abs(document.x - 20) < 4 && Math.abs(document.y - y) < 0.01).map(({ world }) => world.y)
+        expect(near.length).toBeGreaterThan(1)
+        return (Math.max(...near) - Math.min(...near)) / TRANSFORM.scale
+      }
+      expect(thicknessAt({ toMm: 0.5, widthMm: 8 }, 0)).toBeCloseTo(0.5, 3)
+      expect(thicknessAt({ toMm: 0.5, widthMm: 8 }, 40)).toBeCloseTo(2, 3)
+    })
+
     it('keeps the leather continuous across the crease, whichever way it runs', () => {
       const { piece, pieceMesh } = squarePiece()
       // The region's boundary winds however the clip left it, so a crease can

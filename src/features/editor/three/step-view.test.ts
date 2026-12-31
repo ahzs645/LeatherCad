@@ -43,6 +43,21 @@ describe('the model at a step', () => {
     expect(at(index - 1).document.hardware!.length).toBeLessThan(at(index).document.hardware!.length)
   })
 
+  it('is skived and stamped only once that is done', () => {
+    const [piece, plain] = doc.patternPieces!
+    const outline = doc.objects.find(({ id }) => id === piece.boundaryShapeId)!
+    const letters = { id: 'letters', type: 'text', layerId: outline.layerId, lineTypeId: outline.lineTypeId, start: { x: 0, y: 0 }, end: { x: 9, y: 0 }, text: 'AB' }
+    const made = { ...document, shapes: [...document.shapes, letters], patternPieces: [{ ...piece, skive: { toMm: 0.6, widthMm: 8 } }, ...doc.patternPieces!.slice(1)] } as unknown as ThreeBridgeDocument
+    const step = (id: string) => ({ ...list.steps[0], id })
+    const steps = [step('first'), step(`skive:${piece.id}`), step('stamp:letters'), step('last')]
+    const shown = steps.map((_, index) => {
+      const seen = viewAtStep({ document: made, steps, index, study: list.study, openedAt: () => ({ foldLines: [], placements: [], releasedJoinIds: [] }) }).document
+      return [seen.patternPieces.find(({ id }) => id === piece.id)?.skive !== undefined, seen.shapes.some(({ id }) => id === 'letters')]
+    })
+    expect(shown).toEqual([[false, false], [true, false], [true, true], [true, true]])
+    expect(plain.skive).toBeUndefined()
+  })
+
   it('is whole and shut at the end, with nothing over its place', () => {
     const { opened, view } = at(list.steps.length - 1)
     expect(view).toMatchObject({ raised: null, lines: [] })
