@@ -161,8 +161,22 @@ export function createDexieDataClient(options: DexieDataClientOptions = {}): App
         return (await db.settings.get(key))?.value ?? null
       },
 
-      async set(key, value) {
-        await db.settings.put({ key, value, updatedAt: Date.now() })
+      async set(key, value, updatedAt = Date.now()) {
+        await db.settings.put({ key, value, updatedAt })
+      },
+      async timestamps(keys) {
+        const requested = new Set(keys)
+        const times = new Map<string, number>()
+        // A key cursor reads only the existing index and primary keys.
+        await db.settings.orderBy('updatedAt').eachKey((time, { primaryKey }) => {
+          if (requested.has(primaryKey) && typeof time === 'number') times.set(primaryKey, time)
+        })
+        return times
+      },
+      async removeIfUnchanged(key, expected) {
+        await db.transaction('rw', db.settings, async () => {
+          if ((await db.settings.get(key))?.value === expected) await db.settings.delete(key)
+        })
       },
     },
 

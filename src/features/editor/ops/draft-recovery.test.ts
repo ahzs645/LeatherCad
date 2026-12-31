@@ -75,6 +75,30 @@ describe('durable recovery drafts', () => {
     await expect(consumeSignInDraft(saved.id)).rejects.toThrow('could not be cleared')
     expect((await readRecoveryDrafts())[0].snapshot?.id).toBe(saved.id)
   })
+  it.each(['localStorage', 'IndexedDB', 'both'])('keeps a new sign-in draft in %s during cleanup', async store => {
+    const previous = createDraftSnapshot('old wallet', 'signin')
+    const replacement = createDraftSnapshot('new belt', 'signin')
+    await persistDraftSnapshot(previous)
+    storage.get.mockImplementationOnce(async (key: string) => {
+      // The read saw the old marker before another tab stored its redirect draft.
+      const observed = storage.values.get(key)
+      if (store !== 'IndexedDB') localStorage.setItem(key, JSON.stringify(replacement))
+      if (store !== 'localStorage') storage.values.set(key, JSON.stringify(replacement))
+      return observed
+    })
+    await consumeSignInDraft(previous.id)
+    expect((await readRecoveryDrafts())[0]?.snapshot).toEqual(replacement)
+  })
+
+  it('clears both observed copies when the old local and database markers differ', async () => {
+    const older = createDraftSnapshot('wallet', 'signin')
+    const restored = createDraftSnapshot('belt', 'signin')
+    localStorage.setItem(DRAFT_KEYS.signin, JSON.stringify(older))
+    storage.values.set(DRAFT_KEYS.signin, JSON.stringify(restored))
+    await consumeSignInDraft(restored.id)
+    expect(await readRecoveryDrafts()).toEqual([])
+  })
+
   it('does not let a queued older autosave overwrite a synchronous exit draft', async () => {
     const pending = persistDraftSnapshot(createDraftSnapshot('{"documentName":"Earlier"}', 'autosave'))
     expect(persistExitDraft('{"documentName":"Final edits"}')).toBe(true)

@@ -46,7 +46,11 @@ export interface AppDataClient {
 
   settings: {
     get(key: string): Promise<string | null>
-    set(key: string, value: string): Promise<void>
+    set(key: string, value: string, updatedAt?: number): Promise<void>
+    /** Local stores can rank recovery slots without loading each drawing. */
+    timestamps?(keys: readonly string[]): Promise<Map<string, number>>
+    /** Compare and remove in one local transaction. */
+    removeIfUnchanged?(key: string, expected: string): Promise<void>
   }
 
   templateRepository: {

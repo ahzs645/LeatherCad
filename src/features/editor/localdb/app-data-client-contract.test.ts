@@ -121,6 +121,27 @@ describe('Dexie AppDataClient contract', () => {
     return requireClient(createDexieDataClient({ databaseName: `leathercad-test-${Date.now()}-${index}` }))
   })
 
+  it('lists only the requested setting timestamps without changing the stored data', async () => {
+    const client = requireClient(createDexieDataClient({ databaseName: 'leathercad-test-times' }))
+    await client.settings.set('draft', 'first', 123)
+    await client.settings.set('cleared', '', 0)
+    await client.settings.set('unrelated', 'ignore')
+    const times = await client.settings.timestamps?.(['draft', 'cleared', 'missing'])
+    expect(times).toEqual(new Map([['draft', 123], ['cleared', 0]]))
+    expect(await client.settings.get('draft')).toBe('first')
+  })
+
+  it('removes a sign-in marker only if a concurrent writer has not replaced it', async () => {
+    const client = requireClient(createDexieDataClient({ databaseName: 'leathercad-test-conditional-remove' }))
+    await client.settings.set('signin', 'old')
+    const writing = client.settings.set('signin', 'new')
+    const clearing = client.settings.removeIfUnchanged?.('signin', 'old')
+    await Promise.all([writing, clearing])
+    expect(await client.settings.get('signin')).toBe('new')
+    await client.settings.removeIfUnchanged?.('signin', 'new')
+    expect(await client.settings.get('signin')).toBeNull()
+  })
+
   it('exports, imports, and pushes local data through AppDataClient', async () => {
     const source = requireClient(createDexieDataClient({ databaseName: 'leathercad-test-export-source' }))
     const target = requireClient(createDexieDataClient({ databaseName: 'leathercad-test-export-target' }))

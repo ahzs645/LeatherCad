@@ -28,13 +28,14 @@ const slotKey = (index: number) => index === 1 ? DRAFT_KEYS.autosave : `${DRAFT_
 export const draftKey = (reason: DraftReason) => reason === 'autosave' ? slotKey(slot) : DRAFT_KEYS[reason]
 
 /** Holds the slot for as long as this tab is open; the browser lets go of it when the tab closes. */
-function holdSlot(index: number, waitMs = 0): Promise<boolean> {
+function holdSlot(index: number, waitMs = 0, accept?: () => Promise<boolean>): Promise<boolean> {
   return new Promise(resolve => {
     const options = waitMs ? { signal: AbortSignal.timeout(waitMs) } : { ifAvailable: true }
-    navigator.locks.request(slotKey(index), options, lock => {
-      resolve(lock !== null)
-      return lock ? new Promise<void>(() => undefined) : undefined
-    }).catch(() => resolve(false))
+    navigator.locks.request(slotKey(index), options, async lock => {
+      if (!lock || (accept && !await accept())) return
+      resolve(true)
+      await new Promise<void>(() => undefined)
+    }).then(() => resolve(false), () => resolve(false))
   })
 }
 
@@ -56,10 +57,27 @@ export function claimDraftSlot(withDrawing = false): Promise<void> {
     if (!withDrawing && Number.isInteger(before) && before >= 1 && before <= DRAFT_SLOTS + 1) {
       if (await holdSlot(before) || await holdSlot(before, 400)) return take(before)
     }
-    const savedAt = (index: number) => parseSnapshot(safeLocalStorageGet(slotKey(index)) ?? '', 'autosave')?.savedAt ?? 0
-    const slots = Array.from({ length: DRAFT_SLOTS }, (_, index) => ({ index: index + 1, savedAt: savedAt(index + 1) }))
-      .sort((a, b) => (withDrawing ? a.savedAt - b.savedAt : b.savedAt - a.savedAt) || a.index - b.index)
-    for (const { index } of slots) if (await holdSlot(index)) return take(index)
+    const keys = Array.from({ length: DRAFT_SLOTS }, (_, index) => slotKey(index + 1))
+    const settings = client()?.settings
+    const timestamps = settings?.timestamps
+    const times = timestamps ? await databaseOperation(() => timestamps(keys)).catch(() => null) : null
+    const slots = keys.map((key, i) => {
+      const local = parseSnapshot(safeLocalStorageGet(key) ?? '', 'autosave')?.savedAt ?? 0
+      const stored = times?.get(key) ?? 0
+      return { index: i + 1, key, local, savedAt: Math.max(local, stored) }
+    }).sort((a, b) => (withDrawing ? a.savedAt - b.savedAt : b.savedAt - a.savedAt) || a.index - b.index)
+    const cleared: number[] = []
+    for (const { index, key, local, savedAt } of slots) {
+      // Previously a clear left an empty string with a recent timestamp.
+      // Check a database-only candidate before preferring it to a real drawing.
+      const accept = !withDrawing && settings && !local && savedAt > 0 ? async () => {
+        const empty = await databaseOperation(async () => !(await settings.get(key))).catch(() => false)
+        if (empty) cleared.push(index)
+        return !empty
+      } : undefined
+      if (await holdSlot(index, 0, accept)) return take(index)
+    }
+    for (const index of cleared) if (await holdSlot(index)) return take(index)
     // Never assign the same unlocked overflow slot to several tabs.
     throw new Error('No draft slot is available. Close another LeatherCad tab and check stored drafts again, or download this drawing.')
   })().catch(error => {
@@ -109,7 +127,7 @@ export function persistDraftSnapshot(snapshot: DraftSnapshot): Promise<DraftWrit
     let indexedDb = false
     try {
       const local = client()
-      if (local) { await databaseOperation(() => local.settings.set(key, raw)); indexedDb = true }
+      if (local) { await databaseOperation(() => local.settings.set(key, raw, snapshot.savedAt)); indexedDb = true }
     } catch { /* The other acknowledged store can still preserve this draft. */ }
     if (!localStorage && !indexedDb) throw new Error('Could not save a recovery draft. Download your drawing before leaving this page.')
     return { localStorage, indexedDb }
@@ -127,16 +145,21 @@ export function persistExitDraft(serializedDoc: string, localDocumentId: string 
   return safeLocalStorageSet(draftKey('autosave'), JSON.stringify(createDraftSnapshot(serializedDoc, 'autosave', localDocumentId)))
 }
 
-async function readSlot(reason: DraftReason): Promise<RecoveryDraft | null> {
-  const key = draftKey(reason), raws: string[] = []
-  let incomplete = false, raw: string | null = null
-  try { raw = localStorage.getItem(key) } catch { incomplete = true }
-  if (raw) raws.push(raw)
+async function readSlot(reason: DraftReason) {
+  const key = draftKey(reason)
+  let incomplete = false, browser: string | null = null, database: string | null = null
+  try { browser = localStorage.getItem(key) } catch { incomplete = true }
   try {
     const local = client()
-    const stored = local ? await databaseOperation(() => local.settings.get(key)) : null
-    if (stored && !raws.includes(stored)) raws.push(stored)
+    if (local) database = await databaseOperation(() => local.settings.get(key))
   } catch { incomplete = true }
+  const raws: string[] = []
+  if (browser) raws.push(browser)
+  if (database && database !== browser) raws.push(database)
+  return { browser, database, draft: selectDraft(key, reason, raws, incomplete) }
+}
+
+function selectDraft(key: string, reason: DraftReason, raws: string[], incomplete: boolean): RecoveryDraft | null {
   const warning = incomplete ? 'Another browser store could not be checked. This may not be the newest draft; check again or choose this copy explicitly.' : undefined
   if (!raws.length) return incomplete ? { key, raw: '', snapshot: null, unavailable: true } : null
   const valid = raws.map(value => ({ raw: value, snapshot: parseSnapshot(value, reason) }))
@@ -151,7 +174,7 @@ async function readSlot(reason: DraftReason): Promise<RecoveryDraft | null> {
 
 export async function readRecoveryDrafts(): Promise<RecoveryDraft[]> {
   await writes.idle()
-  const [signin, autosave] = await Promise.all([readSlot('signin'), readSlot('autosave')])
+  const [{ draft: signin }, { draft: autosave }] = await Promise.all([readSlot('signin'), readSlot('autosave')])
   let incomplete = Boolean(signin?.unavailable || autosave?.unavailable || signin?.warning || autosave?.warning)
   const usable = (items: Array<RecoveryDraft | null>) => {
     const result = items.filter((item): item is RecoveryDraft => item !== null && !item.unavailable)
@@ -183,7 +206,7 @@ export function discardRecoveryDrafts(reasons: DraftReason[] = ['autosave', 'sig
     try {
       const local = client()
       if (local) {
-        await databaseOperation(() => Promise.all(keys.map(key => local.settings.set(key, ''))))
+        await databaseOperation(() => Promise.all(keys.map(key => local.settings.set(key, '', 0))))
         if (reasons.includes('autosave') && slot === 1) await databaseOperation(() => local.documents.clearAutoSaveSnapshot())
       }
     } catch { failed = true }
@@ -194,14 +217,23 @@ export function discardRecoveryDrafts(reasons: DraftReason[] = ['autosave', 'sig
 /** Consume only the sign-in marker after a replacement autosave is durable. */
 export function consumeSignInDraft(id: string): Promise<void> {
   return writes.enqueue(async () => {
-    const current = await readSlot('signin')
-    if (current?.snapshot?.id !== id) return
-    let failed = false
-    try { localStorage.removeItem(DRAFT_KEYS.signin) } catch { failed = true }
+    const { draft, browser, database } = await readSlot('signin')
+    if (draft?.snapshot?.id !== id) return
+    // Sign-in is shared across tabs. Each copy may have changed during the read.
+    let failed = Boolean(draft.warning)
     try {
-      const local = client()
-      if (local) await databaseOperation(() => local.settings.set(DRAFT_KEYS.signin, ''))
+      if (browser && localStorage.getItem(draft.key) === browser) localStorage.removeItem(draft.key)
     } catch { failed = true }
+    if (database) {
+      try {
+        const settings = client()?.settings
+        if (!settings) failed = true
+        else await databaseOperation(async () => {
+          if (settings.removeIfUnchanged) await settings.removeIfUnchanged(draft.key, database)
+          else if (await settings.get(draft.key) === database) await settings.set(draft.key, '')
+        })
+      } catch { failed = true }
+    }
     if (failed) throw new Error('The draft was restored, but its sign-in recovery marker could not be cleared.')
   })
 }
