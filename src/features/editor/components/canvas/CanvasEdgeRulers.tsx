@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { sizeCanvas } from '@atelier/core'
-import { useCanvasFrame } from '../../hooks/useCanvasFrame'
+import { canvasExtent, useCanvasFrame } from '../../hooks/useCanvasFrame'
 import type { Point, Viewport } from '../../cad/cad-types'
 import { useTranslate } from '../../hooks/useTranslate'
 import {
@@ -26,11 +26,11 @@ type CanvasEdgeRulersProps = {
 
 const TICK_LENGTH: Record<Exclude<TickKind, 'axis'>, number> = { minor: 4, small: 6.5, major: 9 }
 
-function prepare(canvas: HTMLCanvasElement | null) {
+function prepare(canvas: HTMLCanvasElement | null, resized: boolean) {
   if (!canvas) return null
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
-  const rect = canvas.getBoundingClientRect()
+  const rect = canvasExtent(canvas, resized)
   if (rect.width <= 0 || rect.height <= 0) return null
   const dpr = window.devicePixelRatio || 1
   const bufferWidth = Math.max(1, Math.round(rect.width * dpr))
@@ -53,7 +53,7 @@ export function CanvasEdgeRulers({ viewport, displayUnit, mode, cursorPoint, sel
   const cornerRef = useRef<HTMLCanvasElement>(null)
   const [relativeOrigin, setRelativeOrigin] = useState(false)
 
-  const draw = useCallback(() => {
+  const draw = useCallback((resized: boolean) => {
     const palette = SURFACE_PALETTES[mode]
     const ladder = referenceTickLadder(viewport.scale, displayUnit)
     const origin = relativeOrigin && selectionBounds
@@ -62,7 +62,7 @@ export function CanvasEdgeRulers({ viewport, displayUnit, mode, cursorPoint, sel
     const ySign = invertYAxis ? -1 : 1
     const size = EDGE_RULER_SIZE_PX
 
-    const corner = prepare(cornerRef.current)
+    const corner = prepare(cornerRef.current, resized)
     if (corner) {
       const { ctx, width, height } = corner
       ctx.clearRect(0, 0, width, height)
@@ -86,7 +86,7 @@ export function CanvasEdgeRulers({ viewport, displayUnit, mode, cursorPoint, sel
     }
 
     const drawAxis = (canvas: HTMLCanvasElement | null, horizontal: boolean) => {
-      const target = prepare(canvas)
+      const target = prepare(canvas, resized)
       if (!target) return
       const { ctx, width, height } = target
       const length = horizontal ? width : height
@@ -175,7 +175,7 @@ export function CanvasEdgeRulers({ viewport, displayUnit, mode, cursorPoint, sel
     drawAxis(yRef.current, false)
   }, [displayUnit, invertYAxis, mode, relativeOrigin, selectionBounds, viewport.scale, viewport.x, viewport.y])
 
-  useCanvasFrame(draw, xRef, yRef)
+  useCanvasFrame(draw, xRef, yRef, cornerRef)
   const cursorX = cursorPoint ? viewport.x + cursorPoint.x * viewport.scale : -1
   const cursorY = cursorPoint ? viewport.y + cursorPoint.y * viewport.scale : -1
   const cursorColor = SURFACE_PALETTES[mode].rulerCursor

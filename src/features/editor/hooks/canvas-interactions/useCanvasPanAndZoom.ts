@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { Viewport } from '../../cad/cad-types'
 import { useInterfacePreferences } from '../../ops/interface-preferences'
@@ -110,19 +110,11 @@ export function useCanvasPanAndZoom({
     onWheelAdjustThickness,
   ])
 
-  // Coalesce camera input only. Drawing tools still receive every sample.
-  const frame = useRef<number | null>(null)
-  const pending = useRef<{ pan: PanState; x: number; y: number } | null>(null)
-  useEffect(() => () => {
-    if (frame.current !== null) cancelAnimationFrame(frame.current)
-  }, [])
-
-  const flushPan = () => {
-    frame.current = null
-    const next = pending.current
-    pending.current = null
-    if (!next || panRef.current !== next.pan) return
-    const { x, y } = next
+  // React batches pointer samples. Scheduling another frame here would
+  // leave the camera one frame behind input and add work on release.
+  const movePan = (pan: PanState, clientX: number, clientY: number) => {
+    const x = pan.originX + (clientX - pan.startX)
+    const y = pan.originY + (clientY - pan.startY)
     setViewport(previous => previous.x === x && previous.y === y ? previous : { ...previous, x, y })
   }
 
@@ -135,19 +127,14 @@ export function useCanvasPanAndZoom({
     if (!pan) return false
     if (pointerId !== pan.pointerId) return true
     pan.didMove = true
-    pending.current = { pan, x: pan.originX + (clientX - pan.startX), y: pan.originY + (clientY - pan.startY) }
-    frame.current ??= requestAnimationFrame(flushPan)
+    movePan(pan, clientX, clientY)
     return true
   }
 
   const handlePanPointerUp = (pointerId: number, point?: { x: number; y: number }) => {
     const pan = panRef.current
     if (!pan || pointerId !== pan.pointerId) return
-    if (point) {
-      pending.current = { pan, x: pan.originX + (point.x - pan.startX), y: pan.originY + (point.y - pan.startY) }
-    }
-    if (frame.current !== null) cancelAnimationFrame(frame.current)
-    flushPan()
+    if (point) movePan(pan, point.x, point.y)
     panRef.current = null
   }
 

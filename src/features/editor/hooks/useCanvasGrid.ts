@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { sizeCanvas } from '@atelier/core'
-import { useCanvasFrame } from './useCanvasFrame'
+import { canvasExtent, useCanvasFrame } from './useCanvasFrame'
 import type { Viewport } from '../cad/cad-types'
 import { classifyTick, gridLadder, SURFACE_PALETTES, tickIndexRange, type TickKind } from '../ops/reference-grid'
 import type { DisplayUnit } from '../ops/unit-ops'
@@ -51,9 +51,7 @@ export function useCanvasGrid(params: UseCanvasGridParams) {
     if (!ctx) return
 
     const dpr = window.devicePixelRatio || 1
-    const rect = canvas.getBoundingClientRect()
-    const width = rect.width
-    const height = rect.height
+    const { width, height } = canvasExtent(canvas, resized)
     if (width <= 0 || height <= 0) return
 
     if (resized) setSize(previous => previous?.width === width && previous.height === height ? previous : { width, height })
