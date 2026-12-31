@@ -17,6 +17,7 @@ import { type OutlineChain, chainsByShape, detectOutlines } from './outline-dete
 import { buildPatternPieceSeamPolygon, polygonBounds, polygonCenter } from './pattern-piece-seam-geometry'
 import { fillText, inEnglish, type Translate } from './fill-text'
 export {
+  buildPatternPieceSeamGuide,
   buildPatternPieceSeamPath,
   buildPatternPieceSeamPolygon,
   polygonCenter,

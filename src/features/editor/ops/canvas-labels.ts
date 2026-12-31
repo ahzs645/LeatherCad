@@ -16,8 +16,8 @@ export type CanvasLabel = LabelPlace & { id: string; kind: 'name' | 'hardware' |
 
 export type CanvasLabelSource = {
   names: readonly AnnotationLabel[]
-  /** The seam line of a piece, as the path that is drawn. */
-  seams: ReadonlyArray<{ id: string; text: string; path: string }>
+  /** Measured from the same rounded points as the SVG path. */
+  seams: ReadonlyArray<{ id: string; text: string; box: Box }>
   markers: readonly HardwareMarker[]
   selectedMarkerId: string | null
   foldLines: readonly Pick<FoldLine, 'start' | 'end'>[]
@@ -31,12 +31,25 @@ export type CanvasLabelSource = {
   t?: (text: string) => string
 }
 
-const markerBox = (marker: HardwareMarker): Box => boxAround(isPart(marker.kind) ? [marker.point, ...footprintOf(marker)] : [marker.point], isPart(marker.kind) ? 0 : MARKER_MM)
-
-const pathBox = (path: string): Box => {
-  const numbers = (path.match(/-?\d+(\.\d+)?/g) ?? []).map(Number)
-  return boxAround(numbers.flatMap((x, index) => (index % 2 === 0 && index + 1 < numbers.length ? [{ x, y: numbers[index + 1] }] : [])))
+export function sameItems<T>(a: readonly T[], b: readonly T[], equal: (a: T, b: T) => boolean = Object.is) {
+  return a === b || (a.length === b.length && a.every((entry, index) => equal(entry, b[index])))
 }
+
+const samePoint = (a: Point, b: Point) => a.x === b.x && a.y === b.y
+
+/** Panning rebuilds the visible lists. Reuse layout while their ordered,
+ * immutable payloads and the text obstacles they describe stay the same. */
+export function sameLabelInputs(a: CanvasLabelSource, b: CanvasLabelSource) {
+  return a.scale === b.scale && a.t === b.t && a.selectedMarkerId === b.selectedMarkerId &&
+    sameItems(a.names, b.names) && sameItems(a.shapes, b.shapes) && sameItems(a.markers, b.markers) &&
+    sameItems(a.foldLines, b.foldLines) && sameItems(a.grainlines, b.grainlines) &&
+    sameItems(a.seams, b.seams, (x, y) => x.id === y.id && x.text === y.text && x.box === y.box) &&
+    sameItems(a.badges, b.badges, samePoint) &&
+    sameItems(a.dimensions, b.dimensions, ({ label: x }, { label: y }) => x === y ||
+      (!!x && !!y && x.text === y.text && x.fontSizeMm === y.fontSizeMm && x.rotationDeg === y.rotationDeg && samePoint(x.point, y.point)))
+}
+
+const markerBox = (marker: HardwareMarker): Box => boxAround(isPart(marker.kind) ? [marker.point, ...footprintOf(marker)] : [marker.point], isPart(marker.kind) ? 0 : MARKER_MM)
 
 /** Texts someone drew keep their place. */
 const drawnTextBoxes = (shapes: readonly Shape[]) => shapes.flatMap((shape): Box[] => (shape.type !== 'text' ? [] : [
@@ -67,18 +80,17 @@ export function canvasLabels(source: CanvasLabelSource): CanvasLabel[] {
   const { names, seams, markers, selectedMarkerId, scale, t } = source
   const px = 1 / Math.max(scale, 0.01)
   const size = TEXT_PX * px
-  const seamBoxes = seams.map(({ id, text, path }) => ({ id, text, box: pathBox(path) }))
   const wishes: Array<LabelWish & Pick<CanvasLabel, 'kind'>> = [
     ...[...markers].sort((a, b) => Number(b.id === selectedMarkerId) - Number(a.id === selectedMarkerId)).map((marker) => ({
       // The size is written in full for the one that is picked; the others say it on hover.
       id: `hardware-label-${marker.id}`, kind: 'hardware' as const, text: marker.id === selectedMarkerId ? hardwareLabel(marker, t) : marker.label,
       at: marker.point, size, beside: Math.max(MARKER_MM, isPart(marker.kind) ? markerBox(marker).maxX - marker.point.x : 0) + 3 * px,
     })),
-    ...seamBoxes.map(({ id, text, box }) => ({ id: `seam-label-${id}`, kind: 'seam' as const, text, at: { x: box.minX, y: box.maxY }, size, around: box })),
+    ...seams.map(({ id, text, box }) => ({ id: `seam-label-${id}`, kind: 'seam' as const, text, at: { x: box.minX, y: box.maxY }, size, around: box })),
   ]
   const seamOf = (within: readonly Point[]) => {
     const { minX, minY, maxX, maxY } = boxAround(within)
-    return seamBoxes.find(({ box }) => box.minX <= minX && box.minY <= minY && box.maxX >= maxX && box.maxY >= maxY)?.box ?? boxAround(within)
+    return seams.find(({ box }) => box.minX <= minX && box.minY <= minY && box.maxX >= maxX && box.maxY >= maxY)?.box ?? boxAround(within)
   }
   const nameWishes = names.map((name) => ({
     ...wishOf(name, NAME_PX * px), kind: 'name' as const, ...(name.within && !name.isMoved ? { around: seamOf(name.within) } : {}),
@@ -93,7 +105,7 @@ export function canvasLabels(source: CanvasLabelSource): CanvasLabel[] {
     ],
     lines: [
       ...[...source.foldLines, ...source.grainlines].map(({ start, end }) => [start, end] as const),
-      ...seamBoxes.flatMap(({ box: { minX, minY, maxX, maxY } }) => {
+      ...seams.flatMap(({ box: { minX, minY, maxX, maxY } }) => {
         const corners = [{ x: minX, y: minY }, { x: maxX, y: minY }, { x: maxX, y: maxY }, { x: minX, y: maxY }]
         return corners.map((corner, index) => [corner, corners[(index + 1) % 4]] as const)
       }),

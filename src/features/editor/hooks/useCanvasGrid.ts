@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { sizeCanvas } from '@atelier/core'
+import { useCanvasFrame } from './useCanvasFrame'
 import type { Viewport } from '../cad/cad-types'
 import { classifyTick, gridLadder, SURFACE_PALETTES, tickIndexRange, type TickKind } from '../ops/reference-grid'
 import type { DisplayUnit } from '../ops/unit-ops'
@@ -24,9 +26,9 @@ const DRAW_ORDER: TickKind[] = ['minor', 'small', 'major', 'axis']
 export function useCanvasGrid(params: UseCanvasGridParams) {
   const { viewport, gridStepMm, displayUnit, showGrid = true, gridBackgroundMode = 'dark' } = params
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const rafRef = useRef<number>(0)
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null)
 
-  const drawGrid = useCallback(() => {
+  const drawGrid = useCallback((resized: boolean) => {
     const canvas = canvasRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
@@ -38,12 +40,8 @@ export function useCanvasGrid(params: UseCanvasGridParams) {
     const height = rect.height
     if (width <= 0 || height <= 0) return
 
-    const bufferWidth = Math.round(width * dpr)
-    const bufferHeight = Math.round(height * dpr)
-    if (canvas.width !== bufferWidth || canvas.height !== bufferHeight) {
-      canvas.width = bufferWidth
-      canvas.height = bufferHeight
-    }
+    if (resized) setSize(previous => previous?.width === width && previous.height === height ? previous : { width, height })
+    sizeCanvas(canvas, Math.round(width * dpr), Math.round(height * dpr))
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     const palette = SURFACE_PALETTES[gridBackgroundMode]
@@ -86,22 +84,6 @@ export function useCanvasGrid(params: UseCanvasGridParams) {
     ctx.restore()
   }, [viewport, gridStepMm, displayUnit, showGrid, gridBackgroundMode])
 
-  useEffect(() => {
-    cancelAnimationFrame(rafRef.current)
-    rafRef.current = requestAnimationFrame(drawGrid)
-    return () => cancelAnimationFrame(rafRef.current)
-  }, [drawGrid])
-
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(rafRef.current)
-      rafRef.current = requestAnimationFrame(drawGrid)
-    })
-    observer.observe(canvas)
-    return () => observer.disconnect()
-  }, [drawGrid])
-
-  return { canvasRef }
+  useCanvasFrame(drawGrid, canvasRef)
+  return { canvasRef, size }
 }

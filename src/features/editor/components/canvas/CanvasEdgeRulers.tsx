@@ -1,4 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
+import { sizeCanvas } from '@atelier/core'
+import { useCanvasFrame } from '../../hooks/useCanvasFrame'
 import type { Point, Viewport } from '../../cad/cad-types'
 import { useTranslate } from '../../hooks/useTranslate'
 import {
@@ -33,10 +35,7 @@ function prepare(canvas: HTMLCanvasElement | null) {
   const dpr = window.devicePixelRatio || 1
   const bufferWidth = Math.max(1, Math.round(rect.width * dpr))
   const bufferHeight = Math.max(1, Math.round(rect.height * dpr))
-  if (canvas.width !== bufferWidth || canvas.height !== bufferHeight) {
-    canvas.width = bufferWidth
-    canvas.height = bufferHeight
-  }
+  sizeCanvas(canvas, bufferWidth, bufferHeight)
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   return { ctx, width: rect.width, height: rect.height }
 }
@@ -52,7 +51,6 @@ export function CanvasEdgeRulers({ viewport, displayUnit, mode, cursorPoint, sel
   const xRef = useRef<HTMLCanvasElement>(null)
   const yRef = useRef<HTMLCanvasElement>(null)
   const cornerRef = useRef<HTMLCanvasElement>(null)
-  const rafRef = useRef(0)
   const [relativeOrigin, setRelativeOrigin] = useState(false)
 
   const draw = useCallback(() => {
@@ -172,45 +170,15 @@ export function CanvasEdgeRulers({ viewport, displayUnit, mode, cursorPoint, sel
         ctx.stroke()
       }
 
-      if (cursorPoint) {
-        const screen = toScreen(horizontal ? cursorPoint.x : cursorPoint.y)
-        if (screen >= -1 && screen <= length + 1) {
-          ctx.strokeStyle = palette.rulerCursor
-          ctx.lineWidth = 1.5
-          ctx.beginPath()
-          if (horizontal) {
-            ctx.moveTo(screen + 0.5, 0)
-            ctx.lineTo(screen + 0.5, depth)
-          } else {
-            ctx.moveTo(0, screen + 0.5)
-            ctx.lineTo(depth, screen + 0.5)
-          }
-          ctx.stroke()
-        }
-      }
     }
-
     drawAxis(xRef.current, true)
     drawAxis(yRef.current, false)
-  }, [cursorPoint, displayUnit, invertYAxis, mode, relativeOrigin, selectionBounds, viewport.scale, viewport.x, viewport.y])
+  }, [displayUnit, invertYAxis, mode, relativeOrigin, selectionBounds, viewport.scale, viewport.x, viewport.y])
 
-  useEffect(() => {
-    cancelAnimationFrame(rafRef.current)
-    rafRef.current = requestAnimationFrame(draw)
-    return () => cancelAnimationFrame(rafRef.current)
-  }, [draw])
-
-  useEffect(() => {
-    const targets = [xRef.current, yRef.current].filter((canvas): canvas is HTMLCanvasElement => Boolean(canvas))
-    if (targets.length === 0 || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(() => {
-      cancelAnimationFrame(rafRef.current)
-      rafRef.current = requestAnimationFrame(draw)
-    })
-    for (const canvas of targets) observer.observe(canvas)
-    return () => observer.disconnect()
-  }, [draw])
-
+  useCanvasFrame(draw, xRef, yRef)
+  const cursorX = cursorPoint ? viewport.x + cursorPoint.x * viewport.scale : -1
+  const cursorY = cursorPoint ? viewport.y + cursorPoint.y * viewport.scale : -1
+  const cursorColor = SURFACE_PALETTES[mode].rulerCursor
   const cornerLabel = relativeOrigin
     ? t('Rulers measure from the selection corner. Click to measure from the origin.')
     : t('Click to measure the rulers from the selection corner (relative origin).')
@@ -219,6 +187,8 @@ export function CanvasEdgeRulers({ viewport, displayUnit, mode, cursorPoint, sel
     <div className={`canvas-edge-rulers canvas-edge-rulers-${mode}`} data-testid="canvas-edge-rulers">
       <canvas ref={xRef} className="canvas-edge-ruler canvas-edge-ruler-x" aria-hidden="true" />
       <canvas ref={yRef} className="canvas-edge-ruler canvas-edge-ruler-y" aria-hidden="true" />
+      {cursorX >= EDGE_RULER_SIZE_PX && <span aria-hidden="true" style={{ position: 'absolute', top: 0, left: 0, width: 1.5, height: EDGE_RULER_SIZE_PX, background: cursorColor, transform: `translateX(${cursorX}px)` }} />}
+      {cursorY >= EDGE_RULER_SIZE_PX && <span aria-hidden="true" style={{ position: 'absolute', top: 0, left: 0, width: EDGE_RULER_SIZE_PX, height: 1.5, background: cursorColor, transform: `translateY(${cursorY}px)` }} />}
       <button
         type="button"
         className="canvas-edge-ruler-corner"

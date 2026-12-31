@@ -222,12 +222,18 @@ export function polygonCenter(points: Point[]): Point | null {
   }
 }
 
-export function buildPatternPieceSeamPath(chain: OutlineChain, seamAllowance: PieceSeamAllowance): string | null {
+export function buildPatternPieceSeamGuide(chain: OutlineChain, seamAllowance: PieceSeamAllowance) {
   const offset = buildPatternPieceSeamPolygon(chain, seamAllowance)
   if (!offset || offset.length < 2) {
     return null
   }
-  return offset
-    .map((point, index) => `${index === 0 ? 'M' : 'L'} ${round(point.x)} ${round(point.y)}`)
-    .join(' ') + ' Z'
+  const points = offset.map(({ x, y }) => ({ x: round(x), y: round(y) }))
+  const bounds = polygonBounds(points)
+  if (!bounds) return null
+  const d = points.map(({ x, y }, index) => `${index === 0 ? 'M' : 'L'} ${x} ${y}`).join(' ') + ' Z'
+  return { d, bounds }
+}
+
+export function buildPatternPieceSeamPath(chain: OutlineChain, seamAllowance: PieceSeamAllowance): string | null {
+  return buildPatternPieceSeamGuide(chain, seamAllowance)?.d ?? null
 }

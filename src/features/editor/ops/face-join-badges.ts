@@ -11,6 +11,7 @@ const ROOM_AT_MARKER = [[-11, 11], [-11, -11], [11, 11], [-15, 0], [0, 17], [-28
 const ROOM_ON_LINE = Array.from({ length: 9 }, (_, index) => [index * 18, 0])
 
 export function faceJoinBadges(listed: ReadonlyArray<{ join: FaceJoin; letter: string }>, shapes: readonly Shape[], markers: readonly HardwareMarker[], scale: number): FaceJoinBadge[] {
+  if (listed.length === 0) return []
   const px = 1 / Math.max(scale, 0.01)
   const shapeById = new Map(shapes.map((shape) => [shape.id, shape]))
   const markerById = new Map(markers.map((marker) => [marker.id, marker]))

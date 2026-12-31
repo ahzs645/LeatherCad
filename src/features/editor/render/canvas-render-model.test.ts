@@ -221,8 +221,8 @@ describe('buildCanvasRenderModel', () => {
       visibleHardwareMarkers: [],
       foldLines: [],
       seamGuides: [
-        { id: 'seam-visible', shapeId: 'shape', d: 'M 0 0 L 10 0', labelPoint: { x: 5, y: 5 }, offsetMm: 3 },
-        { id: 'seam-outside', shapeId: 'shape', d: 'M 100 100 L 110 100', labelPoint: { x: 100, y: 100 }, offsetMm: 4 },
+        { id: 'seam-visible', shapeId: 'shape', d: 'M 0 0 L 10 0', bounds: { minX: 0, minY: 0, maxX: 10, maxY: 0 }, labelPoint: { x: 5, y: 5 }, offsetMm: 3 },
+        { id: 'seam-outside', shapeId: 'shape', d: 'M 100 100 L 110 100', bounds: { minX: 100, minY: 100, maxX: 110, maxY: 100 }, labelPoint: { x: 100, y: 100 }, offsetMm: 4 },
       ],
       annotationLabels: [
         { id: 'label-visible', text: 'Front', point: { x: 10, y: 10 } },
@@ -276,7 +276,7 @@ describe('buildCanvasRenderModel', () => {
         visible: true,
       }],
       foldLines: [],
-      seamGuides: [{ id: 'seam', shapeId: 'shape', d: 'M 0 0 L 10 0', labelPoint: { x: 4, y: 4 }, offsetMm: 2.5 }],
+      seamGuides: [{ id: 'seam', shapeId: 'shape', d: 'M 0 0 L 10 0', bounds: { minX: 0, minY: 0, maxX: 10, maxY: 0 }, labelPoint: { x: 4, y: 4 }, offsetMm: 2.5 }],
       annotationLabels: [{ id: 'piece-label', text: 'Piece', point: { x: 6, y: 6 }, fontSizeMm: 4 }],
       dimensionLines: [],
       pieceGrainlineSegments: [],

@@ -17,7 +17,7 @@ import { placePieceNames } from '../ops/canvas-labels'
 import type { OutlineChain } from '../ops/outline-detection'
 import { computeBoundsFromShapes, getShapeAnchorPoint } from '../ops/pattern-ops'
 import {
-  buildPatternPieceSeamPath,
+  buildPatternPieceSeamGuide,
   buildPieceDerivedGrainline,
   buildPieceDerivedLabels,
   buildPieceDerivedNotches,
@@ -85,7 +85,7 @@ export function useEditorDerivedAnnotations(
   const seamGuides = useMemo<SeamGuide[]>(
     () =>
       seamAllowances
-        .map((entry) => {
+        .map((entry): SeamGuide | null => {
           const piece = patternPiecesById[entry.pieceId]
           if (!piece || !visibleLayerIdSet.has(piece.layerId)) {
             return null
@@ -94,8 +94,8 @@ export function useEditorDerivedAnnotations(
           if (!chain || !chain.shapeIds.some((shapeId) => visibleShapeIdSet.has(shapeId))) {
             return null
           }
-          const d = buildPatternPieceSeamPath(chain, entry)
-          if (!d) {
+          const guide = buildPatternPieceSeamGuide(chain, entry)
+          if (!guide) {
             return null
           }
           const boundaryShape = shapesById[piece.boundaryShapeId]
@@ -105,7 +105,7 @@ export function useEditorDerivedAnnotations(
           return {
             id: entry.id,
             shapeId: piece.boundaryShapeId,
-            d,
+            ...guide,
             labelPoint: getShapeAnchorPoint(boundaryShape, 'center'),
             offsetMm: entry.defaultOffsetMm,
           }

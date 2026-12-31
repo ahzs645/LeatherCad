@@ -5,6 +5,7 @@ export type PanState = {
   startY: number
   originX: number
   originY: number
+  didMove?: boolean
   pointerId: number
 }
 

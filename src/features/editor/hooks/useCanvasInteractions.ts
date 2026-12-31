@@ -860,7 +860,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     if (event.pointerType === 'touch' && gestureActiveRef.current) {
       return
     }
-    if (handlePanPointerMove(event.clientX, event.clientY, event.pointerId, event.pointerType)) {
+    if (handlePanPointerMove(event.clientX, event.clientY, event.pointerId)) {
       return
     }
     if (handleDragPointerMove(event)) {
@@ -963,7 +963,11 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
         setStatus(`${contained ? 'Contained' : 'Crossing'} selected ${picked.length} shape${picked.length === 1 ? '' : 's'}`)
       }
     }
-    handlePanPointerUp(event.pointerId, event.pointerType)
+    const pan = panRef.current
+    const moved = pan && Math.hypot(event.clientX - pan.startX, event.clientY - pan.startY) >= dragThresholdPx(event.pointerType)
+    handlePanPointerUp(event.pointerId, event.type === 'pointerup' && (event.button !== 2 || moved || pan?.didMove)
+      ? { x: event.clientX, y: event.clientY }
+      : undefined)
     handleDragPointerUp(event)
     if (tool === 'pan') stopAiming()
 

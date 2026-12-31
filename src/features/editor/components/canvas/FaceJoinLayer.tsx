@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
 import { faceLinePoints } from '../../assembly/face-join-spots'
-import type { FaceLine, HardwareMarker, Point, Shape } from '../../cad/cad-types'
-import { useFaceJoinActions } from '../../hooks/useFaceJoinActions'
-import { faceJoinBadges } from '../../ops/face-join-badges'
+import type { FaceLine, Point, Shape } from '../../cad/cad-types'
+import type { useFaceJoinActions } from '../../hooks/useFaceJoinActions'
+import type { FaceJoinBadge } from '../../ops/face-join-badges'
 import { useFaceJoinDraft } from '../../ops/face-join-draft'
 
 const pointsText = (points: readonly Point[]) => points.map(({ x, y }) => `${x},${y}`).join(' ')
@@ -11,20 +11,19 @@ const pointsText = (points: readonly Point[]) => points.map(({ x, y }) => `${x},
  * The same letter on both halves of every face join, and both lit up when one is
  * picked. Also what has been picked so far of the join being made.
  */
-export function FaceJoinLayer({ shapes, markers, viewportScale, pickable }: {
+export function FaceJoinLayer({ shapes, actions, taken, viewportScale, pickable }: {
   shapes: readonly Shape[]
-  markers: readonly HardwareMarker[]
+  actions: ReturnType<typeof useFaceJoinActions>
+  taken: FaceJoinBadge[]
   viewportScale: number
   /** Letters take clicks only while nothing is being drawn. */
   pickable: boolean
 }) {
-  const { listed, selected, select } = useFaceJoinActions()
+  const { listed, selected, select } = actions
   const { draft } = useFaceJoinDraft()
   const px = 1 / Math.max(viewportScale, 0.01)
   const shapeById = useMemo(() => new Map(shapes.map((shape) => [shape.id, shape])), [shapes])
   if (listed.length === 0 && !draft) return null
-
-  const taken = faceJoinBadges(listed, shapes, markers, viewportScale)
 
   const line = (entry: FaceLine, className: string) => {
     const points = faceLinePoints(entry, shapeById)

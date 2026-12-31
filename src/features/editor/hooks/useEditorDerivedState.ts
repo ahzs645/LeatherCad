@@ -16,8 +16,8 @@ import {
   STITCH_COLOR_DARK,
   STITCH_COLOR_LIGHT,
 } from '../editor-constants'
-import { buildDocSnapshotSignature, interpolateHexColor } from '../editor-utils'
 import { deepClone } from '../ops/history-ops'
+import { interpolateHexColor } from '../editor-utils'
 import { buildLinkedProjectionShapes } from '../ops/sketch-link-ops'
 import { resolvePatternPieceChains } from '../ops/pattern-piece-ops'
 import { useEditorDocumentSelector } from '../state/providers/EditorDocumentStateProvider'
@@ -40,10 +40,7 @@ export function useEditorDerivedState(params: UseEditorDerivedStateParams) {
     selectedTemplateEntryId,
     themeMode,
   } = params
-  const { historyState, opHistory } = useEditorHistorySelector((state) => ({
-    historyState: state.historyState,
-    opHistory: state.opHistory,
-  }))
+  const opHistory = useEditorHistorySelector((state) => state.opHistory)
   const {
     printSelectedOnly,
     printPaper,
@@ -248,8 +245,8 @@ export function useEditorDerivedState(params: UseEditorDerivedStateParams) {
     () => templateRepository.find((entry) => entry.id === selectedTemplateEntryId) ?? null,
     [templateRepository, selectedTemplateEntryId],
   )
-  const canUndo = opHistory.past.length > 0 || historyState.past.length > 0
-  const canRedo = opHistory.future.length > 0 || historyState.future.length > 0
+  const canUndo = opHistory.past.length > 0
+  const canRedo = opHistory.future.length > 0
 
   const visibleLayerIdSet = useMemo(() => new Set(layers.filter((layer) => layer.visible).map((layer) => layer.id)), [layers])
   const visibleLineTypeIdSet = useMemo(
@@ -550,50 +547,52 @@ export function useEditorDerivedState(params: UseEditorDerivedStateParams) {
   const activeLineTypeStrokeColor = activeLineType?.color ?? activeLayerColor
   const activeLineTypeDasharray = lineTypeStrokeDasharray(activeLineType?.style ?? 'solid')
 
+  // One history-owned copy, detached from React state. Undo/redo always
+  // clones this value before applying edits to the live document.
   const currentSnapshot = useMemo<EditorSnapshot>(
-    () => ({
-      layers: deepClone(layers),
+    () => deepClone({
+      layers,
       activeLayerId,
-      sketchGroups: deepClone(sketchGroups),
+      sketchGroups,
       activeSketchGroupId,
-      lineTypes: deepClone(lineTypes),
+      lineTypes,
       activeLineTypeId,
-      shapes: deepClone(shapes),
-      foldLines: deepClone(foldLines),
-      stitchHoles: deepClone(stitchHoles),
-      constraints: deepClone(constraints),
-      patternPieces: deepClone(patternPieces),
-      pieceInterfaces: deepClone(pieceInterfaces),
-      assemblyConnections: deepClone(assemblyConnections),
-      pieceGrainlines: deepClone(pieceGrainlines),
-      pieceLabels: deepClone(pieceLabels),
-      piecePlacementLabels: deepClone(piecePlacementLabels),
-      piecePlacements3d: deepClone(piecePlacements3d),
-      seamConnections: deepClone(seamConnections),
-      faceJoins: deepClone(faceJoins),
-      seamAllowances: deepClone(seamAllowances),
-      pieceNotches: deepClone(pieceNotches),
-      hardwareMarkers: deepClone(hardwareMarkers),
-      dimensionLines: deepClone(dimensionLines),
-      snapSettings: deepClone(snapSettings),
+      shapes,
+      foldLines,
+      stitchHoles,
+      constraints,
+      patternPieces,
+      pieceInterfaces,
+      assemblyConnections,
+      pieceGrainlines,
+      pieceLabels,
+      piecePlacementLabels,
+      piecePlacements3d,
+      seamConnections,
+      faceJoins,
+      seamAllowances,
+      pieceNotches,
+      hardwareMarkers,
+      dimensionLines,
+      snapSettings,
       showAnnotations,
-      tracingOverlays: deepClone(tracingOverlays),
-      backdrops: deepClone(backdrops),
+      tracingOverlays,
+      backdrops,
       projectMemo,
-      communityProvenance: deepClone(communityProvenance),
-      manufacturing: manufacturing ? deepClone(manufacturing) : undefined,
-      making: making ? deepClone(making) : undefined,
-      stitchAlwaysShapeIds: deepClone(stitchAlwaysShapeIds),
+      communityProvenance,
+      manufacturing,
+      making,
+      stitchAlwaysShapeIds,
       stitchThreadColor,
-      threePreviewSettings: deepClone(threePreviewSettings),
-      avatars: deepClone(avatars),
-      threeTextureSource: deepClone(threeTextureSource),
-      threeTextureShapeIds: deepClone(threeTextureShapeIds),
-      leatherImageFills: deepClone(leatherImageFills),
+      threePreviewSettings,
+      avatars,
+      threeTextureSource,
+      threeTextureShapeIds,
+      leatherImageFills,
       activeLeatherImageFillId,
       showCanvasRuler,
       showDimensions,
-      layerColorOverrides: deepClone(layerColorOverrides),
+      layerColorOverrides,
       frontLayerColor,
       backLayerColor,
     }),
@@ -643,11 +642,6 @@ export function useEditorDerivedState(params: UseEditorDerivedStateParams) {
       frontLayerColor,
       backLayerColor,
     ],
-  )
-
-  const currentSnapshotSignature = useMemo(
-    () => buildDocSnapshotSignature(currentSnapshot),
-    [currentSnapshot],
   )
 
   return {
@@ -708,6 +702,5 @@ export function useEditorDerivedState(params: UseEditorDerivedStateParams) {
     activeLineTypeStrokeColor,
     activeLineTypeDasharray,
     currentSnapshot,
-    currentSnapshotSignature,
   }
 }

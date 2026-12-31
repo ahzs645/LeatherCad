@@ -101,6 +101,7 @@ export type SeamGuide = {
   id: string
   shapeId: string
   d: string
+  bounds: { minX: number; minY: number; maxX: number; maxY: number }
   labelPoint: Point
   offsetMm: number
 }

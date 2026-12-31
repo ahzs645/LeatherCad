@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { Viewport } from '../../cad/cad-types'
 import { useInterfacePreferences } from '../../ops/interface-preferences'
@@ -110,45 +110,45 @@ export function useCanvasPanAndZoom({
     onWheelAdjustThickness,
   ])
 
+  // Coalesce camera input only. Drawing tools still receive every sample.
+  const frame = useRef<number | null>(null)
+  const pending = useRef<{ pan: PanState; x: number; y: number } | null>(null)
+  useEffect(() => () => {
+    if (frame.current !== null) cancelAnimationFrame(frame.current)
+  }, [])
+
+  const flushPan = () => {
+    frame.current = null
+    const next = pending.current
+    pending.current = null
+    if (!next || panRef.current !== next.pan) return
+    const { x, y } = next
+    setViewport(previous => previous.x === x && previous.y === y ? previous : { ...previous, x, y })
+  }
+
   const beginPan = (clientX: number, clientY: number, pointerId: number) => {
-    panRef.current = {
-      startX: clientX,
-      startY: clientY,
-      originX: viewport.x,
-      originY: viewport.y,
-      pointerId,
-    }
+    panRef.current = { startX: clientX, startY: clientY, originX: viewport.x, originY: viewport.y, pointerId }
   }
 
-  const handlePanPointerMove = (clientX: number, clientY: number, pointerId: number, pointerType: string) => {
-    const panState = panRef.current
-    if (!panState) {
-      return false
-    }
-    if (pointerType === 'touch' && pointerId !== panState.pointerId) {
-      return true
-    }
-
-    const deltaX = clientX - panState.startX
-    const deltaY = clientY - panState.startY
-    setViewport((previous) => ({
-      ...previous,
-      x: panState.originX + deltaX,
-      y: panState.originY + deltaY,
-    }))
+  const handlePanPointerMove = (clientX: number, clientY: number, pointerId: number) => {
+    const pan = panRef.current
+    if (!pan) return false
+    if (pointerId !== pan.pointerId) return true
+    pan.didMove = true
+    pending.current = { pan, x: pan.originX + (clientX - pan.startX), y: pan.originY + (clientY - pan.startY) }
+    frame.current ??= requestAnimationFrame(flushPan)
     return true
   }
 
-  const handlePanPointerUp = (pointerId: number, pointerType: string) => {
-    const panState = panRef.current
-    if (!panState) {
-      return false
+  const handlePanPointerUp = (pointerId: number, point?: { x: number; y: number }) => {
+    const pan = panRef.current
+    if (!pan || pointerId !== pan.pointerId) return
+    if (point) {
+      pending.current = { pan, x: pan.originX + (point.x - pan.startX), y: pan.originY + (point.y - pan.startY) }
     }
-    if (pointerType === 'touch' && pointerId !== panState.pointerId) {
-      return true
-    }
+    if (frame.current !== null) cancelAnimationFrame(frame.current)
+    flushPan()
     panRef.current = null
-    return true
   }
 
   return {

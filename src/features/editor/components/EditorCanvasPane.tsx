@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type PointerEvent, type MouseEventHandler, type PointerEventHandler, type ReactElement, type RefObject } from 'react'
+import { useEffect, useMemo, type PointerEvent, type MouseEventHandler, type PointerEventHandler, type ReactElement, type RefObject } from 'react'
 import { CanvasContextMenu, type ContextMenuItem } from './CanvasContextMenu'
 import type {
   DimensionLine,
@@ -21,6 +21,7 @@ import type { PrintPlan } from '../preview/print-preview'
 import { stopAiming } from '../ops/aiming'
 import { AimMagnifier } from './canvas/AimMagnifier'
 import { SnapDots } from './canvas/SnapDots'
+import { useCanvasMenu } from '../hooks/useCanvasMenu'
 import { useCanvasGrid } from '../hooks/useCanvasGrid'
 import { CanvasEngineV2 } from '../render-v2/CanvasEngineV2'
 import { isEngineV2Enabled } from '../render-v2/engine-v2-flags'
@@ -46,7 +47,6 @@ import { resolveGridStep } from '../ops/reference-grid'
 import type { EditorToolState } from '../state/editor-domain-types'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 import { useDrawingCheckRunner } from '../hooks/useDrawingCheckRunner'
-import { FaceJoinLayer } from './canvas/FaceJoinLayer'
 import { useFaceJoinDraft } from '../ops/face-join-draft'
 import { DrawingCheckBar, DrawingCheckMarkers } from './canvas/DrawingCheck'
 import { HoveredShapeOutline, ShapeOutline } from './canvas/HoveredShapeOutline'
@@ -169,8 +169,8 @@ export type EditorCanvasPaneProps = {
   drawFirstPos?: boolean
 }
 
-const ESTIMATED_CANVAS_WIDTH_PX = 2600
-const ESTIMATED_CANVAS_HEIGHT_PX = 1800
+// A conservative first paint until the surface reports its CSS size.
+const INITIAL_CANVAS_SIZE = { width: 2600, height: 1800 }
 
 const NO_GUIDES: EditorToolState['angleGuideLines'] = []
 const NO_POINTS: EditorToolState['markedSnapPoints'] = []
@@ -253,7 +253,8 @@ export function EditorCanvasPane({
   drawFirstPos = false,
 }: EditorCanvasPaneProps) {
   const t = useTranslate()
-  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null)
+  const menu = useCanvasMenu(buildCanvasContextMenuItems)
+  const { contextMenu } = menu
   const { cadCommandMode, commandPreviewCut, commandPreviewMarks, commandPicks, commandPreviewHoles, commandPreviewNote, angleGuideLines, commandPreviewShapes, markedSnapPoints, snapIndicator, activeTool, cursorPoint, draftPoints } = useEditorToolSelector((state) => ({
     cadCommandMode: state.cadCommandMode,
     commandPreviewHoles: state.commandPreviewHoles,
@@ -301,7 +302,8 @@ export function EditorCanvasPane({
   // The hint says what to click next, which follows what has been picked.
   useFaceJoinDraft()
   const snapSettings = useOptionalEditorDocumentApi()?.state.snapSettings
-  const { canvasRef: gridCanvasRef } = useCanvasGrid({ viewport, gridStepMm: snapSettings?.enabled && snapSettings.grid ? snapSettings.gridStep : 0, displayUnit, showGrid, gridBackgroundMode })
+  const { canvasRef: gridCanvasRef, size } = useCanvasGrid({ viewport, gridStepMm: snapSettings?.enabled && snapSettings.grid ? snapSettings.gridStep : 0, displayUnit, showGrid, gridBackgroundMode })
+  const canvasSize = size ?? INITIAL_CANVAS_SIZE
   const shapeStrokeOpacity = sketchWorkspaceMode === 'assembly' ? 0.85 : 1
   const detailPadding = Math.max(32, 96 / Math.max(viewport.scale, 0.1))
   const showOpenPathLabels = typeof window !== 'undefined' && safeLocalStorageGet('leathercad_show_open_path_labels') === '1'
@@ -310,10 +312,10 @@ export function EditorCanvasPane({
     return {
       minX: (-viewport.x) / viewport.scale - detailPadding,
       minY: (-viewport.y) / viewport.scale - detailPadding,
-      maxX: (ESTIMATED_CANVAS_WIDTH_PX - viewport.x) / viewport.scale + detailPadding,
-      maxY: (ESTIMATED_CANVAS_HEIGHT_PX - viewport.y) / viewport.scale + detailPadding,
+      maxX: (canvasSize.width - viewport.x) / viewport.scale + detailPadding,
+      maxY: (canvasSize.height - viewport.y) / viewport.scale + detailPadding,
     }
-  }, [detailPadding, viewport.scale, viewport.x, viewport.y])
+  }, [canvasSize, detailPadding, viewport.scale, viewport.x, viewport.y])
 
   const ignoredLayerIds = useMemo(() => new Set(layers.filter((layer) => layer.ignored).map((layer) => layer.id)), [layers])
   const visibleDimensions = useMemo(() => shownDimensions(dimensionLines, layers), [dimensionLines, layers])
@@ -466,15 +468,21 @@ export function EditorCanvasPane({
           gridSpacing={resolveGridStep(snapSettings?.gridStep ?? 0, viewport.scale, displayUnit)}
           darkMode={gridBackgroundMode === 'dark'}
           entities={renderModel.entities.all}
-          width={ESTIMATED_CANVAS_WIDTH_PX}
-          height={ESTIMATED_CANVAS_HEIGHT_PX}
+          width={canvasSize.width}
+          height={canvasSize.height}
         />
       )}
       <svg
         ref={svgRef}
         className="canvas"
+        onPointerDownCapture={menu.begin}
         onPointerDown={onPointerDown}
         onPointerMove={(event) => {
+          if (menu.waiting(event)) return
+          if (event.buttons & 6) {
+            onPointerMove(event)
+            return
+          }
           const rect = event.currentTarget.getBoundingClientRect()
           setLinkedPointer('2d', {
             x: (event.clientX - rect.left - viewport.x) / viewport.scale,
@@ -487,17 +495,12 @@ export function EditorCanvasPane({
           stopAiming()
           setHoveredShapeId(null)
         }}
+        onPointerUpCapture={menu.finish}
+        onPointerCancelCapture={menu.finish}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onDoubleClick={onDoubleClick}
-        onContextMenu={(event) => {
-          event.preventDefault()
-          if (!buildCanvasContextMenuItems) return
-          const items = buildCanvasContextMenuItems()
-          if (items.length > 0) {
-            setContextMenu({ x: event.clientX, y: event.clientY, items })
-          }
-        }}
+        onContextMenu={menu.onContextMenu}
       >
         <g id="canvas-scene" transform={`translate(${viewport.x} ${viewport.y}) scale(${viewport.scale})`}>
           <CanvasViewportChrome
@@ -640,6 +643,7 @@ export function EditorCanvasPane({
           />
 
           <CanvasLabelLayer
+            pickable={activeTool === 'pan' && !cadCommandMode}
             entities={renderModel.entities}
             markers={renderableHardwareMarkers}
             selectedMarkerId={selectedHardwareMarkerId}
@@ -648,8 +652,6 @@ export function EditorCanvasPane({
             shapes={visibleShapes}
             scale={viewport.scale}
           />
-
-          <FaceJoinLayer shapes={visibleShapes} markers={renderableHardwareMarkers} viewportScale={viewport.scale} pickable={activeTool === 'pan' && !cadCommandMode} />
 
           {commandPreviewHoles.length > 0 && (
             <g className="stitch-hole-preview" data-testid="stitch-hole-preview" pointerEvents="none">
@@ -740,7 +742,7 @@ export function EditorCanvasPane({
           x={contextMenu.x}
           y={contextMenu.y}
           items={contextMenu.items}
-          onClose={() => setContextMenu(null)}
+          onClose={menu.close}
         />
       )}
     </section>

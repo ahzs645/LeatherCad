@@ -531,7 +531,7 @@ function buildSeamGuideEntities(
           'seam-guide',
           'guide',
           guide,
-          pointBounds(guide.labelPoint),
+          guide.bounds,
           order,
           {
             className: 'seam-guide-line',
