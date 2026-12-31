@@ -29,3 +29,25 @@
   border-radius: var(--ctl-radius);
   font-size: 13px;
 }
+
+/* Usually over before anyone could read it, so it waits a second to appear. */
+.draft-recovery-checking {
+  position: fixed;
+  right: 12px;
+  bottom: 40px;
+  z-index: 20;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--panel-radius);
+  background: var(--surface-modal);
+  color: var(--app-text);
+  font-size: 13px;
+  pointer-events: none;
+  animation: draft-recovery-checking 0s linear 1s both;
+}
+
+@keyframes draft-recovery-checking {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
