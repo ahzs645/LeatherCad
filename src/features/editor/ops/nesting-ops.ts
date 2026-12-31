@@ -296,6 +296,7 @@ export function nestPieces(
   hideWidth: number,
   hideHeight: number,
   config: NestingConfig = DEFAULT_NESTING_CONFIG,
+  onPass?: (completed: number) => void,
 ): NestingResult {
   const hideBounds = {
     minX: 0,
@@ -419,6 +420,7 @@ export function nestPieces(
     if (!bestResult || result.wastePercent < bestResult.wastePercent) {
       bestResult = result
     }
+    onPass?.(pass + 1)
   }
 
   return bestResult!

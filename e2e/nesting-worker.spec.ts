@@ -1,0 +1,26 @@
+import { test, expect } from '@playwright/test'
+
+test('nesting uses a background worker and a changed hide invalidates the layout', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('ribbon-command-pattern-library').click()
+  await page.getByTestId('pattern-trifold-hidden-snap').click()
+  await page.getByTestId('pattern-open').click()
+  await expect(page.locator('.canvas-label').first()).toBeVisible()
+  await page.getByRole('tab', { name: 'Piece', exact: true }).first().click()
+  await page.getByTestId('ribbon-command-open-nesting').click()
+  const dialog = page.getByRole('dialog', { name: 'Pattern nesting' })
+  const worker = page.waitForEvent('worker', w => w.url().includes('nesting.worker'))
+  const run = dialog.getByRole('button', { name: /Run nesting/ })
+  await run.click()
+  await worker
+  const apply = dialog.getByRole('button', { name: 'Apply layout' })
+  await expect(apply).toBeEnabled({ timeout: 30_000 })
+  await expect(dialog.locator('.nesting-picture polygon').first()).toBeVisible()
+  await dialog.getByLabel('Width (mm)').fill('850')
+  await expect(apply).toBeHidden()
+  await run.click()
+  await expect(apply).toBeEnabled({ timeout: 30_000 })
+  await expect(dialog.locator('.nesting-hide')).toHaveAttribute('width', '850')
+  await apply.click()
+  await expect(dialog).toBeHidden()
+})

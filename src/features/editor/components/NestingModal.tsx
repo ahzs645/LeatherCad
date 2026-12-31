@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createWorkerClient } from '@atelier/core'
 import { useStatusText } from '../hooks/useStatusText'
 import { useTranslate } from '../hooks/useTranslate'
 import { fillText } from '../ops/fill-text'
@@ -41,19 +42,34 @@ export function NestingModal({
   const [rotations, setRotations] = useState('0,90,180,270')
   const [respectGrainline, setRespectGrainline] = useState(DEFAULT_NESTING_CONFIG.respectGrainline)
   const [hideGrainAxis, setHideGrainAxis] = useState<NestingConfig['hideGrainAxis']>(DEFAULT_NESTING_CONFIG.hideGrainAxis)
-  const [result, setResult] = useState<NestingResult | null>(null)
-  const [status, setStatus] = useState('')
+  // An old layout must never be applied to a changed drawing or hide.
+  const scope = useMemo(() => ({
+    open, patternPieces, pieceGrainlines, patternPieceChainsByShapeId, selectedShapeIds,
+    hideWidth, hideHeight, spacing, iterations, rotations, respectGrainline, hideGrainAxis,
+  }), [
+    open, patternPieces, pieceGrainlines, patternPieceChainsByShapeId, selectedShapeIds,
+    hideWidth, hideHeight, spacing, iterations, rotations, respectGrainline, hideGrainAxis,
+  ])
+  const [state, setState] = useState<{
+    scope: typeof scope; result?: NestingResult; status: string; pending?: boolean
+  } | null>(null)
+  const running = useRef<{ scope: typeof scope; controller: AbortController } | null>(null)
+  useEffect(() => () => {
+    if (running.current?.scope === scope) running.current.controller.abort()
+  }, [scope])
 
   if (!open) return null
+  const { status, result, pending } = state?.scope === scope ? state : { status: '' }
 
-  function runNesting() {
+  async function runNesting() {
+    running.current?.controller.abort()
     const config: NestingConfig = {
       rotations: rotations
         .split(',')
         .map((s) => Number(s.trim()))
         .filter((n) => Number.isFinite(n)),
       spacing: Math.max(0, spacing),
-      iterations: Math.max(1, iterations),
+      iterations: Math.min(20, Math.max(1, Math.floor(iterations))),
       respectGrainline,
       hideGrainAxis,
     }
@@ -65,22 +81,41 @@ export function NestingModal({
       config,
     )
     if (pieces.length === 0) {
-      setStatus(t('No valid pattern pieces found. Select piece boundaries or mark pieces for layout.'))
-      setResult(null)
+      setState({ scope, status: t('No valid pattern pieces found. Select piece boundaries or mark pieces for layout.') })
       return
     }
     config.rotations = config.rotations.length > 0 ? config.rotations : [0]
 
-    const nestResult = nestPieces(pieces, hideWidth, hideHeight, config)
-    const constrainedPieceCount = pieces.filter(
-      (piece) => piece.allowedRotations?.length && piece.allowedRotations.length < config.rotations.length,
-    ).length
-    setResult(nestResult)
-    setStatus(fillText(t(constrainedPieceCount > 0
-      ? 'Placed {placed} piece(s), waste: {waste}%, {unplaced} unplaced, {limited} with grain/orientation limits'
-      : 'Placed {placed} piece(s), waste: {waste}%, {unplaced} unplaced'), {
-      placed: nestResult.placements.length, waste: nestResult.wastePercent.toFixed(1), unplaced: nestResult.unplaced.length, limited: constrainedPieceCount,
-    }))
+    const controller = new AbortController()
+    running.current = { scope, controller }
+    const client = createWorkerClient<NestingResult, number>(
+      () => new Worker(new URL('../ops/nesting.worker.ts', import.meta.url), { type: 'module' }),
+      t('Could not lay out the pieces.'),
+    )
+    const onProgress = (pass: number) => setState({
+      scope, pending: true, status: `${t('Iterations')} ${pass}/${config.iterations}`,
+    })
+    onProgress(0)
+    try {
+      const layout = typeof Worker === 'undefined'
+        ? nestPieces(pieces, hideWidth, hideHeight, config)
+        : await client.request({ pieces, width: hideWidth, height: hideHeight, config }, { signal: controller.signal, onProgress })
+      if (controller.signal.aborted) return
+      const constrainedPieceCount = pieces.filter(
+        (piece) => piece.allowedRotations?.length && piece.allowedRotations.length < config.rotations.length,
+      ).length
+      const summary = fillText(t(constrainedPieceCount > 0
+        ? 'Placed {placed} piece(s), waste: {waste}%, {unplaced} unplaced, {limited} with grain/orientation limits'
+        : 'Placed {placed} piece(s), waste: {waste}%, {unplaced} unplaced'), {
+        placed: layout.placements.length, waste: layout.wastePercent.toFixed(1), unplaced: layout.unplaced.length, limited: constrainedPieceCount,
+      })
+      setState({ scope, result: layout, status: summary })
+    } catch (error) {
+      if (!controller.signal.aborted) setState({ scope, status: error instanceof Error ? error.message : t('Could not lay out the pieces.') })
+    } finally {
+      client.dispose()
+      if (running.current?.controller === controller) running.current = null
+    }
   }
 
   function applyResult() {
@@ -116,7 +151,7 @@ export function NestingModal({
     }
 
     onApplyNesting(created)
-    setStatus(fillText(t('Applied nesting: {count} shapes created'), { count: created.length }))
+    setState({ scope, status: fillText(t('Applied nesting: {count} shapes created'), { count: created.length }) })
   }
 
   const count = selectedShapeIds.size || patternPieces.length
@@ -131,7 +166,7 @@ export function NestingModal({
       onClose={onClose}
       footer={<>
         <button type="button" onClick={onClose}>{t('Cancel')}</button>
-        <button type="button" className={result ? undefined : 'button-primary'} onClick={runNesting}>
+        <button type="button" className={result ? undefined : 'button-primary'} disabled={pending} onClick={() => void runNesting()}>
           {fillText(t(runLabel), { count })}
         </button>
         {result && <button type="button" className="button-primary" onClick={applyResult}>{t('Apply layout')}</button>}

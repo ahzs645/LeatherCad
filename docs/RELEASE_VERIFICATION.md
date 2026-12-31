@@ -1,12 +1,12 @@
 # Reproducing and verifying a release
 
-`engine-pair.json` pins the compatible Atelier engine at `9b8f69b4366af0392021b47a6230cf359b28284b`. App dependencies intentionally link its TypeScript source from a sibling `atelier/` checkout. CI, Pages and the release verification workflow all use this exact revision.
+`engine-pair.json` pins the compatible Atelier engine at `082163cc571a230bc5701fe87eb92ec11dc23afa`. App dependencies intentionally link its TypeScript source from a sibling `atelier/` checkout. CI, Pages and the release verification workflow all use this exact revision.
 
 Use sibling directories, Node 22 and pnpm 10.18.1:
 
 ```sh
 git clone https://github.com/ahzs645/atelier.git atelier
-git -C atelier checkout 9b8f69b4366af0392021b47a6230cf359b28284b
+git -C atelier checkout 082163cc571a230bc5701fe87eb92ec11dc23afa
 git clone https://github.com/ahzs645/LeatherCad.git LeatherCad
 cd atelier
 pnpm install --frozen-lockfile
@@ -32,6 +32,20 @@ For a system Chromium, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`. A path-prefixe
 `LEATHERCAD_RELEASE_URL` also accepts an existing HTTPS app directory URL. Remote origins are tested directly without starting local Vite. Local HTTP loopback URLs require an explicit preview port. Release test navigation stays inside the configured directory, including `/LeatherCad/`; provide an app directory URL without query parameters or credentials.
 
 `pnpm exec playwright install --with-deps webkit` and `pnpm test:webkit` add Linux WebKit checks for imports, recovery, downloads, phone touch and physical print scale. The manual/tag release verification workflow runs this gate too. Safari/iOS hardware still needs the [physical and device acceptance walkthrough](PHYSICAL_DEVICE_ACCEPTANCE.md); Playwright viewport descriptors do not reproduce that operating system.
+
+## Assembled simulation trials
+
+Create a pattern piece from a closed outline. Under **3D Preview → Assembled**
+run **Run coupled CPU trial** or **Run coupled WebGPU trial**. Each worker
+uses the pinned Atelier NeDO surface solver. The UI labels the backend and
+reports completed steps, seam error and residual. Cancel discards the trial
+and close returns to the original rendering. These are nominal material tests,
+so a low residual alone cannot establish fit or calibrate real leather.
+
+The control test is `pnpm exec playwright test e2e/coupled-cpu.spec.ts`.
+Set `LEATHER_TEST_WEBGPU=1` to check the other button on a WebGPU-capable
+browser. See the pinned Atelier `packages/sim-nedo/NOTICE` for checkpoint
+terms. The authors designate these weights for non-commercial or research use.
 
 ## Updating the engine pair
 

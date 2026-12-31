@@ -1,3 +1,4 @@
+import { createWriteQueue } from '@atelier/core'
 import { getEditorLocalDataClient } from '../localdb/editor-local-data-client'
 import { safeLocalStorageGet, safeLocalStorageRemove, safeLocalStorageSet } from './safe-storage'
 
@@ -14,7 +15,7 @@ export type RecoveryDraft = { key: string; raw: string; snapshot: DraftSnapshot 
 export type DraftWriteResult = { localStorage: boolean; indexedDb: boolean }
 export const DRAFT_KEYS = { autosave: 'leathercad-recovery-autosave-v2', signin: 'leathercad-recovery-signin-v1' } as const
 const LEGACY_KEY = 'leathercad-autosave-v1'
-let operation: Promise<unknown> = Promise.resolve()
+const writes = createWriteQueue()
 let lastTimestamp = 0
 
 /** Every open tab keeps its draft in a slot of its own, so two tabs do not save
@@ -71,12 +72,6 @@ function databaseOperation<T>(run: () => Promise<T>): Promise<T> {
   })
 }
 
-function serialized<T>(run: () => Promise<T>): Promise<T> {
-  const next = operation.then(run, run)
-  operation = next.catch(() => undefined)
-  return next
-}
-
 function client() {
   try { return getEditorLocalDataClient() } catch { return null }
 }
@@ -95,7 +90,7 @@ function parseSnapshot(raw: string, reason: DraftReason): DraftSnapshot | null {
 /** Each slot keeps its last acknowledged draft until a user resolves recovery.
  * Callers pause autosave while recovery is pending; sign-in has a separate slot. */
 export function persistDraftSnapshot(snapshot: DraftSnapshot): Promise<DraftWriteResult> {
-  return serialized(async () => {
+  return writes.enqueue(async () => {
     const key = draftKey(snapshot.reason), raw = JSON.stringify(snapshot)
     const newer = parseSnapshot(safeLocalStorageGet(key) ?? '', snapshot.reason)
     // A synchronous page-exit flush may overtake a queued database write. Never
@@ -146,7 +141,7 @@ async function readSlot(reason: DraftReason): Promise<RecoveryDraft | null> {
 }
 
 export async function readRecoveryDrafts(): Promise<RecoveryDraft[]> {
-  await operation
+  await writes.idle()
   const [signin, autosave] = await Promise.all([readSlot('signin'), readSlot('autosave')])
   let incomplete = Boolean(signin?.unavailable || autosave?.unavailable || signin?.warning || autosave?.warning)
   const usable = (items: Array<RecoveryDraft | null>) => {
@@ -170,7 +165,7 @@ export async function readRecoveryDrafts(): Promise<RecoveryDraft[]> {
 /** Clear both copies, including the legacy slot. Do not dismiss a failed clear:
  * otherwise its stale database copy can unexpectedly reappear next session. */
 export function discardRecoveryDrafts(reasons: DraftReason[] = ['autosave', 'signin']): Promise<void> {
-  return serialized(async () => {
+  return writes.enqueue(async () => {
     let failed = false
     const keys = reasons.map(draftKey)
     for (const key of [...keys, ...(reasons.includes('autosave') && slot === 1 ? [LEGACY_KEY] : [])]) {
@@ -189,7 +184,7 @@ export function discardRecoveryDrafts(reasons: DraftReason[] = ['autosave', 'sig
 
 /** Consume only the sign-in marker after a replacement autosave is durable. */
 export function consumeSignInDraft(id: string): Promise<void> {
-  return serialized(async () => {
+  return writes.enqueue(async () => {
     const current = await readSlot('signin')
     if (current?.snapshot?.id !== id) return
     let failed = false

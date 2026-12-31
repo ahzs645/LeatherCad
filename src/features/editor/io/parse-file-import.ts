@@ -1,3 +1,4 @@
+import { createWorkerClient } from '@atelier/core'
 import { importSerializedDocument, type DocumentImportResult } from './document-import'
 import type { DxfImportOptions, DxfImportResult } from './io-dxf-import'
 import { assertImportTextBudget } from './import-budget'
@@ -16,20 +17,15 @@ async function parseInWorker<T>(raw: string, fileName: string, signal: AbortSign
     if (signal.aborted) throw abortError()
     return result as T
   }
-  return new Promise<T>((resolve, reject) => {
-    const worker = new Worker(new URL('./document-import.worker.ts', import.meta.url), { type: 'module' })
-    const finish = (error?: Error, value?: T) => {
-      signal.removeEventListener('abort', onAbort)
-      worker.terminate()
-      if (error) reject(error)
-      else resolve(value!)
-    }
-    const onAbort = () => finish(abortError())
-    signal.addEventListener('abort', onAbort, { once: true })
-    worker.onmessage = (event: MessageEvent<{ result?: T; error?: string }>) => finish(event.data.error ? new Error(event.data.error) : undefined, event.data.result)
-    worker.onerror = () => finish(new Error('Drawing import worker failed. The current document was not changed.'))
-    worker.postMessage({ raw, fileName, dxfOptions })
-  })
+  const client = createWorkerClient<T>(
+    () => new Worker(new URL('./document-import.worker.ts', import.meta.url), { type: 'module' }),
+    'Drawing import worker failed. The current document was not changed.',
+  )
+  try {
+    return await client.request({ raw, fileName, dxfOptions }, { signal })
+  } finally {
+    client.dispose()
+  }
 }
 
 export const parseDocumentFile = (raw: string, fileName: string, signal: AbortSignal) => parseInWorker<DocumentImportResult>(raw, fileName, signal)
