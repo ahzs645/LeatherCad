@@ -124,11 +124,13 @@ export function patternDraft(layout: WalletLayout, spec: WalletSpec) {
       const at = distance - from
       const a = pointAlong(points, Math.max(0, at - 0.2))
       const b = pointAlong(points, Math.min(size, at + 0.2))
-      // The final bits of atan2 vary between browser and Node versions.
-      // Quantise only the displayed orientation to keep exported drawings stable.
+      // The last bits of curved distances and atan2 vary by JS runtime.
+      // Normalise at the export boundary after sampling the full-precision run.
       const angleDeg = Number((Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI).toFixed(9))
+      const sample = pointAlong(points, at)
+      const point = { x: Number(sample.x.toFixed(9)), y: Number(sample.y.toFixed(9)) }
       holes.push({
-        id: `${chainId}-h${sequence}`, shapeId, chainId, sequence, point: pointAlong(points, at),
+        id: `${chainId}-h${sequence}`, shapeId, chainId, sequence, point,
         angleDeg, holeType: 'slit', renderShape: 'french',
         widthMm: 0.45, heightMm: Math.min(1.6, pitch * 0.5), tiltDeg: 38,
         inverted: Boolean(layout[pieceId].mirrorX) !== reflected,

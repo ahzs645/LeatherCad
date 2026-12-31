@@ -1,3 +1,4 @@
+import { Box3, Vector3 } from 'three'
 import { resolveFaceJoins } from '../assembly/face-join-spots'
 import type { DocFile } from '../cad/cad-types'
 import { noteId, pocketItem, POCKET_ITEMS } from '../fit/pocket-items'
@@ -7,9 +8,22 @@ import { resolvePatternPieceChains } from '../ops/pattern-piece-ops'
 import { buildFinishedMeshes, joinedShapes } from '../three/turned-mesh'
 import { studies } from './evidence'
 import { boxFit, walletDimensions } from './pattern-layout'
+import { createWalletModel } from './preview-model'
 import type { WalletSpec } from './spec'
 
 const round = (value: number) => Math.round(value * 100) / 100
+
+/** Measure the exported pose in mm, with the same axis order as the studio. */
+function closedBounds(doc: DocFile, spec: WalletSpec) {
+  const model = createWalletModel(doc, spec, false)
+  try {
+    model.pose({ open: 0 })
+    const size = new Box3().setFromObject(model.group, true).getSize(new Vector3())
+    return [size.x, size.z, size.y].map(round)
+  } finally {
+    model.dispose()
+  }
+}
 
 /** Match the editor's What fits tool. A single-item test is not a loaded capacity. */
 export function walletReport(doc: DocFile, spec: WalletSpec) {
@@ -89,6 +103,7 @@ export function walletReport(doc: DocFile, spec: WalletSpec) {
     design: spec.design, makerSource: studies[spec.design].source,
     dimensions: {
       closedTargetMm: [spec.widthMm, spec.heightMm], openLengthMm: round(sizes.openMm),
+      emptyClosedPreviewMm: errors.length ? null : closedBounds(doc, spec),
       innerSpineMm: round(sizes.innerSpineMm), outerSpineMm: round(sizes.outerSpineMm),
     },
     counts: {

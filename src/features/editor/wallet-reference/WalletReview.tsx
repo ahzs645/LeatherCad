@@ -74,6 +74,10 @@ export function WalletReview({ doc, recipe, frames, onFrame }: ReviewProps) {
         </dl>
         {report.errors.map((message) => <p key={message} className="wr-warning" role="alert">{message}</p>)}
         {report.warnings.map((message) => <p key={message} className="wr-warning">{message}</p>)}
+        {dimensions.emptyClosedPreviewMm && (
+          <p><strong>Closed 3D model · {dimensions.emptyClosedPreviewMm.join(' × ')} mm</strong> (W × H × D).
+            {' '}The {spec.widthMm} × {spec.heightMm} mm target sets the centre panel. This empty model includes the rounded folds, stitching and hardware.</p>
+        )}
         <FitTable report={report} />
         <p className="wr-note">The empty model predicts {report.emptyClosure.verdict === 'flat' ? 'a flat closure' : report.emptyClosure.verdict === 'open' ? 'an obstruction' : 'a bulge'}.
           {' '}A loaded stack changes the fit. Check the pocket mouths and snap reach on a full-size mock-up.</p>
@@ -81,7 +85,7 @@ export function WalletReview({ doc, recipe, frames, onFrame }: ReviewProps) {
       <section>
         <h3>Build a paper sample</h3>
         <p>The wrap is {dimensions.openLengthMm} mm long. Its two spines measure {dimensions.innerSpineMm} and {dimensions.outerSpineMm} mm.
-          {' '}The closed height targets the centre panel. Turned edges, thread and contents add to the outside size.</p>
+          {' '}Check the outside size again with your intended contents.</p>
         <ol>{study.assembly.map((step) => <li key={step}>{step}</li>)}</ol>
         <p className="wr-warning">Try your actual stack in scrap leather. Transfer the mating snap centres under compression before punching. Check that no metal touches a card.</p>
       </section>

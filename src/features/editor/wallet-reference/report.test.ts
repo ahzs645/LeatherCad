@@ -16,6 +16,9 @@ describe.each(['trifold', 'book'] as const)('wallet review · %s', (design) => {
     expect(result.counts.connectedPieces).toBe(design === 'book' ? 14 : 10)
     expect(result.counts.connectedPieces).toBe(result.counts.meshes)
     expect(result.dimensions.openLengthMm).toBe(design === 'book' ? 242 : 200)
+    expect(result.dimensions.emptyClosedPreviewMm).toEqual(design === 'book' ? [95, 85.21, 20.57] : [102, 77.14, 10.57])
+    expect(doc.stitchHoles?.every(({ point, angleDeg }) =>
+      [point.x, point.y, angleDeg].every((v) => v === Number(v.toFixed(9))))).toBe(true)
     expect(result.pockets.map(({ id }) => id).sort()).toEqual(design === 'book'
       ? ['band-seam', 'bill-seam', 'id-seam'] : ['bill-seam', 'card-seam', 'transit-seam'])
     const bill = result.pockets.find(({ id }) => id === 'bill-seam')
@@ -31,6 +34,7 @@ describe.each(['trifold', 'book'] as const)('wallet review · %s', (design) => {
     doc.faceJoins = doc.faceJoins?.filter(({ kind }) => kind !== 'sewn')
     const result = walletReport(doc, spec)
     expect(result.errors.join(' ')).toContain('No sewn path')
+    expect(result.dimensions.emptyClosedPreviewMm).toBeNull()
     expect(result.counts.connectedPieces).toBe(1)
     expect(result.warnings.join(' ')).toContain('card test')
   })

@@ -9,11 +9,14 @@ Build a full-size paper prototype from a wallet video or photograph. Start in **
 | Distinguishing detail | A transit card slides into the back. A separate lid closes the central pouch. | A card-backed page turns between notes. A lined ID slot sits inside the coin box. |
 | Reference | [WhiteStitch, second run, black variant](https://www.idus.com/v2/product/4f83abe5-24e0-46e4-96d4-a4a6b4069eb7) | [LeatherWorks TANTAN, Stra mini](https://www.creema-springs.jp/projects/ambico-mini) |
 | Nominal closed width × height | 102 × 75 mm | 95 × 80 mm |
+| Empty 3D bounds, width × height × depth | 102 × 77.14 × 10.57 mm | 95 × 85.21 × 20.57 mm |
 | Outer wrap, unfolded | 102 × 200 mm, maker dimensions | 95 × 242 mm, length inferred |
 | Leather in this draft | 0.5 mm Nappa, based on the listing | 1.0 mm assumed |
 | Native pattern | 10 pieces, 12 sewn joins, 2 snap pairs | 14 pieces, 15 sewn joins, 2 snap pairs |
 
 Both are independent reconstructions. The maker’s roughly 30 mm and 40 mm depths describe entire wallets. The studio’s closed height controls the middle panel. Bends, reinforcement, thread and contents add to the finished size. Compare the [frame notes](wallets/references.md) with the [research and additional tool options](wallets/research.md) before inferring hidden construction.
+
+**Fit & build** measures the closed studio mesh including bends, thread and hardware. The native editor uses a separate folding approximation, so its outer dimensions can differ. For a tight case or bag, use the measured outside of a loaded physical prototype. The Book study includes the hidden ID lining and the note stops. The maker’s extra side ticket slit and large rear cutout are omitted because their cutting geometry is uncertain.
 
 ## Work from a photo or clip
 
