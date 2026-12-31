@@ -95,7 +95,7 @@ test('magnets are marked and never cut, a window is cut', async ({ page }) => {
   await page.getByTestId('ribbon-command-save-json').click()
   const file = await readFile(await (await saved).path(), 'utf8')
   await page.getByTestId('ribbon-command-export-center').click()
-  const center = page.getByRole('dialog', { name: 'Export Center' })
+  const center = page.getByRole('dialog', { name: 'Export center' })
   await center.getByLabel('Format').selectOption('laser-svg')
   const download = page.waitForEvent('download')
   await center.getByRole('button', { name: 'Export SVG for a cutter' }).click()

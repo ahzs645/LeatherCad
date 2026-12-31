@@ -26,7 +26,7 @@ type ExportModalProps = {
 const FORMAT_OPTIONS: Array<{ value: ExportFormat; label: string; description: string }> = [
   { value: 'json', label: 'JSON document', description: 'Saves the editable project state as a JSON file.' },
   { value: 'lcad', label: 'LCAD (Web)', description: 'Exports supported geometry in the Leathercraft CAD Web format, with conversion warnings.' },
-  { value: 'stl', label: 'STL / Jig', description: 'Opens thickness, stitch-hole and positioning-jig settings for 3D printing.' },
+  { value: 'stl', label: 'STL / jig', description: 'Opens thickness, stitch-hole and positioning-jig settings for 3D printing.' },
   { value: 'garment-json', label: 'Garment JSON', description: 'Exports ordered piece geometry, seams, and 3D placements for interchange.' },
   { value: 'lcc', label: 'LCC (LeathercraftCAD)', description: 'Saves in LeathercraftCAD v2.8 format for cross-app compatibility.' },
   { value: 'svg', label: 'SVG', description: 'Vector export for editing, plotting, and browser preview.' },
@@ -62,7 +62,7 @@ export function ExportModal({
 
   const selectedFormat = FORMAT_OPTIONS.find((option) => option.value === format) ?? FORMAT_OPTIONS[0]
   const primaryActionLabel =
-    format === 'json' ? 'Save JSON' : format === 'lcad' ? 'Save LCAD' : format === 'stl' ? 'Configure STL / Jig' : format === 'garment-json' ? 'Export garment JSON' : format === 'lcc' ? 'Save LCC' : `Export ${selectedFormat.label}`
+    format === 'json' ? 'Save JSON' : format === 'lcad' ? 'Save LCAD' : format === 'stl' ? 'Configure STL / jig' : format === 'garment-json' ? 'Export garment JSON' : format === 'lcc' ? 'Save LCC' : `Export ${selectedFormat.label}`
 
   const handleRunExport = () => {
     if (format === 'lcad') { onSaveLcad(); onClose(); return }

@@ -97,6 +97,12 @@ test('saved drafts survive reload, offer backup before recovery, and require exp
   await expect(dialog).toHaveCount(0)
   await expect(page.getByText('Recovery acceptance drawing', { exact: true })).toBeVisible()
   await expect(page.locator('svg.canvas .canvas-editable-geometry-layer .shape-line')).toHaveCount(1)
+  // Recovered once, it is the last drawing, and opens again without a question.
+  await page.reload()
+  await expect(page.getByText('Recovery acceptance drawing', { exact: true })).toBeVisible()
+  await expect(dialog).toHaveCount(0)
+  // With automatic saving off nothing opens by itself, so it is asked again.
+  await page.evaluate(() => localStorage.setItem('leathercad-autosave-enabled-v1', 'false'))
   await page.reload()
   await expect(dialog.getByRole('button', { name: 'Discard stored drafts', exact: true })).toBeEnabled()
   await dialog.getByRole('button', { name: 'Discard stored drafts', exact: true }).click()
@@ -138,4 +144,36 @@ test('a late startup demo cannot close Options after the user begins interacting
   await expect(page.getByRole('button', { name: 'File', exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'File', exact: true }).click()
   await expect(page.locator('.mobile-action-row').filter({ has: page.locator('option[value="file-tools"]') })).toBeVisible()
+})
+
+test('the last drawing opens again by itself, and two tabs keep their own', async ({ page, context }) => {
+  const shapes = (tab: typeof page) => tab.locator('svg.canvas .canvas-editable-geometry-layer .shape-line')
+  const draw = async (tab: typeof page, y: number) => {
+    const before = await shapes(tab).count()
+    await tab.getByRole('button', { name: /^Line/ }).first().click()
+    const box = (await tab.locator('svg.canvas').boundingBox())!
+    await tab.mouse.click(box.x + 200, box.y + y)
+    await tab.mouse.click(box.x + 330, box.y + y + 30)
+    await expect(shapes(tab)).toHaveCount(before + 1)
+    return before + 1
+  }
+  await page.goto('/')
+  await expect(page.getByText(/^Opened Trifold/).first()).toBeVisible()
+  // The sample is nobody's work yet, so nothing is kept.
+  await page.reload()
+  await expect(page.getByText(/^Opened Trifold/).first()).toBeVisible()
+  const drawn = await draw(page, 180)
+
+  const other = await context.newPage()
+  await other.goto('/')
+  await expect(other.getByText(/^Opened Trifold/).first()).toBeVisible()
+  await draw(other, 220)
+  const more = await draw(other, 280)
+
+  for (const [tab, count] of [[page, drawn], [other, more]] as const) {
+    await tab.reload()
+    await expect(tab.getByText('Opened your last drawing again.').first()).toBeVisible()
+    await expect(shapes(tab)).toHaveCount(count)
+    await expect(tab.getByRole('dialog')).toHaveCount(0)
+  }
 })

@@ -552,7 +552,7 @@ export function buildRibbonModel(params: {
         id: 'output-export',
         title: 'Export',
         items: [
-          { id: 'export-center', label: 'Center', icon: 'export' },
+          { id: 'export-center', label: 'Export center', icon: 'export' },
           { id: 'export-options', label: 'Options', icon: 'export-options' },
           { id: 'export-svg', label: 'SVG', icon: 'svg' },
           { id: 'export-pdf', label: 'PDF', icon: 'pdf' },

@@ -25,7 +25,7 @@ function documentFromDraft(draft: RecoveryDraft): DocFile {
 }
 
 export function useDraftRecovery(params: RecoveryParams) {
-  const latest = useRef(params)
+  const latest = useRef(params), startDocument = useRef<string | null>(null)
   useLayoutEffect(() => { latest.current = params })
   const [loading, setLoading] = useState(true)
   const [drafts, setDrafts] = useState<RecoveryDraft[]>([])
@@ -51,7 +51,10 @@ export function useDraftRecovery(params: RecoveryParams) {
 
   useEffect(() => {
     let cancelled = false
-    const initialDocument = JSON.stringify(latest.current.buildDoc())
+    // Checking again later still compares with what the app started with: a
+    // drawing opened in the meantime is never replaced without asking.
+    startDocument.current ??= JSON.stringify(latest.current.buildDoc())
+    const initialDocument = startDocument.current
     void (async () => {
       try {
         await claimDraftSlot(explicitTransfer)

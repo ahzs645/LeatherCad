@@ -57,7 +57,7 @@ function FileToolsDialog({ panels, onSaveLcad, onStatus, children }: Pick<Editor
         <h3>{t('interchange.exportsTitle', 'Export and share')}</h3>
         <div className="button-row">
           <button type="button" onClick={onSaveLcad}>{t('interchange.saveLcad', 'Save LCAD')}</button>
-          <button type="button" onClick={panels.openStl}>{t('interchange.exportStl', 'Export STL / Jig')}</button>
+          <button type="button" onClick={panels.openStl}>{t('interchange.exportStl', 'Export STL / jig')}</button>
           <button type="button" onClick={panels.openCloud}>{t('interchange.cloud', 'Cloud / Community')}</button>
         </div>
       </section>

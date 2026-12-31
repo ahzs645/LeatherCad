@@ -77,6 +77,18 @@ describe('startup draft recovery and sign-in navigation', () => {
     await act(async () => { await view.recovery().props.onDiscard() })
     expect(stoppedWhileReopening()).toBe(false)
   })
+  it('asks before a draft found by checking again replaces a drawing opened in the meantime', async () => {
+    const stored = createDraftSnapshot(JSON.stringify(doc('Unread draft')), 'autosave')
+    stores.values.set(DRAFT_KEYS.autosave, JSON.stringify(stored))
+    stores.get.mockRejectedValue(new Error('Database temporarily unavailable'))
+    const view = mount('Startup default', true, true)
+    await vi.waitFor(() => expect(view.recovery().props.failure).not.toBe(''))
+    view.rerender('Imported meanwhile')
+    stores.get.mockImplementation(async (key: string) => stores.values.get(key) ?? null)
+    await act(async () => { view.recovery().props.onRetry(); await Promise.resolve() })
+    await vi.waitFor(() => expect(view.recovery().props.draft?.snapshot?.id).toBe(stored.id))
+    expect(view.apply).not.toHaveBeenCalled()
+  })
   it('asks about a damaged draft and one without a date, and keeps an opened project', async () => {
     localStorage.setItem('leathercad-autosave-v1', JSON.stringify(doc('Old kind of draft')))
     const old = mount('Startup default', true, true)
