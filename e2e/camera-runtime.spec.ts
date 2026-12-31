@@ -105,3 +105,75 @@ test('a right click opens the menu but a pan moves the scene without remounting 
     Math.round(el.getBoundingClientRect().width * devicePixelRatio))
   await expect.poll(backingWidth).toBe(expectedWidth)
 })
+
+test('a dense pan keeps the stitch targets and releases the temporary layers', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('ribbon-command-pattern-library').click()
+  await page.getByTestId('pattern-trifold-hidden-snap').click()
+  await page.getByTestId('pattern-open').click()
+  const canvas = page.locator('svg.canvas')
+  const scene = canvas.locator('#canvas-scene')
+  const layer = scene.locator('.canvas-stitch-holes')
+  const dots = layer.locator('.stitch-hole-dot')
+  await expect(dots.first()).toBeVisible()
+  const count = await dots.count()
+  expect(count).toBeGreaterThan(256)
+
+  const { x, y } = (await canvas.boundingBox())!
+  const start = async () => {
+    await page.mouse.move(x + 100, y + 120)
+    await page.mouse.down({ button: 'middle' })
+    await page.mouse.move(x + 145, y + 133, { steps: 5 })
+    await expect(scene).toHaveCSS('will-change', 'transform')
+    await expect(layer).toHaveCSS('will-change', 'transform')
+  }
+  const settled = async () => {
+    await expect(scene).toHaveCSS('will-change', 'auto')
+    await expect(layer).toHaveCSS('will-change', 'auto')
+  }
+  await settled()
+  await start()
+  await page.mouse.up({ button: 'middle' })
+  await settled()
+  await expect(dots).toHaveCount(count)
+  await expect(layer.locator('.stitch-hole-outline')).toHaveCount(count)
+  await expect(layer.locator('.stitch-hole-crosshair')).toHaveCount(count * 2)
+
+  // Use real hit testing. A label can overlap a hole at the fitted scale.
+  const point = await dots.evaluateAll(holes => {
+    for (const hole of holes) {
+      const rect = hole.getBoundingClientRect()
+      const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2
+      if (document.elementFromPoint(x, y) === hole) return { x, y }
+    }
+    throw new Error('No selectable stitch hole')
+  })
+  await page.mouse.click(point.x, point.y)
+  await expect(layer.locator('.stitch-hole-dot-selected')).toHaveCount(1)
+  await page.mouse.click(point.x, point.y)
+  await expect(layer.locator('.stitch-hole-dot-selected')).toHaveCount(0)
+
+  await start()
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await settled()
+  await page.mouse.up({ button: 'middle' })
+
+  // Release and press again before the old frame callback could run.
+  const retained = await canvas.evaluate(async svg => {
+    const send = (type: string, pointerId: number, x: number) => svg.dispatchEvent(new PointerEvent(type, {
+      pointerType: 'mouse', button: 1, buttons: type === 'pointerup' || type === 'pointercancel' ? 0 : 4,
+      pointerId, clientX: x, clientY: 250, bubbles: true, cancelable: true,
+    }))
+    send('pointerdown', 71, 720)
+    send('pointermove', 71, 730)
+    send('pointerup', 71, 730)
+    send('pointerdown', 72, 740)
+    send('pointermove', 72, 750)
+    for (let i = 0; i < 3; i++) await new Promise<void>(done => requestAnimationFrame(() => done()))
+    const state = getComputedStyle(svg.querySelector('#canvas-scene')!).willChange
+    send('pointercancel', 72, 750)
+    return state
+  })
+  expect(retained).toBe('transform')
+  await settled()
+})

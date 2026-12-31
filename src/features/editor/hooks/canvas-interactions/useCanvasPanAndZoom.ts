@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { Viewport } from '../../cad/cad-types'
 import { useInterfacePreferences } from '../../ops/interface-preferences'
@@ -27,12 +27,23 @@ export function useCanvasPanAndZoom({
   onWheelAdjustThickness,
 }: UseCanvasPanAndZoomParams) {
   const { wheelMode, trackpadSensitivity } = useInterfacePreferences()
+  const releaseFrame = useRef<number | null>(null)
+  const cancelPan = useCallback(() => {
+    panRef.current = null
+    if (releaseFrame.current !== null) cancelAnimationFrame(releaseFrame.current)
+    releaseFrame.current = null
+    svgRef.current?.removeAttribute('data-panning')
+  }, [panRef, svgRef])
+
   useEffect(() => {
     const svg = svgRef.current
     if (!svg) {
       return
     }
 
+    const lostCapture = (event: PointerEvent) => {
+      if (event.pointerId === panRef.current?.pointerId) cancelPan()
+    }
     const preventGestureDefault = (event: Event) => {
       event.preventDefault()
     }
@@ -42,6 +53,8 @@ export function useCanvasPanAndZoom({
       }
     }
 
+    window.addEventListener('blur', cancelPan)
+    svg.addEventListener('lostpointercapture', lostCapture)
     svg.addEventListener('gesturestart', preventGestureDefault, { passive: false })
     svg.addEventListener('gesturechange', preventGestureDefault, { passive: false })
     svg.addEventListener('gestureend', preventGestureDefault, { passive: false })
@@ -49,13 +62,16 @@ export function useCanvasPanAndZoom({
     svg.addEventListener('touchmove', preventMultiTouchDefault, { passive: false })
 
     return () => {
+      cancelPan()
+      window.removeEventListener('blur', cancelPan)
+      svg.removeEventListener('lostpointercapture', lostCapture)
       svg.removeEventListener('gesturestart', preventGestureDefault)
       svg.removeEventListener('gesturechange', preventGestureDefault)
       svg.removeEventListener('gestureend', preventGestureDefault)
       svg.removeEventListener('touchstart', preventMultiTouchDefault)
       svg.removeEventListener('touchmove', preventMultiTouchDefault)
     }
-  }, [svgRef])
+  }, [cancelPan, panRef, svgRef])
 
   useEffect(() => {
     const svg = svgRef.current
@@ -119,6 +135,7 @@ export function useCanvasPanAndZoom({
   }
 
   const beginPan = (clientX: number, clientY: number, pointerId: number) => {
+    cancelPan()
     panRef.current = { startX: clientX, startY: clientY, originX: viewport.x, originY: viewport.y, pointerId }
   }
 
@@ -126,6 +143,9 @@ export function useCanvasPanAndZoom({
     const pan = panRef.current
     if (!pan) return false
     if (pointerId !== pan.pointerId) return true
+    if (!pan.didMove && svgRef.current?.hasAttribute('data-dense-stitches')) {
+      svgRef.current.setAttribute('data-panning', '')
+    }
     pan.didMove = true
     movePan(pan, clientX, clientY)
     return true
@@ -136,10 +156,24 @@ export function useCanvasPanAndZoom({
     if (!pan || pointerId !== pan.pointerId) return
     if (point) movePan(pan, point.x, point.y)
     panRef.current = null
+    const svg = svgRef.current
+    if (!point || !svg?.hasAttribute('data-panning')) {
+      cancelPan()
+      return
+    }
+    // Show the final camera position before rerasterizing the sharp, static
+    // drawing. A new drag or focus loss cancels either pending callback.
+    releaseFrame.current = requestAnimationFrame(() => {
+      releaseFrame.current = requestAnimationFrame(() => {
+        releaseFrame.current = null
+        svg.removeAttribute('data-panning')
+      })
+    })
   }
 
   return {
     beginPan,
+    cancelPan,
     handlePanPointerMove,
     handlePanPointerUp,
   }

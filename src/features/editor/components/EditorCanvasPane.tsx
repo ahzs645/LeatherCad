@@ -171,6 +171,9 @@ export type EditorCanvasPaneProps = {
 
 // A conservative first paint until the surface reports its CSS size.
 const INITIAL_CANVAS_SIZE = { width: 2600, height: 1800 }
+// A round hole draws four SVG elements. Avoid promoting small drawings where
+// setting up temporary compositor layers can cost more than repainting.
+const STITCH_PAN_THRESHOLD = 256
 
 const NO_GUIDES: EditorToolState['angleGuideLines'] = []
 const NO_POINTS: EditorToolState['markedSnapPoints'] = []
@@ -468,6 +471,7 @@ export function EditorCanvasPane({
       <svg
         ref={svgRef}
         className="canvas"
+        data-dense-stitches={!hideRawStitchHoles && renderableStitchHoles.length >= STITCH_PAN_THRESHOLD ? '' : undefined}
         onPointerDownCapture={menu.begin}
         onPointerDown={onPointerDown}
         onPointerMove={(event) => {

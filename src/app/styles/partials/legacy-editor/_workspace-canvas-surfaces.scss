@@ -335,6 +335,13 @@
   opacity: 0.7;
 }
 
+// Let the compositor reuse the dashed stitch marks during a drag. Drop both
+// hints on release so a stationary drawing is rasterized at its exact zoom.
+.canvas[data-panning] #canvas-scene,
+.canvas[data-panning] .canvas-stitch-holes {
+  will-change: transform;
+}
+
 .stitch-hole-outline {
   fill: none;
   stroke: #94a3b8;

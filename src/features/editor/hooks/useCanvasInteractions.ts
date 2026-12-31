@@ -284,7 +284,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     setStatus,
   })
 
-  const { beginPan, handlePanPointerMove, handlePanPointerUp } = useCanvasPanAndZoom({
+  const { beginPan, cancelPan, handlePanPointerMove, handlePanPointerUp } = useCanvasPanAndZoom({
     svgRef,
     panRef,
     viewport,
@@ -303,7 +303,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     viewport,
     setViewport,
     onGestureStart: () => {
-      panRef.current = null
+      cancelPan()
       selectionBoxRef.current = null
       pendingTouchRef.current = null
       setSelectionBoxPreview(null)

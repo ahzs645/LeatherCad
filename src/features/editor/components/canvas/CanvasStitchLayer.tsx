@@ -1,3 +1,4 @@
+import { memo } from 'react'
 import { createStitchHolePrimitive } from '../../ops/stitch-hole-render'
 import type { StitchHole } from '../../cad/cad-types'
 import type { StitchSimulatorSettings, ThreadSegment } from '../../ops/stitch-simulator-ops'
@@ -153,67 +154,96 @@ export function CanvasStitchLayer({
           />
         )}
 
-      {!hideRawStitchHoles && renderableStitchHoles.map((stitchHole) => {
-        const isSelected = stitchHole.id === selectedStitchHoleId
-        const primitive = createStitchHolePrimitive(stitchHole)
-        const holeColor = isSelected ? undefined : holeColorById?.[stitchHole.id]
-        const holeStyle = holeColor ? { stroke: holeColor } : undefined
-        const r = primitive.kind === 'circle' ? primitive.radiusMm : stitchHole.diameterMm ? stitchHole.diameterMm / 2 : 0.6
-        const outerR = r * 2.5
-        const crossR = outerR * 1.3
-
-        if (primitive.kind === 'segment') {
-          return (
-            <line
-              key={stitchHole.id}
-              x1={primitive.start.x}
-              y1={primitive.start.y}
-              x2={primitive.end.x}
-              y2={primitive.end.y}
-              className={isSelected ? 'stitch-hole-slit stitch-hole-slit-selected' : 'stitch-hole-slit'}
-              style={holeStyle}
-              strokeWidth={Math.max(0.6, primitive.strokeWidthMm)}
-              onPointerDown={(event) => onStitchHolePointerDown(event, stitchHole.id)}
-            />
-          )
-        }
-
-        if (primitive.kind === 'polygon') {
-          return (
-            <polygon
-              key={stitchHole.id}
-              points={primitive.points.map((point) => `${point.x},${point.y}`).join(' ')}
-              className={isSelected ? 'stitch-hole-slit stitch-hole-slit-selected' : 'stitch-hole-slit'}
-              style={holeStyle}
-              fill="none"
-              strokeWidth={Math.max(0.6, stitchHole.widthMm ?? 0.9)}
-              onPointerDown={(event) => onStitchHolePointerDown(event, stitchHole.id)}
-            />
-          )
-        }
-
-        const cx = stitchHole.point.x
-        const cy = stitchHole.point.y
-
-        return (
-          <g key={stitchHole.id} onPointerDown={(event) => onStitchHolePointerDown(event, stitchHole.id)} style={{ cursor: 'pointer' }}>
-            <circle cx={cx} cy={cy} r={outerR} className="stitch-hole-outline" />
-            <line x1={cx - crossR} y1={cy} x2={cx + crossR} y2={cy} className="stitch-hole-crosshair" />
-            <line x1={cx} y1={cy - crossR} x2={cx} y2={cy + crossR} className="stitch-hole-crosshair" />
-            <circle
-              cx={cx}
-              cy={cy}
-              r={r}
-              className={isSelected ? 'stitch-hole-dot stitch-hole-dot-selected' : 'stitch-hole-dot'}
-            />
-            {showStitchSequenceLabels && viewportScale >= 0.55 && (
-              <text x={cx + 3.2} y={cy - 3.2} className="stitch-hole-sequence-label">
-                {stitchHole.sequence + 1}
-              </text>
-            )}
-          </g>
-        )
-      })}
+      {!hideRawStitchHoles && renderableStitchHoles.length > 0 && (
+        <g
+          className="canvas-stitch-holes"
+          onPointerDown={(event) => {
+            const hole = (event.target as Element).closest('[data-stitch-hole-id]')
+            const id = hole?.getAttribute('data-stitch-hole-id')
+            if (id) onStitchHolePointerDown(event, id)
+          }}
+        >
+          <StitchHoleMarks
+            renderableStitchHoles={renderableStitchHoles}
+            selectedStitchHoleId={selectedStitchHoleId}
+            showStitchSequenceLabels={showStitchSequenceLabels && viewportScale >= 0.55}
+            holeColorById={holeColorById}
+          />
+        </g>
+      )}
     </>
   )
 }
+
+type StitchHoleMarksProps = Pick<CanvasStitchLayerProps,
+  'renderableStitchHoles' | 'selectedStitchHoleId' | 'showStitchSequenceLabels' | 'holeColorById'
+>
+
+// An ordinary pan changes the editor's event handlers on every move. One
+// listener on the group keeps those handlers current without rebuilding each
+// circle and crosshair. View culling still supplies a new set at tile edges.
+const StitchHoleMarks = memo(function StitchHoleMarks({
+  renderableStitchHoles, selectedStitchHoleId, showStitchSequenceLabels, holeColorById,
+}: StitchHoleMarksProps) {
+  return renderableStitchHoles.map((stitchHole) => {
+    const isSelected = stitchHole.id === selectedStitchHoleId
+    const primitive = createStitchHolePrimitive(stitchHole)
+    const holeColor = isSelected ? undefined : holeColorById?.[stitchHole.id]
+    const holeStyle = holeColor ? { stroke: holeColor } : undefined
+    const r = primitive.kind === 'circle' ? primitive.radiusMm : stitchHole.diameterMm ? stitchHole.diameterMm / 2 : 0.6
+    const outerR = r * 2.5
+    const crossR = outerR * 1.3
+
+    if (primitive.kind === 'segment') {
+      return (
+        <line
+          key={stitchHole.id}
+          x1={primitive.start.x}
+          y1={primitive.start.y}
+          x2={primitive.end.x}
+          y2={primitive.end.y}
+          className={isSelected ? 'stitch-hole-slit stitch-hole-slit-selected' : 'stitch-hole-slit'}
+          style={holeStyle}
+          strokeWidth={Math.max(0.6, primitive.strokeWidthMm)}
+          data-stitch-hole-id={stitchHole.id}
+        />
+      )
+    }
+
+    if (primitive.kind === 'polygon') {
+      return (
+        <polygon
+          key={stitchHole.id}
+          points={primitive.points.map((point) => `${point.x},${point.y}`).join(' ')}
+          className={isSelected ? 'stitch-hole-slit stitch-hole-slit-selected' : 'stitch-hole-slit'}
+          style={holeStyle}
+          fill="none"
+          strokeWidth={Math.max(0.6, stitchHole.widthMm ?? 0.9)}
+          data-stitch-hole-id={stitchHole.id}
+        />
+      )
+    }
+
+    const cx = stitchHole.point.x
+    const cy = stitchHole.point.y
+
+    return (
+      <g key={stitchHole.id} data-stitch-hole-id={stitchHole.id} style={{ cursor: 'pointer' }}>
+        <circle cx={cx} cy={cy} r={outerR} className="stitch-hole-outline" />
+        <line x1={cx - crossR} y1={cy} x2={cx + crossR} y2={cy} className="stitch-hole-crosshair" />
+        <line x1={cx} y1={cy - crossR} x2={cx} y2={cy + crossR} className="stitch-hole-crosshair" />
+        <circle
+          cx={cx}
+          cy={cy}
+          r={r}
+          className={isSelected ? 'stitch-hole-dot stitch-hole-dot-selected' : 'stitch-hole-dot'}
+        />
+        {showStitchSequenceLabels && (
+          <text x={cx + 3.2} y={cy - 3.2} className="stitch-hole-sequence-label">
+            {stitchHole.sequence + 1}
+          </text>
+        )}
+      </g>
+    )
+  })
+})
