@@ -242,6 +242,39 @@ describe('getUndoLabels / getRedoLabels', () => {
   })
 })
 
+describe('snapshot budgets', () => {
+  it('only measures each snapshot once and evicts the first entry over budget', () => {
+    let calls = 0
+    const entry = (label: string) => ({
+      type: 'snapshot' as const, label,
+      beforeSnapshot: { ...makeSnapshot(), toJSON: () => { calls++; return label } },
+    })
+    let history = createOperationHistory(10, 12)
+    for (const label of ['a', 'b', 'c', 'd']) history = pushOperation(history, entry(label))
+    expect(calls).toBe(4)
+    expect(getUndoLabels(history)).toEqual(['d', 'c'])
+    history = pushOperation(history, entry('oversized'))
+    expect(getUndoLabels(history)).toEqual(['oversized'])
+    expect(calls).toBe(5)
+    expect(pushOperation(createOperationHistory(0), entry('x')).past).toHaveLength(0)
+  })
+
+  it('stops at the initial state and does not redo through a new branch', () => {
+    const a = makeSnapshot([{ id: 'a' }])
+    const b = makeSnapshot([{ id: 'b' }])
+    const first = pushOperation(createOperationHistory(), { type: 'snapshot', label: 'Edit', beforeSnapshot: a })
+    const back = undoOperation(first, b)
+    expect(undoOperation(back.history, back.snapshot!).snapshot).toBeNull()
+    const forward = redoOperation(back.history, back.snapshot!)
+    expect(forward.history.past[0]).not.toHaveProperty('afterSnapshot')
+    const branch = pushOperation(back.history, { type: 'snapshot', label: 'New', beforeSnapshot: a })
+    expect(redoOperation(branch, b).snapshot).toBeNull()
+    expect(back.history.future).toHaveLength(1)
+    back.snapshot!.shapes.splice(0)
+    expect(a.shapes).toHaveLength(1)
+  })
+})
+
 describe('snapshot edit redo', () => {
   it('redoes a generic snapshot edit after it is undone', () => {
     const before = makeSnapshot([{ id: 'a' }])

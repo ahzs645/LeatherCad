@@ -14,7 +14,7 @@
 
 import type { Point, Shape, FoldLine, StitchHole, HardwareMarker } from '../cad/cad-types'
 import type { EditorSnapshot } from '../editor-types'
-import { deepClone } from './history-ops'
+import { appendBounded, deepClone, estimateSnapshotSize } from './history-ops'
 import { isNativeCurve, transformNativeCurve } from '../cad/native-curve-ops'
 
 // ---------------------------------------------------------------------------
@@ -173,13 +173,8 @@ function estimateOpSize(op: EditorOperation): number {
       return (op.removedShapes.length + op.addedShapes.length) * 200
     case 'offset-op':
       return op.addedShapes.length * 200
-    case 'snapshot': {
-      try {
-        return JSON.stringify(op.beforeSnapshot).length * 2
-      } catch {
-        return 100000
-      }
-    }
+    case 'snapshot':
+      return estimateSnapshotSize(op.beforeSnapshot)
   }
 }
 
@@ -191,26 +186,9 @@ export function pushOperation(
   history: OperationHistoryState,
   op: EditorOperation,
 ): OperationHistoryState {
-  let nextPast = [...history.past, op]
-
-  // Count-based eviction
-  if (nextPast.length > history.maxOps) {
-    nextPast = nextPast.slice(nextPast.length - history.maxOps)
-  }
-
-  // Size-based eviction
-  let totalSize = 0
-  for (let i = nextPast.length - 1; i >= 0; i--) {
-    totalSize += estimateOpSize(nextPast[i])
-    if (totalSize > history.maxBytes && i > 0) {
-      nextPast = nextPast.slice(i)
-      break
-    }
-  }
-
   return {
     ...history,
-    past: nextPast,
+    past: appendBounded(history.past, op, history.maxOps, history.maxBytes, estimateOpSize),
     future: [], // Clear redo stack on new operation
   }
 }
@@ -460,11 +438,16 @@ export function redoOperation(
 
   const [op, ...rest] = history.future
   const newSnapshot = applyOperationForward(currentSnapshot, op)
+  // Once redone, this snapshot only needs the 'before' state. A subsequent
+  // undo will capture the current state again.
+  const pastOp: EditorOperation = op.type === 'snapshot'
+    ? { type: 'snapshot', label: op.label, beforeSnapshot: op.beforeSnapshot }
+    : op
 
   return {
     history: {
       ...history,
-      past: [...history.past, op],
+      past: appendBounded(history.past, pastOp, history.maxOps, history.maxBytes, estimateOpSize),
       future: rest,
     },
     snapshot: newSnapshot,

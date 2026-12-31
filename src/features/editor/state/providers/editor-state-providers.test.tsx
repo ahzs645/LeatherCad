@@ -112,9 +112,9 @@ describe('editor state providers', () => {
 
   it('updates history state and exposes mutable refs', () => {
     function Harness() {
-      const pastCount = useEditorHistorySelector((state) => state.historyState.past.length)
-      const opCount = useEditorHistorySelector((state) => state.opHistory.past.length)
-      const { setHistoryState } = useEditorHistoryActions()
+      const pastCount = useEditorHistorySelector((state) => state.opHistory.past.length)
+      const futureCount = useEditorHistorySelector((state) => state.opHistory.future.length)
+      const { setOpHistory } = useEditorHistoryActions()
       const { applyingHistoryRef, lastSnapshotSignatureRef } = useEditorHistoryRefs()
       const [refSnapshot, setRefSnapshot] = useState({ applying: 'no', signature: 'none' })
 
@@ -122,7 +122,7 @@ describe('editor state providers', () => {
         'div',
         null,
         createElement('span', { 'data-testid': 'past' }, String(pastCount)),
-        createElement('span', { 'data-testid': 'ops' }, String(opCount)),
+        createElement('span', { 'data-testid': 'future' }, String(futureCount)),
         createElement('span', { 'data-testid': 'applying' }, refSnapshot.applying),
         createElement('span', { 'data-testid': 'signature' }, refSnapshot.signature),
         createElement(
@@ -133,7 +133,7 @@ describe('editor state providers', () => {
               applyingHistoryRef.current = true
               lastSnapshotSignatureRef.current = 'snapshot-1'
               setRefSnapshot({ applying: 'yes', signature: 'snapshot-1' })
-              setHistoryState((previous) => ({
+              setOpHistory((previous) => ({
                 ...previous,
                 past: [...previous.past, {} as never],
               }))
@@ -151,7 +151,7 @@ describe('editor state providers', () => {
     click(lastRender.container.querySelector('button'))
 
     expect(lastRender.container.querySelector('[data-testid="past"]')?.textContent).toBe('1')
-    expect(lastRender.container.querySelector('[data-testid="ops"]')?.textContent).toBe('0')
+    expect(lastRender.container.querySelector('[data-testid="future"]')?.textContent).toBe('0')
     expect(lastRender.container.querySelector('[data-testid="applying"]')?.textContent).toBe('yes')
     expect(lastRender.container.querySelector('[data-testid="signature"]')?.textContent).toBe('snapshot-1')
   })

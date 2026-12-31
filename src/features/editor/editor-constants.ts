@@ -78,7 +78,6 @@ export const DEFAULT_EXPORT_ROLE_FILTERS: ExportRoleFilters = {
   mark: true,
 }
 
-export const HISTORY_LIMIT = 120
 export const CLIPBOARD_PASTE_OFFSET = 12
 
 export const TOOL_OPTIONS: Array<{ value: Tool; label: string }> = [

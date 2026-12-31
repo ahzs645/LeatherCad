@@ -12,12 +12,47 @@ export function deepClone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T
 }
 
-function estimateSize(value: unknown): number {
+// Only immutable, history-owned copies are keys. Evicting an entry also
+// releases its estimate, without adding a field to the saved document.
+const snapshotSizes = new WeakMap<object, number>()
+
+export function rememberSnapshotSize(snapshot: object, bytes: number) {
+  snapshotSizes.set(snapshot, bytes)
+}
+
+export function estimateSnapshotSize(value: unknown): number {
+  const key = value !== null && typeof value === 'object' ? value : null
+  const cached = key && snapshotSizes.get(key)
+  if (cached != null) return cached
   try {
-    return JSON.stringify(value).length * 2 // rough byte estimate (UTF-16)
+    const bytes = JSON.stringify(value).length * 2
+    if (key) rememberSnapshotSize(key, bytes)
+    return bytes
   } catch {
-    return 0
+    return Infinity
   }
+}
+
+/** Keep the newest entry even if it alone exceeds the soft byte budget. */
+export function appendBounded<T>(
+  past: readonly T[],
+  entry: T,
+  maxEntries: number,
+  maxBytes: number,
+  estimate: (value: T) => number,
+): T[] {
+  if (maxEntries < 1) return []
+  let bytes = estimate(entry)
+  let start = past.length
+  const earliest = Math.max(0, start + 1 - maxEntries)
+  while (start > earliest) {
+    bytes += estimate(past[start - 1])
+    if (bytes > maxBytes) break
+    start--
+  }
+  const retained = past.slice(start)
+  retained.push(entry)
+  return retained
 }
 
 export function pushHistorySnapshot<T>(
@@ -26,25 +61,8 @@ export function pushHistorySnapshot<T>(
   maxPast = 120,
 ): HistoryState<T> {
   const cloned = deepClone(previousSnapshot)
-  const nextPast = [...history.past, cloned]
-
-  // Count-based eviction
-  if (nextPast.length > maxPast) {
-    nextPast.splice(0, nextPast.length - maxPast)
-  }
-
-  // Size-based eviction
-  let totalSize = 0
-  for (let i = nextPast.length - 1; i >= 0; i--) {
-    totalSize += estimateSize(nextPast[i])
-    if (totalSize > MAX_HISTORY_BYTES && i > 0) {
-      nextPast.splice(0, i)
-      break
-    }
-  }
-
   return {
-    past: nextPast,
+    past: appendBounded(history.past, cloned, maxPast, MAX_HISTORY_BYTES, estimateSnapshotSize),
     future: [],
   }
 }

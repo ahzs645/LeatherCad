@@ -1,6 +1,5 @@
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { EditorSnapshot } from '../../editor-types'
-import type { HistoryState } from '../../ops/history-ops'
 import {
   createOperationHistory,
   type OperationHistoryState,
@@ -8,12 +7,10 @@ import {
 import { useRequiredContext } from './property-state'
 
 type EditorHistoryState = {
-  historyState: HistoryState<EditorSnapshot>
   opHistory: OperationHistoryState
 }
 
 type EditorHistoryActions = {
-  setHistoryState: React.Dispatch<React.SetStateAction<HistoryState<EditorSnapshot>>>
   setOpHistory: React.Dispatch<React.SetStateAction<OperationHistoryState>>
 }
 
@@ -21,7 +18,7 @@ type EditorHistoryRefs = {
   lastSnapshotRef: React.MutableRefObject<EditorSnapshot | null>
   lastSnapshotSignatureRef: React.MutableRefObject<string | null>
   applyingHistoryRef: React.MutableRefObject<boolean>
-  /** When true, snapshot pushes are coalesced (last-known signature still tracked but no history entries). */
+  /** When true, snapshot pushes are coalesced. */
   suspendHistoryCaptureRef: React.MutableRefObject<boolean>
 }
 
@@ -32,7 +29,6 @@ const EditorHistoryActionsContext = createContext<EditorHistoryActions | null>(n
 const EditorHistoryRefsContext = createContext<EditorHistoryRefs | null>(null)
 
 export function EditorHistoryStateProvider({ children }: { children: ReactNode }) {
-  const [historyState, setHistoryState] = useState<HistoryState<EditorSnapshot>>({ past: [], future: [] })
   const [opHistory, setOpHistory] = useState<OperationHistoryState>(() => createOperationHistory())
   const lastSnapshotRef = useRef<EditorSnapshot | null>(null)
   const lastSnapshotSignatureRef = useRef<string | null>(null)
@@ -41,14 +37,12 @@ export function EditorHistoryStateProvider({ children }: { children: ReactNode }
 
   const state = useMemo(
     () => ({
-      historyState,
       opHistory,
     }),
-    [historyState, opHistory],
+    [opHistory],
   )
   const actions = useMemo(
     () => ({
-      setHistoryState,
       setOpHistory,
     }),
     [],

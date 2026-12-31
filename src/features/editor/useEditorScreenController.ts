@@ -314,7 +314,6 @@ export function useEditorScreenController() {
     activeLineTypeStrokeColor,
     activeLineTypeDasharray,
     currentSnapshot,
-    currentSnapshotSignature,
   } = derivedState
 
   // Detect closed outlines and open paths for canvas labels
@@ -737,7 +736,6 @@ export function useEditorScreenController() {
     localDbHydrated,
     setSelectedTemplateEntryId,
     currentSnapshot,
-    currentSnapshotSignature,
   })
 
   const handleExtendOrTrimLinesRef = useRef<() => void>(() => {})

@@ -19,10 +19,10 @@ import type {
   StitchHole,
   TracingOverlay,
 } from '../cad/cad-types'
-import { deepClone, pushHistorySnapshot } from '../ops/history-ops'
+import { rememberSnapshotSize } from '../ops/history-ops'
 import { keepLeatherOnShapes } from '../ops/leather-cover'
 import { pushOperation, type SnapshotOp } from '../ops/operation-history'
-import { HISTORY_LIMIT } from '../editor-constants'
+import { buildDocSnapshotSignature } from '../editor-utils'
 import type { EditorSnapshot } from '../editor-types'
 import { saveTemplateRepository, type TemplateRepositoryEntry } from '../templates/template-repository'
 import { sanitizeSketchGroupLinks } from '../ops/sketch-link-ops'
@@ -74,7 +74,6 @@ type UseEditorConsistencyEffectsParams = {
   localDbHydrated: boolean
   setSelectedTemplateEntryId: Dispatch<SetStateAction<string | null>>
   currentSnapshot: EditorSnapshot
-  currentSnapshotSignature: string
 }
 
 export function useEditorConsistencyEffects(params: UseEditorConsistencyEffectsParams) {
@@ -119,10 +118,9 @@ export function useEditorConsistencyEffects(params: UseEditorConsistencyEffectsP
     localDbHydrated,
     setSelectedTemplateEntryId,
     currentSnapshot,
-    currentSnapshotSignature,
   } = params
   const { applyingHistoryRef, lastSnapshotRef, lastSnapshotSignatureRef, suspendHistoryCaptureRef } = useEditorHistoryRefs()
-  const { setHistoryState, setOpHistory } = useEditorHistoryActions()
+  const { setOpHistory } = useEditorHistoryActions()
 
   useEffect(() => {
     if (layers.length === 0) {
@@ -464,48 +462,31 @@ export function useEditorConsistencyEffects(params: UseEditorConsistencyEffectsP
   // Before the screen shows the edit: undo pressed right after it would otherwise
   // find the history one step short, and go back two.
   useLayoutEffect(() => {
+    // A gesture's release flushes its final state. Avoid even serializing the
+    // intermediate positions. Undo/redo must always establish a new baseline.
+    if (suspendHistoryCaptureRef.current && !applyingHistoryRef.current) return
+
+    const currentSnapshotSignature = buildDocSnapshotSignature(currentSnapshot)
+    const prevSnapshot = lastSnapshotRef.current
+    const prevSignature = lastSnapshotSignatureRef.current
     if (applyingHistoryRef.current) {
       applyingHistoryRef.current = false
-      lastSnapshotRef.current = deepClone(currentSnapshot)
-      lastSnapshotSignatureRef.current = currentSnapshotSignature
+    } else if (prevSignature === currentSnapshotSignature) {
       return
+    } else if (prevSnapshot && prevSignature) {
+      // The previous copy belongs exclusively to history. The signature is
+      // already its JSON representation, so it also gives us the byte estimate.
+      rememberSnapshotSize(prevSnapshot, prevSignature.length * 2)
+      const op: SnapshotOp = { type: 'snapshot', label: 'Edit', beforeSnapshot: prevSnapshot }
+      setOpHistory((prev) => pushOperation(prev, op))
     }
-
-    if (!lastSnapshotSignatureRef.current || !lastSnapshotRef.current) {
-      lastSnapshotRef.current = deepClone(currentSnapshot)
-      lastSnapshotSignatureRef.current = currentSnapshotSignature
-      return
-    }
-
-    if (lastSnapshotSignatureRef.current === currentSnapshotSignature) {
-      return
-    }
-
-    if (suspendHistoryCaptureRef.current) {
-      // A drag/scale gesture is in progress — defer the snapshot push until
-      // the gesture releases so the whole gesture becomes one undo entry.
-      return
-    }
-
-    const prevSnapshot = lastSnapshotRef.current
-    setHistoryState((previousHistory) =>
-      pushHistorySnapshot(previousHistory, prevSnapshot, HISTORY_LIMIT),
-    )
-    const snapshotOp: SnapshotOp = {
-      type: 'snapshot',
-      label: 'Edit',
-      beforeSnapshot: deepClone(prevSnapshot),
-    }
-    setOpHistory((prev) => pushOperation(prev, snapshotOp))
-    lastSnapshotRef.current = deepClone(currentSnapshot)
+    lastSnapshotRef.current = currentSnapshot
     lastSnapshotSignatureRef.current = currentSnapshotSignature
   }, [
     applyingHistoryRef,
     currentSnapshot,
-    currentSnapshotSignature,
     lastSnapshotRef,
     lastSnapshotSignatureRef,
-    setHistoryState,
     setOpHistory,
     suspendHistoryCaptureRef,
   ])

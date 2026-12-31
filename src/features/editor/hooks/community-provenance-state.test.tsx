@@ -14,6 +14,7 @@ import { useEditorDerivedState } from './useEditorDerivedState'
 import { useEditorStateActions } from './useEditorStateActions'
 import { useHistoryActions } from './useHistoryActions'
 import { useEditorDocumentCommands } from '../useEditorDocumentCommands'
+import { pushOperation } from '../ops/operation-history'
 import { useEditorHistoryActions } from '../state/providers/EditorHistoryStateProvider'
 import { cleanupRender, renderForTest } from '../../../test/render'
 import { DEFAULT_MANUFACTURING_SETTINGS } from '../io/manufacturing/manufacturing-settings'
@@ -65,7 +66,7 @@ describe('structured community attribution in the actual editor hooks', () => {
     const snapshot = api.derived.currentSnapshot
     expect(snapshot.manufacturing).toEqual(manufacturing)
     expect(snapshot.manufacturing).not.toBe(api.doc.manufacturing)
-    act(() => { api.historyState.setHistoryState({ past: [snapshot], future: [] }); api.actions.resetDocument() })
+    act(() => { api.historyState.setOpHistory((prev) => pushOperation(prev, { type: 'snapshot', label: 'Edit', beforeSnapshot: snapshot })); api.actions.resetDocument() })
     expect(api.commands.buildCurrentDocFile().manufacturing).toBeUndefined()
     act(() => api.history.handleUndo())
     expect(api.commands.buildCurrentDocFile().manufacturing).toEqual(manufacturing)
@@ -92,7 +93,7 @@ describe('structured community attribution in the actual editor hooks', () => {
     expect(snapshot.communityProvenance).toEqual(source)
     expect(snapshot.communityProvenance).not.toBe(api.doc.communityProvenance)
     act(() => {
-      api.historyState.setHistoryState({ past: [snapshot], future: [] })
+      api.historyState.setOpHistory((prev) => pushOperation(prev, { type: 'snapshot', label: 'Edit', beforeSnapshot: snapshot }))
       api.actions.resetDocument()
     })
     expect(api.commands.buildCurrentDocFile().communityProvenance).toEqual([])
