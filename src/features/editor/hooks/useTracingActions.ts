@@ -2,7 +2,6 @@ import type { ChangeEvent, Dispatch, SetStateAction } from 'react'
 import { uid } from '../cad/cad-geometry'
 import type { TracingOverlay } from '../cad/cad-types'
 import { fileToTracingDataUrl, readTracingImageNaturalSize } from '../ops/tracing-asset-ops'
-import { renderPdfPageToTracingImage } from '../ops/tracing-pdf-render'
 
 type UseTracingActionsParams = {
   setTracingOverlays: Dispatch<SetStateAction<TracingOverlay[]>>
@@ -44,6 +43,7 @@ export function useTracingActions(params: UseTracingActionsParams) {
 
     try {
       setStatus('Rendering PDF page...')
+      const { renderPdfPageToTracingImage } = await import('../ops/tracing-pdf-render')
       const rendered = await renderPdfPageToTracingImage(overlay.pdfSourceUrl, requestedPage)
       setTracingOverlays((previous) =>
         previous.map((entry) =>
@@ -126,6 +126,7 @@ export function useTracingActions(params: UseTracingActionsParams) {
     try {
       setStatus('Loading PDF tracing...')
       const pdfSourceUrl = await fileToTracingDataUrl(file)
+      const { renderPdfPageToTracingImage } = await import('../ops/tracing-pdf-render')
       const rendered = await renderPdfPageToTracingImage(pdfSourceUrl, 1)
       const nextOverlay: TracingOverlay = {
         id: overlayId,

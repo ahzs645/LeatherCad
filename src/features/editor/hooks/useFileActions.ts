@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ChangeEvent, type Dispatch, type SetStateAction } from 'react'
+import { DEFAULT_PRESET_ID } from '../data/sample-doc-meta'
 import { documentFileName } from '../ops/document-name'
 import { flushSync } from 'react-dom'
 import type { DocFile, Layer, Point, Shape, SketchGroup } from '../cad/cad-types'
@@ -16,6 +17,23 @@ import type { PatternPdfReview } from '../ops/pattern-pdf/pattern-pdf-review'
 import { parseDocumentFile } from '../io/parse-file-import'
 import { readDrawingFileText } from '../io/read-drawing-file'
 import { isNativeCurve, transformNativeCurve } from '../cad/native-curve-ops'
+
+async function loadPreset(requested: string, selected: string, explicit?: string) {
+  if (requested === DEFAULT_PRESET_ID) {
+    const { STARTER_PRESET } = await import('../data/starter-wallet')
+    return STARTER_PRESET
+  }
+  const [{ PRESET_DOCS }, { readLibraryPattern }, { LIBRARY_PATTERNS }] = await Promise.all([
+    import('../data/sample-doc'), import('../data/pattern-library-docs'), import('../data/pattern-library'),
+  ])
+  const pattern = LIBRARY_PATTERNS.find(({ id }) => id === explicit)
+  const doc = pattern ? await readLibraryPattern(pattern.id) : null
+  if (pattern && doc) return { id: pattern.id, label: pattern.name, doc }
+  return PRESET_DOCS.find((entry) => entry.id === requested) ??
+    PRESET_DOCS.find((entry) => entry.id === selected) ??
+    PRESET_DOCS.find((entry) => entry.id === DEFAULT_PRESET_ID) ??
+    PRESET_DOCS[0]
+}
 
 const OPEN_DOC_TRANSFER_PREFIX = 'leathercraft-open-doc-'
 type ImportSessionKey = number | readonly Shape[]
@@ -449,18 +467,10 @@ export function useFileActions(params: UseFileActionsParams) {
     if (shouldApply && (loadIntent.current > 0 || !shouldApply())) return
     const work = beginImport()
     try {
-      const [{ DEFAULT_PRESET_ID, PRESET_DOCS }, { readLibraryPattern }, { LIBRARY_PATTERNS }] = await Promise.all([import('../data/sample-doc'), import('../data/pattern-library-docs'), import('../data/pattern-library')])
-      const pattern = LIBRARY_PATTERNS.find(({ id }) => id === presetId)
-      const patternDoc = pattern ? await readLibraryPattern(pattern.id) : null
+      const requestedPresetId = presetId || selectedPresetId || DEFAULT_PRESET_ID
+      const preset = await loadPreset(requestedPresetId, selectedPresetId, presetId)
       if (!work.isCurrent()) return
       if (shouldApply && !shouldApply()) return
-      const requestedPresetId = presetId || selectedPresetId || DEFAULT_PRESET_ID
-      const preset =
-        (pattern && patternDoc ? { id: pattern.id, label: pattern.name, doc: patternDoc } : null) ??
-        PRESET_DOCS.find((entry) => entry.id === requestedPresetId) ??
-        PRESET_DOCS.find((entry) => entry.id === selectedPresetId) ??
-        PRESET_DOCS.find((entry) => entry.id === DEFAULT_PRESET_ID) ??
-        PRESET_DOCS[0]
       if (!preset) {
         setStatus('No patterns to open')
         return

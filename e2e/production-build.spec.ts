@@ -66,6 +66,26 @@ test('the built bundle boots with no runtime error', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('closed dialogs stay out of startup and a reopened dialog keeps its tab', async ({ page }) => {
+  const scripts: string[] = []
+  page.on('request', request => {
+    if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname)
+  })
+  await page.goto('./')
+  await expect(page.locator('#canvas-scene .shape-line').first()).toBeVisible()
+  expect(scripts.filter(name => /Modal-|sample-doc-|pattern-library-|pdfjs|tracing-pdf-render/.test(name))).toEqual([])
+  const open = page.getByRole('button', { name: 'Help', exact: true }).first()
+  await open.click()
+  const dialog = page.getByRole('dialog', { name: 'Help and about' })
+  const shortcuts = dialog.getByRole('tab', { name: 'Shortcuts' })
+  await shortcuts.click()
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await open.click()
+  await expect(shortcuts).toHaveAttribute('aria-selected', 'true')
+  expect(scripts.filter(name => name.includes('HelpModal-'))).toHaveLength(1)
+})
+
 test('a pattern PDF imports in the built bundle', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(String(error)))

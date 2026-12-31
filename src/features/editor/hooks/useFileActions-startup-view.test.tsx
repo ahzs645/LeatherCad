@@ -11,9 +11,9 @@ const deferredSample = vi.hoisted(() => {
   const ready = new Promise<void>(resolve => { release = resolve })
   return { ready, release }
 })
-vi.mock('../data/sample-doc', async () => {
+vi.mock('../data/starter-wallet', async () => {
   await deferredSample.ready
-  return { DEFAULT_PRESET_ID: 'sample', PRESET_DOCS: [{ id: 'sample', label: 'Sample', doc: { version: 1, units: 'mm', layers: [], lineTypes: [], activeLayerId: '', activeLineTypeId: '', objects: [], foldLines: [] } }] }
+  return { STARTER_PRESET: { id: 'trifold', label: 'Sample', doc: { version: 1, units: 'mm', layers: [], lineTypes: [], activeLayerId: '', activeLineTypeId: '', objects: [], foldLines: [] } } }
 })
 vi.mock('../localdb/editor-local-data-client', () => ({ withEditorLocalDataClient: vi.fn(async () => null) }))
 
@@ -38,6 +38,7 @@ it('keeps 3D and Split deep links when startup sample data resolves, while manua
     let pending!: Promise<void>
     await act(async () => { pending = actions.handleLoadPreset(undefined, () => true); await Promise.resolve() })
     expect(window.location.pathname).toBe(path)
+    if (expectedMode === 'preview') expect(applyLoadedDocument).not.toHaveBeenCalled()
     await act(async () => { deferredSample.release(); await pending })
     expect(applyLoadedDocument).toHaveBeenCalledOnce()
     expect(JSON.parse(rendered.container.querySelector('output')!.textContent)).toEqual({ mobileViewMode: expectedMode, showMobileMenu: true, showThreePreview: true })

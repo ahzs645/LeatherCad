@@ -1,4 +1,5 @@
-import { lazy, Suspense, type ChangeEventHandler, type ComponentProps, type RefObject } from 'react'
+import { DeferredModal } from './DeferredModal'
+import { lazy, type ChangeEventHandler, type ComponentProps, type RefObject } from 'react'
 import { EditorHiddenInputs, type EditorHiddenInputsProps } from './EditorHiddenInputs'
 import { EditorModalStack } from './EditorModalStack'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -47,13 +48,13 @@ export function EditorOverlayHost({
       <ErrorBoundary>
         <EditorModalStack {...modalStackProps} />
       </ErrorBoundary>
-      <Suspense fallback={null}>
+      <DeferredModal open={projectMemoModalProps.open}>
         <ProjectMemoModal {...projectMemoModalProps} />
-      </Suspense>
+      </DeferredModal>
       {pieceInspectorModalProps ? <PieceInspectorModal {...pieceInspectorModalProps} /> : null}
-      <Suspense fallback={null}>
+      <DeferredModal open={nestingModalProps.open}>
         <NestingModal {...nestingModalProps} />
-      </Suspense>
+      </DeferredModal>
       <ErrorBoundary>
         <CuttingListHost />
         <ClosureLibraryHost />

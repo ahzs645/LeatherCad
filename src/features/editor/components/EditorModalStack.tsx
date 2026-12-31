@@ -1,4 +1,5 @@
 import { PatternLibraryHost } from './PatternLibraryHost'
+import { DeferredModal } from './DeferredModal'
 import { lazy, Suspense, type ComponentProps } from 'react'
 import { LineTypePalette } from './LineTypePalette'
 
@@ -145,34 +146,34 @@ export function EditorModalStack({
   return (
     <>
       <LineTypePalette {...lineTypePaletteProps} />
-      <Suspense fallback={null}>
+      <DeferredModal open={helpModalProps.open}>
         <HelpModal {...helpModalProps} />
-      </Suspense>
-      <Suspense fallback={null}>
+      </DeferredModal>
+      <DeferredModal open={layerColorModalProps.open}>
         <LayerColorModal {...layerColorModalProps} />
-      </Suspense>
-      <Suspense fallback={null}>
+      </DeferredModal>
+      <DeferredModal open={exportModalProps.open}>
         <ExportModal {...exportModalProps} />
-      </Suspense>
-      <Suspense fallback={null}>
+      </DeferredModal>
+      <DeferredModal open={exportOptionsModalProps.open}>
         <ExportOptionsModal {...exportOptionsModalProps} />
-      </Suspense>
-      <Suspense fallback={null}>
+      </DeferredModal>
+      <DeferredModal open={localProjectsModalProps.open}>
         <LocalProjectsModal {...localProjectsModalProps} />
-      </Suspense>
-      <Suspense fallback={null}>
+      </DeferredModal>
+      <DeferredModal open={templateRepositoryModalProps.open}>
         <TemplateRepositoryModal {...templateRepositoryModalProps} />
-      </Suspense>
+      </DeferredModal>
       <PatternLibraryHost {...patternLibraryModalProps} />
-      <Suspense fallback={null}>
+      <DeferredModal open={patternToolsModalProps.open}>
         <PatternToolsModal {...patternToolsModalProps} />
-      </Suspense>
-      <Suspense fallback={null}>
+      </DeferredModal>
+      <DeferredModal open={aiBuilderModalProps.open}>
         <AiBuilderModal {...aiBuilderModalProps} />
-      </Suspense>
-      <Suspense fallback={null}>
+      </DeferredModal>
+      <DeferredModal open={tracingModalProps.open}>
         <TracingModal {...tracingModalProps} />
-      </Suspense>
+      </DeferredModal>
       {svgImportOptionsModalProps?.open && (
         <Suspense fallback={null}>
           <SvgImportOptionsModal
@@ -181,34 +182,34 @@ export function EditorModalStack({
           />
         </Suspense>
       )}
-      <Suspense fallback={null}>
+      <DeferredModal open={printPreviewModalProps.open}>
         <PrintPreviewModal {...printPreviewModalProps} />
-      </Suspense>
+      </DeferredModal>
       {stitchSimulatorModalProps && (
-        <Suspense fallback={null}>
+        <DeferredModal open={stitchSimulatorModalProps.open}>
           <StitchSimulatorModal
             key={`${stitchSimulatorModalProps.open}-${stitchSimulatorModalProps.settings.stitchType}-${stitchSimulatorModalProps.settings.endHoleId ?? 'end'}-${stitchSimulatorModalProps.stitchHoleCount}`}
             {...stitchSimulatorModalProps}
           />
-        </Suspense>
+        </DeferredModal>
       )}
       {boxStitchModalProps && (
-        <Suspense fallback={null}>
+        <DeferredModal open={boxStitchModalProps.open}>
           <BoxStitchModal {...boxStitchModalProps} />
-        </Suspense>
+        </DeferredModal>
       )}
       {boxStitchHelperModalProps && (
-        <Suspense fallback={null}>
+        <DeferredModal open={boxStitchHelperModalProps.open}>
           <BoxStitchHelperModal
             key={`${boxStitchHelperModalProps.open}-${boxStitchHelperModalProps.settings.distanceMm}-${boxStitchHelperModalProps.settings.stretchCompensationPercent}-${boxStitchHelperModalProps.selectedShapeCount}`}
             {...boxStitchHelperModalProps}
           />
-        </Suspense>
+        </DeferredModal>
       )}
       {mandalaModalProps && (
-        <Suspense fallback={null}>
+        <DeferredModal open={mandalaModalProps.open}>
           <MandalaModal {...mandalaModalProps} />
-        </Suspense>
+        </DeferredModal>
       )}
       {wizardModalProps?.open && (
         <Suspense fallback={null}>
@@ -221,9 +222,9 @@ export function EditorModalStack({
         </Suspense>
       )}
       {letterStampModalProps && (
-        <Suspense fallback={null}>
+        <DeferredModal open={letterStampModalProps.open}>
           <LetterStampModal {...letterStampModalProps} />
-        </Suspense>
+        </DeferredModal>
       )}
       {changeShapeSizeModalProps?.open && (
         <Suspense fallback={null}>
