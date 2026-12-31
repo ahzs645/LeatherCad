@@ -213,6 +213,16 @@ describe('the tools', () => {
     for (const other of ['Letter stamps', 'Skiving knife', 'Edge paint']) expect(keys).not.toContain(other)
   })
 
+  it('has letters stamped where they are drawn to be, and not where they only say what a piece is', () => {
+    const doc = trifoldWallet()
+    const [outline] = doc.objects
+    const guide = doc.lineTypes.find(({ role }) => role === 'guide') ?? { ...doc.lineTypes[0], id: 'guide', role: 'guide' as const }
+    const text = (id: string, lineTypeId: string) => ({ id, type: 'text', layerId: outline.layerId, lineTypeId, start: { x: 20, y: 20 }, end: { x: 40, y: 20 }, text: id, fontFamily: 'Arial', fontSizeMm: 5, transform: 'none', radiusMm: 0, sweepDeg: 0 }) as Shape
+    const plus = { ...doc, lineTypes: [...doc.lineTypes.filter(({ id }) => id !== guide.id), guide], objects: [...doc.objects, text('MADE BY HAND', outline.lineTypeId!), text('BACK', guide.id)] }
+    const { steps } = buildCuttingList(open(plus), 1.2)
+    expect(steps.filter(({ id }) => id.startsWith('stamp:')).map(({ id }) => id)).toEqual(['stamp:MADE BY HAND'])
+  })
+
   it('go when the steps that use them are left out', () => {
     const { steps } = wallet()
     const changes = Object.fromEntries(steps.filter(({ id }) => id.startsWith('sew:')).map(({ id }) => [id, { isHidden: true }]))

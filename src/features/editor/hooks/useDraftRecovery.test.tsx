@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanupRender, renderForTest } from '../../../test/render'
 import { parseImportedJsonDocument } from '../editor-json-import'
 import { configureEditorCloudAuth, signInToEditorCloud } from '../localdb/editor-cloud-connection'
-import { createDraftSnapshot, DRAFT_KEYS, persistDraftSnapshot, readRecoveryDrafts } from '../ops/draft-recovery'
+import { createDraftSnapshot, DRAFT_KEYS, markReopening, persistDraftSnapshot, readRecoveryDrafts, stoppedWhileReopening } from '../ops/draft-recovery'
 import { useDraftRecovery } from './useDraftRecovery'
 import { useAutoSave } from './useAutoSave'
 import type { DocFile } from '../cad/cad-types'
@@ -29,13 +29,13 @@ beforeEach(() => {
 })
 afterEach(() => { cleanupRender(rendered); rendered = null; unregister?.(); unregister = undefined; vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers() })
 
-function mount(initialName = 'Current', autoSave = false) {
+function mount(initialName = 'Current', autoSave = false, opensLast = false, untouched: string[] = []) {
   let recovery!: ReturnType<typeof useDraftRecovery>
   const apply = vi.fn<(doc: DocFile, status: string) => void>(), active = vi.fn(), status = vi.fn()
   function Harness({ name }: { name: string }) {
     recovery = useDraftRecovery({ buildDoc: () => doc(name), applyLoadedDocument: apply,
-      activeLocalDocumentId: 'named-project', setActiveLocalDocumentId: active, setStatus: status })
-    useAutoSave({ enabled: autoSave && recovery.ready, intervalMs: 50, buildDoc: () => doc(name), setStatus: status, onFailure: recovery.onAutoSaveFailure })
+      activeLocalDocumentId: 'named-project', setActiveLocalDocumentId: active, setStatus: status, autoSaveEnabled: opensLast })
+    useAutoSave({ isUntouched: raw => untouched.includes((JSON.parse(raw) as DocFile).documentName!), enabled: autoSave && recovery.ready, intervalMs: 50, buildDoc: () => doc(name), setStatus: status, onFailure: recovery.onAutoSaveFailure })
     return createElement('output', { 'data-ready': recovery.ready }, recovery.props.error)
   }
   rendered = renderForTest(createElement(Harness, { name: initialName }))
@@ -56,6 +56,57 @@ describe('startup draft recovery and sign-in navigation', () => {
     await act(async () => { await view.recovery().props.onRecover() })
     expect(view.apply.mock.calls[0][0].documentName).toBe('Previous draft')
     expect(view.recovery().ready).toBe(true)
+  })
+  it('opens the last drawing again without asking while automatic saving is on', async () => {
+    const previous = createDraftSnapshot(JSON.stringify(doc('Last drawing')), 'autosave', 'named-project')
+    await persistDraftSnapshot(previous)
+    const view = mount('Startup default', true, true)
+    await vi.waitFor(() => expect(view.recovery().ready).toBe(true))
+    expect(view.apply.mock.calls[0][0].documentName).toBe('Last drawing')
+    expect(view.active).toHaveBeenCalledWith('named-project')
+    expect(view.recovery().restored).toBe(true)
+    expect(view.recovery().props.draft).toBeUndefined()
+  })
+  it('asks about a drawing the app stopped on the last time it opened it', async () => {
+    await persistDraftSnapshot(createDraftSnapshot(JSON.stringify(doc('Too much')), 'autosave'))
+    markReopening()
+    const view = mount('Startup default', true, true)
+    await vi.waitFor(() => expect(view.recovery().props.draft).toBeDefined())
+    expect(view.apply).not.toHaveBeenCalled()
+    expect(view.recovery().props.error).toContain('stopped while')
+    await act(async () => { await view.recovery().props.onDiscard() })
+    expect(stoppedWhileReopening()).toBe(false)
+  })
+  it('asks about a damaged draft and one without a date, and keeps an opened project', async () => {
+    localStorage.setItem('leathercad-autosave-v1', JSON.stringify(doc('Old kind of draft')))
+    const old = mount('Startup default', true, true)
+    await vi.waitFor(() => expect(old.recovery().props.draft).toBeDefined())
+    expect(old.apply).not.toHaveBeenCalled()
+    cleanupRender(rendered); rendered = null
+    localStorage.setItem(DRAFT_KEYS.autosave, 'damaged')
+    const damaged = mount('Startup default', true, true)
+    await vi.waitFor(() => expect(damaged.recovery().props.draft?.error).toContain('damaged'))
+    cleanupRender(rendered); rendered = null
+    await persistDraftSnapshot(createDraftSnapshot(JSON.stringify(doc('Last drawing')), 'autosave'))
+    window.history.replaceState(null, '', '/?openLocalDoc=explicit-project')
+    const explicit = mount('Explicit project', true, true)
+    await vi.waitFor(() => expect(explicit.recovery().props.loading).toBe(false))
+    expect(explicit.apply).not.toHaveBeenCalled()
+  })
+  it('saves only what was changed, and never the untouched sample', async () => {
+    const view = mount('Sample', true, true, ['Sample'])
+    await vi.waitFor(() => expect(view.recovery().ready).toBe(true))
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)) })
+    window.dispatchEvent(new Event('pagehide'))
+    expect(await readRecoveryDrafts()).toEqual([])
+    view.rerender('Worked on')
+    await vi.waitFor(async () => expect(await readRecoveryDrafts()).toHaveLength(1))
+    const { id } = (await readRecoveryDrafts())[0].snapshot!
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 120)) })
+    expect((await readRecoveryDrafts())[0].snapshot?.id).toBe(id)
+    // Everything undone again: that is what has to be there next time.
+    view.rerender('Sample')
+    await vi.waitFor(async () => expect((await readRecoveryDrafts())[0].snapshot?.serializedDoc).toContain('Sample'))
   })
   it('keeps damaged drafts available and does not mutate the open drawing', async () => {
     localStorage.setItem(DRAFT_KEYS.autosave, 'damaged recovery bytes')
