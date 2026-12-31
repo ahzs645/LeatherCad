@@ -5,6 +5,7 @@ import { updateDrawingCheck, useDrawingCheck } from '../../ops/drawing-check-sto
 import { requestCanvasPoint } from '../../ops/editor-events'
 import { useEditorUIActions } from '../../state/providers/EditorUIStateProvider'
 import { useOptionalEditorDocumentApi } from '../../state/providers/EditorDocumentStateProvider'
+import { fillText } from '../../ops/fill-text'
 
 const FAULT_LABELS: Record<DrawingFaultKind, string> = {
   gap: 'Ends do not meet',
@@ -76,21 +77,21 @@ export function DrawingCheckBar({ shapes, layers }: { shapes: Shape[]; layers: L
     const fixed = fixFault(shapes, active, locked)
     if (fixed) commit(fixed)
     setStatus(fixed
-      ? 'Fixed'
+      ? t('Fixed.drawing', 'Fixed')
       : active.shapeIds.some((id) => locked.has(id)) ? 'Not changed: the shape is locked' : 'Not changed: no small move puts this right')
   }
 
   const fixAll = () => {
     const result = fixAllFaults(shapes, locked)
     if (result.after < result.before) commit(result.shapes)
-    setStatus(result.after === 0 ? `Fixed ${result.before}` : `Fixed ${result.before - result.after}, ${result.after} left to do by hand`)
+    setStatus(fillText(t(result.after === 0 ? 'Fixed {count}' : 'Fixed {count}, {left} left to do by hand'), { count: result.before - result.after, left: result.after }))
   }
 
   return (
     <div className="drawing-check-bar" role="region" aria-label={t('Drawing check')} data-testid="drawing-check-bar">
       <strong>{t('Check')}</strong>
       <span aria-live="polite">
-        {active ? `${index + 1} / ${faults.length} · ${describe(active, t)}` : faults.length === 0 ? t('Nothing found') : `${faults.length} ${t('found')}`}
+        {active ? `${index + 1} / ${faults.length} · ${describe(active, t)}` : faults.length === 0 ? t('Nothing found') : fillText(t('{count} found'), { count: faults.length })}
       </span>
       <button type="button" data-testid="drawing-check-previous" aria-label={t('Previous')} title={t('Previous')} disabled={faults.length === 0} onClick={() => step(-1)}>‹</button>
       <button type="button" data-testid="drawing-check-next" aria-label={t('Next')} title={t('Next')} disabled={faults.length === 0} onClick={() => step(1)}>›</button>

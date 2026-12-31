@@ -54,14 +54,14 @@ export function TopbarToolSection({
           </select>
           <div className="mobile-view-inline-tabs" role="tablist" aria-label={t('Mobile view mode')}>
             <button className={mobileViewMode === 'editor' ? 'active' : ''} onClick={() => onSetMobileViewMode('editor')}>
-              2D
+              {t('2D')}
             </button>
             <button
               className={mobileViewMode === 'preview' ? 'active' : ''}
               onClick={() => onSetMobileViewMode('preview')}
               disabled={!showThreePreview}
             >
-              3D
+              {t('3D')}
             </button>
             <button
               className={mobileViewMode === 'split' ? 'active' : ''}

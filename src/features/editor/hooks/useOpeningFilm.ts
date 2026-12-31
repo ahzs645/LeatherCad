@@ -3,6 +3,7 @@ import { encodeFilm } from '../three/film-encoder'
 import { FILM_SIZES, filmFrames, filmSeconds, type FilmSettings } from '../three/opening-film'
 import type { ThreeBridge } from '../three/three-bridge'
 import type { OpenClose } from './useOpening'
+import { sayNow, translateNow } from '../ops/fill-text'
 
 export const filmName = (shape: string) => `leathercad-opening-${shape}`
 
@@ -49,7 +50,7 @@ export function useOpeningFilm(bridgeRef: RefObject<ThreeBridge | null>, openClo
       setTimeout(() => URL.revokeObjectURL(url), 10_000)
       said = `Saved ${link.download}: ${Math.round(frames.length / fps)} seconds, ${width} × ${height}, ${(blob.size / 1e6).toFixed(1)} MB.`
     } catch (error) {
-      said = abort.signal.aborted ? 'Stopped. No video was saved.' : `No video was saved. ${error instanceof Error ? error.message : 'Something went wrong'}.`
+      said = abort.signal.aborted ? 'Stopped. No video was saved.' : sayNow('No video was saved. {reason}.', { reason: translateNow(error instanceof Error ? error.message : 'Something went wrong') })
     } finally {
       film?.end()
       bridge.setOpened(opened())

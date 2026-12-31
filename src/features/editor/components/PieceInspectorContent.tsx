@@ -15,6 +15,8 @@ import { AVAILABLE_PIECE_LABEL_TOKENS } from '../ops/pattern-piece-ops'
 import type { SeamSide, SeamSideMeasure } from '../assembly/seam-spans'
 import { SeamConnectionEditor } from './SeamConnectionEditor'
 import type { InternalPath } from '../ops/pattern-piece-ops'
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 
 type PieceSeamConnectionEntry = {
   connection: SeamConnection
@@ -82,11 +84,12 @@ export function PieceInspectorContent({
   onUpdatePlacementLabel,
   onDeletePlacementLabel,
 }: PieceInspectorContentProps) {
+  const t = useTranslate()
   if (!piece) {
     return (
       <div className="control-block">
-        <h3>Piece inspector</h3>
-        <p className="hint">Select or create a pattern piece to edit its metadata, seam allowances, labels, and 3D placement details.</p>
+        <h3>{t('Piece inspector')}</h3>
+        <p className="hint">{t('Select or create a pattern piece to edit its metadata, seam allowances, labels, and 3D placement details.')}</p>
       </div>
     )
   }
@@ -94,9 +97,9 @@ export function PieceInspectorContent({
   return (
     <>
       <div className="control-block">
-        <h3>Metadata</h3>
+        <h3>{t('Metadata')}</h3>
         <label className="layer-field">
-          <span>Name</span>
+          <span>{t('Name')}</span>
           <input
             autoFocus={autoFocusName}
             value={piece.name}
@@ -104,7 +107,7 @@ export function PieceInspectorContent({
           />
         </label>
         <label className="layer-field">
-          <span>Quantity</span>
+          <span>{t('Quantity')}</span>
           <input
             type="number"
             min={1}
@@ -118,81 +121,81 @@ export function PieceInspectorContent({
           />
         </label>
         <label className="layer-field">
-          <span>Code</span>
+          <span>{t('Code')}</span>
           <input value={piece.code ?? ''} onChange={(event) => onUpdatePiece({ code: event.target.value || undefined })} />
         </label>
         <label className="layer-field">
-          <span>Annotation</span>
+          <span>{t('Annotation')}</span>
           <input value={piece.annotation ?? ''} onChange={(event) => onUpdatePiece({ annotation: event.target.value })} />
         </label>
         <label className="layer-field">
-          <span>Material</span>
+          <span>{t('Material')}</span>
           <input value={piece.material ?? ''} onChange={(event) => onUpdatePiece({ material: event.target.value || undefined })} />
         </label>
         <label className="layer-field">
-          <span>Material side</span>
+          <span>{t('Material side')}</span>
           <select
             value={piece.materialSide ?? 'either'}
             onChange={(event) => onUpdatePiece({ materialSide: event.target.value as PatternPiece['materialSide'] })}
           >
-            <option value="either">Either</option>
-            <option value="grain">Grain</option>
-            <option value="flesh">Flesh</option>
+            <option value="either">{t('Either')}</option>
+            <option value="grain">{t('Grain')}</option>
+            <option value="flesh">{t('Flesh')}</option>
           </select>
         </label>
         <label className="layer-field">
-          <span>Orientation</span>
+          <span>{t('Orientation')}</span>
           <select value={piece.orientation} onChange={(event) => onUpdatePiece({ orientation: event.target.value as PatternPiece['orientation'] })}>
-            <option value="any">Any</option>
-            <option value="horizontal">Horizontal</option>
-            <option value="vertical">Vertical</option>
+            <option value="any">{t('Any')}</option>
+            <option value="horizontal">{t('Horizontal')}</option>
+            <option value="vertical">{t('Vertical')}</option>
           </select>
         </label>
         <label className="layer-field">
-          <span>Notes</span>
+          <span>{t('Notes')}</span>
           <input value={piece.notes ?? ''} onChange={(event) => onUpdatePiece({ notes: event.target.value || undefined })} />
         </label>
         <label className="layer-toggle-item">
           <input type="checkbox" checked={piece.onFold} onChange={(event) => onUpdatePiece({ onFold: event.target.checked })} />
-          <span>On fold</span>
+          <span>{t('On fold')}</span>
         </label>
         <label className="layer-toggle-item">
           <input type="checkbox" checked={piece.mirrorPair === true} onChange={(event) => onUpdatePiece({ mirrorPair: event.target.checked })} />
-          <span>Mirror pair</span>
+          <span>{t('Mirror pair')}</span>
         </label>
         <label className="layer-toggle-item">
           <input type="checkbox" checked={piece.allowFlip} onChange={(event) => onUpdatePiece({ allowFlip: event.target.checked })} />
-          <span>Allow flip in layout</span>
+          <span>{t('Allow flip in layout')}</span>
         </label>
         <label className="layer-toggle-item">
           <input type="checkbox" checked={piece.includeInLayout} onChange={(event) => onUpdatePiece({ includeInLayout: event.target.checked })} />
-          <span>Include in layout</span>
+          <span>{t('Include in layout')}</span>
         </label>
         <label className="layer-toggle-item">
           <input type="checkbox" checked={piece.locked} onChange={(event) => onUpdatePiece({ locked: event.target.checked })} />
-          <span>Lock piece metadata</span>
+          <span>{t('Lock piece metadata')}</span>
         </label>
       </div>
 
       <div className="control-block">
-        <h3>Edge finish</h3>
+        <h3>{t('Edge finish')}</h3>
         <EdgeFinishFields finish={piece.edgeFinish ?? RAW_EDGE} onChange={(update) => onUpdatePiece({ edgeFinish: update(piece.edgeFinish) })} />
       </div>
 
       <div className="control-block">
-        <h3>Skiving</h3>
+        <h3>{t('Skiving')}</h3>
         <SkiveFields key={piece.id} skive={piece.skive} onChange={(skive) => onUpdatePiece({ skive })} />
       </div>
 
       <div className="control-block">
-        <h3>Fabric inside</h3>
+        <h3>{t('Fabric inside')}</h3>
         <ClothFields key={piece.id} cloth={piece.cloth} onChange={(cloth) => onUpdatePiece({ cloth })} />
       </div>
 
       <div className="control-block">
-        <h3>Internal paths</h3>
+        <h3>{t('Internal paths')}</h3>
         {internalPaths.length === 0 ? (
-          <p className="hint">No additional shapes on this layer are available to link.</p>
+          <p className="hint">{t('No additional shapes on this layer are available to link.')}</p>
         ) : (
           <div className="pattern-toggle-grid">
             {internalPaths.map(({ id, shapeIds, label }) => (
@@ -211,20 +214,20 @@ export function PieceInspectorContent({
 
       {grainline && (
         <div className="control-block">
-          <h3>Grainline</h3>
+          <h3>{t('Grainline')}</h3>
           <label className="layer-toggle-item">
             <input type="checkbox" checked={grainline.visible} onChange={(event) => onUpdateGrainline({ visible: event.target.checked })} />
-            <span>Show grainline</span>
+            <span>{t('Show grainline')}</span>
           </label>
           <label className="layer-field">
-            <span>Mode</span>
+            <span>{t('Mode')}</span>
             <select value={grainline.mode} onChange={(event) => onUpdateGrainline({ mode: event.target.value as PieceGrainline['mode'] })}>
-              <option value="auto">Auto</option>
-              <option value="fixed">Fixed</option>
+              <option value="auto">{t('Auto')}</option>
+              <option value="fixed">{t('Fixed.angle', 'Fixed')}</option>
             </select>
           </label>
           <label className="layer-field">
-            <span>Length (mm)</span>
+            <span>{t('Length (mm)')}</span>
             <input
               type="number"
               min={1}
@@ -233,7 +236,7 @@ export function PieceInspectorContent({
             />
           </label>
           <label className="layer-field">
-            <span>Rotation (deg)</span>
+            <span>{t('Rotation (deg)')}</span>
             <input
               type="number"
               value={grainline.rotationDeg}
@@ -245,29 +248,29 @@ export function PieceInspectorContent({
 
       {pieceLabel && (
         <div className="control-block">
-          <h3>Piece label</h3>
+          <h3>{t('Piece label')}</h3>
           <label className="layer-toggle-item">
             <input type="checkbox" checked={pieceLabel.visible} onChange={(event) => onUpdatePieceLabel({ visible: event.target.checked })} />
-            <span>Show label</span>
+            <span>{t('Show label')}</span>
           </label>
           <label className="layer-field">
-            <span>Template</span>
+            <span>{t('Template')}</span>
             <input value={pieceLabel.textTemplate} onChange={(event) => onUpdatePieceLabel({ textTemplate: event.target.value })} />
           </label>
           <label className="layer-field">
-            <span>Offset X</span>
+            <span>{t('Offset X')}</span>
             <input type="number" value={pieceLabel.offsetX} onChange={(event) => onUpdatePieceLabel({ offsetX: parseNumber(event.target.value, pieceLabel.offsetX) })} />
           </label>
           <label className="layer-field">
-            <span>Offset Y</span>
+            <span>{t('Offset Y')}</span>
             <input type="number" value={pieceLabel.offsetY} onChange={(event) => onUpdatePieceLabel({ offsetY: parseNumber(event.target.value, pieceLabel.offsetY) })} />
           </label>
           <label className="layer-field">
-            <span>Rotation (deg)</span>
+            <span>{t('Rotation (deg)')}</span>
             <input type="number" value={pieceLabel.rotationDeg} onChange={(event) => onUpdatePieceLabel({ rotationDeg: parseNumber(event.target.value, pieceLabel.rotationDeg) })} />
           </label>
           <label className="layer-field">
-            <span>Font size (mm)</span>
+            <span>{t('Font size (mm)')}</span>
             <input
               type="number"
               min={2}
@@ -275,27 +278,27 @@ export function PieceInspectorContent({
               onChange={(event) => onUpdatePieceLabel({ fontSizeMm: Math.max(2, parseNumber(event.target.value, pieceLabel.fontSizeMm)) })}
             />
           </label>
-          <p className="hint">Tokens: {AVAILABLE_PIECE_LABEL_TOKENS.join(', ')}</p>
+          <p className="hint">{fillText(t('Tokens: {tokens}'), { tokens: AVAILABLE_PIECE_LABEL_TOKENS.join(', ') })}</p>
         </div>
       )}
 
       {patternLabel && (
         <div className="control-block">
-          <h3>Pattern label</h3>
+          <h3>{t('Pattern label')}</h3>
           <label className="layer-toggle-item">
             <input type="checkbox" checked={patternLabel.visible} onChange={(event) => onUpdatePatternLabel({ visible: event.target.checked })} />
-            <span>Show pattern label</span>
+            <span>{t('Show pattern label')}</span>
           </label>
           <label className="layer-field">
-            <span>Template</span>
+            <span>{t('Template')}</span>
             <input value={patternLabel.textTemplate} onChange={(event) => onUpdatePatternLabel({ textTemplate: event.target.value })} />
           </label>
           <label className="layer-field">
-            <span>Rotation (deg)</span>
+            <span>{t('Rotation (deg)')}</span>
             <input type="number" value={patternLabel.rotationDeg} onChange={(event) => onUpdatePatternLabel({ rotationDeg: parseNumber(event.target.value, patternLabel.rotationDeg) })} />
           </label>
           <label className="layer-field">
-            <span>Font size (mm)</span>
+            <span>{t('Font size (mm)')}</span>
             <input
               type="number"
               min={2}
@@ -308,13 +311,13 @@ export function PieceInspectorContent({
 
       {seamAllowance && (
         <div className="control-block">
-          <h3>Seam allowance</h3>
+          <h3>{t('Seam allowance')}</h3>
           <label className="layer-toggle-item">
             <input type="checkbox" checked={seamAllowance.enabled} onChange={(event) => onUpdateSeamAllowance({ enabled: event.target.checked })} />
-            <span>Enable seam allowance</span>
+            <span>{t('Enable seam allowance')}</span>
           </label>
           <label className="layer-field">
-            <span>Default offset (mm)</span>
+            <span>{t('Default offset (mm)')}</span>
             <input
               type="number"
               min={0}
@@ -338,17 +341,17 @@ export function PieceInspectorContent({
               }
               disabled={edgeCount <= 0}
             >
-              Add edge override
+              {t('Add edge override')}
             </button>
           </div>
           {seamAllowance.edgeOverrides.length === 0 ? (
-            <p className="hint">No edge overrides yet. Add one to vary seam width by boundary segment.</p>
+            <p className="hint">{t('No edge overrides yet. Add one to vary seam width by boundary segment.')}</p>
           ) : (
             <div className="pattern-toggle-grid">
               {seamAllowance.edgeOverrides.map((override, index) => (
                 <div key={`${override.edgeIndex}-${index}`} className="layer-toggle-item">
                   <label className="layer-field">
-                    <span>Edge</span>
+                    <span>{t('Edge')}</span>
                     <input
                       type="number"
                       min={1}
@@ -365,7 +368,7 @@ export function PieceInspectorContent({
                     />
                   </label>
                   <label className="layer-field">
-                    <span>Offset</span>
+                    <span>{t('Offset')}</span>
                     <input
                       type="number"
                       min={0.1}
@@ -389,7 +392,7 @@ export function PieceInspectorContent({
                       })
                     }
                   >
-                    Remove
+                    {t('Remove')}
                   </button>
                 </div>
               ))}
@@ -399,9 +402,9 @@ export function PieceInspectorContent({
       )}
 
       <div className="control-block">
-        <h3>Seam connections</h3>
+        <h3>{t('Seam connections')}</h3>
         {seamConnections.length === 0 ? (
-          <p className="hint">Use the Seam tool to connect this piece edge to another piece edge.</p>
+          <p className="hint">{t('Use the Seam tool to connect this piece edge to another piece edge.')}</p>
         ) : (
           <div className="pattern-toggle-grid">
             {seamConnections.map(({ connection, counterpartPieceName, sides }, index) => (
@@ -421,16 +424,16 @@ export function PieceInspectorContent({
       </div>
 
       <div className="control-block">
-        <h3>Notches</h3>
+        <h3>{t('Notches')}</h3>
         {notches.length === 0 ? (
-          <p className="hint">Use the Piece Notch tool to place new notches on the boundary.</p>
+          <p className="hint">{t('Use the Piece Notch tool to place new notches on the boundary.')}</p>
         ) : (
           <div className="pattern-toggle-grid">
             {notches.map((notch, index) => (
               <div key={notch.id} className="layer-toggle-item">
-                <span>{`${index + 1}. ${notch.style} notch`}</span>
+                <span>{`${index + 1}. ${t(`${notch.style} notch`)}`}</span>
                 <label className="layer-field">
-                  <span>Edge</span>
+                  <span>{t('Edge')}</span>
                   <input
                     type="number"
                     min={1}
@@ -444,7 +447,7 @@ export function PieceInspectorContent({
                   />
                 </label>
                 <label className="layer-field">
-                  <span>Position (%)</span>
+                  <span>{t('Position (%)')}</span>
                   <input
                     type="number"
                     min={0}
@@ -458,15 +461,15 @@ export function PieceInspectorContent({
                   />
                 </label>
                 <label className="layer-field">
-                  <span>Style</span>
+                  <span>{t('Style')}</span>
                   <select value={notch.style} onChange={(event) => onUpdateNotch(notch.id, { style: event.target.value as PieceNotch['style'] })}>
-                    <option value="single">Single</option>
-                    <option value="double">Double</option>
-                    <option value="v">V</option>
+                    <option value="single">{t('Single')}</option>
+                    <option value="double">{t('Double')}</option>
+                    <option value="v">{t('V')}</option>
                   </select>
                 </label>
                 <label className="layer-field">
-                  <span>Length</span>
+                  <span>{t('Length')}</span>
                   <input
                     type="number"
                     min={0.5}
@@ -476,7 +479,7 @@ export function PieceInspectorContent({
                   />
                 </label>
                 <label className="layer-field">
-                  <span>Width</span>
+                  <span>{t('Width')}</span>
                   <input
                     type="number"
                     min={0}
@@ -487,10 +490,10 @@ export function PieceInspectorContent({
                 </label>
                 <label className="layer-toggle-item">
                   <input type="checkbox" checked={notch.showOnSeam} onChange={(event) => onUpdateNotch(notch.id, { showOnSeam: event.target.checked })} />
-                  <span>Show on seam</span>
+                  <span>{t('Show on seam')}</span>
                 </label>
                 <button type="button" onClick={() => onDeleteNotch(notch.id)}>
-                  Delete
+                  {t('Delete')}
                 </button>
               </div>
             ))}
@@ -499,46 +502,46 @@ export function PieceInspectorContent({
       </div>
 
       <div className="control-block">
-        <h3>Placement labels</h3>
+        <h3>{t('Placement labels')}</h3>
         <div className="line-type-modal-actions">
           <button type="button" onClick={onAddPlacementLabel}>
-            Add placement label
+            {t('Add placement label')}
           </button>
         </div>
         {placementLabels.length === 0 ? (
-          <p className="hint">Add placement labels for snap centers, fold marks, or text callouts.</p>
+          <p className="hint">{t('Add placement labels for snap centers, fold marks, or text callouts.')}</p>
         ) : (
           <div className="pattern-toggle-grid">
             {placementLabels.map((label, index) => (
               <div key={label.id} className="layer-toggle-item">
                 <span>{`${index + 1}. ${label.name}`}</span>
                 <label className="layer-field">
-                  <span>Name</span>
+                  <span>{t('Name')}</span>
                   <input value={label.name} onChange={(event) => onUpdatePlacementLabel(label.id, { name: event.target.value })} />
                 </label>
                 <label className="layer-field">
-                  <span>Kind</span>
+                  <span>{t('Kind')}</span>
                   <select value={label.kind} onChange={(event) => onUpdatePlacementLabel(label.id, { kind: event.target.value as PiecePlacementLabel['kind'] })}>
-                    <option value="cross">Cross</option>
-                    <option value="box">Box</option>
-                    <option value="circle">Circle</option>
-                    <option value="text">Text</option>
+                    <option value="cross">{t('Cross')}</option>
+                    <option value="box">{t('Box')}</option>
+                    <option value="circle">{t('Circle')}</option>
+                    <option value="text">{t('Text')}</option>
                   </select>
                 </label>
                 <label className="layer-field">
-                  <span>Anchor</span>
+                  <span>{t('Anchor')}</span>
                   <select
                     value={label.anchor}
                     onChange={(event) => onUpdatePlacementLabel(label.id, { anchor: event.target.value as PiecePlacementLabel['anchor'] })}
                   >
-                    <option value="center">Center</option>
-                    <option value="edge">Edge</option>
+                    <option value="center">{t('Center')}</option>
+                    <option value="edge">{t('Edge')}</option>
                   </select>
                 </label>
                 {label.anchor === 'edge' && (
                   <>
                     <label className="layer-field">
-                      <span>Edge</span>
+                      <span>{t('Edge')}</span>
                       <input
                         type="number"
                         min={1}
@@ -552,7 +555,7 @@ export function PieceInspectorContent({
                       />
                     </label>
                     <label className="layer-field">
-                      <span>Position (%)</span>
+                      <span>{t('Position (%)')}</span>
                       <input
                         type="number"
                         min={0}
@@ -568,7 +571,7 @@ export function PieceInspectorContent({
                   </>
                 )}
                 <label className="layer-field">
-                  <span>Offset X</span>
+                  <span>{t('Offset X')}</span>
                   <input
                     type="number"
                     value={label.offsetX}
@@ -576,7 +579,7 @@ export function PieceInspectorContent({
                   />
                 </label>
                 <label className="layer-field">
-                  <span>Offset Y</span>
+                  <span>{t('Offset Y')}</span>
                   <input
                     type="number"
                     value={label.offsetY}
@@ -584,7 +587,7 @@ export function PieceInspectorContent({
                   />
                 </label>
                 <label className="layer-field">
-                  <span>Width</span>
+                  <span>{t('Width')}</span>
                   <input
                     type="number"
                     min={0.5}
@@ -594,7 +597,7 @@ export function PieceInspectorContent({
                   />
                 </label>
                 <label className="layer-field">
-                  <span>Height</span>
+                  <span>{t('Height')}</span>
                   <input
                     type="number"
                     min={0.5}
@@ -604,7 +607,7 @@ export function PieceInspectorContent({
                   />
                 </label>
                 <label className="layer-field">
-                  <span>Rotation (deg)</span>
+                  <span>{t('Rotation (deg)')}</span>
                   <input
                     type="number"
                     value={label.rotationDeg}
@@ -613,13 +616,13 @@ export function PieceInspectorContent({
                 </label>
                 {label.kind === 'text' && (
                   <label className="layer-field">
-                    <span>Text</span>
+                    <span>{t('Text')}</span>
                     <input value={label.text ?? ''} onChange={(event) => onUpdatePlacementLabel(label.id, { text: event.target.value || undefined })} />
                   </label>
                 )}
                 <label className="layer-toggle-item">
                   <input type="checkbox" checked={label.visible} onChange={(event) => onUpdatePlacementLabel(label.id, { visible: event.target.checked })} />
-                  <span>Visible</span>
+                  <span>{t('Visible')}</span>
                 </label>
                 <label className="layer-toggle-item">
                   <input
@@ -628,10 +631,10 @@ export function PieceInspectorContent({
                     onChange={(event) => onUpdatePlacementLabel(label.id, { showOnSeam: event.target.checked })}
                     disabled={label.anchor !== 'edge'}
                   />
-                  <span>Use seam line</span>
+                  <span>{t('Use seam line')}</span>
                 </label>
                 <button type="button" onClick={() => onDeletePlacementLabel(label.id)}>
-                  Delete
+                  {t('Delete')}
                 </button>
               </div>
             ))}

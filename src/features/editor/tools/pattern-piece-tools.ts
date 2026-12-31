@@ -2,6 +2,7 @@ import { findNearestPatternPieceEdge, resolvePatternPieceChains } from '../ops/p
 import type { PieceNotch } from '../cad/cad-types'
 import type { ToolDefinition } from './tool-types'
 import { edgePickOptions, pickToolPoint, uid } from './tool-helpers'
+import { sayNow } from '../ops/fill-text'
 
 export const patternPieceToolDefinitions = {
   'piece-notch': {
@@ -30,7 +31,7 @@ export const patternPieceToolDefinitions = {
       }
       runtime.setPieceNotches((previous) => [...previous, nextNotch])
       pickToolPoint(runtime, point)
-      runtime.setStatus(`Added notch to ${nearest.piece.name}`)
+      runtime.setStatus(sayNow('Added notch to {piece}', { piece: nearest.piece.name }))
     },
     getHint() {
       return 'Piece Notch: click a pattern piece edge'

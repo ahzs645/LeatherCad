@@ -1,6 +1,7 @@
 import { GridStepSelect } from '../GridStepSelect'
 import { useEffect, useRef, useState } from 'react'
 import type { DisplayUnit } from '../../ops/unit-ops'
+import { useTranslate } from '../../hooks/useTranslate'
 
 type TopbarSettingsDropdownProps = {
   displayUnit: DisplayUnit
@@ -39,6 +40,7 @@ export function TopbarSettingsDropdown({
   buttonClassName,
   iconSize = 18,
 }: TopbarSettingsDropdownProps) {
+  const t = useTranslate()
   const [open, setOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const buttonRef = useRef<HTMLButtonElement>(null)
@@ -66,15 +68,15 @@ export function TopbarSettingsDropdown({
         type="button"
         className={`help-button settings-button${buttonClassName ? ` ${buttonClassName}` : ''}`}
         onClick={() => setOpen((previous) => !previous)}
-        aria-label="Open settings"
-        title="Settings"
+        aria-label={t('Open settings')}
+        title={t('Settings')}
       >
         <SettingsGearIcon size={iconSize} />
       </button>
       {open && (
         <div ref={dropdownRef} className="settings-dropdown">
           <label className="stitch-pitch-inline">
-            <span>Units</span>
+            <span>{t('Units')}</span>
             <select
               className="line-type-select"
               value={displayUnit}
@@ -86,10 +88,10 @@ export function TopbarSettingsDropdown({
           </label>
           <GridStepSelect className="stitch-pitch-inline" />
           <button type="button" onClick={onToggleCanvasRuler}>
-            {showCanvasRuler ? 'Hide XY ruler' : 'Show XY ruler'}
+            {t(showCanvasRuler ? 'Hide XY ruler' : 'Show XY ruler')}
           </button>
           <button type="button" onClick={onOpenHelpModal}>
-            Help
+            {t('Help')}
           </button>
         </div>
       )}

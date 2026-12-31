@@ -10,6 +10,7 @@ import { SelectionGeometryControls } from './SelectionGeometryControls'
 import { HardwarePartFields, HardwarePositionFields } from '../components/HardwareFields'
 import { HiddenMetalFields } from '../components/HiddenMetalFields'
 import { isPart } from '../ops/hardware-parts'
+import { fillText } from '../ops/fill-text'
 
 export type SelectionInspectorPanelProps = {
   context: InspectorContext
@@ -113,7 +114,7 @@ export function SelectionInspectorPanel({
         <h3>{context.title}</h3>
         <p className="hint">{context.description}</p>
         {context.kind === 'empty' && (
-          <p className="hint">{`${shapeCount} shapes across ${layerCount} layers. Select geometry or use the document tree to start editing.`}</p>
+          <p className="hint">{fillText(t('{shapes} shapes across {layers} layers. Select geometry or use the document tree to start editing.'), { shapes: shapeCount, layers: layerCount })}</p>
         )}
         {context.kind === 'empty' && shapeCount === 0 && <button type="button" onClick={() => showPatternLibrary(true)}>{t('Choose a pattern to start from')}</button>}
       </div>
@@ -121,49 +122,49 @@ export function SelectionInspectorPanel({
       {selectedShapeCount > 0 && <SelectionGeometryControls />}
 
       {selectedShapeCount > 0 || canOpenPieceTab ? <div className="control-block context-actions">
-        <h3>Context actions</h3>
+        <h3>{t('Context actions')}</h3>
         {selectedShapeCount > 0 && <>
-          <h4>Arrange</h4>
+          <h4>{t('Arrange')}</h4>
           <div className="workbench-action-grid">
             {selectedShapeCount >= 2 && <>
-              <button onClick={onAlignX}>Align X</button>
-              <button onClick={onAlignY}>Align Y</button>
-              <button onClick={onAlignBoth}>Align XY</button>
+              <button onClick={onAlignX}>{t('Align X')}</button>
+              <button onClick={onAlignY}>{t('Align Y')}</button>
+              <button onClick={onAlignBoth}>{t('Align XY')}</button>
             </>}
-            <button onClick={onAlignToGrid}>Grid</button>
+            <button onClick={onAlignToGrid}>{t('Grid')}</button>
           </div>
-          <h4>Edit</h4>
+          <h4>{t('Edit')}</h4>
           <div className="workbench-action-grid">
-            <button onClick={onCreateOffset}>Offset</button>
+            <button onClick={onCreateOffset}>{t('Offset')}</button>
             {onConvertSelectionToPaintedPart && (
-              <button onClick={onConvertSelectionToPaintedPart} title="Mark closed shapes as painted/filled template parts">Paint closed parts</button>
+              <button onClick={onConvertSelectionToPaintedPart} title={t('Mark closed shapes as painted/filled template parts')}>{t('Paint closed parts')}</button>
             )}
             {lineCount >= 2 && <>
-              <button onClick={onBevelCorner}>Bevel</button>
-              <button onClick={onRoundCorner}>Round</button>
+              <button onClick={onBevelCorner}>{t('Bevel')}</button>
+              <button onClick={onRoundCorner}>{t('Round.corner', 'Round')}</button>
             </>}
-            {textCount > 0 && <button onClick={onApplyTextDefaults}>Text defaults</button>}
+            {textCount > 0 && <button onClick={onApplyTextDefaults}>{t('Text defaults')}</button>}
           </div>
-          <h4>Constraints</h4>
+          <h4>{t('Constraints')}</h4>
           <div className="workbench-action-grid">
-            <button onClick={onAddEdgeConstraint}>Edge constraint</button>
-            {selectedShapeCount >= 2 && <button onClick={onAddAlignConstraints}>Align constraint</button>}
-            <button onClick={onApplyConstraints}>Apply constraints</button>
+            <button onClick={onAddEdgeConstraint}>{t('Edge constraint')}</button>
+            {selectedShapeCount >= 2 && <button onClick={onAddAlignConstraints}>{t('Align constraint')}</button>}
+            <button onClick={onApplyConstraints}>{t('Apply constraints')}</button>
           </div>
-          <h4>Stitching</h4>
+          <h4>{t('Stitching')}</h4>
           <div className="workbench-action-grid">
-            <button onClick={onCreateBoxStitch}>Box stitch helper</button>
-            {boxStitchSourceEligibleCount > 0 && <button onClick={onExtractBoxStitchSource}>Extract box source</button>}
-            {extractedBoxStitchSourceCount > 0 && <button onClick={onClearBoxStitchSource}>Clear box source</button>}
+            <button onClick={onCreateBoxStitch}>{t('Box stitch helper')}</button>
+            {boxStitchSourceEligibleCount > 0 && <button onClick={onExtractBoxStitchSource}>{t('Extract box source')}</button>}
+            {extractedBoxStitchSourceCount > 0 && <button onClick={onClearBoxStitchSource}>{t('Clear box source')}</button>}
           </div>
         </>}
-        <h4>Pattern piece</h4>
+        <h4>{t('Pattern piece')}</h4>
         <div className="workbench-action-grid">
-          {selectedShapeCount > 0 && <button onClick={onCreatePatternPiece}>Create piece</button>}
-          {canOpenPieceTab && <button onClick={onOpenPieceTab}>Piece tab</button>}
+          {selectedShapeCount > 0 && <button onClick={onCreatePatternPiece}>{t('Create piece')}</button>}
+          {canOpenPieceTab && <button onClick={onOpenPieceTab}>{t('Piece tab')}</button>}
           {selectedShapeCount > 0 && <>
-            <button onClick={onApplySeamAllowance}>Apply seam</button>
-            <button onClick={onClearSeamAllowance}>Clear seam</button>
+            <button onClick={onApplySeamAllowance}>{t('Apply seam')}</button>
+            <button onClick={onClearSeamAllowance}>{t('Clear seam')}</button>
           </>}
         </div>
       </div> : null}
@@ -174,16 +175,16 @@ export function SelectionInspectorPanel({
       {selectedEditableShape && isNativeCurve(selectedEditableShape) ? <NativeCurveInspectorControls key={JSON.stringify(selectedEditableShape)} shape={selectedEditableShape} /> : null}
       {selectedEditableShape && !isNativeCurve(selectedEditableShape) && (
         <div className="control-block">
-          <h3>Geometry</h3>
-          <p className="hint">{`${selectedEditableShape.type} on layer ${selectedEditableShape.layerId}`}</p>
+          <h3>{t('Geometry')}</h3>
+          <p className="hint">{fillText(t('{type} on layer {layer}'), { type: t(selectedEditableShape.type), layer: selectedEditableShape.layerId })}</p>
           {isBoxStitchSourceEligibleShape(selectedEditableShape) && (
             <p className="hint">
-              Box stitch source: <strong>{hasExtractedBoxStitchSource(selectedEditableShape) ? 'Extracted' : 'Not extracted'}</strong>
+              {t('Box stitch source:')} <strong>{t(hasExtractedBoxStitchSource(selectedEditableShape) ? 'Extracted' : 'Not extracted')}</strong>
             </p>
           )}
           <div className="workbench-field-grid">
             <label className="field-row">
-              <span>Start X</span>
+              <span>{t('Start X')}</span>
               <input
                 type="number"
                 value={selectedEditableShape.start.x}
@@ -191,7 +192,7 @@ export function SelectionInspectorPanel({
               />
             </label>
             <label className="field-row">
-              <span>Start Y</span>
+              <span>{t('Start Y')}</span>
               <input
                 type="number"
                 value={selectedEditableShape.start.y}
@@ -201,7 +202,7 @@ export function SelectionInspectorPanel({
             {'end' in selectedEditableShape && (
               <>
                 <label className="field-row">
-                  <span>End X</span>
+                  <span>{t('End X')}</span>
                   <input
                     type="number"
                     value={selectedEditableShape.end.x}
@@ -209,7 +210,7 @@ export function SelectionInspectorPanel({
                   />
                 </label>
                 <label className="field-row">
-                  <span>End Y</span>
+                  <span>{t('End Y')}</span>
                   <input
                     type="number"
                     value={selectedEditableShape.end.y}
@@ -221,7 +222,7 @@ export function SelectionInspectorPanel({
             {selectedEditableShape.type === 'arc' && (
               <>
                 <label className="field-row">
-                  <span>Mid X</span>
+                  <span>{t('Mid X')}</span>
                   <input
                     type="number"
                     value={selectedEditableShape.mid.x}
@@ -229,7 +230,7 @@ export function SelectionInspectorPanel({
                   />
                 </label>
                 <label className="field-row">
-                  <span>Mid Y</span>
+                  <span>{t('Mid Y')}</span>
                   <input
                     type="number"
                     value={selectedEditableShape.mid.y}
@@ -241,7 +242,7 @@ export function SelectionInspectorPanel({
             {selectedEditableShape.type === 'bezier' && (
               <>
                 <label className="field-row">
-                  <span>Ctrl X</span>
+                  <span>{t('Ctrl X')}</span>
                   <input
                     type="number"
                     value={selectedEditableShape.control.x}
@@ -249,7 +250,7 @@ export function SelectionInspectorPanel({
                   />
                 </label>
                 <label className="field-row">
-                  <span>Ctrl Y</span>
+                  <span>{t('Ctrl Y')}</span>
                   <input
                     type="number"
                     value={selectedEditableShape.control.y}
@@ -262,10 +263,10 @@ export function SelectionInspectorPanel({
           {isBoxStitchSourceEligibleShape(selectedEditableShape) && (
             <div className="button-row">
               <button onClick={onExtractBoxStitchSource} disabled={hasExtractedBoxStitchSource(selectedEditableShape)}>
-                Extract as box stitch line
+                {t('Extract as box stitch line')}
               </button>
               <button onClick={onClearBoxStitchSource} disabled={!hasExtractedBoxStitchSource(selectedEditableShape)}>
-                Clear box stitch source
+                {t('Clear box stitch source')}
               </button>
             </div>
           )}
@@ -274,23 +275,23 @@ export function SelectionInspectorPanel({
 
       {selectedStitchHole && (
         <div className="control-block">
-          <h3>Stitch hole</h3>
+          <h3>{t('Stitch hole')}</h3>
           <p className="hint">
-            Stitch end: <strong>{selectedStitchHole.endHole ? 'Terminal hole' : 'Not set'}</strong>
+            {t('Stitch end:')} <strong>{t(selectedStitchHole.endHole ? 'Terminal hole' : 'Not set')}</strong>
           </p>
           <div className="workbench-field-grid">
             <label className="field-row">
-              <span>Type</span>
+              <span>{t('Type')}</span>
               <select
                 value={selectedStitchHole.holeType}
                 onChange={(event) => onUpdateSelectedStitchHole({ holeType: event.target.value as StitchHoleType })}
               >
-                <option value="round">Round</option>
-                <option value="slit">Slit</option>
+                <option value="round">{t('Round')}</option>
+                <option value="slit">{t('Slit')}</option>
               </select>
             </label>
             <label className="field-row">
-              <span>Shape</span>
+              <span>{t('Shape')}</span>
               <select
                 value={selectedStitchHole.renderShape ?? (selectedStitchHole.holeType === 'round' ? 'round' : 'slit')}
                 onChange={(event) =>
@@ -300,15 +301,15 @@ export function SelectionInspectorPanel({
                   })
                 }
               >
-                <option value="round">Round</option>
-                <option value="slit">Slit</option>
-                <option value="diamond">Diamond</option>
-                <option value="french">French</option>
-                <option value="flat">Flat</option>
+                <option value="round">{t('Round')}</option>
+                <option value="slit">{t('Slit')}</option>
+                <option value="diamond">{t('Diamond')}</option>
+                <option value="french">{t('French')}</option>
+                <option value="flat">{t('Flat')}</option>
               </select>
             </label>
             <label className="field-row">
-              <span>Sequence</span>
+              <span>{t('Sequence')}</span>
               <input
                 type="number"
                 min={1}
@@ -321,7 +322,7 @@ export function SelectionInspectorPanel({
               />
             </label>
             <label className="field-row">
-              <span>Angle</span>
+              <span>{t('Angle')}</span>
               <input
                 type="number"
                 value={selectedStitchHole.angleDeg}
@@ -329,7 +330,7 @@ export function SelectionInspectorPanel({
               />
             </label>
             <label className="field-row">
-              <span>Diameter</span>
+              <span>{t('Diameter')}</span>
               <input
                 type="number"
                 min={0}
@@ -339,7 +340,7 @@ export function SelectionInspectorPanel({
               />
             </label>
             <label className="field-row">
-              <span>Width</span>
+              <span>{t('Width')}</span>
               <input
                 type="number"
                 min={0}
@@ -349,7 +350,7 @@ export function SelectionInspectorPanel({
               />
             </label>
             <label className="field-row">
-              <span>Height</span>
+              <span>{t('Height')}</span>
               <input
                 type="number"
                 min={0}
@@ -359,7 +360,7 @@ export function SelectionInspectorPanel({
               />
             </label>
             <label className="field-row">
-              <span>Tilt</span>
+              <span>{t('Tilt')}</span>
               <input
                 type="number"
                 step={1}
@@ -373,15 +374,15 @@ export function SelectionInspectorPanel({
                 checked={selectedStitchHole.inverted === true}
                 onChange={(event) => onUpdateSelectedStitchHole({ inverted: event.target.checked })}
               />
-              <span>Inverted</span>
+              <span>{t('Inverted')}</span>
             </label>
           </div>
           <div className="button-row">
             <button onClick={onMarkSelectedStitchHoleAsEnd} disabled={selectedStitchHole.endHole === true}>
-              End stitch here
+              {t('End stitch here')}
             </button>
             <button onClick={onClearSelectedStitchHoleEnd} disabled={selectedStitchHole.endHole !== true}>
-              Clear end stitch
+              {t('Clear end stitch')}
             </button>
           </div>
         </div>
@@ -389,26 +390,26 @@ export function SelectionInspectorPanel({
 
       {selectedHardwareMarker && (
         <div className="control-block">
-          <h3>Hardware marker</h3>
+          <h3>{t('Hardware marker')}</h3>
           <div className="workbench-field-grid">
             <label className="field-row">
-              <span>Kind</span>
+              <span>{t('Kind')}</span>
               <select
                 value={selectedHardwareMarker.kind}
                 onChange={(event) => onUpdateSelectedHardwareMarker({ kind: event.target.value as HardwareMarker['kind'] })}
               >
-                <option value="snap">Snap</option>
-                <option value="rivet">Rivet</option>
-                <option value="buckle">Buckle</option>
-                <option value="custom">Custom</option>
-                <option value="clasp">Turn-lock clasp</option>
-                <option value="magnet">Hidden magnets</option>
-                <option value="trim">Metal trim</option>
-                <option value="plate">Hidden plate</option>
+                <option value="snap">{t('Snap')}</option>
+                <option value="rivet">{t('Rivet')}</option>
+                <option value="buckle">{t('Buckle')}</option>
+                <option value="custom">{t('Custom')}</option>
+                <option value="clasp">{t('Turn-lock clasp')}</option>
+                <option value="magnet">{t('Hidden magnets')}</option>
+                <option value="trim">{t('Metal trim')}</option>
+                <option value="plate">{t('Hidden plate')}</option>
               </select>
             </label>
             <label className="field-row">
-              <span>Label</span>
+              <span>{t('Label')}</span>
               <input
                 value={selectedHardwareMarker.label}
                 onChange={(event) => onUpdateSelectedHardwareMarker({ label: event.target.value })}
@@ -416,7 +417,7 @@ export function SelectionInspectorPanel({
             </label>
             {!isPart(selectedHardwareMarker.kind) && <>
             <label className="field-row">
-              <span>Hole dia</span>
+              <span>{t('Hole dia')}</span>
               <input
                 type="number"
                 min={0}
@@ -430,7 +431,7 @@ export function SelectionInspectorPanel({
               />
             </label>
             <label className="field-row">
-              <span>Spacing</span>
+              <span>{t('Spacing')}</span>
               <input
                 type="number"
                 min={0}
@@ -450,14 +451,14 @@ export function SelectionInspectorPanel({
                 checked={selectedHardwareMarker.visible}
                 onChange={(event) => onUpdateSelectedHardwareMarker({ visible: event.target.checked })}
               />
-              <span>Visible</span>
+              <span>{t('Visible')}</span>
             </label>
           </div>
           <HardwarePartFields key={selectedHardwareMarker.id} value={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} />
           <HardwarePositionFields key={`${selectedHardwareMarker.id}-at`} marker={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} />
           <HiddenMetalFields key={`${selectedHardwareMarker.id}-hidden`} marker={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} />
           <div className="button-row">
-            <button onClick={onDeleteSelectedHardwareMarker}>Delete marker</button>
+            <button onClick={onDeleteSelectedHardwareMarker}>{t('Delete marker')}</button>
           </div>
         </div>
       )}

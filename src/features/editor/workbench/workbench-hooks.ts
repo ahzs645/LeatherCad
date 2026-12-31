@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useTranslate } from '../hooks/useTranslate'
 import type {
   DocumentBrowserModelParams,
   InspectorContext,
@@ -14,7 +15,8 @@ import {
 } from './workbench-models'
 
 export function useDocumentBrowserModel(params: DocumentBrowserModelParams) {
-  return useMemo(() => buildDocumentBrowserModel(params), [params])
+  const t = useTranslate()
+  return useMemo(() => buildDocumentBrowserModel(params, t), [params, t])
 }
 
 export function useInspectorModel(params: {
@@ -23,7 +25,8 @@ export function useInspectorModel(params: {
   selectedStitchHole: StitchHole | null
   selectedHardwareMarker: HardwareMarker | null
 }): InspectorContext {
-  return useMemo(() => buildInspectorContext(params), [params])
+  const t = useTranslate()
+  return useMemo(() => buildInspectorContext(params, t), [params, t])
 }
 
 export function useRibbonModel(params: {

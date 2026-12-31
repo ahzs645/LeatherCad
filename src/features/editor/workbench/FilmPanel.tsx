@@ -5,6 +5,8 @@ import {
   DEFAULT_FILM, FILM_HOLD_S, FILM_LOOKS, FILM_MOVES, FILM_PACES, FILM_QUALITIES, FILM_RATES, FILM_SIZES, FILM_TURNS, FILM_VIEWS, readFilmSettings,
   type FilmSettings,
 } from '../three/opening-film'
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 
 /** Kept on this computer, for the next video of whatever drawing. */
 const KEPT_AS = 'leathercad-video-settings'
@@ -32,6 +34,7 @@ const CHOICES = [
 
 /** A short video of the piece opening and shutting, for customers or a listing. */
 export function FilmPanel({ film }: { film: OpeningFilm }) {
+  const t = useTranslate()
   const [settings, setSettings] = useState<FilmSettings>(keptSettings)
   const [name, setName] = useState('')
   if (!film.canFilm) return null
@@ -43,31 +46,31 @@ export function FilmPanel({ film }: { film: OpeningFilm }) {
   }
   return (
     <details className="control-block inspector-disclosure film-panel">
-      <summary><h3>Video of it opening</h3></summary>
-      <p className="hint">Filmed with the leather, thread and contents you see. These settings are kept for next time.</p>
+      <summary><h3>{t('Video of it opening')}</h3></summary>
+      <p className="hint">{t('Filmed with the leather, thread and contents you see. These settings are kept for next time.')}</p>
       {CHOICES.map(({ id, name: label, options }) => (
         <label key={id} className="field-row">
-          <span>{label}</span>
-          <select aria-label={label} value={String(settings[id])} disabled={isFilming} onChange={({ target: { value } }) => change({ [id]: id === 'fps' ? Number(value) : value })}>
-            {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          <span>{t(label)}</span>
+          <select aria-label={t(label)} value={String(settings[id])} disabled={isFilming} onChange={({ target: { value } }) => change({ [id]: id === 'fps' ? Number(value) : value })}>
+            {options.map((option) => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
           </select>
         </label>
       ))}
       <label className="field-row">
-        <span>{`Stays open ${settings.holdS.toFixed(1)} s`}</span>
-        <input type="range" aria-label="Seconds it stays open" min={FILM_HOLD_S.min} max={FILM_HOLD_S.max} step={0.2} value={settings.holdS} disabled={isFilming}
+        <span>{fillText(t('Stays open {seconds} s'), { seconds: settings.holdS.toFixed(1) })}</span>
+        <input type="range" aria-label={t('Seconds it stays open')} min={FILM_HOLD_S.min} max={FILM_HOLD_S.max} step={0.2} value={settings.holdS} disabled={isFilming}
           onChange={({ target: { value } }) => change({ holdS: Number(value) })} />
       </label>
       <label className="field-row">
-        <span>File name</span>
-        <input type="text" aria-label="File name" value={name} placeholder={filmName(settings.shape)} disabled={isFilming} onChange={({ target: { value } }) => setName(value)} />
+        <span>{t('File name')}</span>
+        <input type="text" aria-label={t('File name')} value={name} placeholder={filmName(settings.shape)} disabled={isFilming} onChange={({ target: { value } }) => setName(value)} />
       </label>
-      <p className="hint">{`About ${Math.max(1, Math.round(film.secondsOf(settings)))} seconds long.`}</p>
+      <p className="hint">{fillText(t('About {seconds} seconds long.'), { seconds: Math.max(1, Math.round(film.secondsOf(settings))) })}</p>
       <div className="button-row">
-        <button type="button" onClick={() => (isFilming ? film.stop() : void film.make(settings, name))}>{isFilming ? 'Stop the video' : 'Make the video'}</button>
-        <button type="button" disabled={isFilming} onClick={() => change(DEFAULT_FILM)}>Usual settings</button>
+        <button type="button" onClick={() => (isFilming ? film.stop() : void film.make(settings, name))}>{t(isFilming ? 'Stop the video' : 'Make the video')}</button>
+        <button type="button" disabled={isFilming} onClick={() => change(DEFAULT_FILM)}>{t('Usual settings')}</button>
       </div>
-      {film.message && <p className="hint" role="status">{film.message}</p>}
+      {film.message && <p className="hint" role="status">{t(film.message)}</p>}
     </details>
   )
 }

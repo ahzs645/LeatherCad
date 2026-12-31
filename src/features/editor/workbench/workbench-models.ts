@@ -11,6 +11,7 @@ import type {
   QuickAction,
   WorkbenchRibbonTab,
 } from './workbench-types'
+import { fillText, inEnglish, type Translate } from '../ops/fill-text'
 
 const LCC_SEMANTIC_LAYER_NAMES = new Set([
   'Cut/Holes',
@@ -60,7 +61,7 @@ function buildSketchTree(groups: DocumentBrowserModelParams['sketchGroups'], act
   return roots
 }
 
-export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): DocumentBrowserNode[] {
+export function buildDocumentBrowserModel(params: DocumentBrowserModelParams, t: Translate = inEnglish): DocumentBrowserNode[] {
   const {
     patternPieces,
     pieceLabels,
@@ -86,7 +87,7 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
   const pieceSection: DocumentBrowserNode = {
     id: 'section-pieces',
     kind: 'section',
-    label: 'Pieces',
+    label: t('Pieces'),
     meta: `${patternPieces.length}`,
     children: patternPieces.map((piece) => ({
       id: `piece:${piece.id}`,
@@ -101,8 +102,8 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
           .map((label) => ({
             id: `piece-label:${piece.id}:${label.id}`,
             kind: 'piece-label' as const,
-            label: 'Piece label',
-            meta: label.visible ? 'visible' : 'hidden',
+            label: t('Piece label'),
+            meta: t(label.visible ? 'visible' : 'hidden'),
             selected: selectedPieceIds.includes(piece.id),
           })),
         ...pieceLabels
@@ -110,8 +111,8 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
           .map((label) => ({
             id: `pattern-label:${piece.id}:${label.id}`,
             kind: 'pattern-label' as const,
-            label: 'Pattern label',
-            meta: label.visible ? 'visible' : 'hidden',
+            label: t('Pattern label'),
+            meta: t(label.visible ? 'visible' : 'hidden'),
             selected: selectedPieceIds.includes(piece.id),
           })),
         ...seamAllowances
@@ -119,8 +120,8 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
           .map((entry) => ({
             id: `seam-allowance:${piece.id}:${entry.id}`,
             kind: 'seam-allowance' as const,
-            label: 'Seam allowance',
-            meta: entry.enabled ? `${entry.defaultOffsetMm}mm` : 'disabled',
+            label: t('Seam allowance'),
+            meta: entry.enabled ? `${entry.defaultOffsetMm}mm` : t('disabled'),
             selected: selectedPieceIds.includes(piece.id),
           })),
         ...pieceNotches
@@ -128,8 +129,8 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
           .map((entry, index) => ({
             id: `notch:${piece.id}:${entry.id}`,
             kind: 'notch' as const,
-            label: `Notch ${index + 1}`,
-            meta: entry.style,
+            label: fillText(t('Notch {number}'), { number: index + 1 }),
+            meta: t(entry.style),
             selected: selectedPieceIds.includes(piece.id),
           })),
         ...piecePlacementLabels
@@ -138,7 +139,7 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
             id: `placement-label:${piece.id}:${entry.id}`,
             kind: 'placement-label' as const,
             label: entry.name,
-            meta: entry.kind,
+            meta: t(entry.kind),
             selected: selectedPieceIds.includes(piece.id),
           })),
         // Sew order here too, so a seam sits in the same relative place whether
@@ -153,7 +154,7 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
             id: `seam-connection:${piece.id}:${entry.id}`,
             kind: 'seam-connection' as const,
             label: entry.name ?? describeSeamConnection(entry, pieceNameById),
-            meta: entry.kind,
+            meta: t(entry.kind),
             selected: selectedSeamId === entry.id,
           })),
       ],
@@ -167,7 +168,7 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
   const seamSection: DocumentBrowserNode = {
     id: 'section-seams',
     kind: 'section',
-    label: 'Seams',
+    label: t('Seams'),
     meta: `${seamConnections.length}`,
     children: seamsInSewOrder(seamConnections).map((entry, index) => {
       const spans = [...resolveSeamSpans(entry, 'from'), ...resolveSeamSpans(entry, 'to')]
@@ -176,7 +177,7 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
         id: `seam:${entry.id}`,
         kind: 'seam-connection' as const,
         label: `${index + 1}. ${describeSeamConnection(entry, pieceNameById)}`,
-        meta: edgeCount > 2 ? `${entry.kind} · ${edgeCount} edges` : entry.kind,
+        meta: edgeCount > 2 ? `${t(entry.kind)} · ${fillText(t('{count} edges'), { count: edgeCount })}` : t(entry.kind),
         selected: selectedSeamId === entry.id,
       }
     }),
@@ -185,13 +186,13 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
   const faceJoinSection: DocumentBrowserNode = {
     id: 'section-face-joins',
     kind: 'section',
-    label: 'Face joins',
+    label: t('Face joins'),
     meta: `${faceJoins.length}`,
     children: faceJoins.map((join, index) => ({
       id: `seam:${join.id}`,
       kind: 'seam-connection' as const,
       label: `${faceJoinLetter(index)}. ${faceJoinName(join, (id) => pieceNameById.get(id) ?? id)}`,
-      meta: join.kind,
+      meta: t(join.kind),
       selected: selectedSeamId === join.id,
     })),
   }
@@ -203,14 +204,14 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
   const layerSection: DocumentBrowserNode = {
     id: 'section-layers',
     kind: 'section',
-    label: 'Layers',
+    label: t('Layers'),
     meta: isFlatLccSemanticLayerStack ? '1' : `${layers.length}`,
     children: isFlatLccSemanticLayerStack
       ? [{
           id: 'layer-group:lcc-material-1',
           kind: 'layer-group',
-          label: 'Material Layer 1',
-          meta: `${layers.length} sublayers`,
+          label: t('Material Layer 1'),
+          meta: fillText(t('{count} sublayers'), { count: layers.length }),
           selected: layerChildren.some((child) => child.selected),
           dimmed: layerChildren.every((child) => child.dimmed),
           children: layerChildren,
@@ -221,7 +222,7 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
   const sketchSection: DocumentBrowserNode = {
     id: 'section-sketches',
     kind: 'section',
-    label: 'Sketches',
+    label: t('Sketches'),
     meta: `${sketchGroups.length}`,
     children: buildSketchTree(sketchGroups, activeSketchGroupId),
   }
@@ -229,7 +230,7 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
   const tracingSection: DocumentBrowserNode = {
     id: 'section-tracing',
     kind: 'section',
-    label: 'Tracing',
+    label: t('Tracing'),
     meta: `${tracingOverlays.length}`,
     children: tracingOverlays.map((overlay) => ({
       id: `tracing:${overlay.id}`,
@@ -245,14 +246,14 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
     {
       id: 'preview-settings',
       kind: 'preview-settings',
-      label: 'Preview settings',
-      meta: 'global',
+      label: t('Preview settings'),
+      meta: t('global'),
     },
     {
       id: 'texture-source',
       kind: 'texture-source',
-      label: 'Texture source',
-      meta: threeTextureSource?.sourceUrl ? 'configured' : 'default',
+      label: t('Texture source'),
+      meta: t(threeTextureSource?.sourceUrl ? 'configured' : 'default'),
     },
     ...avatars.map((avatar) => ({
       id: `avatar:${avatar.id}`,
@@ -273,7 +274,7 @@ export function buildDocumentBrowserModel(params: DocumentBrowserModelParams): D
     {
       id: 'section-assets',
       kind: 'section',
-      label: '3D assets',
+      label: t('3D assets'),
       meta: `${assetChildren.length}`,
       children: assetChildren,
     },
@@ -285,14 +286,14 @@ export function buildInspectorContext(params: {
   selectedPatternPiece: PatternPiece | null
   selectedStitchHole: StitchHole | null
   selectedHardwareMarker: HardwareMarker | null
-}): InspectorContext {
+}, t: Translate = inEnglish): InspectorContext {
   const { selectedShapes, selectedPatternPiece, selectedStitchHole, selectedHardwareMarker } = params
 
   if (selectedHardwareMarker) {
     return {
       kind: 'hardware',
-      title: selectedHardwareMarker.label || 'Hardware marker',
-      description: `${selectedHardwareMarker.kind} on layer`,
+      title: selectedHardwareMarker.label || t('Hardware marker'),
+      description: fillText(t('{kind} on layer'), { kind: t(selectedHardwareMarker.kind) }),
       hardwareMarker: selectedHardwareMarker,
     }
   }
@@ -300,8 +301,8 @@ export function buildInspectorContext(params: {
   if (selectedStitchHole) {
     return {
       kind: 'stitch-hole',
-      title: `Stitch hole ${selectedStitchHole.sequence}`,
-      description: selectedStitchHole.holeType,
+      title: fillText(t('Stitch hole {number}'), { number: selectedStitchHole.sequence }),
+      description: t(selectedStitchHole.holeType),
       stitchHole: selectedStitchHole,
     }
   }
@@ -310,7 +311,7 @@ export function buildInspectorContext(params: {
     return {
       kind: 'piece',
       title: selectedPatternPiece.name,
-      description: `Pattern piece on layer ${selectedPatternPiece.layerId}`,
+      description: fillText(t('Pattern piece on layer {layer}'), { layer: selectedPatternPiece.layerId }),
       piece: selectedPatternPiece,
     }
   }
@@ -318,7 +319,7 @@ export function buildInspectorContext(params: {
   if (selectedShapes.length === 1) {
     return {
       kind: 'shape',
-      title: `${selectedShapes[0].type.charAt(0).toUpperCase()}${selectedShapes[0].type.slice(1)} shape`,
+      title: fillText(t('{type} shape'), { type: t(`${selectedShapes[0].type.charAt(0).toUpperCase()}${selectedShapes[0].type.slice(1)}`) }),
       description: `ID ${selectedShapes[0].id.slice(0, 8)}`,
       shape: selectedShapes[0],
     }
@@ -327,16 +328,16 @@ export function buildInspectorContext(params: {
   if (selectedShapes.length > 1) {
     return {
       kind: 'shape-multi',
-      title: `${selectedShapes.length} shapes selected`,
-      description: 'Multi-selection',
+      title: fillText(t('{count} shapes selected'), { count: selectedShapes.length }),
+      description: t('Multi-selection'),
       shapes: selectedShapes,
     }
   }
 
   return {
     kind: 'empty',
-    title: 'Nothing selected',
-    description: 'Use the browser, tool rail, or canvas to focus a working context.',
+    title: t('Nothing selected'),
+    description: t('Use the browser, tool rail, or canvas to focus a working context.'),
   }
 }
 

@@ -11,6 +11,7 @@ import { dimensionHint, getDimensionTool, pendingDimension, setDimensionTool } f
 import { parseVector } from './tool-command-utils'
 import type { ToolDefinition } from './tool-types'
 import { MIN_SHAPE_DISTANCE, distance, pickToolPoint, uid } from './tool-helpers'
+import { sayNow, translateNow } from '../ops/fill-text'
 
 export const constructionToolDefinitions = {
   fold: {
@@ -60,7 +61,7 @@ export const constructionToolDefinitions = {
         setDimensionTool({ round, hover: null })
         runtime.setDraftPoints(round ? [round.center, round.rim] : [point])
         pickToolPoint(runtime, point)
-        runtime.setStatus(round ? `Dimension: click where the ${round.kind === 'diameter' ? 'diameter' : 'radius'} goes` : 'Dimension: click the second point')
+        runtime.setStatus(round ? (round.kind === 'diameter' ? 'Dimension: click where the diameter goes' : 'Dimension: click where the radius goes') : 'Dimension: click the second point')
         return
       }
       if (draftPoints.length === 1) {
@@ -92,14 +93,14 @@ export const constructionToolDefinitions = {
       runtime.showDimensions?.()
       setDimensionTool({ round: null })
       runtime.clearDraft()
-      runtime.setStatus(`Dimension placed: ${measuredText(dimension, runtime.displayUnit ?? 'mm')}${pending.note ? `. ${pending.note}` : ''}`)
+      runtime.setStatus(sayNow(pending.note ? 'Dimension placed: {size}. {note}' : 'Dimension placed: {size}', { size: measuredText(dimension, runtime.displayUnit ?? 'mm'), note: translateNow(pending.note ?? '') }))
     },
     onCommand(command, { runtime, referencePoint }) {
       // With both points set, a bare number is the gap to the line.
       const gap = Number(command)
       if (runtime.draftPoints.length >= 2 && Number.isFinite(gap) && gap >= 0) {
         setDimensionTool({ gapMm: gap })
-        return `Dimension: ${gap} mm from what it measures. Click the side it goes on`
+        return sayNow('Dimension: {gap} mm from what it measures. Click the side it goes on', { gap })
       }
       const parsed = parseVector(referencePoint, command)
       if (!parsed.ok) return parsed.message

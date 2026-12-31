@@ -1,6 +1,8 @@
 import type { PatternPiece, PieceEdgeSpan, SeamConnection } from '../cad/cad-types'
 import { resolveSeamSpans, withMirroredSingleRefs, type SeamSide, type SeamSideMeasure } from '../assembly/seam-spans'
 import { LengthInput } from './LengthInput'
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 
 function parseNumber(value: string, fallback: number) {
   const parsed = Number(value)
@@ -15,6 +17,12 @@ function clamp01(value: number) {
 const spanEnd = (span: PieceEdgeSpan, end: 'start' | 'stop', against: boolean) => (against ? 1 - span[end === 'start' ? 't1' : 't0'] : span[end === 'start' ? 't0' : 't1'])
 const withSpanEnd = (span: PieceEdgeSpan, end: 'start' | 'stop', value: number, against: boolean): PieceEdgeSpan =>
   against ? { ...span, [end === 'start' ? 't1' : 't0']: 1 - clamp01(value) } : { ...span, [end === 'start' ? 't0' : 't1']: clamp01(value) }
+
+/** Where a side of a seam starts and stops, with the length of its edge known and not. */
+const SPAN_END_TEXTS = {
+  only: { start: ['starts at (mm of {length})', 'starts at (0 to 1)'], stop: ['ends at (mm of {length})', 'ends at (0 to 1)'] },
+  edge: { start: ['Edge {edge} starts at (mm of {length})', 'Edge {edge} starts at (0 to 1)'], stop: ['Edge {edge} ends at (mm of {length})', 'Edge {edge} ends at (0 to 1)'] },
+}
 
 export function SeamConnectionEditor({
   piece,
@@ -33,6 +41,7 @@ export function SeamConnectionEditor({
   onUpdateSeamConnection: (connectionId: string, patch: Partial<SeamConnection>) => void
   onDeleteSeamConnection: (connectionId: string) => void
 }) {
+  const t = useTranslate()
   const localRef = connection.from.pieceId === piece.id ? connection.from : connection.to
   const remoteRef = connection.from.pieceId === piece.id ? connection.to : connection.from
   // A piece sewn to itself has no other piece to open, so both sides are listed.
@@ -56,9 +65,9 @@ export function SeamConnectionEditor({
 
   return (
     <div className="layer-toggle-item">
-      <span>{`${index + 1}. Edge ${localRef.edgeIndex + 1} to ${counterpartPieceName} edge ${remoteRef.edgeIndex + 1}`}</span>
+      <span>{fillText(t('{number}. Edge {edge} to {piece} edge {other}'), { number: index + 1, edge: localRef.edgeIndex + 1, piece: counterpartPieceName, other: remoteRef.edgeIndex + 1 })}</span>
       <label className="layer-field">
-        <span>Kind</span>
+        <span>{t('Kind')}</span>
         <select
           value={connection.kind}
           onChange={(event) =>
@@ -67,13 +76,13 @@ export function SeamConnectionEditor({
             })
           }
         >
-          <option value="sewn">Sewn</option>
-          <option value="aligned">Aligned</option>
-          <option value="hinge">Hinge</option>
+          <option value="sewn">{t('Sewn')}</option>
+          <option value="aligned">{t('Aligned')}</option>
+          <option value="hinge">{t('Hinge')}</option>
         </select>
       </label>
       <label className="layer-field">
-        <span>Stitch spacing (mm)</span>
+        <span>{t('Stitch spacing (mm)')}</span>
         <input
           type="number"
           min={0}
@@ -88,7 +97,7 @@ export function SeamConnectionEditor({
         />
       </label>
       <label className="layer-field">
-        <span>Tolerance (mm)</span>
+        <span>{t('Tolerance (mm)')}</span>
         <input
           type="number"
           min={0}
@@ -104,14 +113,14 @@ export function SeamConnectionEditor({
       </label>
       {sides.map((side) => {
         const spans = resolveSeamSpans(connection, side)
-        const label = sides.length > 1 ? `Edge ${spans[0].edgeIndex + 1} ` : ''
+        const texts = SPAN_END_TEXTS[sides.length > 1 ? 'edge' : 'only']
         return (
           <div className="pattern-toggle-grid" key={side}>
-            {([['start', 'starts at', spans[0], 0], ['stop', 'ends at', spans[spans.length - 1], spans.length - 1]] as const).map(([end, name, span, index]) => {
+            {([['start', spans[0], 0], ['stop', spans[spans.length - 1], spans.length - 1]] as const).map(([end, span, index]) => {
               const length = measures?.[side].lengthsMm[index] ?? 0
               return (
                 <label className="layer-field" key={end}>
-                  <span>{length > 0 ? `${label}${name} (mm of ${length.toFixed(1)})` : `${label}${name} (0 to 1)`}</span>
+                  <span>{fillText(t(texts[end][length > 0 ? 0 : 1]), { edge: spans[0].edgeIndex + 1, length: length.toFixed(1) })}</span>
                   <LengthInput
                     unit="mm"
                     minMm={0}
@@ -125,17 +134,17 @@ export function SeamConnectionEditor({
           </div>
         )
       })}
-      <p className="hint">Measured along the seam, from the end of the edge you clicked first.</p>
+      <p className="hint">{t('Measured along the seam, from the end of the edge you clicked first.')}</p>
       <label className="layer-toggle-item">
         <input
           type="checkbox"
           checked={connection.reversed === true}
           onChange={(event) => onUpdateSeamConnection(connection.id, { reversed: event.target.checked })}
         />
-        <span>Reverse edge direction</span>
+        <span>{t('Reverse edge direction')}</span>
       </label>
       <button type="button" onClick={() => onDeleteSeamConnection(connection.id)}>
-        Delete
+        {t('Delete')}
       </button>
     </div>
   )

@@ -536,7 +536,7 @@ describe('rebuildAssembledModel', () => {
       const stitchHoles = Array.from({ length: 12 }, (_, index) => ({ id: `hole-${index}`, shapeId: 'shape-1', point: { x: 2 + index * 3.2, y: 3 }, angleDeg: 0, holeType: 'round' })) as unknown as StitchHole[]
       const thicknessAt = (skive: PatternPiece['skive'], y: number) => {
         const { assembledGroup } = runBuilder({ patternPieces: [{ ...piece, skive }], pieceMeshes: [pieceMesh], mode: 'assembled', stitchHoles })
-        const near = drapeSamples(assembledGroup).filter(({ document }) => Math.abs(document.x - 20) < 4 && Math.abs(document.y - y) < 0.01).map(({ world }) => world.y)
+        const near = drapeSamples(assembledGroup).filter(({ document }) => Math.abs(document.y - y) < 0.01).map(({ world }) => world.y)
         expect(near.length).toBeGreaterThan(1)
         return (Math.max(...near) - Math.min(...near)) / TRANSFORM.scale
       }

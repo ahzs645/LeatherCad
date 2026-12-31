@@ -22,6 +22,7 @@ import { WorkbenchToolRail } from './WorkbenchToolRail'
 import type { Tool } from '../cad/cad-types'
 import type { ThemeMode } from '../editor-types'
 import { useWorkspacePreset } from './workspace-presets'
+import { useTranslate } from '../hooks/useTranslate'
 
 export type EditorWorkbenchProps = {
   docLabel: string
@@ -136,6 +137,7 @@ export function EditorWorkbench({
   activeLineTypeName,
   onTogglePrecision,
 }: EditorWorkbenchProps) {
+  const t = useTranslate()
   const canvasFirst = useWorkspacePreset() === 'canvas'
   // On tablets the document browser is a sheet over the canvas, closed until asked for.
   const [browserSheetOpen, setBrowserSheetOpen] = useState(false)
@@ -207,7 +209,7 @@ export function EditorWorkbench({
           aria-expanded={browserSheetOpen}
           onClick={() => setBrowserSheetOpen((open) => !open)}
         >
-          {browserSheetOpen ? '×' : '☰'} <span>Document</span>
+          {browserSheetOpen ? '×' : '☰'} <span>{t('Document')}</span>
         </button>
 
         <div
@@ -275,13 +277,13 @@ export function EditorWorkbench({
             type="button"
             className="workbench-inspector-restore"
             data-testid="workbench-inspector-show"
-            aria-label="Show inspector dock"
+            aria-label={t('Show inspector dock')}
             aria-expanded={false}
-            title="Show inspector dock"
+            title={t('Show inspector dock')}
             onClick={onToggleInspector}
           >
             <WorkbenchIcon name="inspect" />
-            <span>Inspector</span>
+            <span>{t('Inspector')}</span>
           </button>
         )}
       </main>

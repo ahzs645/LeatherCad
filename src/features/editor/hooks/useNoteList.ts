@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { NOTE_KINDS, readNoteList, type ListedNote, type NoteList } from '../fit/note-list'
 import { isNoteSize } from '../fit/pocket-items'
 import { safeLocalStorageGet, safeLocalStorageRemove, safeLocalStorageSet } from '../ops/safe-storage'
+import { sayNow, translateNow } from '../ops/fill-text'
 
 const KEY = 'leathercad:note-list'
 
@@ -38,12 +39,12 @@ export function useNoteList(isWanted: boolean) {
   }, [isMissing])
   const load = useCallback(async (file: File) => {
     const read = readNoteList(file.name, await file.text())
-    if (!read.ok) return setSaid(`${file.name}: ${read.reason}.`)
+    if (!read.ok) return setSaid(`${file.name}: ${sayNow('{text}.', { text: translateNow(read.reason) })}`)
     const isKept = safeLocalStorageSet(KEY, JSON.stringify(read.list))
     setList(read.list)
     setSaid([
-      read.list.skipped > 0 ? `${read.list.skipped} rows without a size were left out.` : '',
-      isKept ? '' : 'This browser has no room to keep it, so load it again next time.',
+      read.list.skipped > 0 ? sayNow('{count} rows without a size were left out.', { count: read.list.skipped }) : '',
+      isKept ? '' : translateNow('This browser has no room to keep it, so load it again next time.'),
     ].filter(Boolean).join(' '))
   }, [])
   const remove = useCallback(() => {

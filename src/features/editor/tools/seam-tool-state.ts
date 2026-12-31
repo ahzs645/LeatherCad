@@ -1,3 +1,4 @@
+import { fillText, inEnglish, sayNow, type Translate } from '../ops/fill-text'
 /**
  * Seam-tool state machine, kept pure so both the 2D canvas and the 3D viewport
  * can drive the same in-progress selection. This mirrors the shape Seamer
@@ -68,7 +69,7 @@ export function applySeamPick(
     if (state.from.length === 0) {
       return {
         state: { ...EMPTY_SEAM_TOOL_STATE, from: [pick] },
-        message: `Seam start: ${pick.pieceName} edge ${pick.edgeIndex + 1}. Pick the matching edge.`,
+        message: sayNow('Seam start: {piece} edge {edge}. Pick the matching edge.', { piece: pick.pieceName, edge: pick.edgeIndex + 1 }),
       }
     }
     if (samePick(state.from[0], pick)) {
@@ -86,7 +87,7 @@ export function applySeamPick(
       existing >= 0 ? state.from.filter((_, index) => index !== existing) : [...state.from, pick]
     return {
       state: { ...state, from },
-      message: `${from.length} edge(s) on the first side. Run "next" when done.`,
+      message: sayNow('{count} edge(s) on the first side. Run "next" when done.', { count: from.length }),
     }
   }
 
@@ -97,7 +98,7 @@ export function applySeamPick(
   const to = existing >= 0 ? state.to.filter((_, index) => index !== existing) : [...state.to, pick]
   return {
     state: { ...state, to },
-    message: `${to.length} edge(s) on the second side. Run "finish" to create the seam.`,
+    message: sayNow('{count} edge(s) on the second side. Run "finish" to create the seam.', { count: to.length }),
   }
 }
 
@@ -118,14 +119,14 @@ export function advanceSeamToolPhase(state: SeamToolState): SeamPickResult {
   return { state: EMPTY_SEAM_TOOL_STATE, message: 'Seam selection cleared' }
 }
 
-export function seamToolHint(kind: SeamToolKind, state: SeamToolState): string {
+export function seamToolHint(kind: SeamToolKind, state: SeamToolState, t: Translate = inEnglish): string {
   if (kind === 'single') {
     return state.from.length === 0
-      ? 'Seam: pick one piece edge, then the matching edge'
-      : `Seam: pick the edge that joins ${state.from[0].pieceName} edge ${state.from[0].edgeIndex + 1}`
+      ? t('Seam: pick one piece edge, then the matching edge')
+      : fillText(t('Seam: pick the edge that joins {piece} edge {edge}'), { piece: state.from[0].pieceName, edge: state.from[0].edgeIndex + 1 })
   }
   if (state.phase === 'from') {
-    return `Seam (multi): picking the first side — ${state.from.length} edge(s). Run "next" to switch sides.`
+    return fillText(t('Seam (multi): picking the first side — {count} edge(s). Run "next" to switch sides.'), { count: state.from.length })
   }
-  return `Seam (multi): picking the second side — ${state.to.length} edge(s). Run "finish" to create the seam.`
+  return fillText(t('Seam (multi): picking the second side — {count} edge(s). Run "finish" to create the seam.'), { count: state.to.length })
 }

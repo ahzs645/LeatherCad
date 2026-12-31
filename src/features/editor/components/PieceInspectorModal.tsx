@@ -10,6 +10,7 @@ import type {
 import type { SeamSide, SeamSideMeasure } from '../assembly/seam-spans'
 import { ModalWindow } from './ModalWindow'
 import { PieceInspectorContent } from './PieceInspectorContent'
+import { useTranslate } from '../hooks/useTranslate'
 import './PieceInspectorModal.css'
 import type { InternalPath } from '../ops/pattern-piece-ops'
 
@@ -76,12 +77,13 @@ export function PieceInspectorModal({
   onUpdatePlacementLabel,
   onDeletePlacementLabel,
 }: PieceInspectorModalProps) {
+  const t = useTranslate()
   if (!open || !piece) {
     return null
   }
 
   return (
-    <ModalWindow title="Pattern piece inspector" subtitle={piece.name} className="piece-inspector-window" onClose={onClose}>
+    <ModalWindow title={t('Pattern piece inspector')} subtitle={piece.name} className="piece-inspector-window" onClose={onClose}>
       <PieceInspectorContent
         piece={piece}
         grainline={grainline}

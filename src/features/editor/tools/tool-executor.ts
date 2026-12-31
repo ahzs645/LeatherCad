@@ -10,6 +10,7 @@ import { parseNumber, parseVector } from './tool-command-utils'
 import { pickToolPoint } from './tool-helpers'
 import { toolRegistry } from './tool-registry'
 import { isNativeCurve, nativeCurveEndpoints } from '../cad/native-curve-ops'
+import { sayNow, translateNow } from '../ops/fill-text'
 
 export function executeToolPointerDown(tool: Tool, point: Point, runtime: ToolRuntime) {
   if (tool === 'pan') {
@@ -59,7 +60,7 @@ export function executeToolCommand(tool: Tool, command: string, runtime: ToolRun
   const nextTool = toolAlias[commandName]
   if (nextTool) {
     runtime.setActiveTool(nextTool)
-    return `Tool selected: ${nextTool}`
+    return sayNow('Tool selected: {tool}', { tool: translateNow(nextTool) })
   }
 
   const globalResult = executeGlobalCadCommand(commandName, parts.slice(1), runtime)
@@ -143,7 +144,7 @@ function executeGlobalCadCommand(commandName: string, args: string[], runtime: T
     })
     if (!edit.ok) return 'Select the lines to stitch first'
     runtime.setStitchHoles((previous) => applyStitchEdit(previous, edit))
-    return `Stitched: ${edit.message}`
+    return sayNow('Stitched: {result}', { result: edit.message })
   }
 
   if (commandName === 'corner' || commandName === 'fillet' || commandName === 'chamfer') {
@@ -169,14 +170,14 @@ function executeGlobalCadCommand(commandName: string, args: string[], runtime: T
     const mode = commandName.startsWith('dart') ? 'dart' : 'spread'
     runtime.setActiveTool('pan')
     runtime.setCadCommandMode(mode)
-    return `${COMMAND_LABELS[mode]}: ${COMMAND_HINTS[mode]}`
+    return `${translateNow(COMMAND_LABELS[mode])}: ${translateNow(COMMAND_HINTS[mode])}`
   }
 
   if (commandName === 'tangent' || commandName === 'tan' || ((commandName === 'mirror' || commandName === 'mi') && args[0] === 'line')) {
     const mode = commandName.startsWith('t') ? 'tangent' : 'mirror'
     runtime.setActiveTool('pan')
     runtime.setCadCommandMode(mode)
-    return `${COMMAND_LABELS[mode]}: ${COMMAND_HINTS[mode]}`
+    return `${translateNow(COMMAND_LABELS[mode])}: ${translateNow(COMMAND_HINTS[mode])}`
   }
 
   if (commandName === 'mirror' || commandName === 'mi') {
@@ -199,7 +200,7 @@ function executeGlobalCadCommand(commandName: string, args: string[], runtime: T
     }
     const pivot = runtime.cursorPoint ?? runtime.toolSession.getReferencePoint()
     runtime.setShapes((previous) => mirrorSelectionAcrossAxis(previous, selected, pivot, angleDeg))
-    return `Mirrored selection across ${angleDeg}° axis`
+    return sayNow('Mirrored selection across {angle}° axis', { angle: angleDeg })
   }
 
   if (commandName === 'extend' || commandName === 'ex') {
@@ -223,7 +224,7 @@ function executeGlobalCadCommand(commandName: string, args: string[], runtime: T
     }
     runtime.setShapes((previous) => previous.map((shape) => (shape.id === line.id ? extended : shape)))
     runtime.setSelectedShapeIds([line.id])
-    return `Extended line ${extendEnd}`
+    return extendEnd === 'start' ? 'Extended line start' : 'Extended line end'
   }
 
   if (commandName === 'trim' || commandName === 'tr') {
@@ -244,7 +245,7 @@ function executeGlobalCadCommand(commandName: string, args: string[], runtime: T
     const trimmed = trimShapeAtPoint(target, cutPoint, keepSide)
     runtime.setShapes((previous) => previous.map((shape) => (shape.id === target.id ? trimmed : shape)))
     runtime.setSelectedShapeIds([target.id])
-    return `Trimmed shape, kept ${keepSide} side`
+    return keepSide === 'start' ? 'Trimmed shape, kept start side' : 'Trimmed shape, kept end side'
   }
 
   return null

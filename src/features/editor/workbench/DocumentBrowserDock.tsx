@@ -287,7 +287,7 @@ export function DocumentBrowserDock(props: DocumentBrowserDockProps) {
           open
           x={menu.x}
           y={menu.y}
-          label={menu.merging ? 'Merge into' : 'Layer commands'}
+          label={t(menu.merging ? 'Merge into' : 'Layer commands')}
           items={menu.merging
             ? buildMergeMenu(props.layerCommands, menuLayer)
             : buildLayerMenu({

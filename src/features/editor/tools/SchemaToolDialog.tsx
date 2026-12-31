@@ -1,4 +1,5 @@
 import type { ToolSchemaDef, ToolFieldDef } from './tool-schema'
+import { useTranslate } from '../hooks/useTranslate'
 
 type SchemaToolDialogProps = {
   schema: ToolSchemaDef
@@ -101,6 +102,7 @@ function renderField(
   field: ToolFieldDef,
   value: unknown,
   onChange: (key: string, value: unknown) => void,
+  t: (text: string) => string,
 ) {
   switch (field.type) {
     case 'number':
@@ -113,7 +115,7 @@ function renderField(
           max={field.max}
           step={field.step ?? 1}
           onChange={(e) => onChange(field.key, e.target.value === '' ? '' : Number(e.target.value))}
-          aria-label={field.label}
+          aria-label={t(field.label)}
         />
       )
 
@@ -124,7 +126,7 @@ function renderField(
           type="text"
           value={stringifyInputValue(value)}
           onChange={(e) => onChange(field.key, e.target.value)}
-          aria-label={field.label}
+          aria-label={t(field.label)}
         />
       )
 
@@ -134,11 +136,11 @@ function renderField(
           style={selectStyle}
           value={stringifyInputValue(value)}
           onChange={(e) => onChange(field.key, e.target.value)}
-          aria-label={field.label}
+          aria-label={t(field.label)}
         >
           {field.options?.map((opt) => (
             <option key={opt.value} value={opt.value}>
-              {opt.label}
+              {t(opt.label)}
             </option>
           ))}
         </select>
@@ -150,7 +152,7 @@ function renderField(
           type="checkbox"
           checked={Boolean(value)}
           onChange={(e) => onChange(field.key, e.target.checked)}
-          aria-label={field.label}
+          aria-label={t(field.label)}
         />
       )
 
@@ -162,7 +164,7 @@ function renderField(
           value={stringifyPointValue(value)}
           placeholder="x,y"
           onChange={(e) => onChange(field.key, e.target.value)}
-          aria-label={field.label}
+          aria-label={t(field.label)}
         />
       )
 
@@ -172,20 +174,21 @@ function renderField(
 }
 
 export function SchemaToolDialog({ schema, values, onChange, onApply }: SchemaToolDialogProps) {
+  const t = useTranslate()
   return (
     <div style={containerStyle}>
-      <div style={headerStyle}>{schema.label}</div>
+      <div style={headerStyle}>{t(schema.label)}</div>
       {schema.fields.map((field) => (
         <div key={field.key} style={fieldRowStyle}>
-          <label style={labelStyle} title={field.label}>
-            {field.label}
+          <label style={labelStyle} title={t(field.label)}>
+            {t(field.label)}
           </label>
-          {renderField(field, values[field.key], onChange)}
+          {renderField(field, values[field.key], onChange, t)}
           <span style={unitStyle}>{field.unit ?? ''}</span>
         </div>
       ))}
       <button type="button" style={applyBtnStyle} onClick={onApply}>
-        Apply
+        {t('Apply')}
       </button>
     </div>
   )

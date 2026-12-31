@@ -55,6 +55,8 @@ import { describeStop } from '../workbench/what-fits-text'
 import { leatherCovers, type LeatherCover } from '../ops/leather-cover'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 import type { ThreeBridgeDocument, ThreeBridgePresentationState, ThreeMaterialState } from '../three/three-bridge-types'
+import { sayNow, translateNow } from '../ops/fill-text'
+import { useTranslate } from './useTranslate'
 
 export type ThreePreviewControllerProps = {
   shapes: Shape[]
@@ -138,6 +140,7 @@ const sameGaps = (before: SeamGap[] | null, after: SeamGap[] | null) =>
   })
 
 export function useThreePreviewController(props: ThreePreviewControllerProps) {
+  const t = useTranslate()
   const {
     shapes,
     selectedShapeIds,
@@ -702,7 +705,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
           return
         }
         const message = error instanceof Error ? error.message : 'unknown error'
-        setTextureStatus(`Texture load failed: ${message}`)
+        setTextureStatus(sayNow('Texture load failed: {reason}', { reason: message }))
       } finally {
         lastTextureSyncRef.current = textureSyncKey
       }
@@ -852,7 +855,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
 
   const seamToolActive = seamToolKind !== null
   const seamToolStatus = seamToolActive
-    ? (seamPickStatus ?? seamToolHint(seamToolKind, toolSession.getSeamToolState()))
+    ? (seamPickStatus ?? seamToolHint(seamToolKind, toolSession.getSeamToolState(), t))
     : null
 
   /** The piece a fold is on, and what else is folded there. */
@@ -909,7 +912,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       ...previous,
       presetId,
     }))
-    setTextureStatus(`Applied ${LEATHER_PRESETS[presetId]?.label ?? presetId} preset`)
+    setTextureStatus(sayNow('Applied {preset} preset', { preset: translateNow(LEATHER_PRESETS[presetId]?.label ?? presetId) }))
   }
 
   const setLeatherColor = (color: string) => {
@@ -940,7 +943,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       const result = await bridge.captureStudioStill({
         onProgress: (progress) => {
           const percent = Math.round(progress.progress * 100)
-          setStudioRenderStatus(`Studio render: ${progress.stage} ${percent}%`)
+          setStudioRenderStatus(sayNow('Studio render: {stage} {percent}%', { stage: translateNow(progress.stage), percent }))
         },
       })
       const url = URL.createObjectURL(result.blob)
@@ -950,11 +953,11 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       link.click()
       URL.revokeObjectURL(url)
       setStudioRenderStatus(
-        `Studio render saved (${result.samples} samples${result.denoised ? ', denoised' : ''})`,
+        sayNow(result.denoised ? 'Studio render saved ({count} samples, denoised)' : 'Studio render saved ({count} samples)', { count: result.samples }),
       )
     } catch (error) {
       const message = error instanceof Error ? error.message : 'unknown error'
-      setStudioRenderStatus(`Studio render failed: ${message}`)
+      setStudioRenderStatus(sayNow('Studio render failed: {reason}', { reason: message }))
     } finally {
       setIsStudioRendering(false)
     }
@@ -970,7 +973,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     setTextureStatus(
       deltaDeg === 0
         ? 'Reset leather texture rotation'
-        : `Rotated leather texture to ${Math.round(((nextDeg % 360) + 360) % 360)}°`,
+        : sayNow('Rotated leather texture to {angle}°', { angle: Math.round(((nextDeg % 360) + 360) % 360) }),
     )
   }
 
@@ -1020,7 +1023,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     const selectedIdSet = new Set(selectedClosedShapeIds)
     const nextAssignedIds = threeTextureShapeIds.filter((shapeId) => !selectedIdSet.has(shapeId))
     onSetThreeTextureShapeIds(nextAssignedIds)
-    setTextureStatus(`Removed the texture from ${selectedOutlines.length} outline${selectedOutlines.length === 1 ? '' : 's'}`)
+    setTextureStatus(sayNow(selectedOutlines.length === 1 ? 'Removed the texture from {count} outline' : 'Removed the texture from {count} outlines', { count: selectedOutlines.length }))
   }
 
   const resetMaterial = () => {
@@ -1072,7 +1075,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     handleSelectSeam,
     ...seamAssembly,
     openClose,
-    whyItStops: whatFits.filled ? describeStop(whatFits.filled.closing, displayUnit) : null,
+    whyItStops: whatFits.filled ? describeStop(whatFits.filled.closing, displayUnit, t) : null,
     film,
     making,
     whatFits,

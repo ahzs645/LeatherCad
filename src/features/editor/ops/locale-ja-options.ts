@@ -76,7 +76,9 @@ export const JAPANESE_OPTIONS: TranslationMap = {
   'Options…': '設定…', 'Output tools': '出力ツール',
   'Overlay cut-edge outlines (red dashed)': '裁断線の輪郭を赤い破線で重ねて表示',
   Palette: 'パレット', 'Pattern Tools': '型紙ツール', 'Pattern tools': '型紙ツール',
-  'Periodically snapshot the current project to browser storage': '現在のプロジェクトを定期的にブラウザーへ保存する',
+  'Keep the drawing in this browser while I work': '作業中の図面をこのブラウザーに保存する',
+  'It is saved every minute and when you leave the page, and it opens again next time. It is not sent anywhere.': '1 分ごとと、ページを離れるときに保存し、次に開いたときに同じ図面を表示します。外部には送信しません。',
+  'LeatherCad stopped while it was opening this drawing. Download it before you open it again.': 'この図面を開いている途中で LeatherCad が止まりました。もう一度開く前に、ダウンロードしておいてください。',
   'Pin sidebar (force-keep the inspector open)': 'サイドバーを固定（詳細パネルを開いたままにする）',
   'Place text inside the dimension line': '寸法線の内側に文字を配置', 'Precision (mm)': '計算精度 (mm)',
   'Print a known reference (default 100 mm), measure it with a ruler, enter the measured X/Y here, then press Apply to update the corresponding calibration percentage.':

@@ -4,6 +4,8 @@ import { EditorStatusBar } from '../components/EditorStatusBar'
 import { useEditorDocumentSelector } from '../state/providers/EditorDocumentStateProvider'
 import { useEditorSelectionSelector } from '../state/providers/EditorSelectionStateProvider'
 import { useEditorUISelector } from '../state/providers/EditorUIStateProvider'
+import { fillText } from '../ops/fill-text'
+import { useTranslate } from './useTranslate'
 
 function arcSweepAngleDeg(p1: Point, p2: Point, p3: Point): number {
   const denom = 2 * (p1.x * (p2.y - p3.y) + p2.x * (p3.y - p1.y) + p3.x * (p1.y - p2.y))
@@ -85,12 +87,13 @@ export function useEditorStatusBarProps(params: UseEditorStatusBarPropsParams): 
     displayUnit: state.displayUnit,
   }))
 
+  const t = useTranslate()
   const selectionInfo = (() => {
     if (selectedShapeIds.length === 1) {
       const shape = shapes.find((entry) => entry.id === selectedShapeIds[0])
       if (shape?.type === 'arc') {
         const angleDeg = arcSweepAngleDeg(shape.start, shape.mid, shape.end)
-        return `Arc sweep: ${angleDeg.toFixed(1)}°`
+        return fillText(t('Arc sweep: {angle}°'), { angle: angleDeg.toFixed(1) })
       }
     }
     if (selectedShapeIds.length === 2) {
@@ -98,7 +101,7 @@ export function useEditorStatusBarProps(params: UseEditorStatusBarPropsParams): 
       const b = shapes.find((entry) => entry.id === selectedShapeIds[1])
       if (a?.type === 'line' && b?.type === 'line') {
         const angleDeg = angleBetweenLinesDeg(a, b)
-        return `Line angle: ${angleDeg.toFixed(1)}°`
+        return fillText(t('Line angle: {angle}°'), { angle: angleDeg.toFixed(1) })
       }
     }
     return null

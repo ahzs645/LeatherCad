@@ -25,6 +25,8 @@ import {
   unitInputStep,
   type DisplayUnit,
 } from '../ops/unit-ops'
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 
 type StitchHolePanelProps = {
   holeDefaults: StitchHoleDefaults
@@ -106,6 +108,7 @@ export function StitchHolePanel({
   totalHoleCount,
   hasSelectedHole,
 }: StitchHolePanelProps) {
+  const t = useTranslate()
   const builtinCatalog = useMemo(() => createBuiltinPrickingIronCatalog(), [])
   const [customCatalog, setCustomCatalog] = useState<PrickingIronCatalog>(() => loadCustomPrickingIronCatalog())
   const [pendingPrickingIronId, setPendingPrickingIronId] = useState<string | null>(null)
@@ -252,7 +255,7 @@ export function StitchHolePanel({
     if (!selectedCustomGroup) {
       return
     }
-    if (!window.confirm(`Delete "${selectedCustomGroup.name}" and its pricking iron presets?`)) {
+    if (!window.confirm(fillText(t('Delete "{group}" and its pricking iron presets?'), { group: selectedCustomGroup.name }))) {
       return
     }
     saveCustomCatalog({
@@ -371,7 +374,7 @@ export function StitchHolePanel({
       saveCustomCatalog(imported)
       setPendingPrickingIronId(imported.presets[0]?.id ?? builtinCatalog.presets[0]?.id ?? null)
     } catch {
-      window.alert('Could not import prickingirons.lccp')
+      window.alert(t('Could not import prickingirons.lccp'))
     } finally {
       if (importInputRef.current) {
         importInputRef.current.value = ''
@@ -383,10 +386,10 @@ export function StitchHolePanel({
 
   return (
     <div className="group stitch-controls">
-      <span className="line-type-label">Stitch Holes</span>
+      <span className="line-type-label">{t('Stitch Holes')}</span>
 
       <label className="stitch-pitch-inline">
-        <span>Pricking Iron</span>
+        <span>{t('Pricking Iron')}</span>
         <select
           className="line-type-select"
           value={selectedPrickingIron?.id ?? ''}
@@ -403,7 +406,7 @@ export function StitchHolePanel({
               return null
             }
             return (
-              <optgroup key={group.id} label={group.name}>
+              <optgroup key={group.id} label={group.system ? t(group.name) : group.name}>
                 {presets.map((entry) => (
                   <option key={entry.id} value={entry.id}>
                     {entry.name} ({formatDisplayDistance(entry.pitchMm, displayUnit, displayUnit === 'in' ? 3 : 2)})
@@ -415,13 +418,13 @@ export function StitchHolePanel({
         </select>
       </label>
       <button onClick={applyPrickingIron} disabled={!selectedPrickingIron}>
-        Apply Iron
+        {t('Apply Iron')}
       </button>
       <button onClick={() => setEditorOpen((previous) => !previous)}>
-        {editorOpen ? 'Hide Iron Editor' : 'Iron Editor'}
+        {t(editorOpen ? 'Hide Iron Editor' : 'Iron Editor')}
       </button>
-      <button onClick={() => importInputRef.current?.click()}>Import .lccp</button>
-      <button onClick={handleExportPrickingLibrary}>Export .lccp</button>
+      <button onClick={() => importInputRef.current?.click()}>{t('Import .lccp')}</button>
+      <button onClick={handleExportPrickingLibrary}>{t('Export .lccp')}</button>
       <input
         ref={importInputRef}
         type="file"
@@ -433,7 +436,7 @@ export function StitchHolePanel({
       {editorOpen && (
         <div className="pricking-editor-panel">
           <label className="stitch-pitch-inline">
-            <span>Group Name</span>
+            <span>{t('Group Name')}</span>
             <input
               type="text"
               value={draftGroupName}
@@ -441,32 +444,32 @@ export function StitchHolePanel({
             />
           </label>
           <button onClick={handleCreateGroup} disabled={draftGroupName.trim().length === 0}>
-            New Group
+            {t('New Group')}
           </button>
           <button onClick={handleRenameCustomGroup} disabled={!selectedCustomGroup || draftGroupName.trim().length === 0}>
-            Rename Group
+            {t('Rename Group')}
           </button>
           <button onClick={() => handleMoveCustomGroup(-1)} disabled={!selectedCustomGroup || orderedCustomGroupIds[0] === selectedCustomGroup.id}>
-            Group Up
+            {t('Group Up')}
           </button>
           <button
             onClick={() => handleMoveCustomGroup(1)}
             disabled={!selectedCustomGroup || orderedCustomGroupIds[orderedCustomGroupIds.length - 1] === selectedCustomGroup.id}
           >
-            Group Down
+            {t('Group Down')}
           </button>
           <button onClick={handleDeleteCustomGroup} disabled={!selectedCustomGroup}>
-            Delete Group
+            {t('Delete Group')}
           </button>
           <label className="stitch-pitch-inline">
-            <span>Preset Group</span>
+            <span>{t('Preset Group')}</span>
             <select
               className="line-type-select"
               value={draftPresetGroupId || customCatalog.groups[0]?.id || ''}
               onChange={(event) => setDraftPresetGroupId(event.target.value)}
             >
               {customCatalog.groups.length === 0 ? (
-                <option value="">Create a group first</option>
+                <option value="">{t('Create a group first')}</option>
               ) : (
                 customCatalog.groups.map((group) => (
                   <option key={group.id} value={group.id}>
@@ -477,7 +480,7 @@ export function StitchHolePanel({
             </select>
           </label>
           <label className="stitch-pitch-inline">
-            <span>Preset Name</span>
+            <span>{t('Preset Name')}</span>
             <input
               type="text"
               value={draftPresetName}
@@ -485,39 +488,39 @@ export function StitchHolePanel({
             />
           </label>
           <label className="stitch-pitch-inline">
-            <span>Preset Shape</span>
+            <span>{t('Preset Shape')}</span>
             <select
               className="line-type-select"
               value={draftPresetShape}
               onChange={(event) => setDraftPresetShape(event.target.value as StitchHoleRenderShape)}
             >
-              <option value="round">Round</option>
-              <option value="slit">Slit</option>
-              <option value="diamond">Diamond</option>
-              <option value="french">French</option>
-              <option value="flat">Flat</option>
+              <option value="round">{t('Round')}</option>
+              <option value="slit">{t('Slit')}</option>
+              <option value="diamond">{t('Diamond')}</option>
+              <option value="french">{t('French')}</option>
+              <option value="flat">{t('Flat')}</option>
             </select>
           </label>
           <button onClick={handleSaveCurrentPreset} disabled={draftPresetName.trim().length === 0}>
-            Save Preset
+            {t('Save Preset')}
           </button>
           <button onClick={handleDeleteCustomPreset} disabled={!selectedPrickingIron || selectedPrickingIron.system}>
-            Delete Preset
+            {t('Delete Preset')}
           </button>
           <button onClick={handleDuplicatePreset} disabled={!selectedPrickingIron}>
-            Duplicate Preset
+            {t('Duplicate Preset')}
           </button>
           <button onClick={() => handleMoveCustomPreset(-1)} disabled={!selectedPrickingIron || selectedPrickingIron.system}>
-            Preset Up
+            {t('Preset Up')}
           </button>
           <button onClick={() => handleMoveCustomPreset(1)} disabled={!selectedPrickingIron || selectedPrickingIron.system}>
-            Preset Down
+            {t('Preset Down')}
           </button>
         </div>
       )}
 
       <label className="stitch-pitch-inline">
-        <span>Blades</span>
+        <span>{t('Blades')}</span>
         <input
           type="number"
           min={1}
@@ -529,7 +532,7 @@ export function StitchHolePanel({
       </label>
 
       <label className="stitch-pitch-inline">
-        <span>Shape</span>
+        <span>{t('Shape')}</span>
         <select
           className="line-type-select"
           value={renderShape}
@@ -541,16 +544,16 @@ export function StitchHolePanel({
             })
           }}
         >
-          <option value="round">Round</option>
-          <option value="slit">Slit</option>
-          <option value="diamond">Diamond</option>
-          <option value="french">French</option>
-          <option value="flat">Flat</option>
+          <option value="round">{t('Round')}</option>
+          <option value="slit">{t('Slit')}</option>
+          <option value="diamond">{t('Diamond')}</option>
+          <option value="french">{t('French')}</option>
+          <option value="flat">{t('Flat')}</option>
         </select>
       </label>
 
       <label className="stitch-pitch-inline">
-        <span>Width</span>
+        <span>{t('Width')}</span>
         <input
           type="number"
           min={0}
@@ -567,7 +570,7 @@ export function StitchHolePanel({
       </label>
 
       <label className="stitch-pitch-inline">
-        <span>Height</span>
+        <span>{t('Height')}</span>
         <input
           type="number"
           min={unitInputMin(displayUnit)}
@@ -582,7 +585,7 @@ export function StitchHolePanel({
       </label>
 
       <label className="stitch-pitch-inline">
-        <span>Tilt</span>
+        <span>{t('Tilt')}</span>
         <input
           type="number"
           min={-89}
@@ -599,11 +602,11 @@ export function StitchHolePanel({
           checked={holeDefaults.inverted === true}
           onChange={(event) => onUpdateHoleDefaults({ inverted: event.target.checked })}
         />
-        <span>Inverted</span>
+        <span>{t('Inverted')}</span>
       </label>
 
       {customCatalog.showFiveMmGuide && (
-        <div className="pricking-guide-preview" aria-label="5 mm pricking iron guide">
+        <div className="pricking-guide-preview" aria-label={t('5 mm pricking iron guide')}>
           <svg viewBox="0 0 64 16" width="96" height="24" role="img">
             <line x1="4" y1="8" x2="60" y2="8" stroke="currentColor" strokeWidth="1" />
             {[4, 18, 32, 46, 60].map((x, index) => (
@@ -613,7 +616,7 @@ export function StitchHolePanel({
               </g>
             ))}
           </svg>
-          <span className="hint">5 mm reference pitch</span>
+          <span className="hint">{t('5 mm reference pitch')}</span>
         </div>
       )}
 
@@ -629,17 +632,17 @@ export function StitchHolePanel({
             })
           }
         />
-        <span>Show 5 mm guide</span>
+        <span>{t('Show 5 mm guide')}</span>
       </label>
 
       <button onClick={onCountSelected} disabled={selectedShapeCount === 0}>
-        Count Selected
+        {t('Count Selected')}
       </button>
       <button onClick={onDeleteOnSelected} disabled={selectedHoleCount === 0}>
-        Delete Selected
+        {t('Delete Selected')}
       </button>
       <label className="stitch-pitch-inline">
-        <span>Change Shape</span>
+        <span>{t('Change Shape')}</span>
         <select
           className="line-type-select"
           value=""
@@ -652,18 +655,18 @@ export function StitchHolePanel({
           }}
         >
           <option value="" disabled>
-            Apply to selected…
+            {t('Apply to selected…')}
           </option>
-          <option value="round">Round</option>
-          <option value="slit">Slit</option>
-          <option value="diamond">Diamond</option>
-          <option value="french">French</option>
-          <option value="flat">Flat</option>
+          <option value="round">{t('Round')}</option>
+          <option value="slit">{t('Slit')}</option>
+          <option value="diamond">{t('Diamond')}</option>
+          <option value="french">{t('French')}</option>
+          <option value="flat">{t('Flat')}</option>
         </select>
       </label>
 
       <fieldset className="stitch-pitch-mode-radio">
-        <legend>Default Auto-Pitch Mode</legend>
+        <legend>{t('Default Auto-Pitch Mode')}</legend>
         {(['fixed', 'variable', 'set-num'] as const).map((mode) => (
           <label key={mode} className="layer-toggle-item">
             <input
@@ -673,13 +676,13 @@ export function StitchHolePanel({
               onChange={() => onUpdateAutoPitchSettings({ defaultMode: mode })}
             />
             <span>
-              {mode === 'fixed' ? 'Fixed pitch' : mode === 'variable' ? 'Variable pitch' : 'Set number of holes'}
+              {t(mode === 'fixed' ? 'Fixed pitch' : mode === 'variable' ? 'Variable pitch' : 'Set number of holes')}
             </span>
           </label>
         ))}
       </fieldset>
       <label className="stitch-pitch-inline">
-        <span>Pitch</span>
+        <span>{t('Pitch')}</span>
         <input
           type="number"
           min={unitInputMin(displayUnit)}
@@ -689,7 +692,7 @@ export function StitchHolePanel({
         />
       </label>
       <label className="stitch-pitch-inline">
-        <span>Var From</span>
+        <span>{t('Var From')}</span>
         <input
           type="number"
           min={unitInputMin(displayUnit)}
@@ -699,7 +702,7 @@ export function StitchHolePanel({
         />
       </label>
       <label className="stitch-pitch-inline">
-        <span>Var To</span>
+        <span>{t('Var To')}</span>
         <input
           type="number"
           min={unitInputMin(displayUnit)}
@@ -714,7 +717,7 @@ export function StitchHolePanel({
           checked={autoPitchSettings.forceFitLastHole}
           onChange={(event) => onUpdateAutoPitchSettings({ forceFitLastHole: event.target.checked })}
         />
-        <span>Force Fit Last</span>
+        <span>{t('Force Fit Last')}</span>
       </label>
       <label className="layer-toggle-item">
         <input
@@ -722,10 +725,10 @@ export function StitchHolePanel({
           checked={autoPitchSettings.continueFromSelectedHole}
           onChange={(event) => onUpdateAutoPitchSettings({ continueFromSelectedHole: event.target.checked })}
         />
-        <span>Continue From Selected</span>
+        <span>{t('Continue From Selected')}</span>
       </label>
       <label className="stitch-pitch-inline">
-        <span>Solver Steps</span>
+        <span>{t('Solver Steps')}</span>
         <input
           type="number"
           min={2}
@@ -736,7 +739,7 @@ export function StitchHolePanel({
         />
       </label>
       <label className="stitch-pitch-inline">
-        <span>Precision</span>
+        <span>{t('Precision')}</span>
         <input
           type="number"
           min={0.01}
@@ -747,7 +750,7 @@ export function StitchHolePanel({
         />
       </label>
       <label className="stitch-pitch-inline">
-        <span>Stop Gap</span>
+        <span>{t('Stop Gap')}</span>
         <input
           type="number"
           min={0.1}
@@ -760,7 +763,7 @@ export function StitchHolePanel({
 
       {selectedPrickingIron && (
         <div className="pricking-selected-preview">
-          <svg viewBox="0 0 120 34" width="150" height="42" role="img" aria-label="Selected pricking iron preview">
+          <svg viewBox="0 0 120 34" width="150" height="42" role="img" aria-label={t('Selected pricking iron preview')}>
             {Array.from({ length: Math.min(selectedPrickingIron.numBlades, 12) }, (_, index) => {
               const x = 12 + index * 12
               const shape = selectedPrickingIron.shape
@@ -781,49 +784,45 @@ export function StitchHolePanel({
             })}
           </svg>
           <span className="hint">
-            {groupsById[selectedPrickingIron.groupId]?.name ?? 'Group'}: {selectedPrickingIron.numBlades} blades,
-            {' '}{formatDisplayDistance(selectedPrickingIron.pitchMm, displayUnit, displayUnit === 'in' ? 3 : 2)} pitch
-            {customCatalog.showFiveMmGuide ? ', 5 mm guide on' : ''}
+            {fillText(t(customCatalog.showFiveMmGuide ? '{group}: {blades} blades, {pitch} pitch, 5 mm guide on' : '{group}: {blades} blades, {pitch} pitch'), {
+              group: groupsById[selectedPrickingIron.groupId]?.name ?? t('Group'), blades: selectedPrickingIron.numBlades, pitch: formatDisplayDistance(selectedPrickingIron.pitchMm, displayUnit, displayUnit === 'in' ? 3 : 2),
+            })}
           </span>
         </div>
       )}
 
       <button onClick={onAutoPlacePreferredPitch} disabled={selectedShapeCount === 0}>
-        Auto {autoPitchSettings.defaultMode === 'variable'
-          ? 'Variable'
-          : autoPitchSettings.defaultMode === 'set-num'
-            ? 'Set Num'
-            : 'Fixed'}
+        {t(autoPitchSettings.defaultMode === 'variable' ? 'Auto Variable' : autoPitchSettings.defaultMode === 'set-num' ? 'Auto Set Num' : 'Auto Fixed')}
       </button>
       <button onClick={onAutoPlaceFixedPitch} disabled={selectedShapeCount === 0}>
-        Auto Fixed
+        {t('Auto Fixed')}
       </button>
       <button onClick={onAutoPlaceVariablePitch} disabled={selectedShapeCount === 0}>
-        Auto Variable
+        {t('Auto Variable')}
       </button>
       <button onClick={onAutoPlaceEvenlySpaced} disabled={selectedShapeCount === 0}>
-        Auto Even N…
+        {t('Auto Even N…')}
       </button>
       <button onClick={onResequenceSelected} disabled={selectedHoleCount === 0}>
-        Re-sequence
+        {t('Re-sequence')}
       </button>
       <button onClick={onReverseSelected} disabled={selectedHoleCount === 0}>
-        Reverse Order
+        {t('Reverse Order')}
       </button>
       <button onClick={onSelectNextHole} disabled={totalHoleCount === 0}>
-        Select Next
+        {t('Select Next')}
       </button>
       <button onClick={onFixOrderFromSelected} disabled={!hasSelectedHole}>
-        Fix From Selected
+        {t('Fix From Selected')}
       </button>
       <button onClick={onFixReverseOrderFromSelected} disabled={!hasSelectedHole}>
-        Fix Reverse
+        {t('Fix Reverse')}
       </button>
       <button onClick={onToggleSequenceLabels}>
-        {showSequenceLabels ? 'Hide Labels' : 'Show Labels'}
+        {t(showSequenceLabels ? 'Hide Labels' : 'Show Labels')}
       </button>
       <button onClick={onClearAll} disabled={totalHoleCount === 0}>
-        Clear All
+        {t('Clear All')}
       </button>
     </div>
   )

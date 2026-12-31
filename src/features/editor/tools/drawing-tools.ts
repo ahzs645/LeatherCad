@@ -14,6 +14,7 @@ import {
 import type { LineShape, Point } from '../cad/cad-types'
 import { applyCorners } from '../ops/geometry/corner-ops'
 import { getInterfacePreferences } from '../ops/interface-preferences'
+import { sayNow } from '../ops/fill-text'
 
 /**
  * Apply the active line-tool constraint to a candidate endpoint. Source app
@@ -308,7 +309,7 @@ export const drawingToolDefinitions = {
         if (runtime.draftPoints.length === 0) {
           runtime.setDraftPoints([point])
           pickToolPoint(runtime, point)
-          runtime.setStatus(`Arc (${mode}): pick end point`)
+          runtime.setStatus(mode === 'radius' ? 'Arc (radius): pick end point' : 'Arc (half-moon): pick end point')
           return
         }
         const start = runtime.draftPoints[0]
@@ -351,7 +352,7 @@ export const drawingToolDefinitions = {
         ])
         pickToolPoint(runtime, end)
         runtime.clearDraft()
-        runtime.setStatus(`Arc created (${mode})`)
+        runtime.setStatus(mode === 'radius' ? 'Arc created (radius)' : 'Arc created (half-moon)')
         return
       }
 
@@ -497,13 +498,13 @@ export const drawingToolDefinitions = {
 
         if (shapes.length > 0) {
           runtime.setShapes((previous) => [...previous, ...shapes])
-          runtime.setStatus(`Freehand: created ${shapes.length} curve segment(s)`)
+          runtime.setStatus(sayNow('Freehand: created {count} curve segment(s)', { count: shapes.length }))
         } else {
           runtime.setStatus('Freehand: could not fit curve')
         }
 
         runtime.clearDraft()
-        return `Created ${shapes.length} freehand segments`
+        return sayNow('Created {count} freehand segments', { count: shapes.length })
       }
 
       return 'Type "finish" to complete freehand drawing'
@@ -570,7 +571,7 @@ export const drawingToolDefinitions = {
       ])
       pickToolPoint(runtime, point)
       runtime.clearDraft()
-      runtime.setStatus(`Text placed: ${safeText}`)
+      runtime.setStatus(sayNow('Text placed: {text}', { text: safeText }))
     },
   },
 } satisfies Partial<Record<string, ToolDefinition>>

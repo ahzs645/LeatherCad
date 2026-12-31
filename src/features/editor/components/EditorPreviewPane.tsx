@@ -18,6 +18,7 @@ import type {
 } from '../cad/cad-types'
 import type { ResolvedThemeMode, SidePanelTab } from '../editor-types'
 import { LayerSidePanel } from './LayerSidePanel'
+import { useTranslate } from '../hooks/useTranslate'
 
 const ThreePreviewPanel = lazy(() =>
   import('./ThreePreviewPanel').then((mod) => ({ default: mod.ThreePreviewPanel })),
@@ -136,6 +137,7 @@ export function EditorPreviewPane({
   show3dInMain,
   onToggle3dInMain,
 }: EditorPreviewPaneProps) {
+  const t = useTranslate()
   if (!showSidePanel) {
     return null
   }
@@ -147,14 +149,14 @@ export function EditorPreviewPane({
       }`}
     >
       {!isMobileLayout && (
-        <div className="side-panel-tabs" role="tablist" aria-label="Side panel tabs">
+        <div className="side-panel-tabs" role="tablist" aria-label={t('Side panel tabs')}>
           <button
             role="tab"
             aria-selected={sidePanelTab === '3d'}
             className={sidePanelTab === '3d' ? 'active' : ''}
             onClick={() => onSetSidePanelTab('3d')}
           >
-            3D preview
+            {t('3D preview')}
           </button>
           <button
             role="tab"
@@ -162,14 +164,14 @@ export function EditorPreviewPane({
             className={sidePanelTab === 'layers' ? 'active' : ''}
             onClick={() => onSetSidePanelTab('layers')}
           >
-            Layers
+            {t('Layers')}
           </button>
           {sidePanelTab === '3d' && (
             <button
               type="button"
               className="side-panel-expand-btn"
               onClick={onToggle3dInMain}
-              title={show3dInMain ? 'Restore split view' : 'Expand 3D to main area'}
+              title={t(show3dInMain ? 'Restore split view' : 'Expand 3D to main area')}
             >
               {show3dInMain ? (
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -192,7 +194,7 @@ export function EditorPreviewPane({
       )}
 
       {(isMobileLayout || sidePanelTab === '3d') && (
-        <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#888' }}>Loading 3D preview...</div>}>
+        <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#888' }}>{t('Loading 3D preview...')}</div>}>
           <ThreePreviewPanel
             key={isMobileLayout ? 'mobile-preview' : 'desktop-preview'}
             shapes={shapes}
