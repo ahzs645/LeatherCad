@@ -392,6 +392,8 @@ function renderIcon(name: WorkbenchIconName) {
           <path {...STROKE_PROPS} d="M12 7v10" strokeDasharray="2 2" />
         </>
       )
+    case 'text':
+      return <path {...STROKE_PROPS} d="M5.5 7.5v-2h13v2M12 5.5v13M9.5 18.5h5" />
     case 'stamp':
       return (
         <>

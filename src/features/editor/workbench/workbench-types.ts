@@ -87,6 +87,7 @@ export type WorkbenchIconName =
   | 'stitch-var'
   | 'svg'
   | 'templates'
+  | 'text'
   | 'tracing'
   | 'trim'
   | 'undo'

@@ -66,7 +66,7 @@ Copy, paste, duplicate, mirrored copies and templates take along the dimensions 
 
 ## Pattern generators with a preview, saved sizes and editing afterwards
 
-**What it does.** Output › Wizards › Wizard; on a phone Options › File › Pattern generators.
+**What it does.** Draft › Wizards › Wizard; on a phone Options › File › Pattern generators.
 The pattern stands beside its settings and is drawn again a tenth of a second after typing, with its overall size. Pointing at or entering a setting shows the length it sets on the pattern.
 A value that cannot be is marked, with a number that works, and Generate waits until it is changed.
 Each generator comes back with the sizes used last. "Save these sizes…" keeps a named set; Standard brings back the original ones.

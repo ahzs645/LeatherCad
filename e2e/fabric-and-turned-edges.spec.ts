@@ -24,7 +24,7 @@ test('a piece is lined with fabric: it takes up room and is on the cutting list'
   await page.getByRole('tab', { name: 'Output', exact: true }).click()
   await page.getByTestId('ribbon-command-cutting-list').click()
   await expect(page.getByLabel(/^Canvas/)).toBeVisible()
-  await expect(page.frameLocator('.cutting-list-modal iframe').getByText('Canvas (Navy), 0.6 mm')).toBeVisible()
+  await expect(page.getByRole('group', { name: 'The page as it prints' }).getByRole('img')).toHaveAccessibleName(/Canvas \(Navy\), 0\.6 mm/)
 })
 
 test('an edge folds under, and a closed line inside a new piece is a hole', async ({ page }) => {

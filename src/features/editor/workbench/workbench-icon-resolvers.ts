@@ -127,6 +127,8 @@ export function resolveRibbonCommandIcon(item: Pick<RibbonCommandItem, 'id' | 'i
       return 'dxf'
     case 'print-preview':
       return 'print'
+    case 'font-list':
+      return 'text'
     case 'template-repository':
       return 'templates'
     case 'tracing':

@@ -36,3 +36,27 @@ Colours come from the theme's variables only, so that light and dark both work.
 - `.window-notice`: something to know before going on; with `.is-problem` when something is wrong.
 - Units stand in the label, "Width (mm)", or directly behind the field, the same way within one window.
 - Sentence case everywhere: "Pattern page", not "Pattern Page". Headings are not in capitals.
+- `.segmented`: two to four choices of which one is on, as joined buttons.
+- `.check-grid`: many tick boxes, in as many columns as fit.
+- `.window-list`: rows of things, each with its buttons at the right.
+- `.fact-list`: a name and what it is, line by line.
+
+## Windows with more than one part
+
+- `.window-columns` with `.window-column`: two columns that scroll together.
+- `.window-split`: columns that scroll each for themselves, such as settings beside a page (cutting list, closures).
+- `.window-with-nav` with `.window-nav`: a list of pages at the left; on a phone it stands on top.
+
+## Names on the drawing
+
+All writing on the canvas (piece names, hardware, seam notes) goes through one layer, `CanvasLabelLayer`, so
+that no two texts lie on each other. `ops/label-places.ts` finds the places: a label says where it would like to
+be, and gets the nearest spot clear of other texts, of symbols and, where it can, of lines. A piece's name
+stays inside its outline, gets a little smaller to fit, or stands just outside. What still has no room is left
+out until there is more on zooming in. Hardware shows its short name; its full text appears when it is selected
+or pointed at. Add new writing as a wish in `ops/canvas-labels.ts`, never as a text of its own.
+
+## Tool bars
+
+A tab of the ribbon fits a window 1700 px wide without scrolling. When one gets too full, move a group to the tab
+it belongs to rather than let its end disappear.

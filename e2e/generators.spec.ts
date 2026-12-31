@@ -5,7 +5,7 @@ const shapes = (page: Page) => page.locator('svg.canvas .canvas-editable-geometr
 const field = (page: Page, key: string) => page.getByTestId(`generator-${key}`)
 
 async function openGenerators(page: Page) {
-  await page.getByTestId('ribbon-tab-output').click()
+  await page.getByTestId('ribbon-tab-draft').click()
   await page.getByTestId('ribbon-command-pattern-wizard').click()
 }
 

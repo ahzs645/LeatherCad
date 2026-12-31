@@ -18,5 +18,12 @@ export const JAPANESE_OUTPUT_WINDOWS: TranslationMap = {
   'Hairlines at true size with a layer and colour for each job: labels, marks, folds, holes, then cuts from the inside out.': '実寸の極細線です。文字、印、折り、穴、内側からの裁断の順に、作業ごとにレイヤーと色を分けます。',
   'What to export': '書き出すもの', Cut: '裁断', Fold: '折り', Guide: '補助線', Mark: '印',
   Page: 'ページ', 'Size on paper': '紙の上での大きさ', 'What to print': '印刷するもの', Result: '結果',
-  'Bring the shapes in': '図形の読み込み方', 'What to make': '作るもの',
+  'Bring the shapes in': '図形の読み込み方', 'What to make': '作るもの', Fonts: 'フォント',
+  'Review pattern PDF': '型紙 PDF の確認', 'Pattern page': '型紙のページ', 'All pages with pieces': 'パーツのあるすべてのページ', 'review warnings': '注意あり',
+  'Detected pattern pieces and stitch marks': '見つかったパーツと縫い印', 'inferred folds': '推定した折り線', 'inferred seams': '推定した縫い合わせ',
+  'Dimensions use PDF millimetres; verify the printed scale before cutting.': '寸法は PDF のミリメートルです。裁断の前に印刷の縮尺を確かめてください。',
+  'Use inferred stitching and seam matches': '推定した縫い穴と縫い合わせを使う', 'Lay pieces on each other where their holes meet': '穴が合うところでパーツを重ねる', 'Use inferred fold lines': '推定した折り線を使う',
+  'Import warnings': '読み込み時の注意', 'Detection is a suggestion. Check outlines, stitch pitch, folds and seams before replacing the drawing.': '読み取り結果は目安です。図面を置き換える前に、輪郭、縫い目の間隔、折り線、縫い合わせを確かめてください。',
+  'I reviewed these pages and their inferred geometry': 'これらのページと推定した形を確認しました', 'I reviewed this page and its inferred geometry': 'このページと推定した形を確認しました',
+  'Import reviewed pages': '確認したページを読み込む', 'Import reviewed page': '確認したページを読み込む',
 }

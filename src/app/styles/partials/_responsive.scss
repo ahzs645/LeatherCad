@@ -413,6 +413,11 @@
 
 /* === Very small phones (≤ 480px) === */
 @media (max-width: 480px) {
+  /* Clear of the zoom buttons, which reach across to it. */
+  .legend-stack:not(.legend-collapsed) {
+    bottom: calc(68px + env(safe-area-inset-bottom));
+  }
+
   .modal-backdrop {
     padding: 8px;
     padding-top: max(8px, env(safe-area-inset-top));

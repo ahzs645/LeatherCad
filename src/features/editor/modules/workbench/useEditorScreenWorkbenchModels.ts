@@ -102,6 +102,7 @@ export function useEditorScreenWorkbenchModels({
     setMoveCopyDistanceMode,
     setShowOptionsModal,
     setShowDimensionInspectorModal,
+    setShowFontListModal,
   } = uiState
   const { selectedShapeIds, setSelectedShapeIds } = selectionState
   const {
@@ -362,6 +363,7 @@ export function useEditorScreenWorkbenchModels({
     setShowPrintPreviewModal,
     setShowOptionsModal,
     setShowLocalProjectsModal,
+    setShowFontListModal,
     setShowTemplateRepositoryModal,
     setShowTracingModal,
     setShowAiBuilderModal,

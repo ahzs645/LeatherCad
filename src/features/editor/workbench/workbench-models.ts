@@ -397,6 +397,16 @@ export function buildRibbonModel(params: {
       },
       { id: 'draft-dimensions', title: 'Dimensions', items: [{ id: 'tool-dimension', label: 'Dimension', icon: 'dimensions' }, { id: 'edit-dimensions', label: 'Edit dimensions', icon: 'settings' }] },
       { id: 'draft-curves', title: 'Curves', items: [{ id: 'tool-cubic', label: 'Cubic curve', icon: 'cubic' }, { id: 'tool-ellipse', label: 'Ellipse', icon: 'convert' }] },
+      {
+        id: 'draft-wizards',
+        title: 'Wizards',
+        items: [
+          { id: 'pattern-wizard', label: 'Wizard', icon: 'wizard' },
+          { id: 'mandala', label: 'Mandala', icon: 'mandala' },
+          { id: 'letter-stamp', label: 'Stamp', icon: 'stamp' },
+          { id: 'font-list', label: 'Fonts', icon: 'text' },
+        ],
+      },
     ],
     modify: [
       {
@@ -570,15 +580,6 @@ export function buildRibbonModel(params: {
           { id: 'template-repository', label: 'Templates', icon: 'templates' },
           { id: 'tracing', label: 'Tracing', icon: 'tracing' },
           { id: 'ai-builder', label: 'AI', icon: 'ai' },
-        ],
-      },
-      {
-        id: 'output-wizards',
-        title: 'Wizards',
-        items: [
-          { id: 'pattern-wizard', label: 'Wizard', icon: 'wizard' },
-          { id: 'mandala', label: 'Mandala', icon: 'mandala' },
-          { id: 'letter-stamp', label: 'Stamp', icon: 'stamp' },
         ],
       },
     ],

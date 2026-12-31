@@ -114,6 +114,7 @@ type UseEditorWorkbenchControllerParams = {
   setShowPrintPreviewModal: React.Dispatch<React.SetStateAction<boolean>>
   setShowOptionsModal: React.Dispatch<React.SetStateAction<boolean>>
   setShowLocalProjectsModal: React.Dispatch<React.SetStateAction<boolean>>
+  setShowFontListModal: React.Dispatch<React.SetStateAction<boolean>>
   setShowTemplateRepositoryModal: React.Dispatch<React.SetStateAction<boolean>>
   setShowTracingModal: React.Dispatch<React.SetStateAction<boolean>>
   setShowAiBuilderModal: React.Dispatch<React.SetStateAction<boolean>>
@@ -220,6 +221,7 @@ export function useEditorWorkbenchController({
   setShowPrintPreviewModal,
   setShowOptionsModal,
   setShowLocalProjectsModal,
+  setShowFontListModal,
   setShowTemplateRepositoryModal,
   setShowTracingModal,
   setShowAiBuilderModal,
@@ -559,6 +561,9 @@ export function useEditorWorkbenchController({
         break
       case 'options':
         setShowOptionsModal(true)
+        break
+      case 'font-list':
+        setShowFontListModal(true)
         break
       case 'template-repository':
         setShowTemplateRepositoryModal(true)
