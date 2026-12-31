@@ -467,6 +467,8 @@ export function useEditorConsistencyEffects(params: UseEditorConsistencyEffectsP
     if (suspendHistoryCaptureRef.current && !applyingHistoryRef.current) return
 
     const currentSnapshotSignature = buildDocSnapshotSignature(currentSnapshot)
+    // The detached copy can enter either stack. Its signature is already JSON.
+    rememberSnapshotSize(currentSnapshot, currentSnapshotSignature.length * 2)
     const prevSnapshot = lastSnapshotRef.current
     const prevSignature = lastSnapshotSignatureRef.current
     if (applyingHistoryRef.current) {
@@ -474,9 +476,6 @@ export function useEditorConsistencyEffects(params: UseEditorConsistencyEffectsP
     } else if (prevSignature === currentSnapshotSignature) {
       return
     } else if (prevSnapshot && prevSignature) {
-      // The previous copy belongs exclusively to history. The signature is
-      // already its JSON representation, so it also gives us the byte estimate.
-      rememberSnapshotSize(prevSnapshot, prevSignature.length * 2)
       const op: SnapshotOp = { type: 'snapshot', label: 'Edit', beforeSnapshot: prevSnapshot }
       setOpHistory((prev) => pushOperation(prev, op))
     }

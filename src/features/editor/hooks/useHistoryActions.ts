@@ -27,7 +27,7 @@ export function useHistoryActions(params: UseHistoryActionsParams) {
   const { setStatus } = useEditorUIActions()
 
   const handleUndo = useCallback(() => {
-    const result = undoOperation(opHistory, currentSnapshot)
+    const result = undoOperation(opHistory, currentSnapshot, 'captured')
     if (!result.snapshot) {
       setStatus('Nothing to undo')
       return
@@ -40,7 +40,7 @@ export function useHistoryActions(params: UseHistoryActionsParams) {
   }, [opHistory, currentSnapshot, applyEditorSnapshot, applyingHistoryRef, setOpHistory, setStatus])
 
   const handleRedo = useCallback(() => {
-    const result = redoOperation(opHistory, currentSnapshot)
+    const result = redoOperation(opHistory, currentSnapshot, 'captured')
     if (!result.snapshot) {
       setStatus('Nothing to redo')
       return

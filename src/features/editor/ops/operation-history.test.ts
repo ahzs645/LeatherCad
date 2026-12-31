@@ -273,6 +273,56 @@ describe('snapshot budgets', () => {
     back.snapshot!.shapes.splice(0)
     expect(a.shapes).toHaveLength(1)
   })
+
+  it('retains one snapshot per edit while walking a limited history in both directions', () => {
+    const states = ['a', 'b', 'c', 'd', 'e'].map((id) => makeSnapshot([{ id }]))
+    const bytes = 2 * JSON.stringify(states[0]).length
+    let history = createOperationHistory(10, 3 * bytes)
+    for (const beforeSnapshot of states.slice(0, -1)) {
+      history = pushOperation(history, { type: 'snapshot', label: beforeSnapshot.shapes[0].id, beforeSnapshot })
+    }
+    expect(getUndoLabels(history)).toEqual(['d', 'c', 'b'])
+
+    let current = states[4]
+    for (const index of [3, 2, 1]) {
+      const previous = undoOperation(history, current, 'captured')
+      const next = previous.history.future[0]
+      if (next.type !== 'snapshot') throw new Error('Expected a snapshot')
+      expect(next).not.toHaveProperty('beforeSnapshot')
+      expect(next.afterSnapshot).toBe(current)
+      expect(previous.snapshot).toEqual(states[index])
+      expect(previous.snapshot).not.toBe(states[index])
+      current = structuredClone(previous.snapshot!)
+      history = previous.history
+    }
+    expect(getRedoLabels(history)).toEqual(['b', 'c', 'd'])
+    expect(undoOperation(history, current).snapshot).toBeNull()
+    for (const index of [2, 3, 4]) {
+      const next = redoOperation(history, current, 'captured')
+      const previous = next.history.past.at(-1)
+      if (previous?.type !== 'snapshot') throw new Error('Expected a snapshot')
+      expect(previous).not.toHaveProperty('afterSnapshot')
+      expect(previous.beforeSnapshot).toBe(current)
+      expect(next.snapshot).toEqual(states[index])
+      expect(next.snapshot).not.toBe(states[index])
+      current = structuredClone(next.snapshot!)
+      history = next.history
+    }
+    expect(getUndoLabels(history)).toEqual(['d', 'c', 'b'])
+    expect(getRedoLabels(history)).toEqual([])
+  })
+
+  it('does not share live inputs with the undo or redo stack', () => {
+    const before = makeSnapshot([{ id: 'a' }])
+    const after = makeSnapshot([{ id: 'b' }])
+    const first = pushOperation(createOperationHistory(), { type: 'snapshot', label: 'Edit', beforeSnapshot: before })
+    const back = undoOperation(first, after)
+    after.shapes.splice(0)
+    const forward = redoOperation(back.history, back.snapshot!)
+    expect(forward.snapshot?.shapes[0].id).toBe('b')
+    back.snapshot!.shapes.splice(0)
+    expect(undoOperation(forward.history, forward.snapshot!).snapshot).toEqual(before)
+  })
 })
 
 describe('snapshot edit redo', () => {

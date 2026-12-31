@@ -102,8 +102,6 @@ export type SnapshotOp = {
   type: 'snapshot'
   label: string
   beforeSnapshot: EditorSnapshot
-  /** Filled in when the operation is undone, so redo can restore it. */
-  afterSnapshot?: EditorSnapshot
 }
 
 export type EditorOperation =
@@ -125,9 +123,17 @@ export type EditorOperation =
 // Operation history state
 // ---------------------------------------------------------------------------
 
+// Each snapshot edit retains just its destination on the stack it belongs to.
+// Keeping both states on the redo stack doubles storage after a long undo.
+type RedoOperation = Exclude<EditorOperation, SnapshotOp> | {
+  type: 'snapshot'
+  label: string
+  afterSnapshot: EditorSnapshot
+}
+
 export type OperationHistoryState = {
   past: EditorOperation[]
-  future: EditorOperation[]
+  future: RedoOperation[]
   maxOps: number
   maxBytes: number
 }
@@ -236,7 +242,7 @@ export function compressLastOps(history: OperationHistoryState): OperationHistor
 
 export function applyOperationForward(
   snapshot: EditorSnapshot,
-  op: EditorOperation,
+  op: EditorOperation | RedoOperation,
 ): EditorSnapshot {
   switch (op.type) {
     case 'add-shapes':
@@ -311,7 +317,7 @@ export function applyOperationForward(
 
     case 'snapshot':
       // Redo restores the state captured when this edit was undone.
-      return op.afterSnapshot ? deepClone(op.afterSnapshot) : snapshot
+      return 'afterSnapshot' in op ? deepClone(op.afterSnapshot) : snapshot
   }
 }
 
@@ -405,9 +411,18 @@ export function applyOperationReverse(
 // Undo / Redo
 // ---------------------------------------------------------------------------
 
+// The editor already makes a detached, immutable copy in useEditorDerivedState.
+// Other callers can pass their live document and keep editing it afterwards.
+type SnapshotSource = 'live' | 'captured'
+
+function retainSnapshot(snapshot: EditorSnapshot, source: SnapshotSource) {
+  return source === 'captured' ? snapshot : deepClone(snapshot)
+}
+
 export function undoOperation(
   history: OperationHistoryState,
   currentSnapshot: EditorSnapshot,
+  source: SnapshotSource = 'live',
 ): { history: OperationHistoryState; snapshot: EditorSnapshot | null } {
   if (history.past.length === 0) {
     return { history, snapshot: null }
@@ -415,8 +430,9 @@ export function undoOperation(
 
   const op = history.past[history.past.length - 1]
   const newSnapshot = applyOperationReverse(currentSnapshot, op)
-  // A snapshot edit only knows its "before" state; remember "after" for redo.
-  const futureOp: EditorOperation = op.type === 'snapshot' ? { ...op, afterSnapshot: deepClone(currentSnapshot) } : op
+  const futureOp: RedoOperation = op.type === 'snapshot'
+    ? { type: 'snapshot', label: op.label, afterSnapshot: retainSnapshot(currentSnapshot, source) }
+    : op
 
   return {
     history: {
@@ -431,6 +447,7 @@ export function undoOperation(
 export function redoOperation(
   history: OperationHistoryState,
   currentSnapshot: EditorSnapshot,
+  source: SnapshotSource = 'live',
 ): { history: OperationHistoryState; snapshot: EditorSnapshot | null } {
   if (history.future.length === 0) {
     return { history, snapshot: null }
@@ -438,10 +455,8 @@ export function redoOperation(
 
   const [op, ...rest] = history.future
   const newSnapshot = applyOperationForward(currentSnapshot, op)
-  // Once redone, this snapshot only needs the 'before' state. A subsequent
-  // undo will capture the current state again.
   const pastOp: EditorOperation = op.type === 'snapshot'
-    ? { type: 'snapshot', label: op.label, beforeSnapshot: op.beforeSnapshot }
+    ? { type: 'snapshot', label: op.label, beforeSnapshot: retainSnapshot(currentSnapshot, source) }
     : op
 
   return {
