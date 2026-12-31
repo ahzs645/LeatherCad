@@ -26,7 +26,7 @@ const BLEED_MM = 1
 const EDGE_DARKEN = 0.6
 const BACK_DARKEN = 0.7
 
-const polygonSize = (polygon: Point[]) => {
+export const polygonSize = (polygon: Point[]) => {
   const xs = polygon.map((point) => point.x)
   const ys = polygon.map((point) => point.y)
   return (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys))

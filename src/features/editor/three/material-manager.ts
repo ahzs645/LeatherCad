@@ -8,6 +8,7 @@ import {
 } from 'three'
 import type { Shape, TextureSource } from '../cad/cad-types'
 import { LeatherSkins } from './leather-skins'
+import { LeatherStamps } from './leather-stamps'
 import { LEATHER_PRESETS } from './material-presets'
 import { loadTexture } from './bridge/texture-utils'
 import { SharedMaterials } from './shared-materials'
@@ -84,7 +85,9 @@ export class ThreeMaterialManager {
 
   /** Leather laid on the pattern. */
   readonly leather = new LeatherSkins(this.preservedMaterials, () => this.onLeatherReady())
-  /** Called when a leather's picture has loaded and the model can show it. */
+  /** Letters pressed into it. */
+  readonly stamps = new LeatherStamps(this.preservedMaterials, () => this.onLeatherReady())
+  /** Called when a leather's picture or a font has loaded and the model can show it. */
   onLeatherReady: () => void = () => {}
 
   readonly textureLoader = new TextureLoader()
@@ -222,6 +225,7 @@ export class ThreeMaterialManager {
   dispose() {
     this.shared.dispose()
     this.leather.dispose()
+    this.stamps.dispose()
     this.applyTextureMaps(null, null, null)
     this.leftMaterial.dispose()
     this.rightMaterial.dispose()

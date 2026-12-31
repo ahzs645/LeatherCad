@@ -15,6 +15,7 @@ import {
   type MeshStandardMaterial,
   Mesh,
   Float32BufferAttribute,
+  type Shape,
   ShapeGeometry,
   ShapeUtils,
   Sprite,
@@ -23,6 +24,8 @@ import {
   Vector3,
 } from 'three'
 import { fitSkin, type LeatherSkin } from './leather-skins'
+import { stampMesh, type LeatherStamp } from './leather-stamps'
+import { faceMoved, finerAlong, inRow, sewnEdges, sinking, skivedEdge, withMade, type PressedEdges } from './skived-edge'
 import { bentSheet, meshBentSheet } from '@atelier/geometry'
 import type {
   FoldLine,
@@ -33,7 +36,7 @@ import type {
   StitchHole,
   ThreePreviewSettings,
 } from '../cad/cad-types'
-import { resolveConnectionSide, seamSideMidpoint } from '../assembly/seam-geometry'
+import { resolveConnectionSide, seamSideMidpoint, seamSidePolyline } from '../assembly/seam-geometry'
 import { scoreSeamStress } from '../assembly/stress-score'
 import { RAW_EDGE, edgeColor, edgeRoughness } from '../ops/edge-finish'
 import { createPolygonShape, projectPiecePoint, type PieceMeshData } from './piece-mesh'
@@ -335,15 +338,15 @@ export function frameForPoint(frames: AssembledPieceFrame[], point: Point) {
  * or fans stray faces across the leather.
  */
 /** The faces of a flat shape are drawn in scene units; a skin is in pattern millimetres. */
-function dressFlatShape(geometry: BufferGeometry, skin: LeatherSkin | null, transform: ModelTransform) {
-  if (!skin) return
+function dressFlatShape(geometry: BufferGeometry, skin: LeatherSkin | null, transform: ModelTransform, always = false) {
+  if (!skin && !always) return
   const flat = geometry.getAttribute('uv')
   const documentUvs = Array.from({ length: flat.count }, (_, vertex) => [
     flat.getX(vertex) / transform.scale + transform.centerX,
     transform.centerY - flat.getY(vertex) / transform.scale,
   ]).flat()
   geometry.setAttribute('uv1', new Float32BufferAttribute(documentUvs, 2))
-  fitSkin(geometry, skin)
+  if (skin) fitSkin(geometry, skin)
 }
 
 function createRegionShape(region: AssembledFoldRegion, holes: Point[][], transform: ModelTransform) {
@@ -947,9 +950,56 @@ export const ASSEMBLED_DRAPE_MESH_NAME = 'assembled-drape-shell'
  * `uv1` carries raw document millimetres, which is what lets a raycast on the
  * deformed surface come straight back as a document point.
  */
+type DrawnShell = Pick<FoldDrapeResult, 'positions' | 'restPositions' | 'triangles' | 'normals' | 'boundaryLoops' | 'thicknessScale' | 'stress' | 'clash'> & {
+  /** How far the front and the back are off their places in full leather, in the units of the scene. */
+  moved?: { front: Float32Array; back: Float32Array }
+}
+
+/** The leather with its sewn edges pared down, and sunk onto what was pared under it. */
+function pressedShell(shell: DrawnShell, pressed: PressedEdges, scale: number): DrawnShell {
+  if (!pressed.pared && !pressed.sink) return shell
+  let [triangles, loops, made] = [shell.triangles, shell.boundaryLoops, [] as { a: number; b: number; share: number }[]]
+  for (const edge of [pressed.pared, pressed.sink]) {
+    if (!edge) continue
+    const finer = finerAlong({ rest: withMade(shell.restPositions, 2, made), triangles, loops }, edge)
+    ;[triangles, loops, made] = [finer.triangles, finer.loops, [...made, ...finer.made]]
+  }
+  const restPositions = withMade(shell.restPositions, 2, made)
+  const moved = (side: 1 | -1) => Float32Array.from({ length: restPositions.length / 2 }, (_, vertex) => faceMoved(pressed, side, { x: restPositions[vertex * 2], y: restPositions[vertex * 2 + 1] }) * scale)
+  return {
+    restPositions, triangles, boundaryLoops: loops,
+    positions: withMade(shell.positions, 3, made),
+    normals: withMade(shell.normals, 3, made),
+    thicknessScale: withMade(shell.thicknessScale, 1, made),
+    stress: withMade(shell.stress, 1, made),
+    clash: withMade(shell.clash, 1, made),
+    moved: { front: moved(1), back: moved(-1) },
+  }
+}
+
+/** A part of a piece that lies flat, as a shell of its own. */
+function flatShell(shape: Shape, transform: ModelTransform): DrawnShell {
+  const flat = new ShapeGeometry(shape)
+  const position = flat.getAttribute('position')
+  const { count } = position
+  const triangles = Array.from(flat.index!.array)
+  const at = Array.from({ length: count }, (_, vertex) => [position.getX(vertex) / transform.scale + transform.centerX, transform.centerY - position.getY(vertex) / transform.scale])
+  flat.dispose()
+  return {
+    restPositions: Float32Array.from(at.flat()), triangles, boundaryLoops: rimsOf(triangles),
+    positions: Float32Array.from(at.flatMap(([x, y]) => [x, 0, y])),
+    normals: Float32Array.from(at.flatMap(() => [0, 1, 0])),
+    thicknessScale: new Float32Array(count).fill(1), stress: new Float32Array(count), clash: new Float32Array(count),
+  }
+}
+
 function addFoldDrapeShell(params: {
   parent: Group
-  drape: FoldDrapeResult
+  drape: DrawnShell
+  /** Letters pressed into the front. */
+  stamp?: LeatherStamp | null
+  /** Edges that are no cut, and get no line. */
+  isCrease?: (a: number, b: number) => boolean
   transform: ModelTransform
   halfThickness: number
   /** Glued to one face, `thick` in the units of the scene. */
@@ -988,7 +1038,8 @@ function addFoldDrapeShell(params: {
 
   // Half the leather's thickness at a vertex: the piece's, tapered into
   // whatever the fold is skived to where a crease runs through.
-  const halfAt = (vertex: number) => halfThickness * drape.thicknessScale[vertex]
+  const halfAt = (vertex: number, side: number) =>
+    halfThickness * drape.thicknessScale[vertex] + (drape.moved?.[side > 0 ? 'front' : 'back'][vertex] ?? 0)
 
   // Built once and shared by both faces: stress is a property of the
   // mid-surface, so the grain side and the flesh side of a crease are in
@@ -1005,7 +1056,7 @@ function addFoldDrapeShell(params: {
   const surface = (side: number, reverse: boolean, material: Material, extra = 0, skin = params.skin) => {
     const positions = new Float32Array(count * 3)
     for (let index = 0; index < count; index += 1) {
-      const offset = side * (halfAt(index) + extra)
+      const offset = side * (halfAt(index, side) + extra)
       positions[index * 3] = local[index * 3] + drape.normals[index * 3] * offset
       positions[index * 3 + 1] = local[index * 3 + 1] + drape.normals[index * 3 + 1] * offset
       positions[index * 3 + 2] = local[index * 3 + 2] + drape.normals[index * 3 + 2] * offset
@@ -1026,6 +1077,8 @@ function addFoldDrapeShell(params: {
     const mesh = new Mesh(geometry, material)
     mesh.name = ASSEMBLED_DRAPE_MESH_NAME
     params.parent.add(mesh)
+    const letters = side === 1 && extra === 0 && params.stamp ? stampMesh(geometry, params.stamp) : null
+    if (letters) params.parent.add(letters)
   }
   const tinted = (material: Material) =>
     stressColors ? params.shared.vertexTinted(material) : material
@@ -1077,16 +1130,18 @@ function addFoldDrapeShell(params: {
       params.parent.add(mesh)
     }
   }
-  wall((vertex, side) => side * halfAt(vertex), params.edgeMaterial)
-  if (cloth) wall((vertex, side) => cloth.side * (halfAt(vertex) + (side > 0 ? cloth.thick : 0)), cloth.material)
+  wall((vertex, side) => side * halfAt(vertex, side), params.edgeMaterial)
+  if (cloth) wall((vertex, side) => cloth.side * (halfAt(vertex, cloth.side) + (side > 0 ? cloth.thick : 0)), cloth.material)
 
   // The piece outline, following the outer cut edge over the folds.
   const outer = drape.boundaryLoops[0] ?? []
   if (outer.length > 1) {
     const points: Vector3[] = []
     for (let index = 0; index < outer.length; index += 1) {
-      for (const vertex of [outer[index], outer[(index + 1) % outer.length]]) {
-        const lift = halfAt(vertex) + 0.0015
+      const ends = [outer[index], outer[(index + 1) % outer.length]]
+      if (params.isCrease?.(ends[0], ends[1])) continue
+      for (const vertex of ends) {
+        const lift = halfAt(vertex, 1) + 0.0015
         points.push(
           new Vector3(
             local[vertex * 3] + drape.normals[vertex * 3] * lift,
@@ -1122,6 +1177,8 @@ function addDrapedStitchHoles(
   holes: StitchHole[],
   yarn: Yarn,
   shared: SharedMaterials,
+  /** How far the face is off its place in full leather. */
+  movedAt: (point: Point) => number,
 ) {
   const scale = transform.scale === 0 ? 1 : transform.scale
   const upAt = (point: Point) => {
@@ -1133,7 +1190,7 @@ function addDrapedStitchHoles(
       at: (point, over) => {
         const solved = drape.mapPoint(point)
         // A skived crease is thinner, and its holes sink with it.
-        const lift = halfThickness * (drape.surface.sample(drape.thicknessScale, point) ?? 1) + over
+        const lift = halfThickness * (drape.surface.sample(drape.thicknessScale, point) ?? 1) + movedAt(point) + over
         return new Vector3((solved.x - transform.centerX) * scale, solved.y * scale, (solved.z - transform.centerY) * scale).addScaledVector(upAt(point), lift)
       },
       up: (point) => upAt(point).normalize(),
@@ -1163,12 +1220,12 @@ function edgeMaterialForPiece(piece: PatternPiece, materials: ModelBuilderMateri
 
 const NOT_MAKING: Pick<StepView, 'emptyHoleIds' | 'newHoleIds'> = { emptyHoleIds: new Set(), newHoleIds: new Set() }
 
-function addStitchDots(group: Group, holes: readonly StitchHole[], y: number, material: Material, transform: ModelTransform) {
+function addStitchDots(group: Group, holes: readonly StitchHole[], yAt: (point: Point) => number, material: Material, transform: ModelTransform) {
   const size = dotRadius(transform)
   const instances = new InstancedMesh(new CylinderGeometry(size * 1.25, size * 1.25, size, 10), material, holes.length)
   const matrix = new Matrix4()
   holes.forEach((hole, index) => {
-    const world = flatToWorld(projectPiecePoint(hole.point, transform.scale, transform.centerX, transform.centerY), y)
+    const world = flatToWorld(projectPiecePoint(hole.point, transform.scale, transform.centerX, transform.centerY), yAt(hole.point))
     matrix.makeTranslation(world.x, world.y, world.z)
     instances.setMatrixAt(index, matrix)
   })
@@ -1179,7 +1236,7 @@ function addStitchDots(group: Group, holes: readonly StitchHole[], y: number, ma
 function addAssembledStitchHoles(
   group: Group,
   piece: PatternPiece,
-  topY: number,
+  topAt: (point: Point) => number,
   side: 1 | -1,
   holes: StitchHole[],
   yarn: Yarn,
@@ -1191,14 +1248,14 @@ function addAssembledStitchHoles(
   if (empty.length > 0) {
     const sewn = holes.filter(({ id }) => !emptyHoleIds.has(id))
     for (const [some, material] of [[empty.filter(({ id }) => newHoleIds.has(id)), shared.worked()], [empty.filter(({ id }) => !newHoleIds.has(id)), shared.punched()]] as const) {
-      if (some.length > 0) addStitchDots(group, some, side * (topY + 0.0005), material, transform)
+      if (some.length > 0) addStitchDots(group, some, (point) => side * (topAt(point) + 0.0005), material, transform)
     }
-    addAssembledStitchHoles(group, piece, topY, side, sewn, yarn, transform, shared)
+    addAssembledStitchHoles(group, piece, topAt, side, sewn, yarn, transform, shared)
     return
   }
   addSewing(group, buildStitchChains(holes).chains, {
     surface: {
-      at: (point, over) => flatToWorld(projectPiecePoint(point, transform.scale, transform.centerX, transform.centerY), side * (topY + over)),
+      at: (point, over) => flatToWorld(projectPiecePoint(point, transform.scale, transform.centerX, transform.centerY), side * (topAt(point) + over)),
       up: () => new Vector3(0, side, 0),
     },
     side, scale: transform.scale, threadMm: yarn.sizeMm, thread: shared.stitchThread(yarn.color), hole: shared.punched(), name: `assembled-stitch-run-${piece.id}`,
@@ -1330,6 +1387,7 @@ function createAssembledPieceGroup({
   foldDrape,
   carried,
   openings = [],
+  pressed,
 }: {
   piece: PatternPiece
   /** Every visible piece, in build order — the fold's collision world. */
@@ -1356,6 +1414,7 @@ function createAssembledPieceGroup({
   carried?: ReadonlySet<string>
   /** Windows that hardware needs in the leather. */
   openings?: Point[][]
+  pressed: PressedEdges
 }) {
   const holes = [...pieceMesh.holes, ...openings]
   const group = new Group()
@@ -1367,6 +1426,9 @@ function createAssembledPieceGroup({
   const skin = materials.leather?.skinFor(piece.id, materials.assembledFrontMaterial) ?? null
   const frontMaterial = skin?.front ?? (usesTexture ? materials.leftTextureMaterial : materials.assembledFrontMaterial)
   const backMaterial = skin?.back ?? materials.assembledBackMaterial
+  const stamp = materials.stamps?.stampFor(piece.id) ?? null
+  const isPressed = pressed.pared !== null || pressed.sink !== null
+  const movedAt = (side: 1 | -1) => (point: Point) => (isPressed ? faceMoved(pressed, side, point) * transform.scale : 0)
   const rawEdge = skin?.edge ?? (usesTexture ? materials.leftTextureMaterial : materials.assembledSideMaterial)
   const cloth = piece.cloth && { material: materials.shared.cloth(piece.cloth, transform.scale), side: piece.cloth.side === 'front' ? 1 : -1, thick: piece.cloth.thicknessMm * transform.scale }
   /** How far a face is from the middle of the leather, its cloth on it. */
@@ -1377,6 +1439,11 @@ function createAssembledPieceGroup({
     ? PIECE_OUTLINE_PALETTE[index % PIECE_OUTLINE_PALETTE.length]
     // A pale hairline would hide the colour of a finished edge.
     : isFinished ? `#${sideMaterial.color.getHexString()}` : PIECE_OUTLINE_NEUTRAL_COLOR
+
+  const look = {
+    transform, halfThickness, cloth, frontMaterial, skin, backMaterial, edgeMaterial: sideMaterial, outlineColor, shared: materials.shared,
+    showStress: previewSettings.showFoldStressOverlay, showClash: previewSettings.showFoldClashOverlay, clashFullScaleMm: previewSettings.thicknessMm,
+  }
 
   // A piece with a crease is two pieces of leather that happen to be one: the
   // part the seams hold, and the part that swings. Splitting here means the rest
@@ -1452,41 +1519,50 @@ function createAssembledPieceGroup({
       return
     }
     const shape = createRegionShape(region, holes, transform)
+    if (isPressed) {
+      const shell = pressedShell(flatShell(shape, transform), pressed, transform.scale)
+      const at = (vertex: number) => ({ x: shell.restPositions[vertex * 2], y: shell.restPositions[vertex * 2 + 1] })
+      addFoldDrapeShell({
+        parent: target, drape: shell, stamp, isCrease: (a, b) => edgeLiesOnFold(at(a), at(b), pieceFolds), ...look,
+      })
+    } else {
+      const bodyGeometry = new ExtrudeGeometry(shape, { depth: thicknessWorld, bevelEnabled: false, steps: 1 })
+      dressFlatShape(bodyGeometry, skin, transform, Boolean(stamp))
+      bodyGeometry.rotateX(-Math.PI / 2)
+      bodyGeometry.translate(0, -halfThickness, 0)
+      target.add(new Mesh(bodyGeometry, [frontMaterial, sideMaterial]))
+      const letters = stamp && stampMesh(bodyGeometry, stamp)
+      if (letters) target.add(letters)
 
-    const bodyGeometry = new ExtrudeGeometry(shape, { depth: thicknessWorld, bevelEnabled: false, steps: 1 })
-    dressFlatShape(bodyGeometry, skin, transform)
-    bodyGeometry.rotateX(-Math.PI / 2)
-    bodyGeometry.translate(0, -halfThickness, 0)
-    target.add(new Mesh(bodyGeometry, [frontMaterial, sideMaterial]))
+      const backGeometry = new ShapeGeometry(shape)
+      dressFlatShape(backGeometry, skin, transform)
+      backGeometry.rotateX(-Math.PI / 2)
+      backGeometry.translate(0, -halfThickness - 0.0008, 0)
+      target.add(new Mesh(backGeometry, backMaterial))
+      if (cloth) {
+        const clothGeometry = new ExtrudeGeometry(shape, { depth: cloth.thick, bevelEnabled: false, steps: 1 })
+        clothGeometry.rotateX(-Math.PI / 2)
+        clothGeometry.translate(0, cloth.side > 0 ? halfThickness : -halfThickness - cloth.thick, 0)
+        target.add(new Mesh(clothGeometry, cloth.material))
+      }
 
-    const backGeometry = new ShapeGeometry(shape)
-    dressFlatShape(backGeometry, skin, transform)
-    backGeometry.rotateX(-Math.PI / 2)
-    backGeometry.translate(0, -halfThickness - 0.0008, 0)
-    target.add(new Mesh(backGeometry, backMaterial))
-    if (cloth) {
-      const clothGeometry = new ExtrudeGeometry(shape, { depth: cloth.thick, bevelEnabled: false, steps: 1 })
-      clothGeometry.rotateX(-Math.PI / 2)
-      clothGeometry.translate(0, cloth.side > 0 ? halfThickness : -halfThickness - cloth.thick, 0)
-      target.add(new Mesh(clothGeometry, cloth.material))
+      addRegionOutline(
+        target,
+        region,
+        pieceFolds,
+        transform,
+        outlineColor,
+        halfThickness + 0.0015,
+        materials.shared,
+      )
     }
-
-    addRegionOutline(
-      target,
-      region,
-      pieceFolds,
-      transform,
-      outlineColor,
-      halfThickness + 0.0015,
-      materials.shared,
-    )
 
     // Rows show on cloth as they do on the front of the leather, and on both sides while it is being made.
     for (const side of cloth?.side === -1 || step ? [1, -1] as const : [1] as const) {
       addAssembledStitchHoles(
         target,
         piece,
-        faceAt(side),
+        (point) => faceAt(side) + movedAt(side)(point),
         side,
         holeBuckets[regionIndex],
         { color: threadColor, sizeMm: threadMm },
@@ -1504,19 +1580,9 @@ function createAssembledPieceGroup({
     group.add(drapeGroup)
     addFoldDrapeShell({
       parent: drapeGroup,
-      drape: drapeSolve,
-      transform,
-      halfThickness,
-      cloth,
-      frontMaterial,
-      skin,
-      backMaterial,
-      edgeMaterial: sideMaterial,
-      outlineColor,
-      shared: materials.shared,
-      showStress: previewSettings.showFoldStressOverlay,
-      showClash: previewSettings.showFoldClashOverlay,
-      clashFullScaleMm: previewSettings.thicknessMm,
+      drape: pressedShell(drapeSolve, pressed, transform.scale),
+      stamp,
+      ...look,
     })
     for (const side of cloth?.side === -1 ? [1, -1] as const : [1] as const) {
       addDrapedStitchHoles(
@@ -1529,6 +1595,7 @@ function createAssembledPieceGroup({
         pieceHoles,
         { color: threadColor, sizeMm: threadMm },
         materials.shared,
+        movedAt(side),
       )
     }
     const scale = transform.scale === 0 ? 1 : transform.scale
@@ -1803,6 +1870,32 @@ function addSeamStitching(
   group.add(new LineSegments(new BufferGeometry().setFromPoints(points), shared.seamStitch(color)))
 }
 
+/** How far into the other piece is looked, to tell which side of a seam it lies on. */
+const INTO_MM = 10
+
+/** The side of a piece on which those lie that are seamed to it: 1 in front of it, -1 behind it. Null when they lie on beside it. */
+function sideOfSeams(pieceId: string, model: AssembledPieceModel, { seamConnections, models, pieceMeshById, drawnAt }: {
+  seamConnections: readonly SeamConnection[]
+  models: ReadonlyMap<string, AssembledPieceModel>
+  pieceMeshById: Map<string, PieceMeshData>
+  drawnAt: (model: AssembledPieceModel, point: Point, height: number) => Vector3
+}): 1 | -1 | null {
+  let ahead = 0
+  for (const connection of seamConnections) {
+    for (const [mine, theirs] of [['from', 'to'], ['to', 'from']] as const) {
+      const other = connection[mine].pieceId === pieceId ? models.get(connection[theirs].pieceId) : undefined
+      const [here, there] = other ? [mine, theirs].map((side) => resolveConnectionSide(pieceMeshById, connection, side)) : []
+      if (!other || other === model || !here || !there) continue
+      const [at, on, middle] = [seamSideMidpoint(here), seamSideMidpoint(there), polygonCentroid(other.pieceMesh.outer)]
+      const reach = Math.min(1, INTO_MM / Math.max(1e-6, Math.hypot(middle.x - on.x, middle.y - on.y)))
+      const low = drawnAt(model, at, 0)
+      const up = drawnAt(model, at, model.halfThickness).sub(low).normalize()
+      ahead += drawnAt(other, { x: on.x + (middle.x - on.x) * reach, y: on.y + (middle.y - on.y) * reach }, 0).sub(low).dot(up) / model.halfThickness
+    }
+  }
+  return Math.abs(ahead) < 0.5 ? null : ahead > 0 ? 1 : -1
+}
+
 export type AssembledModel = {
   pieces: Map<string, AssembledPieceModel>
   /** Every placement as drawn, what is joined to a face laid there. */
@@ -1869,8 +1962,37 @@ export function rebuildAssembledModel({
     const drawnMeshes = pieces.flatMap((piece) => pieceMeshById.get(piece.id) ?? [])
     const shownJoins = faceJoins.filter((join) => [join.pieceId, join.ontoPieceId].every((id) => drawnMeshes.some(({ pieceId }) => pieceId === id)))
     const stitches = stitchesByPiece(pieces, drawnMeshes, stitchHoles)
+    const whole = step?.whole ?? { stitchHoles, seamConnections, faceJoins }
+    const rows = step ? stitchesByPiece(pieces, drawnMeshes, whole.stitchHoles) : stitches
+    /** The side of a piece that lies against another it is only seamed to. */
+    const seamedSide = new Map<string, 1 | -1>()
+    const lastPared = new Map<string, PressedEdges['pared']>()
+    const paredOf = (pieceId: string): PressedEdges['pared'] => {
+      const known = lastPared.get(pieceId)
+      if (known !== undefined) return known
+      const piece = pieces.find(({ id }) => id === pieceId)
+      const pieceMesh = pieceMeshById.get(pieceId)
+      let pared: PressedEdges['pared'] = null
+      if (piece?.skive && pieceMesh) {
+        const joins = whole.faceJoins ?? []
+        const spots = joins.filter(({ kind }) => kind === 'sewn').flatMap((join) => [
+          ...(join.pieceId === pieceId ? inRow(join.spots.map(({ at }) => at)) : []), ...(join.ontoPieceId === pieceId ? inRow(join.spots.map(({ on }) => on)) : []),
+        ])
+        const seams = whole.seamConnections.flatMap((connection) => (['from', 'to'] as const).flatMap((side) => {
+          const resolved = connection[side].pieceId === pieceId ? resolveConnectionSide(pieceMeshById, connection, side) : null
+          return resolved ? [seamSidePolyline(resolved)] : []
+        }))
+        const edge = skivedEdge(piece, previewSettings.thicknessMm, [...sewnEdges(pieceMesh.outer, [...(rows.get(pieceId) ?? []).map(({ point }) => point), ...spots]), ...seams])
+        // Leather lies against what it is sewn to, so it is the other face that comes down.
+        const against = joins.flatMap((join) => [...(join.pieceId === pieceId ? [touching(join)] : []), ...(join.ontoPieceId === pieceId ? [join.side] : [])])
+        pared = edge && { ...edge, side: against.length > 0 ? (against.includes('back') ? 1 : -1) : seamedSide.get(pieceId) === 1 ? -1 : 1 }
+      }
+      lastPared.set(pieceId, pared)
+      return pared
+    }
     const closesOnItself = new Set(shownJoins.flatMap((join) => (join.pieceId === join.ontoPieceId ? [join.pieceId] : [])))
     const drawnJoins = shownJoins.filter(({ id }) => !releasedJoinIds.includes(id))
+    const sinkOf = sinking(drawnJoins, paredOf)
     const neighbours = drawnJoins.length > 0 ? joinedNeighbours(drawnMeshes, seamConnections, drawnJoins) : null
     const build = (pieceId: string, placed: PiecePlacement3D[]): AssembledPieceModel => {
       const index = pieces.findIndex((piece) => piece.id === pieceId)
@@ -1895,6 +2017,7 @@ export function rebuildAssembledModel({
         threadMm,
         step,
         foldDrape,
+        pressed: { pared: paredOf(pieceId), sink: sinkOf(pieceId) },
         // A flap that closes on its own piece is held by that, open or shut, and folds as joined leather does.
         carried: new Set([...(neighbours?.get(pieceId) ?? []), ...(closesOnItself.has(pieceId) ? [pieceId] : [])]),
         openings: hardware.flatMap((entry) => (entry.pieceId === pieceId ? [windowOf(entry.marker) ?? []] : [])).filter((outline) => outline.length > 0),
@@ -1936,6 +2059,15 @@ export function rebuildAssembledModel({
       disposeObjectGraph(flat.group, preservedMaterials)
       placements = [...placements.filter(({ pieceId }) => pieceId !== placement.pieceId), placement]
       models.set(placement.pieceId, build(placement.pieceId, placements))
+    }
+    for (const [pieceId, model] of [...models]) {
+      if (!paredOf(pieceId) || faceJoins.some((join) => join.pieceId === pieceId || join.ontoPieceId === pieceId)) continue
+      const side = sideOfSeams(pieceId, model, { seamConnections, models, pieceMeshById, drawnAt })
+      if (side !== 1) continue
+      seamedSide.set(pieceId, side)
+      lastPared.delete(pieceId)
+      const placement = placements.find((entry) => entry.pieceId === pieceId)
+      if (placement) reshape(placement)
     }
     const contents = filled && filled.stacks.length > 0 ? filled : null
     if (contents) liftedPlacements(contents, pieceMeshById, leatherAt(false)).forEach(reshape)

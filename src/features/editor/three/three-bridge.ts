@@ -488,6 +488,7 @@ export class ThreeBridge {
           assembledBackMaterial: this.materialManager.assembledBackMaterial,
           assembledSideMaterial: this.materialManager.assembledSideMaterial,
           leather: this.materialManager.leather,
+          stamps: this.materialManager.stamps,
         },
         preservedMaterials: this.preservedMaterials,
         fitControlsToModel: () => this.fitControlsToModel(),
@@ -548,6 +549,7 @@ export class ThreeBridge {
         assembledBackMaterial: this.materialManager.assembledBackMaterial,
         assembledSideMaterial: this.materialManager.assembledSideMaterial,
           leather: this.materialManager.leather,
+          stamps: this.materialManager.stamps,
       },
       preservedMaterials: this.preservedMaterials,
       fitControlsToModel: () => this.fitControlsToModel(),
@@ -594,6 +596,7 @@ export class ThreeBridge {
         assembledBackMaterial: this.materialManager.assembledBackMaterial,
         assembledSideMaterial: this.materialManager.assembledSideMaterial,
         leather: this.materialManager.leather,
+        stamps: this.materialManager.stamps,
       },
       preservedMaterials: this.preservedMaterials,
       fitControlsToModel: fit,
@@ -657,19 +660,19 @@ export class ThreeBridge {
     this.rolled = { plan, temper, flapsAt, isShut: closed >= 1, model: rolled }
   }
 
-  /** Tells the leather laid on the pattern which pieces this mode draws. */
+  /** Tells the leather laid on the pattern, and the letters pressed into it, which pieces this mode draws. */
   private placeLeather() {
     const { mode } = this.threePreviewSettings
     const pieces = mode === 'assembled' || mode === 'avatar'
-    this.materialManager.leather.place(
-      pieces
-        ? this.pieceMeshes.map((mesh) => ({ key: mesh.pieceId, polygon: mesh.outer, shapeIds: mesh.shapeSegments.map((segment) => segment.shapeId) }))
-        : this.outlinePolygons.map((outline) => ({
-            key: mode === 'final' ? outlineLeatherKey(outline) : outline.layerId,
-            polygon: outline.polygon,
-            shapeIds: outline.shapeIds,
-          })),
-    )
+    const bodies = pieces
+      ? this.pieceMeshes.map((mesh) => ({ key: mesh.pieceId, polygon: mesh.outer, shapeIds: mesh.shapeSegments.map((segment) => segment.shapeId) }))
+      : this.outlinePolygons.map((outline) => ({
+          key: mode === 'final' ? outlineLeatherKey(outline) : outline.layerId,
+          polygon: outline.polygon,
+          shapeIds: outline.shapeIds,
+        }))
+    this.materialManager.leather.place(bodies)
+    this.materialManager.stamps.place(bodies, this.shapes, this.lineTypes)
   }
 
   private textureSignature(texture: TextureSource | null) {

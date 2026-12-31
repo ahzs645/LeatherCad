@@ -225,7 +225,7 @@ export function OptionsModal({
   function resetCategory(category: OptionsCategory) {
     const defaults = getDefaultEditorPreferences()
     if (category === 'workspace') {
-      onChangeAutoSaveEnabled(false); onChangeAutoHideSidebar(false); onChangePinSideBar(false); onChangeLoadDemoOnStartup(true)
+      onChangeAutoSaveEnabled(true); onChangeAutoHideSidebar(false); onChangePinSideBar(false); onChangeLoadDemoOnStartup(true)
     } else if (category === 'input') {
       updateInterfacePreferences({ ...DEFAULT_INTERFACE_PREFERENCES, displayUnit: getInterfacePreferences().displayUnit })
       onChangeReverseZoomDirection(false); onChangeReverseGridScrollDirection(false); onChangeIncrementalSelection(false)
@@ -265,8 +265,9 @@ export function OptionsModal({
             checked={autoSaveEnabled}
             onChange={(e) => onChangeAutoSaveEnabled(e.target.checked)}
           />
-          <span>{t('Periodically snapshot the current project to browser storage')}</span>
+          <span>{t('Keep the drawing in this browser while I work')}</span>
         </label>
+        <p className="hint">{t('It is saved every minute and when you leave the page, and it opens again next time. It is not sent anywhere.')}</p>
       </OptionsSection>
 
       <OptionsSection id="workspace" category="workspace" scope="Pinning: browser preference; auto-hide and startup demo: editor session">

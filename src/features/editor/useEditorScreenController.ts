@@ -34,7 +34,7 @@ import { useSelectionActions } from './hooks/useSelectionActions'
 import { useTransformActions } from './hooks/useTransformActions'
 import { useAutoSave } from './hooks/useAutoSave'
 import { useDraftRecovery } from './hooks/useDraftRecovery'
-import { useStartupDemoGuard } from './hooks/useStartupDemoGuard'
+import { useStartupDemoGuard, useUntouchedStart } from './hooks/useStartupDemoGuard'
 import { useThemeActions } from './hooks/useThemeActions'
 import { useEditorPanelState } from './hooks/useEditorPanelState'
 import { useEditorViewport } from './hooks/useEditorViewport'
@@ -900,13 +900,15 @@ export function useEditorScreenController() {
   const interchangePanels = useInterchangePanels()
 
   const recovery = useDraftRecovery({ buildDoc: buildCurrentDocFile, applyLoadedDocument,
-    activeLocalDocumentId, setActiveLocalDocumentId, setStatus })
+    activeLocalDocumentId, setActiveLocalDocumentId, setStatus, autoSaveEnabled })
+  const { noteStart, isUntouched } = useUntouchedStart(buildCurrentDocFile)
 
   useAutoSave({
     enabled: autoSaveEnabled && recovery.ready,
     buildDoc: () => buildCurrentDocFile(),
     setStatus,
     localDocumentId: activeLocalDocumentId,
+    isUntouched,
     onFailure: recovery.onAutoSaveFailure,
   })
 
@@ -930,8 +932,9 @@ export function useEditorScreenController() {
     if (!panelState.loadDemoOnStartup) return
     if (shapes.length > 0 || foldLines.length > 0 || stitchHoles.length > 0) return
     demoAutoLoadedRef.current = true
-    void handleLoadPreset(undefined, beginStartupDemo())
-  }, [beginStartupDemo, recovery.ready, recovery.restored, panelState.loadDemoOnStartup, shapes.length, foldLines.length, stitchHoles.length, handleLoadPreset])
+    const stillAtStart = beginStartupDemo()
+    void handleLoadPreset(undefined, stillAtStart).then(noteStart)
+  }, [beginStartupDemo, recovery.ready, recovery.restored, panelState.loadDemoOnStartup, shapes.length, foldLines.length, stitchHoles.length, handleLoadPreset, noteStart])
 
   // Surface a one-shot status banner if a newer build is bundled (source v1.7.0).
   const versionCheckRanRef = useRef(false)

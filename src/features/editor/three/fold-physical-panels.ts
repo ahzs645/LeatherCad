@@ -10,6 +10,7 @@ import {
   Vector2,
 } from 'three'
 import { fitSkin } from './leather-skins'
+import { stampMesh } from './leather-stamps'
 import type { Layer, LineType, Shape } from '../cad/cad-types'
 import { buildOutlineRegions } from './outline-regions'
 import { isPhysicalCutShape, shouldUseOutlineRegions } from './physical-layer-heuristics'
@@ -195,18 +196,21 @@ export function renderPhysicalPanelsForLayer({
 
   const hasTexturedShape = hasActiveTexture && layerSlice.shapes.some((shape) => texturedShapeIdSet.has(shape.id))
   const skin = materials.leather?.skinFor(layerSlice.layerId, materials.leftMaterial) ?? null
+  const stamp = materials.stamps?.stampFor(layerSlice.layerId) ?? null
   const staticMaterial = skin?.front ?? (hasTexturedShape ? materials.leftTextureMaterial : materials.leftMaterial)
   const foldingMaterial = skin?.front ?? (hasTexturedShape ? materials.rightTextureMaterial : materials.rightMaterial)
   /** Panels are built in flat scene units; `pivot` is what theirs were shifted by. */
   const dress = (panel: Mesh, pivot: Vector2 | null) => {
-    if (!skin) return
+    if (!skin && !stamp) return
     const { position } = panel.geometry.attributes
     const documentUvs = Array.from({ length: position.count }, (_, vertex) => [
       (position.getX(vertex) + (pivot?.x ?? 0)) / transform.scale + transform.centerX,
       transform.centerY - (position.getZ(vertex) + (pivot?.y ?? 0)) / transform.scale,
     ]).flat()
     panel.geometry.setAttribute('uv1', new Float32BufferAttribute(documentUvs, 2))
-    fitSkin(panel.geometry, skin)
+    if (skin) fitSkin(panel.geometry, skin)
+    const letters = stamp && stampMesh(panel.geometry, stamp)
+    if (letters) panel.add(letters)
   }
 
   const regionShapes = physicalRegionShapes ?? layerSlice.shapes

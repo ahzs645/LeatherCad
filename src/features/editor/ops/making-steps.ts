@@ -13,6 +13,7 @@ import type { HardwareKind, HardwareMarker, MakingPlan, PatternPiece, Point, Sha
 import { distanceToPolyline } from '../fit/pockets'
 import { contains } from '../three/face-join-placement'
 import { edgeKey } from './edge-finish'
+import { stampedTexts } from './stamped-text'
 import { CLOTHS } from './piece-cloth'
 import { edgeSaid, holeSaid, pieceUnder, say, tidy, type CuttingListDocument, type FinishedEdge, type PatternStudy, type Said, type SewnRow, type Spot } from './cutting-list'
 
@@ -142,7 +143,8 @@ function derivedSteps({ document, study, sewing, spots, edges }: Params): Making
       details: [say('Damp the leather a little and draw the line with a creaser or a bone folder')],
     })
   }
-  const stamps = pieces.flatMap((piece) => contents.get(piece.id)!.shapes.flatMap((shape) => (shape.type === 'text' && shape.text.trim() ? [{ piece, shape }] : [])))
+  const pressed = stampedTexts(document.objects, document.lineTypes)
+  const stamps = pieces.flatMap((piece) => contents.get(piece.id)!.shapes.flatMap((shape) => pressed.flatMap((text) => (text.id === shape.id ? [{ piece, shape: text }] : []))))
   for (const { piece, shape } of stamps) {
     add('flat', `stamp:${shape.id}`, say('Stamp “{text}” on {piece}', { text: shape.text.trim().replace(/\s+/g, ' '), piece: piece.name }), { needs: ['cut'], pieceIds: [piece.id], lines: [{ pieceId: piece.id, points: [shape.start, shape.end] }] })
   }

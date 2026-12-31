@@ -5,7 +5,7 @@ import { parseImportedJsonDocument } from '../editor-json-import'
 import { downloadFile } from '../editor-utils'
 import { registerEditorDraftCapture } from '../localdb/editor-draft-bridge'
 import { writeAutoSaveSnapshot } from '../ops/autosave'
-import { consumeSignInDraft, discardRecoveryDrafts, readRecoveryDrafts, type RecoveryDraft } from '../ops/draft-recovery'
+import { claimDraftSlot, clearReopening, consumeSignInDraft, discardRecoveryDrafts, markReopening, readRecoveryDrafts, stoppedWhileReopening, type RecoveryDraft } from '../ops/draft-recovery'
 
 type RecoveryParams = {
   buildDoc: () => DocFile
@@ -13,6 +13,8 @@ type RecoveryParams = {
   activeLocalDocumentId: string | null
   setActiveLocalDocumentId: (id: string | null) => void
   setStatus: (status: string) => void
+  /** The last drawing opens again by itself while automatic saving is on. */
+  autoSaveEnabled?: boolean
 }
 
 function documentFromDraft(draft: RecoveryDraft): DocFile {
@@ -52,6 +54,7 @@ export function useDraftRecovery(params: RecoveryParams) {
     const initialDocument = JSON.stringify(latest.current.buildDoc())
     void (async () => {
       try {
+        await claimDraftSlot(explicitTransfer)
         const found = await readRecoveryDrafts()
         if (cancelled) return
         setChecked(true); setFailure('')
@@ -60,24 +63,29 @@ export function useDraftRecovery(params: RecoveryParams) {
         const url = new URL(window.location.href)
         const projectOpened = explicitTransfer || url.searchParams.has('openDoc') || url.searchParams.has('openLocalDoc')
         const drawingChanged = JSON.stringify(latest.current.buildDoc()) !== initialDocument
-        if (signin?.snapshot && signin.snapshot.savedAt >= newest && !projectOpened && !drawingChanged && !found.some(item => item.warning)) {
+        const stopped = stoppedWhileReopening()
+        // What was saved before there were dates has nothing to say how old it is.
+        const last = signin ?? (latest.current.autoSaveEnabled && newest > 0 ? found[0] : undefined)
+        if (last?.snapshot && last.snapshot.savedAt >= newest && !projectOpened && !drawingChanged && !stopped && !found.some(item => item.warning)) {
           try {
-            const doc = documentFromDraft(signin)
+            const doc = documentFromDraft(last)
             if (cancelled) return
-            const localDocumentId = signin.snapshot.localDocumentId
+            const { id, localDocumentId, reason } = last.snapshot
+            markReopening()
             // This continuation runs after the effect returned. Commit the old
             // recovery application now so it cannot remain queued behind a
             // subsequent explicit file-open action at another React priority.
             flushSync(() => {
-              latest.current.applyLoadedDocument(doc, 'Restored your drawing after sign-in.')
+              latest.current.applyLoadedDocument(doc, reason === 'signin' ? 'Restored your drawing after sign-in.' : 'Opened your last drawing again.')
               latest.current.setActiveLocalDocumentId(localDocumentId)
               setRestored(true)
             })
+            if (reason === 'autosave') return
             // Keep a durable ordinary recovery copy before consuming the one-use
             // marker; callback failure and reload use the same restoration path.
-            await writeAutoSaveSnapshot(JSON.stringify(doc), signin.snapshot.localDocumentId)
+            await writeAutoSaveSnapshot(JSON.stringify(doc), localDocumentId)
             if (cancelled) return
-            await consumeSignInDraft(signin.snapshot.id)
+            await consumeSignInDraft(id)
           } catch (cause) {
             if (cancelled) return
             setError(cause instanceof Error ? cause.message : 'Could not restore the sign-in draft.')
@@ -85,6 +93,7 @@ export function useDraftRecovery(params: RecoveryParams) {
           }
         } else {
           if (drawingChanged && found.length) setError('The current drawing changed while drafts were checked. Recover only if you want to replace it.')
+          else if (stopped && found.length) setError('LeatherCad stopped while it was opening this drawing. Download it before you open it again.')
           setDrafts(found)
         }
       } catch (cause) {
@@ -96,6 +105,14 @@ export function useDraftRecovery(params: RecoveryParams) {
     })()
     return () => { cancelled = true }
   }, [explicitTransfer, attempt])
+
+  // The drawing stood on the screen for a moment, or the page was left in order.
+  useEffect(() => {
+    if (!restored) return
+    const timer = setTimeout(clearReopening, 1500)
+    window.addEventListener('pagehide', clearReopening)
+    return () => { clearTimeout(timer); window.removeEventListener('pagehide', clearReopening) }
+  }, [restored])
 
   const draft = drafts[selected] ?? drafts[0]
   const downloadDraft = () => {
@@ -127,7 +144,7 @@ export function useDraftRecovery(params: RecoveryParams) {
   const discard = async () => {
     if (busy) return
     setBusy(true); setError('')
-    try { await discardRecoveryDrafts(); setDrafts([]); latest.current.setStatus('Discarded stored recovery drafts; current drawing kept.') }
+    try { await discardRecoveryDrafts(); clearReopening(); setDrafts([]); latest.current.setStatus('Discarded stored recovery drafts; current drawing kept.') }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not discard stored drafts.') }
     finally { setBusy(false) }
   }

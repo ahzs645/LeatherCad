@@ -7,6 +7,7 @@ const MAX_RADIUS_MM = 2000
 const DEFAULT_FONT_SIZE_MM = 12
 const DEFAULT_RADIUS_MM = 40
 const DEFAULT_SWEEP_ARCH_DEG = 140
+const GENERIC_FONT_FAMILIES = /(^|,)\s*(serif|sans-serif|monospace|cursive|fantasy|system-ui|ui-[a-z-]+)\s*$/i
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
@@ -121,6 +122,25 @@ export function buildTextGlyphPlacements(shape: TextShape): TextGlyphPlacement[]
   }
 
   return placements
+}
+
+/**
+ * A font stack that ends in a generic family. A drawing's font may not be
+ * installed (an imported 游明朝, say); like the reference editor, fall back to
+ * the sans-serif face rather than the browser's Times default for SVG text.
+ */
+export function withGenericFontFallback(fontFamily: string) {
+  const family = fontFamily.trim()
+  if (!family) return 'sans-serif'
+  if (GENERIC_FONT_FAMILIES.test(family)) return family
+  const quoted = family.includes(',') || /^["']/.test(family) ? family : `"${family.replace(/"/g, '')}"`
+  return `${quoted}, sans-serif`
+}
+
+/** Line pitch of multi-line text: 1.25 em times the shape's line spacing, as in the reference editor. */
+export function textLinePitchMm(shape: Pick<TextShape, 'lineSpacing'>, fontSizeMm: number) {
+  const spacing = typeof shape.lineSpacing === 'number' && Number.isFinite(shape.lineSpacing) && shape.lineSpacing > 0 ? shape.lineSpacing : 1
+  return fontSizeMm * 1.25 * spacing
 }
 
 /** The text as strings set on straight baselines: one for plain text, one a letter for an arch or ring. */
