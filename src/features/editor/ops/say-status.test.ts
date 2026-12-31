@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { inEnglish, type Translate } from './fill-text'
 import { JAPANESE_UI } from './locale-dictionaries'
 import { STATUS_TEMPLATES } from './locale-ja-status'
-import { LIST_JOIN, statusSayer } from './say-status'
+import { LIST_JOIN } from './locale-list-join'
+import { statusSayer } from './say-status'
 
 const from = (words: Record<string, string>): Translate => (key, fallback = key) => words[key] ?? fallback
 const sayerOf = (words: Record<string, string>) => statusSayer(Object.keys(words).filter((key) => key.includes('{') && key !== LIST_JOIN), from(words))

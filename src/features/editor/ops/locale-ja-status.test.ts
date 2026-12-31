@@ -64,7 +64,7 @@ function textsOf(file: string) {
   const visit = (node: ts.Node) => {
     if (ts.isCallExpression(node)) {
       const name = node.expression.getText()
-      if (/(?:^|\.)(?:set|onSet|on)?Status$/i.test(name) || /^(?:publish|applyLoadedDocument|resetDocument)$/.test(name) || (name === 'say' && file === 'hooks/useLinePalette.ts')) node.arguments.forEach(add)
+      if (/(?:^|\.)(?:set|onSet|on)?Status$/i.test(name) || /(?:^|\.)(?:publish|applyLoadedDocument|resetDocument)$/.test(name) || (name === 'say' && file === 'hooks/useLinePalette.ts')) node.arguments.forEach(add)
       if (ANSWERS.includes(file) && /^(?:failed|parts\.push)$/.test(name)) node.arguments.forEach(add)
       if (FILE_TALK.includes(file) && /arnings\.(?:push|add)$|^warn$/.test(name)) node.arguments.forEach(add)
     }

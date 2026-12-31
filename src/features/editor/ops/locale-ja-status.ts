@@ -1,7 +1,11 @@
-import { LIST_JOIN } from './say-status'
+import { LIST_JOIN } from './locale-list-join'
 
 /** Japanese for the messages of the status line, and for the warnings and errors of files that are read or written. */
 export const JAPANESE_STATUS: Record<string, string> = {
+  // The last drawing, opened again
+  'Opened your last drawing again.': '前回の図面を開きました。',
+  'Restored your drawing after sign-in.': 'ログイン前の図面を復元しました。',
+  'Recovered saved drawing.': '保存していた図面を復元しました。',
   // How many of what, as said within a sentence
   '{count} stitch hole': '縫い穴 {count} 個',
   '{count} hole': '穴 {count} 個',

@@ -1,10 +1,9 @@
 import { fillText, type Translate } from './fill-text'
+import { LIST_JOIN } from './locale-list-join'
 
 /** What may stand in a `{place}` of a template. Any other place holds a name or a number and is kept as it is. */
 const SAID_IF_KNOWN = new Set(['reason', 'result', 'note', 'notes', 'facts', 'tool'])
 const HAS_TO_BE_KNOWN = new Set(['what', 'line'])
-/** How two parts of a list are joined. It fits every text with a comma, so it is not a template to look for. */
-export const LIST_JOIN = '{first}, {rest}'
 const MOST_JOINED = 4
 const MOST_REMEMBERED = 200
 

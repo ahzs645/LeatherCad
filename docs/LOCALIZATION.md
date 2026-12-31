@@ -9,14 +9,14 @@ The catalog offers the same 20 languages as the reviewed reference app. Coverage
 | Language | Bundled translation entries | Scope |
 | --- | ---: | --- |
 | English | Source text | Default interface and fallback |
-| Japanese | 914 | Main workbench and phone controls, Options/input/preset controls, geometry/protection inspector, recovery decisions/actions, print preview and manufacturing controls; selected cloud-library actions and confirmation copy |
+| Japanese | 4820 | The workbench, every window and panel, tool hints, the status line, and the warnings of files that are read or written |
 | Armenian, Danish, German, Spanish, Finnish, French, Italian, Korean, Norwegian, Polish, Brazilian Portuguese, Portuguese, Romanian, Russian, Turkish, Ukrainian, Traditional Chinese, Simplified Chinese | 170 each | Editing shell and tools, common file actions, recovery decisions/actions, native geometry/protection inspector, and shared print/manufacturing controls |
 
 All 19 non-English dictionaries include the recovery choice, replacement warning and actions; native cubic/ellipse fields, validation and shape-protection controls; and 39 shared specialist labels, four fit-calibration actions and physical-unit aliases. Japanese additionally supplies the complete currently inventoried print-preview and manufacturing control copy. Recovery timestamps use the selected locale. Domain identifiers, paper IDs and canonical millimetre values do not change.
 
-The used-key audit currently finds 1002 keys. It resolves 766 in Japanese and 145 in each smaller dictionary. By workflow, Japanese resolves print preview 49/49, manufacturing 109/109 and recovery 14/14; each smaller dictionary resolves recovery 14/14 and the geometry inspector's static keys 17/17. Dynamic native point labels are also verified in the rendered inspector. These are counts of inventoried keys, not product-completeness percentages: recovery errors use dynamic keys, and unwired copy is outside that denominator.
+The used-key audit finds 2421 keys. It resolves 2413 in Japanese; the others are the same in both languages (AI, DXF, PDF, SVG, X (mm)). In each smaller dictionary it resolves about 141, so most windows are still English there. These are counts of inventoried keys, not product-completeness percentages. The audit also lists 34 texts that are not translated on purpose: units, format names, addresses and typed commands.
 
-Remaining work includes print controls/guidance and manufacturing region/finish/font copy in the 18 smaller dictionaries; deeper cloud sharing/workspace/moderation flows in every non-English locale; geometry-dialog and Options copy in the 18 smaller dictionaries; and dynamic technical diagnostics. Japanese resolves the geometry-dialog static keys 42/42 and Options 156/159; the three unchanged Options entries are the DXF, R12 and R14 format/version codes. App-owned backend errors may still appear in English. The generated fit-gauge measurement checklist currently remains English in every interface language. The supplied translations have not had native-speaking CAD or manufacturing expert review.
+Remaining work: the windows in the 18 smaller dictionaries; and, in every language, errors sent by a backend, raw errors of the browser and of libraries, assembly diagnostics made from piece names, the AI builder’s prompt and schema messages, the licence text, and default names that become part of a drawing (“Fold 1”, “… copy”). The supplied translations have not had native-speaking CAD or manufacturing review.
 
 `getLocaleCoverage` in `ops/locale-dictionaries.ts` exposes counts and scope from the actual dictionaries. Brazilian Portuguese uses `pt-BR`, Traditional Chinese uses `zh-TW`, and Simplified Chinese uses `zh-CN` so the HTML language is a valid locale tag.
 
@@ -50,6 +50,10 @@ Call `useTranslate` in the component and translate application-owned copy, label
 const t = useTranslate()
 return <button>{t('stl.download', 'Download STL')}</button>
 ```
+
+Keep a sentence whole and put its values in with `fillText(t('{count} shapes'), { count })`. Do not glue translated words together: other languages order them differently. When one English word needs two translations, give it a key of its own with the English as fallback, such as `t('Back.side', 'Back')`.
+
+The messages of the status line are made in English all over the app and translated where they are shown: `ops/say-status.ts` finds the template a message was made from and fills in the translated one. Add the Japanese of a new message to `ops/locale-ja-status.ts`. Tests read the source and name every text of the workbench, the windows and the status line that has no Japanese (`ops/locale-ja-*.test.ts`).
 
 The hook uses browser preference/override stores and can render in reusable workbench components without requiring the editor’s document providers. Storage listeners are shared, snapshots are stable, and live imported overrides notify already-mounted consumers.
 
