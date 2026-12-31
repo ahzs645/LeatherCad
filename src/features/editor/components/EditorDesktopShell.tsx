@@ -9,6 +9,7 @@ import { EditorWorkbench, type EditorWorkbenchProps } from '../workbench/EditorW
 import type { DocumentInspectorPanelProps } from '../workbench/DocumentInspectorPanel'
 import type { SelectionInspectorPanelProps } from '../workbench/SelectionInspectorPanel'
 import { WorkbenchThreeWorkspace } from '../workbench/WorkbenchThreeWorkspace'
+import { useTranslate } from '../hooks/useTranslate'
 
 const SelectionInspectorPanel = lazy(() =>
   import('../workbench/SelectionInspectorPanel').then((mod) => ({ default: mod.SelectionInspectorPanel })),
@@ -40,18 +41,19 @@ export function EditorDesktopShell({
   workbenchThreeWorkspaceProps,
   onOpenThreeWorkspace,
 }: EditorDesktopShellProps) {
+  const t = useTranslate()
   const renderWorkbench = (threeDPane: ReactNode, previewContent: ReactNode) => (
     <EditorWorkbench
       {...workbenchProps}
       inspectContent={
-        <Suspense fallback={<div className="control-block"><p className="hint">Loading inspector…</p></div>}>
+        <Suspense fallback={<div className="control-block"><p className="hint">{t('Loading inspector…')}</p></div>}>
           <SelectionInspectorPanel {...selectionInspectorProps} />
         </Suspense>
       }
       pieceContent={<PieceInspectorContent {...pieceInspectorContentProps} />}
       previewContent={previewContent}
       documentContent={
-        <Suspense fallback={<div className="control-block"><p className="hint">Loading document settings…</p></div>}>
+        <Suspense fallback={<div className="control-block"><p className="hint">{t('Loading document settings…')}</p></div>}>
           <DocumentInspectorPanel {...documentInspectorProps} />
         </Suspense>
       }
@@ -76,18 +78,18 @@ export function EditorDesktopShell({
 
   const routePrompt = (
     <div className="workbench-empty-state">
-      <strong>The model is not loaded in this mode.</strong>
-      <p>Switch to Both or 3D assembly to load the model and its tools.</p>
+      <strong>{t('The model is not loaded in this mode.')}</strong>
+      <p>{t('Switch to Both or 3D assembly to load the model and its tools.')}</p>
       <button type="button" onClick={onOpenThreeWorkspace}>
-        Show the model
+        {t('Show the model')}
       </button>
     </div>
   )
 
   const loadingState = (
     <div className="workbench-empty-state">
-      <strong>Loading 3D workspace…</strong>
-      <p>Preparing the assembly preview and material tools.</p>
+      <strong>{t('Loading 3D workspace…')}</strong>
+      <p>{t('Preparing the assembly preview and material tools.')}</p>
     </div>
   )
 

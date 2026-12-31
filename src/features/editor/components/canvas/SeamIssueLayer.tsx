@@ -3,6 +3,7 @@ import type { AssemblyDiagnostic } from '../../assembly/assembly-diagnostics'
 import type { Viewport } from '../../cad/cad-types'
 import { useAssemblyIssues } from '../../ops/assembly-issues'
 import { AssemblyFixButtons } from '../AssemblyFixButtons'
+import { useTranslate } from '../../hooks/useTranslate'
 import './SeamIssueLayer.css'
 
 type Pin = { key: string; x: number; y: number; issues: AssemblyDiagnostic[] }
@@ -30,6 +31,7 @@ const isError = (issue: AssemblyDiagnostic) => issue.severity === 'fatal' || iss
  * still be grabbed and put right.
  */
 export function SeamIssueLayer({ viewport }: { viewport: Viewport }) {
+  const t = useTranslate()
   const issues = useAssemblyIssues()
   const [openKey, setOpenKey] = useState<string | null>(null)
   const pins = pinsFor(issues)
@@ -52,8 +54,8 @@ export function SeamIssueLayer({ viewport }: { viewport: Viewport }) {
               type="button"
               className="seam-issue-pin"
               aria-expanded={open}
-              aria-label={pin.issues.map((issue) => issue.message).join(' ')}
-              title={pin.issues[0].message}
+              aria-label={pin.issues.map((issue) => t(issue.message)).join(' ')}
+              title={t(pin.issues[0].message)}
               onClick={() => setOpenKey(open ? null : pin.key)}
             >
               {pin.issues.length > 1 ? pin.issues.length : '!'}
@@ -73,11 +75,12 @@ function SeamIssueCard({ issues, at, onClose }: {
   at: { left: number; top: number }
   onClose: () => void
 }) {
+  const t = useTranslate()
   return (
     <div
       className="seam-issue-card"
       role="dialog"
-      aria-label="Assembly issue"
+      aria-label={t('Assembly issue')}
       // Under its pin, but never past the edge of the canvas.
       style={{
         left: `clamp(8px, ${at.left - CARD_WIDTH_PX / 2}px, calc(100% - ${CARD_WIDTH_PX + 8}px))`,
@@ -92,7 +95,7 @@ function SeamIssueCard({ issues, at, onClose }: {
     >
       {issues.map((issue) => (
         <div key={issue.id}>
-          <p>{issue.message}</p>
+          <p>{t(issue.message)}</p>
           <div className="button-row"><AssemblyFixButtons issue={issue} onApplied={onClose} /></div>
         </div>
       ))}

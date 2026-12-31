@@ -35,6 +35,8 @@ import {
   useEditorSelectionActions,
   useEditorSelectionSelector,
 } from '../state/providers/EditorSelectionStateProvider'
+import { fillText } from '../ops/fill-text'
+import { useTranslate } from '../hooks/useTranslate'
 
 type UseEditorWorkbenchControllerParams = {
   documentName: string | null
@@ -304,14 +306,15 @@ export function useEditorWorkbenchController({
   })
 
   const docLabel = documentName ?? patternPieces[0]?.name ?? 'Current Draft'
+  const t = useTranslate()
   const selectionText =
     selectedShapeCount > 0
-      ? `${selectedShapeCount} shape${selectedShapeCount === 1 ? '' : 's'}`
+      ? fillText(t(selectedShapeCount === 1 ? '{count} shape' : '{count} shapes'), { count: selectedShapeCount })
       : selectedStitchHole
-        ? `Stitch hole ${selectedStitchHole.sequence}`
+        ? fillText(t('Stitch hole {number}'), { number: selectedStitchHole.sequence })
         : selectedHardwareMarker
-          ? selectedHardwareMarker.label || 'Hardware marker'
-          : 'No selection'
+          ? selectedHardwareMarker.label || t('Hardware marker')
+          : t('No selection')
 
   useEffect(() => {
     if (!isMobileLayout && workspaceMode === '3d') {

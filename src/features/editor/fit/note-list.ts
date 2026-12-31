@@ -3,6 +3,7 @@
 import { csvRows } from '../ops/csv'
 import { isNoteSize, noteId, pocketItem, type PocketItem } from './pocket-items'
 import { fitItem, type ItemFit, type Pocket } from './pockets'
+import { sayNow } from '../ops/fill-text'
 
 /** Notes in everyday use, less common ones too, or old and doubtful ones as well. */
 export const NOTE_KINDS = ['usual', 'less common', 'historical'] as const
@@ -25,7 +26,7 @@ export function readNoteList(name: string, text: string): { ok: true; list: Note
   const heads = (head ?? []).map((title) => title.toLowerCase().replace(/[^a-z]+/g, '_').replace(/^_|_$/g, ''))
   const at = Object.fromEntries(Object.entries(COLUMNS).map(([key, names]) => [key, names.map((entry) => heads.indexOf(entry)).find((index) => index >= 0) ?? -1])) as Record<keyof typeof COLUMNS, number>
   const missing = (['market', 'value', 'longMm', 'shortMm'] as const).filter((key) => at[key] < 0).map((key) => COLUMNS[key][0])
-  if (missing.length > 0) return { ok: false, reason: `No column for ${missing.join(', ')}. Save the list as CSV with the columns market, denomination, long_mm and short_mm` }
+  if (missing.length > 0) return { ok: false, reason: sayNow('No column for {columns}. Save the list as CSV with the columns market, denomination, long_mm and short_mm', { columns: missing.join(', ') }) }
   const notes = rows.flatMap((row): ListedNote[] => {
     const [market, value, long, short] = [row[at.market] ?? '', Number(row[at.value] || NaN), Number(row[at.longMm] || NaN), Number(row[at.shortMm] || NaN)]
     const [longMm, shortMm] = [Math.max(long, short), Math.min(long, short)]

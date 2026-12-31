@@ -16,6 +16,7 @@ import { moneyOf, pocketItem, type MoneyId, type PocketItem } from './pocket-ite
 import { fitItem, PLAY_MM, type Pocket } from './pockets'
 import type { Room } from './room'
 import { whatFits, type WhatFits } from './what-fits'
+import { sayNow, translateNow } from '../ops/fill-text'
 
 type Spine = NonNullable<Room['spine']>
 export type ResizeSettings = { thicknessMm: number; placements: PiecePlacement3D[]; contents: readonly PocketContent[] }
@@ -63,11 +64,11 @@ export function widenToClose(document: StretchDocument, settings: ResizeSettings
 
   for (let round = 0; round < MOST_ROUNDS; round += 1) {
     const { closing, lying } = whatFitsIn(next, settings)
-    if (closing.inTheWay.length > 0) return { ok: false, reason: `${closing.inTheWay[0].itemLabel} sticks out of ${closing.inTheWay[0].pocketName}, and a wider strip does not help with that` }
+    if (closing.inTheWay.length > 0) return { ok: false, reason: sayNow('{item} sticks out of {pocket}, and a wider strip does not help with that', { item: translateNow(closing.inTheWay[0].itemLabel), pocket: closing.inTheWay[0].pocketName }) }
     if (closing.verdict !== 'flat') {
       // The tightest first. Widening an inner strip can fill an outer one, so all is looked at again after each.
       const [{ spine, between }] = closing.rooms
-      if (!spine) return { ok: false, reason: `The side pieces hold ${between.join(' and ')} too close. Make those wider` }
+      if (!spine) return { ok: false, reason: sayNow('The side pieces hold {pieces} too close. Make those wider', { pieces: between.reduce((first, last) => sayNow('{first} and {last}', { first, last })) }) }
       const byMm = roundUp(closing.overMm)
       const stretched = widen(spine, byMm, lying)
       if (!stretched.ok) return stretched
@@ -145,7 +146,7 @@ export function sizeForMoney(document: StretchDocument, from: MoneyId, to: Money
   const [was, is] = [largestNote(from), largestNote(to)]
   const before = whatFitsIn(document, settings)
   const pocket = notePocket(before.pockets, was, settings.contents)
-  if (!pocket) return { ok: false, reason: `No pocket here takes the money it was drawn for (${was.longMm} × ${was.shortMm} mm)` }
+  if (!pocket) return { ok: false, reason: sayNow('No pocket here takes the money it was drawn for ({size} mm)', { size: `${was.longMm} × ${was.shortMm}` }) }
   const lies = noteLies(pocket, was)
   const [[acrossWas, alongWas], [across, along]] = [lies(was), lies(is)]
 
@@ -176,17 +177,17 @@ export function sizeForMoney(document: StretchDocument, from: MoneyId, to: Money
   }
 
   const after = whatFitsIn(next, { ...settings, contents })
-  const warnings = [...unmatched].map((name) => `${name} is sewn on there and still has its old length`)
+  const warnings = [...unmatched].map((name) => sayNow('{names} is sewn on there and still has its old length', { names: name }))
   const now = after.pockets.find(({ id }) => id === pocket.id)
-  if (!now || !fitItem(now, is).fits) warnings.push(`The largest note still does not fit in ${pocket.name}`)
+  if (!now || !fitItem(now, is).fits) warnings.push(sayNow('The largest note still does not fit in {pocket}', { pocket: pocket.name }))
   for (const entry of before.pockets) {
     const later = after.pockets.find(({ id }) => id === entry.id)
-    if (fitItem(entry, pocketItem('card')!).fits && (!later || !fitItem(later, pocketItem('card')!).fits)) warnings.push(`A card no longer fits in ${entry.name}`)
+    if (fitItem(entry, pocketItem('card')!).fits && (!later || !fitItem(later, pocketItem('card')!).fits)) warnings.push(sayNow('A card no longer fits in {pocket}', { pocket: entry.name }))
   }
   const [gapsBefore, gapsAfter] = [fixingsApart(document, before), fixingsApart(next, after)]
   for (const [id, { name, gapMm }] of gapsAfter) {
     const off = gapMm - (gapsBefore.get(id)?.gapMm ?? gapMm)
-    if (off > 1) warnings.push(`${name} is now ${off.toFixed(1)} mm further from closing`)
+    if (off > 1) warnings.push(sayNow('{seam} is now {size} mm further from closing', { seam: name, size: off.toFixed(1) }))
   }
   return {
     ...same, document: next, warnings,

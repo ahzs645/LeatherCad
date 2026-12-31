@@ -19,6 +19,7 @@ import {
 import { edgePickOptions, pickToolPoint, uid } from './tool-helpers'
 import type { ToolDefinition, ToolRuntime } from './tool-types'
 import { freshMarker } from './fresh-marker'
+import { sayNow, translateNow } from '../ops/fill-text'
 
 function spanFromPick(pick: SeamPick): PieceEdgeSpan {
   return {
@@ -106,9 +107,9 @@ function buildSeamTool(kind: SeamToolKind): ToolDefinition {
     runtime.setSeamConnections((previous) => [...previous, seam])
     const describe = (spans: SeamPick[]) =>
       spans.length === 1
-        ? `${spans[0].pieceName} edge ${spans[0].edgeIndex + 1}`
-        : `${spans.length} edges on ${Array.from(new Set(spans.map((span) => span.pieceName))).join(' + ')}`
-    runtime.setStatus(`Created seam: ${describe(from)} to ${describe(to)}`)
+        ? sayNow('{piece} edge {edge}', { piece: spans[0].pieceName, edge: spans[0].edgeIndex + 1 })
+        : sayNow('{count} edges on {pieces}', { count: spans.length, pieces: Array.from(new Set(spans.map((span) => span.pieceName))).join(' + ') })
+    runtime.setStatus(sayNow('Created seam: {from} to {to}', { from: describe(from), to: describe(to) }))
   }
 
   return {
@@ -203,12 +204,11 @@ export const stitchHardwareToolDefinitions = {
       runtime.setSelectedStitchHoleId(createdHoleId)
       pickToolPoint(runtime, point)
       const targetLineTypeRole = runtime.lineTypesById[targetShape.lineTypeId]?.role ?? 'cut'
-      const placedLabel = createdCount > 1 ? `${createdCount} stitch holes placed` : 'Stitch hole placed'
-      runtime.setStatus(
-        targetLineTypeRole === 'stitch'
-          ? `${placedLabel} (${runtime.stitchHoleDefaults.presetName ?? runtime.stitchHoleDefaults.renderShape ?? runtime.stitchHoleDefaults.holeType})`
-          : `${placedLabel} on ${targetLineTypeRole} path (${runtime.stitchHoleDefaults.presetName ?? runtime.stitchHoleDefaults.renderShape ?? runtime.stitchHoleDefaults.holeType})`,
-      )
+      const { presetName, renderShape, holeType } = runtime.stitchHoleDefaults
+      const placed = targetLineTypeRole === 'stitch'
+        ? createdCount > 1 ? '{count} stitch holes placed ({hole})' : 'Stitch hole placed ({hole})'
+        : createdCount > 1 ? '{count} stitch holes placed on {role} path ({hole})' : 'Stitch hole placed on {role} path ({hole})'
+      runtime.setStatus(sayNow(placed, { count: createdCount, role: translateNow(targetLineTypeRole), hole: presetName ?? translateNow(renderShape ?? holeType) }))
     },
   },
   hardware: {
@@ -221,7 +221,7 @@ export const stitchHardwareToolDefinitions = {
       runtime.setHardwareMarkers((previous) => [...previous, marker])
       runtime.setSelectedHardwareMarkerId(marker.id)
       pickToolPoint(runtime, point)
-      runtime.setStatus(`Placed hardware marker (${marker.kind})`)
+      runtime.setStatus(sayNow('Placed hardware marker ({kind})', { kind: translateNow(marker.kind) }))
     },
   },
   seam: buildSeamTool('single'),

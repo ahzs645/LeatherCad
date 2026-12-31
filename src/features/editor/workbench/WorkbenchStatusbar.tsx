@@ -67,7 +67,7 @@ export function WorkbenchStatusbar({
           {cursor ? `X ${coordinate(cursor.x)}  Y ${coordinate(invertYAxis ? -cursor.y : cursor.y)}` : 'X —  Y —'}
         </span>
       )}
-      <span>{selectionText === 'No selection' ? t(selectionText) : selectionText}</span>
+      <span>{selectionText}</span>
       {ui ? (
         <button type="button" className="statusbar-toggle" title={t('Click to go back to 100%')} onClick={() => requestCanvasView('reset')}>
           {`${zoomPercent}%`}
@@ -108,7 +108,7 @@ export function WorkbenchStatusbar({
           {showGrid ? t('Grid on') : t('Grid off')}
         </button>
       )}
-      <GridStepSelect className="statusbar-grid-step" label="Step" />
+      <GridStepSelect className="statusbar-grid-step" label={t('Step')} />
       <GridOptionsButton />
       {typeof shapeCount === 'number' && <span>{`${t('Shapes')} ${shapeCount}`}</span>}
       {faults.length > 0 && (

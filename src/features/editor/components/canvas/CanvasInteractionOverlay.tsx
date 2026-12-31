@@ -1,6 +1,8 @@
 import type { TextShape } from '../../cad/cad-types'
 import type { CanvasRenderEntity, CanvasRenderShapeEntity } from '../../render/canvas-render-model'
 import { renderCanvasShape } from './canvas-shape-rendering'
+import { fillText } from '../../ops/fill-text'
+import { useTranslate } from '../../hooks/useTranslate'
 
 type SelectionBoxEntity = Extract<CanvasRenderEntity, { kind: 'selection-box' }>
 type SnapAnchorEntity = Extract<CanvasRenderEntity, { kind: 'snap-anchor' }>
@@ -31,6 +33,7 @@ export function CanvasInteractionOverlay({
   normalizeTextShape,
   textBaselineAngleDeg,
 }: CanvasInteractionOverlayProps) {
+  const t = useTranslate()
   const hasRenderModelPreviews = selectionBoxEntities.length > 0 || previewShapeEntities.length > 0
   // Markers keep one size on screen: in drawing units they hid the corner they mark.
   const px = 1 / Math.max(viewportScale, 0.01)
@@ -57,7 +60,7 @@ export function CanvasInteractionOverlay({
                 <g key={entity.id}>
                   <circle cx={point.x} cy={point.y} r={5 * px} fill="none" stroke="#10b981" strokeWidth={1.5 * px} />
                   <circle cx={point.x} cy={point.y} r={1.5 * px} fill="#10b981" />
-                  <title>{`Snapped to ${reason}`}</title>
+                  <title>{fillText(t('Snapped to {point}'), { point: t(reason) })}</title>
                 </g>
               )
             }
@@ -66,7 +69,7 @@ export function CanvasInteractionOverlay({
               <g key={entity.id} className={entity.paint.className}>
                 <circle cx={point.x} cy={point.y} r={5.5 * px} />
                 <path d={`M ${point.x - 3.5 * px} ${point.y} L ${point.x + 3.5 * px} ${point.y} M ${point.x} ${point.y - 3.5 * px} L ${point.x} ${point.y + 3.5 * px}`} />
-                <title>{`Marked ${reason}`}</title>
+                <title>{fillText(t('Marked {point}'), { point: t(reason) })}</title>
               </g>
             )
           })}

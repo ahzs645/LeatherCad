@@ -9,6 +9,7 @@ import { LeatherImageFillSection } from '../components/LeatherImageFillSection'
 import { LinePaletteSection } from '../components/LinePaletteSection'
 import { WorkbenchIcon } from './workbench-icons'
 import type { WorkbenchIconName } from './workbench-types'
+import { useTranslate } from '../hooks/useTranslate'
 
 const CAD_COMMANDS: Array<{ command: string; label: string; icon: WorkbenchIconName; hint: string }> = [
   { command: 'offset', label: 'Offset', icon: 'offset', hint: 'Repeat copies at an active distance' },
@@ -96,77 +97,78 @@ export function DocumentInspectorPanel({
   onResetLayerColors,
   onRunCadCommand,
 }: DocumentInspectorPanelProps) {
+  const t = useTranslate()
   return (
     <>
       <div className="control-block">
-        <h3>Line types</h3>
+        <h3>{t('Line types')}</h3>
         <LinePaletteSection />
       </div>
 
       <div className="control-block">
-        <h3>View + grid</h3>
+        <h3>{t('View + grid')}</h3>
         <div className="workbench-field-grid">
           <label className="field-row">
-            <span>Units</span>
+            <span>{t('Units')}</span>
             <select value={displayUnit} onChange={(event) => onSetDisplayUnit(event.target.value as DisplayUnit)}>
-              <option value="mm">Millimeters</option>
-              <option value="in">Inches</option>
+              <option value="mm">{t('Millimeters')}</option>
+              <option value="in">{t('Inches')}</option>
             </select>
           </label>
           <GridStepSelect className="field-row" />
           <label className="field-row">
-            <span>Workspace</span>
+            <span>{t('Workspace')}</span>
             <select
               value={sketchWorkspaceMode}
               onChange={(event) => onSetSketchWorkspaceMode(event.target.value as SketchWorkspaceMode)}
             >
-              <option value="assembly">Assembly</option>
-              <option value="sketch">Sketch</option>
+              <option value="assembly">{t('Assembly')}</option>
+              <option value="sketch">{t('Sketch')}</option>
             </select>
           </label>
           <label className="field-row">
-            <span>Theme</span>
+            <span>{t('Theme')}</span>
             <select value={themeMode} onChange={(event) => onSetThemeMode(event.target.value as ThemeMode)}>
-              <option value="dark">Dark</option>
-              <option value="light">Light</option>
-              <option value="system">System</option>
+              <option value="dark">{t('Dark')}</option>
+              <option value="light">{t('Light')}</option>
+              <option value="system">{t('System')}</option>
             </select>
           </label>
         </div>
         <div className="pattern-toggle-grid">
           <label className="layer-toggle-item">
             <input type="checkbox" checked={showCanvasRuler} onChange={onToggleCanvasRuler} />
-            <span>Show ruler</span>
+            <span>{t('Show ruler')}</span>
           </label>
           <label className="layer-toggle-item">
             <input type="checkbox" checked={showDimensions} onChange={onToggleDimensions} />
-            <span>Show dimensions</span>
+            <span>{t('Show dimensions')}</span>
           </label>
           <label className="layer-toggle-item">
             <input type="checkbox" checked={showAnnotations} onChange={onToggleAnnotations} />
-            <span>Show annotations</span>
+            <span>{t('Show annotations')}</span>
           </label>
         </div>
       </div>
 
       <div className="control-block">
-        <h3>Grid and snapping</h3>
+        <h3>{t('Grid and snapping')}</h3>
         <GridOptions />
       </div>
 
       <div className="control-block">
-        <h3>CAD aids</h3>
-        <div className="cad-command-grid" aria-label="CAD command shortcuts">
+        <h3>{t('CAD aids')}</h3>
+        <div className="cad-command-grid" aria-label={t('CAD command shortcuts')}>
           {CAD_COMMANDS.map((item) => (
             <button
               key={item.command}
               type="button"
               className="cad-command-button"
-              title={`${item.label}: ${item.hint}`}
+              title={`${t(item.label)}: ${t(item.hint)}`}
               onClick={() => onRunCadCommand(item.command)}
             >
               <WorkbenchIcon name={item.icon} />
-              <span>{item.label}</span>
+              <span>{t(item.label)}</span>
             </button>
           ))}
         </div>
@@ -174,25 +176,25 @@ export function DocumentInspectorPanel({
           {CAD_SNAP_AIDS.map((item) => (
             <div key={item.label} className="cad-aid-item">
               <WorkbenchIcon name={item.icon} />
-              <span>{item.label}</span>
-              <strong>{item.value}</strong>
+              <span>{t(item.label)}</span>
+              <strong>{t(item.value)}</strong>
             </div>
           ))}
         </div>
       </div>
 
       <div className="control-block">
-        <h3>Project memo</h3>
+        <h3>{t('Project memo')}</h3>
         <textarea
           className="project-memo-input workbench-project-memo"
           value={projectMemo}
           onChange={(event) => onProjectMemoChange(event.target.value.slice(0, 8000))}
-          placeholder="Global project notes for this pattern..."
+          placeholder={t('Global project notes for this pattern...')}
         />
       </div>
 
       <div className="control-block">
-        <h3>Leather</h3>
+        <h3>{t('Leather')}</h3>
         <LeatherImageFillSection
           leatherImageFills={leatherImageFills}
           activeLeatherImageFill={activeLeatherImageFill}
@@ -207,7 +209,7 @@ export function DocumentInspectorPanel({
       </div>
 
       <div className="control-block">
-        <h3>Layer colors</h3>
+        <h3>{t('Layer colors')}</h3>
         <LayerColorSettingsSection
           layers={layers}
           layerColorsById={layerColorsById}

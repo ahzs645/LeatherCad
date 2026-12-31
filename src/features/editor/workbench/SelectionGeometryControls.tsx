@@ -11,6 +11,7 @@ import { fromDisplayValue, toDisplayValue } from '../ops/unit-ops'
 import { useEditorDocumentActions, useEditorDocumentSelector } from '../state/providers/EditorDocumentStateProvider'
 import { useEditorSelectionSelector } from '../state/providers/EditorSelectionStateProvider'
 import { useEditorUIActions, useEditorUISelector } from '../state/providers/EditorUIStateProvider'
+import { fillText } from '../ops/fill-text'
 
 /**
  * Numeric position and size of the selection (the reference editor's "Shape
@@ -78,7 +79,7 @@ export function SelectionGeometryControls() {
     }
     // Keep the edge that Y is measured from in place.
     const minY = invertYAxis ? box.maxY - nextHeight : box.minY
-    applyBox({ minX: box.minX, minY, width: nextWidth, height: nextHeight }, `Resized selection to ${nextWidth.toFixed(2)} × ${nextHeight.toFixed(2)} mm`)
+    applyBox({ minX: box.minX, minY, width: nextWidth, height: nextHeight }, fillText(t('Resized selection to {size} mm'), { size: `${nextWidth.toFixed(2)} × ${nextHeight.toFixed(2)}` }))
   }
   const pivot = customRotationPivot ?? getSelectionCenter(shapes, selectedSet)
   const rotateBy = (value: number | null) => {
@@ -88,14 +89,14 @@ export function SelectionGeometryControls() {
     const radians = (worldAngle * Math.PI) / 180
     setShapes((previous) => rotateSelectionAround(previous, selectedSet, worldAngle, pivot))
     setStitchHoles((previous) => normalizeStitchHoleSequences(transformSelectedStitchHoles(previous, selectedSet, (point) => rotatePointAround(point, pivot, radians))))
-    setStatus(`Rotated selection by ${value}°`)
+    setStatus(fillText(t('Rotated selection by {angle}°'), { angle: value }))
   }
   const scaleBy = (value: number | null) => {
     if (value === null || value <= 0 || !pivot || Math.abs(value - 100) < 1e-9) return
     const factor = value / 100
     setShapes((previous) => scaleSelectionNonUniform(previous, selectedSet, factor, factor, pivot))
     setStitchHoles((previous) => normalizeStitchHoleSequences(transformSelectedStitchHoles(previous, selectedSet, (point) => scalePointFrom(point, pivot, factor))))
-    setStatus(`Scaled selection by ${value}%`)
+    setStatus(fillText(t('Scaled selection by {percent}%'), { percent: value }))
   }
   const line = singleLine ? lineLengthAngle(singleLine) : null
   const setLine = (length: number, angleDeg: number) => {

@@ -1,6 +1,8 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type { FoldInstructionNode, FoldLine, ThreePreviewSettings } from '../cad/cad-types'
 import { compileFoldTimeline } from '../three/fold-timeline'
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 
 type WorkbenchFoldTimelinePanelProps = {
   foldLines: FoldLine[]
@@ -37,6 +39,7 @@ export function WorkbenchFoldTimelinePanel({
   threePreviewSettings,
   onSetThreePreviewSettings,
 }: WorkbenchFoldTimelinePanelProps) {
+  const t = useTranslate()
   const authoredFoldTimeline = threePreviewSettings.foldTimeline ?? []
   const compiledFoldTimeline = compileFoldTimeline({
     foldLines,
@@ -59,14 +62,14 @@ export function WorkbenchFoldTimelinePanel({
 
   return (
     <div className="control-block">
-      <h3>Fold timeline</h3>
+      <h3>{t('Fold timeline')}</h3>
       <p className="hint">
         {authoredFoldTimeline.length > 0
-          ? `Authored sequence: ${compiledFoldTimeline.length} step${compiledFoldTimeline.length === 1 ? '' : 's'}.`
-          : 'Default sequence follows the fold lines in document order.'}
+          ? fillText(t(compiledFoldTimeline.length === 1 ? 'Authored sequence: {count} step.' : 'Authored sequence: {count} steps.'), { count: compiledFoldTimeline.length })
+          : t('Default sequence follows the fold lines in document order.')}
       </p>
       {activeFoldStep && (
-        <p className="hint">{`Active step: ${activeFoldStep.label} (${Math.round(activeFoldStep.start * 100)}-${Math.round(activeFoldStep.end * 100)}%)`}</p>
+        <p className="hint">{fillText(t('Active step: {step} ({from}-{to}%)'), { step: activeFoldStep.label, from: Math.round(activeFoldStep.start * 100), to: Math.round(activeFoldStep.end * 100) })}</p>
       )}
       <div className="button-row">
         <button
@@ -79,14 +82,14 @@ export function WorkbenchFoldTimelinePanel({
             }))
           }
         >
-          Create from folds
+          {t('Create from folds')}
         </button>
         <button
           type="button"
           disabled={foldLines.length === 0}
           onClick={() => updateFoldTimeline((current) => [...current, createFoldTimelineStep(foldLines[0], current.length)])}
         >
-          Add step
+          {t('Add step')}
         </button>
         <button
           type="button"
@@ -98,7 +101,7 @@ export function WorkbenchFoldTimelinePanel({
             }))
           }
         >
-          Use default
+          {t('Use default')}
         </button>
       </div>
       {authoredFoldTimeline.length > 0 && (
@@ -135,6 +138,7 @@ function FoldTimelineStepEditor({
   updateFoldTimeline: (updater: (current: FoldInstructionNode[]) => FoldInstructionNode[]) => void
   updateFoldTimelineStep: (stepIndex: number, updater: (current: FoldInstructionNode) => FoldInstructionNode) => void
 }) {
+  const t = useTranslate()
   const command = step.commands?.[0]
   const selectedFoldLine = foldLines.find((foldLine) => foldLine.id === command?.foldLineId) ?? foldLines[0]
   const targetAngleDeg = command?.targetAngleDeg ?? selectedFoldLine?.angleDeg ?? 0
@@ -142,16 +146,16 @@ function FoldTimelineStepEditor({
 
   return (
     <div className="fold-control-card">
-      <strong>{`Step ${stepIndex + 1}`}</strong>
+      <strong>{fillText(t('Step {step}'), { step: stepIndex + 1 })}</strong>
       <label className="field-row">
-        <span>Label</span>
+        <span>{t('Label')}</span>
         <input
           value={step.label ?? ''}
           onChange={(event) => updateFoldTimelineStep(stepIndex, (current) => ({ ...current, label: event.target.value }))}
         />
       </label>
       <label className="field-row">
-        <span>Fold line</span>
+        <span>{t('Fold line')}</span>
         <select
           value={command?.foldLineId ?? selectedFoldLine?.id ?? ''}
           onChange={(event) => {
@@ -174,7 +178,7 @@ function FoldTimelineStepEditor({
         </select>
       </label>
       <label className="field-row">
-        <span>Target angle</span>
+        <span>{t('Target angle')}</span>
         <input
           type="number"
           min={selectedFoldLine ? -selectedFoldLine.maxAngleDeg : -360}
@@ -193,7 +197,7 @@ function FoldTimelineStepEditor({
         />
       </label>
       <label className="field-row">
-        <span>Duration</span>
+        <span>{t('Duration')}</span>
         <input
           type="number"
           min={0.1}
@@ -213,13 +217,13 @@ function FoldTimelineStepEditor({
       </label>
       <div className="button-row">
         <button type="button" disabled={stepIndex === 0} onClick={() => moveStep(updateFoldTimeline, stepIndex, -1)}>
-          Move up
+          {t('Move up')}
         </button>
         <button type="button" disabled={stepIndex === stepCount - 1} onClick={() => moveStep(updateFoldTimeline, stepIndex, 1)}>
-          Move down
+          {t('Move down')}
         </button>
         <button type="button" onClick={() => updateFoldTimeline((current) => current.filter((_, index) => index !== stepIndex))}>
-          Delete
+          {t('Delete')}
         </button>
       </div>
     </div>

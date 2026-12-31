@@ -6,6 +6,7 @@ import { useInterfacePreferences } from '../../ops/interface-preferences'
 import { leatherCovers, toggleLeather, topCoverAt } from '../../ops/leather-cover'
 import { useOptionalEditorDocumentApi } from '../../state/providers/EditorDocumentStateProvider'
 import { useOptionalEditorUIApi } from '../../state/providers/EditorUIStateProvider'
+import { sayNow } from '../../ops/fill-text'
 
 const DRAG_START_PX = 4
 
@@ -74,7 +75,7 @@ export function LeatherAreas({ shapes, lineTypesById, scale }: LeatherAreasProps
     }
     const covered = fillOf(area)?.id === active.id
     documentApi.actions.setLeatherImageFills((previous) => toggleLeather(previous, active.id, area, shapes, lineTypes))
-    uiApi.actions.setStatus(covered ? 'Leather taken off' : `Covered with ${active.name}`)
+    uiApi.actions.setStatus(covered ? 'Leather taken off' : sayNow('Covered with {leather}', { leather: active.name }))
   }
   const cancel = () => {
     pressRef.current = null

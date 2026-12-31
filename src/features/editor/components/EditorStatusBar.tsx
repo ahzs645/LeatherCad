@@ -1,3 +1,6 @@
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
+
 type EditorStatusBarProps = {
   toolLabel: string
   status: string
@@ -39,28 +42,28 @@ export function EditorStatusBar({
   tracingOverlayCount,
   templateCount,
 }: EditorStatusBarProps) {
+  const t = useTranslate()
+  const counts: Array<[text: string, count: number]> = [
+    [t('{count} layers'), layerCount],
+    [t('{count} sub-sketches'), sketchGroupCount],
+    [fillText(t('{visible}/{count} line types'), { visible: visibleLineTypeCount }), lineTypeCount],
+    [t('{count} bends'), foldLineCount],
+    [t('{count} stitch holes'), stitchHoleCount],
+    [t('{count} seam offsets'), seamAllowanceCount],
+    [t('{count} constraints'), constraintCount],
+    [t('{count} hardware markers'), hardwareMarkerCount],
+    [t('{count} traces'), tracingOverlayCount],
+    [t('{count} templates'), templateCount],
+  ]
   return (
     <footer className="statusbar">
-      <span>Tool: {toolLabel}</span>
-      <span>{status}</span>
+      <span>{fillText(t('Tool: {tool}'), { tool: t(toolLabel) })}</span>
+      <span>{t(status)}</span>
       {selectionInfo ? <span className="statusbar-meta">{selectionInfo}</span> : null}
-      <span className="statusbar-meta">Units: {displayUnit}</span>
-      <span className="statusbar-meta">{zoomPercent}% zoom</span>
-      <span className="statusbar-meta">
-        {visibleShapeCount}/{shapeCount} visible shapes
-      </span>
-      <span className="statusbar-meta">{layerCount} layers</span>
-      <span className="statusbar-meta">{sketchGroupCount} sub-sketches</span>
-      <span className="statusbar-meta">
-        {visibleLineTypeCount}/{lineTypeCount} line types
-      </span>
-      <span className="statusbar-meta">{foldLineCount} bends</span>
-      <span className="statusbar-meta">{stitchHoleCount} stitch holes</span>
-      <span className="statusbar-meta">{seamAllowanceCount} seam offsets</span>
-      <span className="statusbar-meta">{constraintCount} constraints</span>
-      <span className="statusbar-meta">{hardwareMarkerCount} hardware markers</span>
-      <span className="statusbar-meta">{tracingOverlayCount} traces</span>
-      <span className="statusbar-meta">{templateCount} templates</span>
+      <span className="statusbar-meta">{fillText(t('Units: {unit}'), { unit: displayUnit })}</span>
+      <span className="statusbar-meta">{fillText(t('{percent}% zoom'), { percent: zoomPercent })}</span>
+      <span className="statusbar-meta">{fillText(t('{visible}/{count} visible shapes'), { visible: visibleShapeCount, count: shapeCount })}</span>
+      {counts.map(([text, count], index) => <span key={index} className="statusbar-meta">{fillText(text, { count })}</span>)}
     </footer>
   )
 }

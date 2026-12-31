@@ -1,3 +1,4 @@
+import { useTranslate } from '../../hooks/useTranslate'
 import { useMemo } from 'react'
 import type { PatternPiece, PiecePlacementLabel, Shape } from '../../cad/cad-types'
 import { clamp, getBounds } from '../../cad/cad-geometry'
@@ -167,9 +168,10 @@ export function usePatternPieceSelection({
       })
   }, [tool, isPieceInspectorOpen, patternPieces, visibleLayerIdSet, patternPieceChains.byShapeId, selectedPatternPiece])
 
+  const t = useTranslate()
   const selectedPieceInternalPaths = useMemo(
-    () => (selectedPatternPiece ? internalPathsOf(selectedPatternPiece, shapes, patternPieceChains.byShapeId, patternPieces) : []),
-    [selectedPatternPiece, patternPieces, patternPieceChains, shapes],
+    () => (selectedPatternPiece ? internalPathsOf(selectedPatternPiece, shapes, patternPieceChains.byShapeId, patternPieces, t) : []),
+    [selectedPatternPiece, patternPieces, patternPieceChains, shapes, t],
   )
 
   const sanitizePlacementLabelPatch = (

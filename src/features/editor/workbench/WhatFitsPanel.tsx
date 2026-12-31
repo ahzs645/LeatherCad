@@ -11,6 +11,8 @@ import type { WhatFitsState } from '../hooks/useWhatFits'
 import type { DisplayUnit } from '../ops/unit-ops'
 import { NoteListPanel } from './NoteListPanel'
 import { describeCapacity, describeClosing, describeFit, describePocket, describeUses } from './what-fits-text'
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 
 const BUSINESS_CARD: Record<MoneyGroup, string> = {
   us: 'business-card-us', canada: 'business-card-us', euro: 'business-card-eu', uk: 'business-card-eu', japan: 'business-card-jp',
@@ -30,6 +32,7 @@ export function WhatFitsPanel({ whatFits, resize, unit, selectedPieceIds, onSele
   selectedPieceIds: ReadonlySet<string>
   onSelectPiece: (pieceId: string) => void
 }) {
+  const t = useTranslate()
   const { enabled, fits, contents, setCount, setContents, isOpen, setIsOpen } = whatFits
   const noteList = useNoteList(isOpen)
   const { list } = noteList
@@ -65,25 +68,25 @@ export function WhatFitsPanel({ whatFits, resize, unit, selectedPieceIds, onSele
   return (
     <details className="control-block inspector-disclosure what-fits" open={isOpen} onToggle={(event) => setIsOpen(event.currentTarget.open)}>
       <summary>
-        <h3>What fits</h3>
-        <span>{total === 0 ? '' : `${total} in`}</span>
+        <h3>{t('What fits')}</h3>
+        <span>{total === 0 ? '' : fillText(t('{count} in'), { count: total })}</span>
       </summary>
       {fits && fits.pockets.length === 0 && (
-        <p className="hint">No pocket found yet. Sew one piece onto another along two or three sides, and it is one.</p>
+        <p className="hint">{t('No pocket found yet. Sew one piece onto another along two or three sides, and it is one.')}</p>
       )}
       {fits && fits.pockets.length > 0 && (
         <>
           <div className={`what-fits-verdict is-${fits.stacks.length > 0 ? fits.closing.verdict : 'flat'}`} role="status">
-            {describeClosing(fits.closing, fits.stacks.length === 0, unit).map((line) => <p key={line}>{line}</p>)}
+            {describeClosing(fits.closing, fits.stacks.length === 0, unit, t).map((line) => <p key={line}>{line}</p>)}
             {resize && resize.said.map((line) => <p key={line}>{line}</p>)}
             {resize && fits.stacks.length > 0 && fits.closing.verdict !== 'flat' && fits.closing.rooms[0]?.spine && (
-              <button type="button" onClick={resize.widen}>Widen until it closes flat</button>
+              <button type="button" onClick={resize.widen}>{t('Widen until it closes flat')}</button>
             )}
           </div>
           <label className="field-row">
-            <span>Money</span>
-            <select aria-label="Money" value={market ? chosen : usual} onChange={(event) => setChosen(event.target.value)}>
-              {MONEY_GROUPS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+            <span>{t('Money')}</span>
+            <select aria-label={t('Money')} value={market ? chosen : usual} onChange={(event) => setChosen(event.target.value)}>
+              {MONEY_GROUPS.map(({ id, label }) => <option key={id} value={id}>{t(label)}</option>)}
               {list && (
                 <optgroup label={list.name}>
                   {markets.map(({ code, market: name }) => <option key={code} value={LISTED + code}>{name} ({code})</option>)}
@@ -91,17 +94,17 @@ export function WhatFitsPanel({ whatFits, resize, unit, selectedPieceIds, onSele
               )}
             </select>
           </label>
-          <button type="button" disabled={![...uses.values()].some((list) => list.length > 0)} onClick={() => setContents(fillFor(fits, carried))}>Fill the pockets for me</button>
+          <button type="button" disabled={![...uses.values()].some((list) => list.length > 0)} onClick={() => setContents(fillFor(fits, carried))}>{t('Fill the pockets for me')}</button>
           {resize && money !== resize.drawnFor && (
             <div className="what-fits-size">
               <label className="field-row">
-                <span>Drawn for</span>
-                <select aria-label="Drawn for" value={resize.drawnFor} onChange={(event) => resize.setDrawnFor(event.target.value as MoneyId)}>
+                <span>{t('Drawn for')}</span>
+                <select aria-label={t('Drawn for')} value={resize.drawnFor} onChange={(event) => resize.setDrawnFor(event.target.value as MoneyId)}>
                   {!isUsual(resize.drawnFor) && <option value={resize.drawnFor}>{labelOf(resize.drawnFor)}</option>}
-                  {MONEY_GROUPS.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+                  {MONEY_GROUPS.map(({ id, label }) => <option key={id} value={id}>{t(label)}</option>)}
                 </select>
               </label>
-              <button type="button" onClick={() => resize.sizeFor(resize.drawnFor, money)}>Size it for {labelOf(money)} money</button>
+              <button type="button" onClick={() => resize.sizeFor(resize.drawnFor, money)}>{fillText(t('Size it for {money} money'), { money: t(labelOf(money)) })}</button>
             </div>
           )}
           <NoteListPanel
@@ -115,35 +118,36 @@ export function WhatFitsPanel({ whatFits, resize, unit, selectedPieceIds, onSele
             >
               <h4>
                 {pocket.name}
-                <button type="button" aria-label={`Show ${pocket.name} on the model`} onClick={() => onSelectPiece(pocket.pieceId)}>Show</button>
+                <button type="button" aria-label={fillText(t('Show {pocket} on the model'), { pocket: pocket.name })} onClick={() => onSelectPiece(pocket.pieceId)}>{t('Show')}</button>
               </h4>
-              <p className="hint">{describePocket(pocket, unit)}</p>
-              <p className="hint">{describeUses(uses.get(pocket.id) ?? [])}</p>
+              <p className="hint">{describePocket(pocket, unit, t)}</p>
+              <p className="hint">{describeUses(uses.get(pocket.id) ?? [], t)}</p>
               <ul>
                 {items.map((item) => {
                   const fit = fits.stacks.find((stack) => stack.pocket === pocket && stack.item === item)?.fit ?? fitItem(pocket, item)
                   const count = contents.find((entry) => entry.pocketId === pocket.id && entry.itemId === item.id)?.count ?? 0
                   const capacity = fit.fits ? capacities?.get(capacityKey(pocket.id, item.id)) : undefined
+                  const named = { item: t(item.label), pocket: pocket.name, count: capacity?.flat ?? 0 }
                   return (
                     <li key={item.id} className={fit.fits ? undefined : 'does-not-fit'}>
-                      <span>{item.label}<small>{describeFit(fit, unit)}</small>
+                      <span>{named.item}<small>{describeFit(fit, unit, t)}</small>
                         {capacity && (
                           <small className="what-fits-capacity" aria-busy={isCounting}>
-                            {describeCapacity(capacity)}
+                            {describeCapacity(capacity, t)}
                             {capacity.flat > 0 && capacity.flat !== count && (
-                              <button type="button" aria-label={`Put in ${capacity.flat} ${item.label}, ${pocket.name}`} onClick={() => setCount(pocket.id, item.id, capacity.flat)}>Put in {capacity.flat}</button>
+                              <button type="button" aria-label={fillText(t('Put in {count} {item}, {pocket}'), named)} onClick={() => setCount(pocket.id, item.id, capacity.flat)}>{fillText(t('Put in {count}'), named)}</button>
                             )}
                           </small>
                         )}
                       </span>
                       <span className="what-fits-count">
-                        <button type="button" aria-label={`Take out one ${item.label}, ${pocket.name}`} disabled={count === 0} onClick={() => setCount(pocket.id, item.id, count - 1)}>−</button>
+                        <button type="button" aria-label={fillText(t('Take out one {item}, {pocket}'), named)} disabled={count === 0} onClick={() => setCount(pocket.id, item.id, count - 1)}>−</button>
                         <input
                           type="number" min={0} max={MOST_OF_ONE} value={count} disabled={!fit.fits && count === 0}
-                          aria-label={`${item.label} in ${pocket.name}`}
+                          aria-label={fillText(t('{item} in {pocket}'), named)}
                           onChange={(event) => setCount(pocket.id, item.id, Number(event.target.value) || 0)}
                         />
-                        <button type="button" aria-label={`Put in one ${item.label}, ${pocket.name}`} disabled={!fit.fits || count >= MOST_OF_ONE} onClick={() => setCount(pocket.id, item.id, count + 1)}>+</button>
+                        <button type="button" aria-label={fillText(t('Put in one {item}, {pocket}'), named)} disabled={!fit.fits || count >= MOST_OF_ONE} onClick={() => setCount(pocket.id, item.id, count + 1)}>+</button>
                       </span>
                     </li>
                   )
@@ -151,7 +155,7 @@ export function WhatFitsPanel({ whatFits, resize, unit, selectedPieceIds, onSele
               </ul>
             </section>
           ))}
-          <button type="button" disabled={total === 0} onClick={() => setContents([])}>Take everything out</button>
+          <button type="button" disabled={total === 0} onClick={() => setContents([])}>{t('Take everything out')}</button>
         </>
       )}
     </details>

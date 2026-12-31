@@ -7,6 +7,7 @@ import { clamp, distance, edgePickOptions, pickToolPoint, uid } from './tool-hel
 import type { ToolDefinition, ToolRuntime } from './tool-types'
 import { isPair, isPart, otherHalf } from '../ops/hardware-parts'
 import { freshMarker } from './fresh-marker'
+import { sayNow } from '../ops/fill-text'
 
 /** Lines this nearly alike in length are taken whole, end on end. */
 const SAME_LENGTH_MM = 1
@@ -128,7 +129,7 @@ const fixingTool: ToolDefinition = {
     const draft = getFaceJoinDraft()
     if (draft?.kind !== 'fixing' || !outlines.some(({ id }) => id === draft.pieceId)) {
       setFaceJoinDraft({ kind: 'fixing', pieceId: piece.id, at: point, ...(marker ? { markerId: marker.id } : {}) })
-      runtime.setStatus(`${piece.name} goes on top. Click the matching spot on the other piece.`)
+      runtime.setStatus(sayNow('{piece} goes on top. Click the matching spot on the other piece.', { piece: piece.name }))
       return
     }
     if (distance(draft.at, point) < 0.5) {
@@ -173,9 +174,14 @@ const fixingTool: ToolDefinition = {
     const count = joins.filter((entry) => alikeJoin([entry], piece.id, draft.pieceId)).length + 1
     const sizes = isPart(laid.kind) || Math.abs(laid.holeDiameterMm - under.holeDiameterMm) < 0.1
       ? ''
-      : ` The holes differ: ${laid.holeDiameterMm.toFixed(1)} and ${under.holeDiameterMm.toFixed(1)} mm.`
+      : sayNow('The holes differ: {first} and {second} mm.', { first: laid.holeDiameterMm.toFixed(1), second: under.holeDiameterMm.toFixed(1) })
     const isHeld = joins.some((entry) => entry.kind === 'sewn' && entry.pieceId === draft.pieceId)
-    runtime.setStatus(`${top} is fixed to ${bottom}${count > 1 ? ` in ${count} places` : isHeld ? '.' : '. It can still turn about that point; a second fixing holds it.'}${isLining ? ` ${top} is sewn down by its back, so its front meets ${bottom}.` : ''}${sizes}`)
+    const names = { top, bottom, count }
+    runtime.setStatus([
+      sayNow(count > 1 ? '{top} is fixed to {bottom} in {count} places' : isHeld ? '{top} is fixed to {bottom}.' : '{top} is fixed to {bottom}. It can still turn about that point; a second fixing holds it.', names),
+      isLining ? sayNow('{top} is sewn down by its back, so its front meets {bottom}.', names) : '',
+      sizes,
+    ].filter(Boolean).join(' '))
   },
   getHint() {
     return getFaceJoinDraft()?.kind === 'fixing' ? 'Click the matching spot on the other piece' : null
@@ -243,8 +249,8 @@ function finishSewing(draft: SewnDraft, runtime: ToolRuntime): string {
   setFaceJoinDraft(null)
   const nameOf = (id: string) => runtime.patternPieces.find((piece) => piece.id === id)?.name ?? id
   const [mine, theirs] = [lengthOf(join.lines, runtime), lengthOf(join.ontoLines, runtime)]
-  const off = Math.abs(mine - theirs) > SAME_LENGTH_MM ? ` The lines differ: ${mine.toFixed(1)} and ${theirs.toFixed(1)} mm.` : ''
-  return `${nameOf(join.pieceId)} is sewn onto ${nameOf(join.ontoPieceId)}.${off}`
+  const off = Math.abs(mine - theirs) > SAME_LENGTH_MM ? ` ${sayNow('The lines differ: {first} and {second} mm.', { first: mine.toFixed(1), second: theirs.toFixed(1) })}` : ''
+  return `${sayNow('{top} is sewn onto {bottom}.', { top: nameOf(join.pieceId), bottom: nameOf(join.ontoPieceId) })}${off}`
 }
 
 const sewTool: ToolDefinition = {
@@ -259,7 +265,7 @@ const sewTool: ToolDefinition = {
     const draft = getFaceJoinDraft()
     if (draft?.kind !== 'sewn') {
       setFaceJoinDraft({ kind: 'sewn', pieceId: piece.id, lines: [{ shapeId: shape.id }], ontoLines: [] })
-      runtime.setStatus(`${piece.name}: 1 line. Click its other lines, or where this one goes on the other piece.`)
+      runtime.setStatus(sayNow('{piece}: 1 line. Click its other lines, or where this one goes on the other piece.', { piece: piece.name }))
       return
     }
     const toggled = (lines: FaceLine[], line: FaceLine) =>
@@ -271,12 +277,12 @@ const sewTool: ToolDefinition = {
       }
       const lines = toggled(draft.lines, { shapeId: shape.id })
       setFaceJoinDraft(lines.length > 0 ? { ...draft, lines } : null)
-      runtime.setStatus(`${piece.name}: ${lines.length} ${lines.length === 1 ? 'line' : 'lines'}, ${lengthOf(lines, runtime).toFixed(1)} mm. Then click where they go, in the same order.`)
+      runtime.setStatus(sayNow(lines.length === 1 ? '{piece}: {count} line, {length} mm. Then click where they go, in the same order.' : '{piece}: {count} lines, {length} mm. Then click where they go, in the same order.', { piece: piece.name, count: lines.length, length: lengthOf(lines, runtime).toFixed(1) }))
       return
     }
     if (draft.ontoPieceId && draft.ontoPieceId !== piece.id) {
       const name = runtime.patternPieces.find(({ id }) => id === draft.ontoPieceId)?.name ?? ''
-      runtime.setStatus(`These lines go on ${name}. A piece is sewn onto one other at a time.`)
+      runtime.setStatus(sayNow('These lines go on {piece}. A piece is sewn onto one other at a time.', { piece: name }))
       return
     }
     const ontoLines = toggled(draft.ontoLines, partOfLine(shape, share, nextNeededMm(draft, runtime)))
@@ -287,7 +293,7 @@ const sewTool: ToolDefinition = {
       return
     }
     setFaceJoinDraft(next)
-    runtime.setStatus(`${ontoLines.length} of ${draft.lines.length} lines on ${piece.name}, ${lengthOf(ontoLines, runtime).toFixed(1)} of ${lengthOf(draft.lines, runtime).toFixed(1)} mm. Click the next, or Finish.`)
+    runtime.setStatus(sayNow('{done} of {count} lines on {piece}, {length} of {total} mm. Click the next, or Finish.', { done: ontoLines.length, count: draft.lines.length, piece: piece.name, length: lengthOf(ontoLines, runtime).toFixed(1), total: lengthOf(draft.lines, runtime).toFixed(1) }))
   },
   onCommand(command, { runtime }) {
     if (!['next', 'finish', 'done', 'enter'].includes(command.trim().toLowerCase())) return ''

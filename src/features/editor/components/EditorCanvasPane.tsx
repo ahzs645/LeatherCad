@@ -67,6 +67,8 @@ import {
   shapeBounds,
   type Bounds,
 } from './canvas/canvas-geometry'
+import { useTranslate } from '../hooks/useTranslate'
+import { fillText } from '../ops/fill-text'
 
 type StackLegendEntry = {
   stackLevel: number
@@ -250,6 +252,7 @@ export function EditorCanvasPane({
   drawEdges = false,
   drawFirstPos = false,
 }: EditorCanvasPaneProps) {
+  const t = useTranslate()
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; items: ContextMenuItem[] } | null>(null)
   const { cadCommandMode, commandPreviewCut, commandPreviewMarks, commandPicks, commandPreviewHoles, commandPreviewNote, angleGuideLines, commandPreviewShapes, markedSnapPoints, snapIndicator, activeTool, cursorPoint, draftPoints } = useEditorToolSelector((state) => ({
     cadCommandMode: state.cadCommandMode,
@@ -697,23 +700,23 @@ export function EditorCanvasPane({
       <DrawingCheckBar shapes={visibleShapes} layers={layers} />
       <CanvasTouchPad selectionCount={selectedShapeIdSet.size} />
 
-      <div className="canvas-view-controls" role="group" aria-label="2D view controls">
-        <button type="button" onClick={onZoomOut} aria-label="Zoom out" title="Zoom out">
+      <div className="canvas-view-controls" role="group" aria-label={t('2D view controls')}>
+        <button type="button" onClick={onZoomOut} aria-label={t('Zoom out')} title={t('Zoom out')}>
           −
         </button>
         <button
           type="button"
           className="canvas-zoom-readout"
           onClick={onResetView}
-          aria-label={`Zoom ${Math.round(viewport.scale * 100)}%, reset to 100%`}
-          title="Reset to 100%"
+          aria-label={fillText(t('Zoom {percent}%, reset to 100%'), { percent: Math.round(viewport.scale * 100) })}
+          title={t('Reset to 100%')}
         >
           {Math.round(viewport.scale * 100)}%
         </button>
-        <button type="button" onClick={onZoomIn} aria-label="Zoom in" title="Zoom in">
+        <button type="button" onClick={onZoomIn} aria-label={t('Zoom in')} title={t('Zoom in')}>
           +
         </button>
-        <button type="button" onClick={onFitView} title="Fit the drawing in view">Fit</button>
+        <button type="button" onClick={onFitView} title={t('Fit the drawing in view')}>{t('Fit')}</button>
       </div>
 
       <LayerLegendPanel

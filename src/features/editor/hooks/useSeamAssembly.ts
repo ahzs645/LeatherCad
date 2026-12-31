@@ -10,6 +10,7 @@ import { closeSeamsInWorker } from '../three/close-seams-worker-solver'
 import type { PieceMeshData } from '../three/piece-mesh-data'
 import { describeSeamClosure } from '../three/seam-closure-text'
 import { creasesOfPlacements, drawSuggestedFolds, suggestedFolds } from '../three/suggested-folds'
+import { sayNow } from '../ops/fill-text'
 
 /** Placing the pieces by the seams that join them, and shutting those seams. */
 export function useSeamAssembly(params: {
@@ -72,12 +73,12 @@ export function useSeamAssembly(params: {
     }
     place(result.placements)
 
-    const notes: string[] = [`Placed ${result.placements.length} piece(s) from seams`]
+    const notes: string[] = [sayNow('Placed {count} piece(s) from seams', { count: result.placements.length })]
     if (result.unplacedPieceIds.length > 0) {
-      notes.push(`${result.unplacedPieceIds.length} not reached by a seam`)
+      notes.push(sayNow('{count} not reached by a seam', { count: result.unplacedPieceIds.length }))
     }
     if (result.skippedSeamIds.length > 0) {
-      notes.push(`${result.skippedSeamIds.length} seam(s) could not be resolved`)
+      notes.push(sayNow('{count} seam(s) could not be resolved', { count: result.skippedSeamIds.length }))
     }
     setSeamPlacementStatus(notes.join(' · '))
   }

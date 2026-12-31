@@ -13,6 +13,7 @@ import { describeSeamConnection, seamsInSewOrder } from '../../assembly/seam-spa
 import { StitchHolePanel } from '../StitchHolePanel'
 import type { EditorTopbarProps } from './EditorTopbar.types'
 import { ThemeModeToggle } from './ThemeModeToggle'
+import { fillText } from '../../ops/fill-text'
 
 /**
  * The mobile actions that are useful but not per-stroke. Keeping them out of the
@@ -115,7 +116,7 @@ export function MobilePiecesSection({
         </ul>
       )}
 
-      <h3 className="mobile-pieces-heading">{`Seams (${seamConnections.length})`}</h3>
+      <h3 className="mobile-pieces-heading">{fillText(t('Seams ({count})'), { count: seamConnections.length })}</h3>
       {seamConnections.length === 0 ? (
         <p className="hint">
           {t('No seams yet. Pick the Seam tool, then tap one piece edge and the edge it joins.')}
@@ -130,12 +131,12 @@ export function MobilePiecesSection({
                 onClick={() => onSelectSeam(seam.id)}
               >
                 <span>{`${index + 1}. ${describeSeamConnection(seam, pieceNameById)}`}</span>
-                <span className="mobile-pieces-meta">{seam.kind}</span>
+                <span className="mobile-pieces-meta">{t(seam.kind)}</span>
               </button>
               <button
                 type="button"
                 className="mobile-pieces-delete"
-                aria-label={`Delete ${describeSeamConnection(seam, pieceNameById)}`}
+                aria-label={fillText(t('Delete {name}'), { name: describeSeamConnection(seam, pieceNameById) })}
                 onClick={() => onDeleteSeamConnection(seam.id)}
               >
                 ×
@@ -328,7 +329,7 @@ export function LineTypeSection({
         {lineTypes.map((lineType) => (
           <option key={lineType.id} value={lineType.id}>
             {lineType.name}
-            {` [${lineType.role}]`}
+            {` [${t(lineType.role)}]`}
             {t(lineType.visible ? '' : ' (hidden)')}
           </option>
         ))}

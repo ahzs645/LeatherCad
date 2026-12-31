@@ -2,6 +2,8 @@ import { DESKTOP_RIBBON_TABS } from '../../editor-constants'
 import type { EditorTopbarProps } from './EditorTopbar.types'
 import { ThemeModeToggle } from './ThemeModeToggle'
 import { TopbarSettingsDropdown } from './TopbarSettingsDropdown'
+import { useTranslate } from '../../hooks/useTranslate'
+import { fillText } from '../../ops/fill-text'
 
 type DesktopRibbonStripProps = Pick<
   EditorTopbarProps,
@@ -41,30 +43,31 @@ export function DesktopRibbonStrip({
   onToggleCanvasRuler,
   onOpenHelpModal,
 }: DesktopRibbonStripProps) {
+  const t = useTranslate()
   return (
     <div className="desktop-ribbon-strip">
       <div className="desktop-ribbon-brand">
         <span className="desktop-ribbon-app">LeatherCAD</span>
-        <span className="desktop-ribbon-mode">Desktop builder</span>
+        <span className="desktop-ribbon-mode">{t('Desktop builder')}</span>
       </div>
-      <nav className="desktop-ribbon-tabs" aria-label="Desktop ribbon tabs">
+      <nav className="desktop-ribbon-tabs" aria-label={t('Desktop ribbon tabs')}>
         {DESKTOP_RIBBON_TABS.map((tab) => (
           <button
             key={tab.value}
             className={desktopRibbonTab === tab.value ? 'active' : ''}
             onClick={() => onDesktopRibbonTabChange(tab.value)}
           >
-            {tab.label}
+            {t(tab.label)}
           </button>
         ))}
       </nav>
       <div className="desktop-ribbon-strip-meta">
-        <span>{selectedShapeCount} selected</span>
-        <span>{selectedStitchHoleCount} selected holes</span>
-        <button onClick={onToggleThreePreview}>{showThreePreview ? 'Hide panel' : 'Show panel'}</button>
-        <button onClick={onOpenPrecisionModal}>Precision</button>
-        <button onClick={onOpenProjectMemoModal}>Project memo</button>
-        <button onClick={onOpenTemplateRepositoryModal}>Catalog</button>
+        <span>{fillText(t('{count} selected'), { count: selectedShapeCount })}</span>
+        <span>{fillText(t('{count} selected holes'), { count: selectedStitchHoleCount })}</span>
+        <button onClick={onToggleThreePreview}>{t(showThreePreview ? 'Hide panel' : 'Show panel')}</button>
+        <button onClick={onOpenPrecisionModal}>{t('Precision')}</button>
+        <button onClick={onOpenProjectMemoModal}>{t('Project memo')}</button>
+        <button onClick={onOpenTemplateRepositoryModal}>{t('Catalog')}</button>
         <ThemeModeToggle
           themeMode={themeMode}
           onSetThemeMode={onSetThemeMode}

@@ -8,8 +8,10 @@ import type { DisplayUnit } from '../ops/unit-ops'
 import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 import { describeMoneySize, describeWidened } from '../workbench/what-fits-text'
 import { usePieceWorkspace } from './canvas-interactions/usePieceWorkspace'
+import { sayNow, translateNow } from '../ops/fill-text'
 
 const NOTHING: PocketContent[] = []
+const sentence = (reason: string) => sayNow('{text}.', { text: translateNow(reason) })
 const LOCKED = ['Part of what has to change is locked. Unlock it first.']
 
 /** Changes the pattern to what goes in it. Each press is one step to undo. */
@@ -29,7 +31,7 @@ export function useResize({ layers, placements, settings, onSetThreePreviewSetti
   const { state, actions } = api
   const base = { thicknessMm: settings.thicknessMm, placements, contents: settings.contents ?? NOTHING }
   const put = (after: PieceDocument & { faceJoins: FaceJoin[] }, lines: string[]) => {
-    if (changesLocked(workspace, after)) return setSaid({ lines: LOCKED, about: state.shapes })
+    if (changesLocked(workspace, after)) return setSaid({ lines: LOCKED.map(translateNow), about: state.shapes })
     applyDocument({ before: state, after })
     if (after.faceJoins !== state.faceJoins) actions.setFaceJoins(() => after.faceJoins)
     setSaid({ lines, about: after.shapes })
@@ -41,13 +43,13 @@ export function useResize({ layers, placements, settings, onSetThreePreviewSetti
     setDrawnFor: (drawnFor: MoneyId) => onSetThreePreviewSettings((previous) => ({ ...previous, drawnFor })),
     widen: () => {
       const result = widenToClose(state, base)
-      if (!result.ok) setSaid({ lines: [`${result.reason}.`], about: state.shapes })
-      else put(result.document, describeWidened(result, unit))
+      if (!result.ok) setSaid({ lines: [sentence(result.reason)], about: state.shapes })
+      else put(result.document, describeWidened(result, unit, translateNow))
     },
     sizeFor: (from: MoneyId, to: MoneyId) => {
       const result = sizeForMoney(state, from, to, base)
-      if (!result.ok) return setSaid({ lines: [`${result.reason}.`], about: state.shapes })
-      if (!put(result.document, describeMoneySize(result, from, to, unit))) return
+      if (!result.ok) return setSaid({ lines: [sentence(result.reason)], about: state.shapes })
+      if (!put(result.document, describeMoneySize(result, from, to, unit, translateNow))) return
       onSetThreePreviewSettings((previous) => ({ ...previous, drawnFor: to, contents: result.contents.length > 0 ? result.contents : undefined }))
     },
   }
