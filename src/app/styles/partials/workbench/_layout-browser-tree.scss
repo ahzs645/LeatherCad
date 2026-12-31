@@ -264,6 +264,11 @@
     padding: 2px 5px;
   }
 
+  /* The signs give way to the words, which are longer in some languages. */
+  button[aria-label] {
+    min-width: 24px;
+  }
+
   svg {
     width: 14px;
     height: 14px;

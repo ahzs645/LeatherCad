@@ -6,7 +6,7 @@
       "parsed": true,
       "preflightErrors": 0,
       "preflightWarnings": 0,
-      "functionalScore": 10,
+      "functionalScore": 18,
       "functionalMax": 18,
       "checks": [
         {
@@ -41,21 +41,21 @@
         },
         {
           "name": "folds-solve",
-          "points": 0,
+          "points": 2,
           "max": 2,
-          "note": "0/1 piece(s) settled, 1 produced no drape"
+          "note": "1/1 piece(s) settled"
         },
         {
           "name": "folds-within-leather",
-          "points": 0,
+          "points": 3,
           "max": 3,
-          "note": "not measurable, fold did not solve"
+          "note": "worst stress 0.141"
         },
         {
           "name": "folds-clear-other-pieces",
-          "points": 0,
+          "points": 3,
           "max": 3,
-          "note": "not measurable, fold did not solve"
+          "note": "worst clash 0.000mm"
         },
         {
           "name": "folds-reach-cut-edges",
@@ -67,11 +67,11 @@
       "folds": {
         "foldCount": 1,
         "askedPieces": 1,
-        "solvedPieces": 0,
-        "settledPieces": 0,
-        "worstStress": 0,
+        "solvedPieces": 1,
+        "settledPieces": 1,
+        "worstStress": 0.14052754640579224,
         "worstClashMm": 0,
-        "measurable": false
+        "measurable": true
       }
     },
     {
@@ -398,7 +398,7 @@
           "name": "folds-within-leather",
           "points": 3,
           "max": 3,
-          "note": "worst stress 0.021"
+          "note": "worst stress 0.045"
         },
         {
           "name": "folds-clear-other-pieces",
@@ -418,7 +418,7 @@
         "askedPieces": 1,
         "solvedPieces": 1,
         "settledPieces": 1,
-        "worstStress": 0.021072186529636383,
+        "worstStress": 0.04472358897328377,
         "worstClashMm": 0,
         "measurable": true
       }

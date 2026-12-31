@@ -12,7 +12,7 @@ export const SHELL_TRANSLATION_KEYS = [
   'Circle', 'Arc', 'Text', 'Move', 'Mirror', 'Layers', 'Pieces', 'Seams',
   'Inspect', 'View', 'File', 'Tools', 'Copy', 'Paste', 'Delete', 'Create',
   'Print', 'Cancel', 'Apply', 'Done', 'Close', 'Import', 'Export', 'Projects',
-  '2D Draft', '3D Assembly', 'Both', 'Precision', 'File tools', 'Import DXF',
+  '2D draft', '3D assembly', 'Both', 'Precision', 'File tools', 'Import DXF',
   'Export STL', 'Cloud',
 ] as const
 
@@ -190,7 +190,7 @@ export const SHELL_DICTIONARIES: Record<string, TranslationMap> = Object.fromEnt
     Object.assign(entries, SPECIALIST_CONTROL_DICTIONARIES[locale])
     Object.assign(entries, NATIVE_EDITOR_DICTIONARIES[locale])
     entries.Drafting = entries.Draft
-    entries.Assembly = entries['3D Assembly']
+    entries.Assembly = entries['3D assembly']
     entries.Printing = entries.Print
     // Equivalent labels from the compact ribbon and shared file-tools panel.
     entries['File Tools'] = entries['File tools']
@@ -202,8 +202,8 @@ export const SHELL_DICTIONARIES: Record<string, TranslationMap> = Object.fromEnt
     entries['common.done'] = entries.Done
     entries['Save LCAD'] = `${entries.Save} LCAD`
     entries['Open LCAD'] = `${entries.Open} LCAD`
-    entries['DXF In'] = entries['Import DXF']
-    entries['STL / Jig'] = entries['Export STL']
+    entries['DXF in'] = entries['Import DXF']
+    entries['STL / jig'] = entries['Export STL']
     entries['Interface language'] = entries.Language
     return [locale, entries]
   }),

@@ -34,10 +34,10 @@ describe('letters stamped into the leather', () => {
     geometry.setAttribute('position', new Float32BufferAttribute(faces.flatMap((name) => [corners[name][0], 0, corners[name][1]]), 3))
     geometry.setAttribute('uv1', new Float32BufferAttribute(faces.flatMap((name) => [...corners[name]]), 2))
     const mesh = stampMesh(geometry, { material: new MeshStandardMaterial(), box: { minX: 0, minY: 0, width: 20, height: 20 } })!
-    const position = (mesh.geometry as BufferGeometry).getAttribute('position')
+    const position = (mesh.geometry).getAttribute('position')
     expect(position.count).toBe(3)
     expect([...position.array]).toEqual([0, 0, 0, 0, 0, 10, 10, 0, 0])
-    expect((mesh.geometry as BufferGeometry).getAttribute('normal').getY(0)).toBeCloseTo(1)
+    expect((mesh.geometry).getAttribute('normal').getY(0)).toBeCloseTo(1)
     expect(stampMesh(geometry, { material: new MeshStandardMaterial(), box: { minX: 90, minY: 90, width: 5, height: 5 } })).toBeNull()
   })
 })

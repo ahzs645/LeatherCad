@@ -26,7 +26,10 @@ Choices that change the steps, in the panel:
 | Thread ends are melted | glued, or hidden inside |
 
 A piece can have its sewn edges skived (0.6 mm over 8 mm to begin with). Text drawn on a
-piece becomes a stamping step.
+piece becomes a stamping step, unless its line type is a guide: then it only names the piece.
+In 3D the sewn edges slope to the thickness they are skived to, the layers on them settle down
+with them, and the letters are pressed into the front. In the step-by-step view both appear
+once their step is done. Edges that are not sewn, such as a pocket's opening, stay as they are.
 
 ## What was added after watching wallets being made
 
@@ -39,6 +42,5 @@ seam, melt the thread ends, and open the pockets with a bone folder.
 
 ## Limits
 
-- Skiving is a step and a line in the list. It does not make the leather thinner in 3D.
-- Stamped text is not drawn on the leather in 3D.
+- What fits in a pocket is worked out with the full thickness, also where the edges are skived.
 - How long glue and edge finish take to dry is not said; it depends on the product.
