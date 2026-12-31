@@ -823,6 +823,7 @@ export const JAPANESE_WORKBENCH: Record<string, string> = {
   'Exploded view': '分解表示',
   'Export coupled surface': '連成面を書き出す',
   'Physical steps': '物理計算の回数',
+  'Run coupled CPU trial': 'CPU で連成計算を試す',
   'Run coupled WebGPU trial': 'WebGPU で連成計算を試す',
   'Solving all visible panels together…': '表示中のパーツをまとめて計算しています…',
   'Nominal leather trial · {steps} steps · seam error {gap} mm · residual {force} N RMS': '標準的な革での試算 · {steps} 回 · 縫い合わせの誤差 {gap} mm · 残差 {force} N RMS',

@@ -1,21 +1,19 @@
 import { serveSteadySolverPlugin, type SolveWorkerScope } from '@atelier/sim'
-import { createNedoBrowserSolver, type NedoBrowserState } from '@atelier/sim-nedo'
-import type { NedoReferenceJob } from '@atelier/sim/nedo-reference'
+import { runNedoTrial, type NedoBrowserState, type NedoTrialQuery } from '@atelier/sim-nedo'
 
-serveSteadySolverPlugin<null, NedoReferenceJob, NedoBrowserState>(
+serveSteadySolverPlugin<null, NedoTrialQuery, NedoBrowserState, number>(
   self as unknown as SolveWorkerScope,
   {
     id: 'leathercad-coupled-trial',
-    backend: 'webgpu',
+    backend: 'worker',
     prepare: async () => ({
-      async solve(job, options) {
-        const solver = await createNedoBrowserSolver(job, { signal: options?.signal })
-        try {
-          for (let frame = 0; frame < job.steps; frame++) await solver.step(job.timestepS)
-          return solver.state()
-        } finally {
-          solver.dispose()
-        }
+      async solve({ job, execution }, options) {
+        const { state } = await runNedoTrial(job, {
+          execution,
+          signal: options?.signal,
+          onProgress: step => options?.onProgress?.(step),
+        })
+        return state
       },
       dispose() {},
     }),

@@ -2,8 +2,8 @@ import type { PlacedHardware } from '../assembly/hardware-checks'
 import { type BufferGeometry, Group, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial, Raycaster, SphereGeometry, Triangle, Vector2, Vector3, type Intersection } from 'three'
 import { pointInPolygon, polygonArea } from '@atelier/geometry'
 import { createSolveHost, createWorkerSteadySolverPlugin, type SolveHost } from '@atelier/sim'
-import { createNedoReferenceJob, type NedoReferenceJob } from '@atelier/sim/nedo-reference'
-import type { NedoBrowserState } from '@atelier/sim-nedo'
+import { createNedoReferenceJob } from '@atelier/sim/nedo-reference'
+import type { NedoBrowserState, NedoTrialQuery } from '@atelier/sim-nedo'
 import type {
   AvatarSpec,
   FoldLine,
@@ -139,7 +139,7 @@ export class ThreeBridge {
   private assembledGroup = new Group()
   private coupledGroup: Group | null = null
   private coupledRequest: AbortController | null = null
-  private coupledHost: Promise<SolveHost<NedoReferenceJob, NedoBrowserState>> | null = null
+  private coupledHost: Promise<SolveHost<NedoTrialQuery, NedoBrowserState, number>> | null = null
   private avatarGroup = new Group()
   private finalProductGroup = new Group()
   private finalProductSolveResult: FinalProductSolveResult | null = null
@@ -262,8 +262,8 @@ export class ThreeBridge {
     // a correctly placed layout framed itself as a hairline.
     this.scene.add(this.modelRoot)
 
-    // The engine renders while the runtime holds its render lease; no
-    // app-side animation loop is needed.
+    // Rebuilding the model places the ground and invalidates the viewport.
+    // Camera damping and asynchronous materials request their own paints.
     this.rebuildModel()
   }
 
@@ -703,7 +703,7 @@ export class ThreeBridge {
     })
   }
 
-  async runCoupledTrial(steps: number) {
+  async runCoupledTrial(steps: number, execution: NedoTrialQuery['execution'] = 'webgpu', onProgress?: (step: number) => void) {
     this.closeCoupledTrial()
     if (this.disposed || this.threePreviewSettings.mode !== 'assembled') {
       throw new Error('Open Assembled mode to run the coupled trial.')
@@ -712,11 +712,11 @@ export class ThreeBridge {
     const job = createNedoReferenceJob(surface, { steps, gravityMPerS2: 0, dampingPerS: 8 })
     const controller = new AbortController()
     this.coupledRequest = controller
-    this.runtimeManager.setContinuousRendering(false)
     try {
       if (!this.coupledHost) {
-        const plugin = createWorkerSteadySolverPlugin<null, NedoReferenceJob, NedoBrowserState>({
+        const plugin = createWorkerSteadySolverPlugin<null, NedoTrialQuery, NedoBrowserState, number>({
           id: 'leathercad-coupled-trial',
+          cancelMode: 'terminate',
           createWorker: () => new Worker(new URL('./coupled-leather.worker.ts', import.meta.url), { type: 'module' }),
         })
         this.coupledHost = createSolveHost(plugin, {
@@ -727,7 +727,7 @@ export class ThreeBridge {
         })
       }
       const host = await this.coupledHost
-      const result = await host.solve(job, { signal: controller.signal })
+      const result = await host.solve({ job, execution }, { signal: controller.signal, onProgress })
       controller.signal.throwIfAborted()
       this.coupledGroup = renderCoupledLeatherTrial(
         surface, result.positionsM, this.transform.scale, this.materialManager.assembledFrontMaterial,
@@ -736,11 +736,10 @@ export class ThreeBridge {
       this.assembledGroup.visible = false
       this.modelRoot.add(this.coupledGroup)
       this.runtimeManager.invalidate()
-      return { frame: result.frame, seamGapM: result.maxActiveSeamGapM, residualN: result.freeVertexGradientRmsN }
+      return { engine: result.backend === 'nedo-cpu' ? 'CPU' : 'WebGPU', frame: result.frame, seamGapM: result.maxActiveSeamGapM, residualN: result.freeVertexGradientRmsN }
     } finally {
       if (this.coupledRequest === controller) {
         this.coupledRequest = null
-        this.runtimeManager.setContinuousRendering(true)
       }
     }
   }
@@ -748,7 +747,6 @@ export class ThreeBridge {
   closeCoupledTrial() {
     if (this.coupledRequest) {
       this.coupledRequest.abort()
-      if (!this.disposed) this.runtimeManager.setContinuousRendering(true)
     }
     this.coupledRequest = null
     if (!this.coupledGroup) return
@@ -1083,6 +1081,7 @@ export class ThreeBridge {
 
   setLeatherTextureRotationDeg(angleDeg: number) {
     this.materialManager.setTextureRotationDeg(angleDeg)
+    this.runtimeManager.invalidate()
   }
 
   getLeatherTextureRotationDeg(): number {

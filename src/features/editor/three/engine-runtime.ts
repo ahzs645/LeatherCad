@@ -9,6 +9,7 @@
  */
 
 import { Box3, Group, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Vector3, WebGLRenderer, type WebGLRendererParameters } from 'three'
+import { interactiveBudget, watchVisibility } from '@atelier/core'
 import { Viewport } from '@atelier/viewport'
 import { LeatherStage, type StageThemeMode } from './leather-stage'
 import type { GroundGridPlacement } from './ground-grid'
@@ -48,7 +49,7 @@ const SLOW_FRAME_MS = 250
 export class EngineRuntime {
   readonly viewport: Viewport
   readonly stage: LeatherStage
-  private releaseRenderLease: (() => void) | null = null
+  private readonly visibility: ReturnType<typeof watchVisibility>
   private readonly canvas: HTMLCanvasElement
   private readonly container: HTMLElement
   /** Whether the view is still the one the model was framed with. */
@@ -74,11 +75,23 @@ export class EngineRuntime {
         new WebGLRenderer({ ...parameters, canvas, alpha: false }),
     })
 
-    // The model builders mutate the scene graph directly and material/texture
-    // loads land asynchronously, so hold the render loop open the way the old
-    // requestAnimationFrame runtime did. Moving to invalidation-driven frames
-    // is a later optimization once every mutation path notifies the viewport.
-    this.setContinuousRendering(true)
+    // Keep the canvas at its native resolution. On constrained hardware a
+    // moving camera can skip AO and anti-alias passes until the view settles.
+    const gl = this.viewport.renderer.getContext()
+    const info = gl.getExtension('WEBGL_debug_renderer_info')
+    const device: (Navigator & { deviceMemory?: number }) | undefined = canvas.ownerDocument.defaultView?.navigator
+    const rendererName: unknown = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null
+    this.viewport.motionPostPixels = interactiveBudget({
+      renderer: typeof rendererName === 'string' ? rendererName : null,
+      cores: device?.hardwareConcurrency,
+      deviceMemory: device?.deviceMemory,
+    }).previewPixels
+
+    this.visibility = watchVisibility({
+      target: canvas,
+      onChange: ({ active }) => this.viewport.setActive(active),
+    })
+    this.viewport.setActive(this.visibility.active)
 
     const controls = this.viewport.camera.controls
     controls.dampingFactor = 0.07
@@ -172,15 +185,6 @@ export class EngineRuntime {
 
   invalidate() {
     this.viewport.invalidate()
-  }
-
-  setContinuousRendering(enabled: boolean) {
-    if (enabled) {
-      this.releaseRenderLease ??= this.viewport.acquireRenderLease('leathercad-preview')
-    } else {
-      this.releaseRenderLease?.()
-      this.releaseRenderLease = null
-    }
   }
 
   private buildModelBounds3(modelRoot: Group) {
@@ -468,8 +472,7 @@ export class EngineRuntime {
   }
 
   dispose() {
-    this.releaseRenderLease?.()
-    this.releaseRenderLease = null
+    this.visibility.dispose()
     this.controls.removeEventListener('change', this.updateGrid)
     this.controls.removeEventListener('start', this.keepView)
     this.stage.dispose()

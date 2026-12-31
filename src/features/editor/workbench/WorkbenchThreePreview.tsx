@@ -302,7 +302,8 @@ export function WorkbenchThreePreviewInspector({
   const [surfaceFailure, setSurfaceFailure] = useState<{ scene: typeof coupledScene; message: string } | null>(null)
   const [coupledTrial, setCoupledTrial] = useState<{
     scene: typeof coupledScene
-    report: { frame: number; seamGapM: number; residualN: number } | null
+    progress: number
+    report: { engine: string; frame: number; seamGapM: number; residualN: number } | null
   } | null>(null)
   const [coupledSteps, setCoupledSteps] = useState(2)
   const coupledRequest = useRef(0)
@@ -328,15 +329,17 @@ export function WorkbenchThreePreviewInspector({
       setSurfaceFailure({ scene: coupledScene, message: error instanceof Error ? error.message : String(error) })
     }
   }
-  const runCoupledTrial = async () => {
+  const runCoupledTrial = async (execution: 'webgpu' | 'cpu') => {
     const bridge = bridgeRef.current
     if (!bridge) return
     const request = ++coupledRequest.current
-    setCoupledTrial({ scene: coupledScene, report: null })
+    setCoupledTrial({ scene: coupledScene, report: null, progress: 0 })
     setSurfaceFailure(null)
     try {
-      const report = await bridge.runCoupledTrial(coupledSteps)
-      if (request === coupledRequest.current) setCoupledTrial({ scene: coupledScene, report })
+      const report = await bridge.runCoupledTrial(coupledSteps, execution, progress => {
+        if (request === coupledRequest.current) setCoupledTrial({ scene: coupledScene, report: null, progress })
+      })
+      if (request === coupledRequest.current) setCoupledTrial({ scene: coupledScene, report, progress: report.frame })
     } catch (error) {
       if (request !== coupledRequest.current) return
       setCoupledTrial(null)
@@ -406,11 +409,12 @@ export function WorkbenchThreePreviewInspector({
               <input type="number" min={1} step={1} value={coupledSteps} disabled={coupledBusy}
                 onChange={event => setCoupledSteps(Number(event.target.value))} />
             </label>
-            <button type="button" onClick={() => void runCoupledTrial()} disabled={coupledBusy}>{t('Run coupled WebGPU trial')}</button>
-            {coupledBusy && <p role="status">{t('Solving all visible panels together…')}</p>}
+            <button type="button" onClick={() => void runCoupledTrial('webgpu')} disabled={coupledBusy}>{t('Run coupled WebGPU trial')}</button>
+            <button type="button" onClick={() => void runCoupledTrial('cpu')} disabled={coupledBusy}>{t('Run coupled CPU trial')}</button>
+            {coupledBusy && <p role="status">{t('Solving all visible panels together…')} {activeTrial?.progress}/{coupledSteps}</p>}
             {coupledReport && (
               <p role="status">
-                {fillText(t('Nominal leather trial · {steps} steps · seam error {gap} mm · residual {force} N RMS'), { steps: coupledReport.frame, gap: (coupledReport.seamGapM * 1000).toFixed(2), force: coupledReport.residualN.toPrecision(3) })}
+                {coupledReport.engine} · {fillText(t('Nominal leather trial · {steps} steps · seam error {gap} mm · residual {force} N RMS'), { steps: coupledReport.frame, gap: (coupledReport.seamGapM * 1000).toFixed(2), force: coupledReport.residualN.toPrecision(3) })}
               </p>
             )}
             {(coupledBusy || coupledReport) && (
