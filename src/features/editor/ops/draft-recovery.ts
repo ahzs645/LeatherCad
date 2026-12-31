@@ -49,14 +49,23 @@ export function claimDraftSlot(withDrawing = false): Promise<void> {
     }
     let before = 0
     try { before = Number(sessionStorage.getItem(SLOT_KEY)) } catch { /* As a new tab. */ }
-    // The page that is being replaced may take a moment to let go.
-    if (!withDrawing && before >= 1 && before <= DRAFT_SLOTS && await holdSlot(before, 400)) return take(before)
+    // Try an uncontended lock without a timer. A busy main thread can delay
+    // delivery of an already granted lock long enough to abort it on reload.
+    // Only wait for the previous page to let go if the lock really is busy.
+    // Earlier versions put overflow tabs in slot nine. Let them reclaim it.
+    if (!withDrawing && Number.isInteger(before) && before >= 1 && before <= DRAFT_SLOTS + 1) {
+      if (await holdSlot(before) || await holdSlot(before, 400)) return take(before)
+    }
     const savedAt = (index: number) => parseSnapshot(safeLocalStorageGet(slotKey(index)) ?? '', 'autosave')?.savedAt ?? 0
     const slots = Array.from({ length: DRAFT_SLOTS }, (_, index) => ({ index: index + 1, savedAt: savedAt(index + 1) }))
       .sort((a, b) => (withDrawing ? a.savedAt - b.savedAt : b.savedAt - a.savedAt) || a.index - b.index)
     for (const { index } of slots) if (await holdSlot(index)) return take(index)
-    take(DRAFT_SLOTS + 1)
-  })()
+    // Never assign the same unlocked overflow slot to several tabs.
+    throw new Error('No draft slot is available. Close another LeatherCad tab and check stored drafts again, or download this drawing.')
+  })().catch(error => {
+    claimed = null
+    throw error
+  })
   return claimed
 }
 

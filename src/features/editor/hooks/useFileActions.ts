@@ -461,7 +461,7 @@ export function useFileActions(params: UseFileActionsParams) {
     }
   }
 
-  const handleLoadPreset = async (presetId?: string, shouldApply?: () => boolean) => {
+  const handleLoadPreset = async (presetId?: string, shouldApply?: () => boolean, onApplied?: () => void) => {
     // Startup demo is lower priority than any explicit file/project intent,
     // including a file change event before the first passive startup effect.
     if (shouldApply && (loadIntent.current > 0 || !shouldApply())) return
@@ -493,6 +493,9 @@ export function useFileActions(params: UseFileActionsParams) {
       // This async continuation runs outside a React event. Commit its document
       // epoch and artwork together before a later file-change event can start.
       flushSync(() => applyLoadedDocument(sample, loadedMessage))
+      // Mark only the sample we actually committed. A cancelled or failed
+      // import must never mark the user's intervening drawing as untouched.
+      onApplied?.()
       void createLocalProjectFromLoadedDoc(sample, preset.label)
       // Guarded startup loads only supply artwork. Keep an explicit deep link,
       // current view and open controls while its lazy sample data arrives.

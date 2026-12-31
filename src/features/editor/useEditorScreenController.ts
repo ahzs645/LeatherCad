@@ -931,7 +931,7 @@ export function useEditorScreenController() {
     if (shapes.length > 0 || foldLines.length > 0 || stitchHoles.length > 0) return
     demoAutoLoadedRef.current = true
     const stillAtStart = beginStartupDemo()
-    void handleLoadPreset(undefined, stillAtStart).then(noteStart)
+    void handleLoadPreset(undefined, stillAtStart, noteStart)
   }, [beginStartupDemo, recovery.ready, recovery.restored, panelState.loadDemoOnStartup, shapes.length, foldLines.length, stitchHoles.length, handleLoadPreset, noteStart])
 
   // Surface a one-shot status banner if a newer build is bundled (source v1.7.0).

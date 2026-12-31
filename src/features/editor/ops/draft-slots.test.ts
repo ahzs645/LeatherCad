@@ -45,6 +45,32 @@ describe('drafts of tabs that are open together', () => {
     expect(await (await openTab(second.session)).found()).toEqual(['belt'])
   })
 
+  it('reclaims an available slot without an abort deadline on a busy reload', async () => {
+    const session = memory()
+    session.setItem('leathercad-draft-slot', '3')
+    const requests: object[] = []
+    vi.stubGlobal('sessionStorage', session)
+    vi.stubGlobal('navigator', { locks: { request: async (name: string, options: object, run: (lock: object) => unknown) => {
+      requests.push(options)
+      run({ name })
+    } } })
+    vi.resetModules()
+    const drafts = await import('./draft-recovery')
+    await drafts.claimDraftSlot()
+    expect(requests).toEqual([{ ifAvailable: true }])
+    expect(drafts.draftKey('autosave')).toBe('leathercad-recovery-autosave-v2-tab-3')
+  })
+
+  it('keeps automatic saving paused if all slots are taken and retries after a tab closes', async () => {
+    const tabs = []
+    for (let i = 0; i < 8; i++) tabs.push(await openTab())
+    await expect(openTab()).rejects.toThrow('No draft slot is available')
+    const drafts = await import('./draft-recovery')
+    tabs[3].close()
+    await drafts.claimDraftSlot()
+    expect(drafts.draftKey('autosave')).toBe('leathercad-recovery-autosave-v2-tab-4')
+  })
+
   it('open again newest first in new tabs', async () => {
     const first = await openTab()
     const second = await openTab()

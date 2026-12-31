@@ -65,6 +65,7 @@ export const JAPANESE_SPECIALIST: TranslationMap = {
   'manufacturing.curveWarning': '曲線の許容誤差：{tolerance} mm。メッシュの検証後も、スライサーで形状とはめ合い寸法を確認してください。',
   'This saved draft is damaged. Download it before discarding it.': '保存済み下書きが破損しています。破棄する前にダウンロードしてください。',
   'Could not save a recovery draft. Download your drawing before leaving this page.': '復元用下書きを保存できません。このページを離れる前に図面をダウンロードしてください。',
+  'No draft slot is available. Close another LeatherCad tab and check stored drafts again, or download this drawing.': '下書きの保存先に空きがありません。別のLeatherCadタブを閉じて保存済みの下書きを再確認するか、この図面をダウンロードしてください。',
   'Saved drafts could not be fully checked. Automatic saving and sign-in are paused; download your current drawing or check again.': '保存済み下書きを完全に確認できませんでした。自動保存とログインを停止しています。現在の図面をダウンロードするか、再確認してください。',
   'Another browser store could not be checked. Choose a copy explicitly or check again.': '別のブラウザー保存領域を確認できませんでした。使用するコピーを選ぶか、再確認してください。',
   'Could not discard every stored copy. Keep this page open to download your draft, or try again.': '保存されたコピーをすべて破棄できませんでした。ページを開いたまま下書きをダウンロードするか、もう一度試してください。',

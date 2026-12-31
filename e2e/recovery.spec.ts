@@ -146,6 +146,67 @@ test('a late startup demo cannot close Options after the user begins interacting
   await expect(page.locator('.mobile-action-row').filter({ has: page.locator('option[value="file-tools"]') })).toBeVisible()
 })
 
+test('edits made while the starter wallet loads are kept on reload', async ({ page }) => {
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  const sample = '**/data/starter-wallet.ts*'
+  await page.route(sample, async route => { await held; await route.continue() })
+  const pending = page.waitForRequest(sample)
+  await page.goto('/', { waitUntil: 'domcontentloaded' })
+  const request = await pending
+  const line = page.getByLabel('CAD command input')
+  for (const input of ['l', '0,0', '@50,30', '']) {
+    await line.fill(input)
+    await line.press('Enter')
+  }
+  await page.keyboard.press('Escape')
+  const lines = page.locator('svg.canvas .canvas-editable-geometry-layer .shape-line')
+  await expect(lines).toHaveCount(1)
+  release()
+  // Wait for the exact lazy module and its continuation, even on a slow CI host.
+  await page.evaluate(async url => { await import(url); await new Promise(requestAnimationFrame) }, request.url())
+  await expect(lines).toHaveCount(1)
+  await page.reload()
+  await expect(page.getByText('Opened your last drawing again.').first()).toBeVisible()
+  await expect(lines).toHaveCount(1)
+})
+
+test('a tab without a free draft slot can retry without replacing another draft', async ({ page, context }) => {
+  const holder = await context.newPage()
+  await holder.route('**/slot-holder', route => route.fulfill({ contentType: 'text/html', body: '<title>Open drafts</title>' }))
+  await holder.goto('./slot-holder')
+  await holder.evaluate(async () => {
+    localStorage.setItem('leathercad-recovery-autosave-v2-tab-2', 'preserve even a damaged draft')
+    await Promise.all(Array.from({ length: 8 }, (_, i) => new Promise<void>((resolve, reject) => {
+      const key = 'leathercad-recovery-autosave-v2' + (i ? '-tab-' + (i + 1) : '')
+      void navigator.locks.request(key, () => new Promise<void>(release => {
+        if (!i) window.addEventListener('free-first', () => release(), { once: true })
+        resolve()
+      })).catch(reject)
+    })))
+  })
+  await page.goto('/')
+  const warning = page.locator('aside.draft-recovery-failure')
+  await expect(warning).toContainText('No draft slot is available')
+  await expect(warning.getByRole('button', { name: 'Download current drawing', exact: true })).toBeEnabled()
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('leathercad-draft-slot'))).toBeNull()
+  await holder.evaluate(() => window.dispatchEvent(new Event('free-first')))
+  await warning.getByRole('button', { name: 'Check stored drafts again' }).click()
+  await expect(warning).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('leathercad-draft-slot'))).toBe('1')
+  const line = page.getByLabel('CAD command input')
+  for (const input of ['l', '0,0', '@40,50', '']) {
+    await line.fill(input)
+    await line.press('Enter')
+  }
+  await page.keyboard.press('Escape')
+  await page.reload()
+  await expect(page.getByText('Opened your last drawing again.').first()).toBeVisible()
+  await expect(page.locator('svg.canvas .canvas-editable-geometry-layer .shape-line')).toHaveCount(1)
+  expect(await page.evaluate(() => localStorage.getItem('leathercad-recovery-autosave-v2-tab-2'))).toBe('preserve even a damaged draft')
+  await holder.close()
+})
+
 test('the last drawing opens again by itself, and two tabs keep their own', async ({ page, context }) => {
   const shapes = (tab: typeof page) => tab.locator('svg.canvas .canvas-editable-geometry-layer .shape-line')
   const draw = async (tab: typeof page, y: number) => {
