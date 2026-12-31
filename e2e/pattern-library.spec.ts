@@ -20,7 +20,10 @@ async function openLibrary(page: Page) {
 test('a pattern is looked up, counted and opened, and undo brings the drawing back', async ({ page }) => {
   await page.goto('/')
   await page.locator('svg.canvas').waitFor()
+  // The SVG shell is ready before the asynchronous starter drawing.
+  await expect(page.locator('.workbench-inspector-dock')).toContainText(/[1-9]\d* shapes across/)
   const before = await page.locator('svg.canvas .shape-line').count()
+  expect(before).toBeGreaterThan(0)
   await openLibrary(page)
   const library = windowOf(page)
   const cards = library.locator('[data-testid^="pattern-"][aria-pressed]')

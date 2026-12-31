@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useMemo, useRef, useState } from 'react'
 import { sizeCanvas } from '@atelier/core'
 import { useCanvasFrame } from './useCanvasFrame'
 import type { Viewport } from '../cad/cad-types'
@@ -12,6 +12,22 @@ type UseCanvasGridParams = {
   displayUnit: DisplayUnit
   showGrid?: boolean
   gridBackgroundMode?: 'light' | 'dark'
+}
+
+// The scene moves on every input, but a small pan seldom changes which
+// entities it needs. Round outwards and keep an extra tile on all sides so
+// splitting the canvas or adding an adjacent piece keeps nearby edges mounted.
+const TILE_PX = 256
+
+export function useCanvasViewBounds({ x, y, scale }: Viewport, { width, height }: { width: number; height: number }) {
+  const left = Math.floor(-x / TILE_PX) - 1
+  const top = Math.floor(-y / TILE_PX) - 1
+  const right = Math.ceil((width - x) / TILE_PX) + 1
+  const bottom = Math.ceil((height - y) / TILE_PX) + 1
+  return useMemo(() => ({
+    minX: left * TILE_PX / scale, minY: top * TILE_PX / scale,
+    maxX: right * TILE_PX / scale, maxY: bottom * TILE_PX / scale,
+  }), [bottom, left, right, scale, top])
 }
 
 const DASH_BY_KIND: Record<TickKind, number[]> = { minor: [3, 3], small: [], major: [], axis: [] }

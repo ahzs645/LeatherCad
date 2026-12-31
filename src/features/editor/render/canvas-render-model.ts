@@ -380,20 +380,18 @@ function toShapeEntities(
   viewBounds: Bounds,
   detailPadding: number,
 ) {
-  return shapes
-    .map((shape, order): CanvasRenderShapeEntity => ({
-      id: shape.id,
-      kind: 'shape',
-      role,
-      shape,
-      layerId: shape.layerId,
-      stackLevel: stackLevelFor(shape, layerStackLevels, order),
-      order,
-      bounds: shapeBounds(shape),
+  const entries: CanvasRenderShapeEntity[] = []
+  for (let order = 0; order < shapes.length; order++) {
+    const shape = shapes[order]
+    const bounds = shapeBounds(shape)
+    if (!boundsIntersect(bounds, viewBounds, detailPadding)) continue
+    entries.push({
+      id: shape.id, kind: 'shape', role, shape, layerId: shape.layerId,
+      stackLevel: stackLevelFor(shape, layerStackLevels, order), order, bounds,
       paint: resolvePaint(shape, role, previewShapeIdSet, params),
-    }))
-    .filter((entry) => boundsIntersect(shapeBounds(entry.shape), viewBounds, detailPadding))
-    .sort(compareShapeEntities)
+    })
+  }
+  return entries.sort(compareShapeEntities)
 }
 
 function buildPreviewShapes(visibleShapes: Shape[], interactionPreview: CanvasInteractionPreview | null, transientPreviewShapes: Shape[] = []) {

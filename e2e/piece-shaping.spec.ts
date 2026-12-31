@@ -113,6 +113,6 @@ test('darts are cut and undone as one, and close in 3D', async ({ page }) => {
 
   await page.getByTestId('workspace-mode-3d').click()
   await page.locator('select').filter({ has: page.locator('option[value="assembled"]') }).first().selectOption('assembled')
-  await page.getByRole('button', { name: 'Close seams', exact: true }).click()
+  await page.locator('.workbench-three-seams').getByRole('button', { name: 'Close seams', exact: true }).click()
   await expect(page.getByText('All 3 seams are closed').first()).toBeVisible({ timeout: 30_000 })
 })

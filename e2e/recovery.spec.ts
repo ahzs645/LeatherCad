@@ -135,7 +135,7 @@ test('a late startup demo cannot close Options after the user begins interacting
   let release!: () => void
   const held = new Promise<void>(resolve => { release = resolve })
   let requested = false
-  await page.route('**/data/sample-doc.ts*', async route => { requested = true; await held; await route.continue() })
+  await page.route('**/data/starter-wallet.ts*', async route => { requested = true; await held; await route.continue() })
   await page.goto('/', { waitUntil: 'domcontentloaded' })
   await expect.poll(() => requested).toBe(true)
   await page.getByRole('button', { name: 'Options', exact: true }).click()

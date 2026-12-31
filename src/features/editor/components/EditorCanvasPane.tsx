@@ -22,7 +22,7 @@ import { stopAiming } from '../ops/aiming'
 import { AimMagnifier } from './canvas/AimMagnifier'
 import { SnapDots } from './canvas/SnapDots'
 import { useCanvasMenu } from '../hooks/useCanvasMenu'
-import { useCanvasGrid } from '../hooks/useCanvasGrid'
+import { useCanvasGrid, useCanvasViewBounds } from '../hooks/useCanvasGrid'
 import { CanvasEngineV2 } from '../render-v2/CanvasEngineV2'
 import { isEngineV2Enabled } from '../render-v2/engine-v2-flags'
 import { buildCanvasRenderModel } from '../render/canvas-render-model'
@@ -308,14 +308,7 @@ export function EditorCanvasPane({
   const detailPadding = Math.max(32, 96 / Math.max(viewport.scale, 0.1))
   const showOpenPathLabels = typeof window !== 'undefined' && safeLocalStorageGet('leathercad_show_open_path_labels') === '1'
 
-  const viewBounds = useMemo<Bounds>(() => {
-    return {
-      minX: (-viewport.x) / viewport.scale - detailPadding,
-      minY: (-viewport.y) / viewport.scale - detailPadding,
-      maxX: (canvasSize.width - viewport.x) / viewport.scale + detailPadding,
-      maxY: (canvasSize.height - viewport.y) / viewport.scale + detailPadding,
-    }
-  }, [canvasSize, detailPadding, viewport.scale, viewport.x, viewport.y])
+  const viewBounds = useCanvasViewBounds(viewport, canvasSize)
 
   const ignoredLayerIds = useMemo(() => new Set(layers.filter((layer) => layer.ignored).map((layer) => layer.id)), [layers])
   const visibleDimensions = useMemo(() => shownDimensions(dimensionLines, layers), [dimensionLines, layers])
