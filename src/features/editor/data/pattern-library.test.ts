@@ -40,9 +40,9 @@ describe('the pattern library', () => {
 
 describe('wallet studio patterns in the library', () => {
   it.each([
-    ['mini-trifold', 'trifold', 10, 'transit'],
-    ['stra-mini', 'book', 14, 'page'],
-  ] as const)('%s supplies an independent copy of the editable draft', async (id, design, count, detail) => {
+    ['mini-trifold', 'trifold', 10, 'transit', 524, 35],
+    ['stra-mini', 'book', 14, 'page', 498, 39],
+  ] as const)('%s supplies an independent copy of the editable draft', async (id, design, count, detail, stitches, steps) => {
     const entry = LIBRARY_PATTERNS.find((item) => item.id === id)
     expect(entry?.walletDesign).toBe(design)
     expect(entry?.kind).toBe('wallet')
@@ -54,6 +54,7 @@ describe('wallet studio patterns in the library', () => {
     expect(first.objects).not.toBe(second.objects)
     expect(first.faceJoins?.length).toBeGreaterThan(0)
     expect(first.threePreviewSettings?.foldTimeline).toHaveLength(3)
-    expect(summarisePattern(first).facts(same, 'mm')).toContainEqual(['Pieces', String(count)])
+    const facts = Object.fromEntries(summarisePattern(first).facts(same, 'mm'))
+    expect(facts).toMatchObject({ Pieces: String(count), Stitches: String(stitches), 'Making steps': String(steps) })
   })
 })
