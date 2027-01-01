@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { showPatternLibrary } from '../ops/pattern-library-store'
 import { useTranslate } from '../hooks/useTranslate'
 import type { HardwareMarker, Shape, StitchHole, StitchHoleRenderShape, StitchHoleType } from '../cad/cad-types'
@@ -8,9 +9,15 @@ import { NativeCurveInspectorControls } from './NativeCurveInspectorControls'
 import { isNativeCurve } from '../cad/native-curve-ops'
 import { SelectionGeometryControls } from './SelectionGeometryControls'
 import { HardwarePartFields, HardwarePositionFields } from '../components/HardwareFields'
-import { HiddenMetalFields } from '../components/HiddenMetalFields'
+import { ErrorBoundary } from '../components/ErrorBoundary'
 import { isPart } from '../ops/hardware-parts'
 import { fillText } from '../ops/fill-text'
+
+// Finding room for hidden hardware uses the assembled model. Ordinary
+// selections only need the flat drawing.
+const HiddenMetalFields = lazy(() =>
+  import('../components/HiddenMetalFields').then((mod) => ({ default: mod.HiddenMetalFields })),
+)
 
 export type SelectionInspectorPanelProps = {
   context: InspectorContext
@@ -456,7 +463,13 @@ export function SelectionInspectorPanel({
           </div>
           <HardwarePartFields key={selectedHardwareMarker.id} value={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} />
           <HardwarePositionFields key={`${selectedHardwareMarker.id}-at`} marker={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} />
-          <HiddenMetalFields key={`${selectedHardwareMarker.id}-hidden`} marker={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} />
+          {(selectedHardwareMarker.kind === 'plate' || selectedHardwareMarker.kind === 'magnet') && (
+            <ErrorBoundary key={`${selectedHardwareMarker.id}-hidden`}>
+              <Suspense fallback={<p className="hint">{t('Loading inspector…')}</p>}>
+                <HiddenMetalFields marker={selectedHardwareMarker} onChange={onUpdateSelectedHardwareMarker} />
+              </Suspense>
+            </ErrorBoundary>
+          )}
           <div className="button-row">
             <button onClick={onDeleteSelectedHardwareMarker}>{t('Delete marker')}</button>
           </div>

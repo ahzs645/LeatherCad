@@ -66,6 +66,20 @@ test('the built bundle boots with no runtime error', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('a flat drawing fetches the model code only once the 3D view opens', async ({ page }) => {
+  const scripts: string[] = []
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname
+    if (/\/(?:three-core-vendor|WorkbenchThreeWorkspace|HiddenMetalFields|hidden-metal)-[^/]+\.js$/.test(path)) scripts.push(path)
+  })
+  await page.goto('./')
+  await expect(page.locator('#canvas-scene .shape-line').first()).toBeVisible()
+  expect(scripts).toEqual([])
+  await page.getByTestId('workspace-mode-both').click()
+  await page.locator('canvas.three-preview-canvas').waitFor()
+  expect(scripts.filter((path) => path.includes('/three-core-vendor-'))).toHaveLength(1)
+})
+
 test('closed dialogs stay out of startup and a reopened dialog keeps its tab', async ({ page }) => {
   const scripts: string[] = []
   page.on('request', request => {
@@ -142,4 +156,65 @@ test('the built bundle contains the validated engine pairing', async ({ request 
   const pinned = JSON.parse(readFileSync(new URL('../engine-pair.json', import.meta.url), 'utf8')) as { revision: string }
   expect(pair.engineRevision).toBe(pinned.revision)
   expect(pair.appRevision).toMatch(/^[a-f0-9]{40}$/)
+})
+
+test('a failed 3D download leaves the drawing and zoom available', async ({ page }) => {
+  let attempts = 0
+  await page.route(/\/WorkbenchThreeWorkspace-[^/]+\.js$/, async (route) => {
+    attempts++
+    await route.abort('failed')
+  })
+  await page.goto('./')
+  const shapes = page.locator('#canvas-scene .shape-line')
+  await expect(shapes.first()).toBeVisible()
+  const before = await shapes.count()
+  await page.getByTestId('workspace-mode-3d').click()
+  const fallback = page.getByRole('alert').getByRole('button', { name: '2D draft' }).first()
+  await expect(fallback).toBeVisible()
+  expect(attempts).toBeGreaterThan(0)
+  await fallback.click()
+  await expect(page.getByTestId('workspace-mode-2d')).toHaveAttribute('aria-pressed', 'true')
+  await expect(shapes).toHaveCount(before)
+  await expect(shapes.first()).toBeVisible()
+  const scene = page.locator('#canvas-scene')
+  const transform = await scene.getAttribute('transform')
+  await page.locator('svg.canvas').hover()
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, -120)
+  await page.keyboard.up('Control')
+  await expect.poll(() => scene.getAttribute('transform')).not.toBe(transform)
+})
+
+test('wheel and gesture input follow a replaced canvas when the 3D module resolves', async ({ page }) => {
+  const canvas = page.locator('svg.canvas:visible')
+  const scene = canvas.locator('#canvas-scene')
+  async function zoom() {
+    await expect(canvas).toBeVisible()
+    const handlesPinch = () => canvas.evaluate(node => {
+      const event = new Event('gesturestart', { cancelable: true })
+      node.dispatchEvent(event)
+      return event.defaultPrevented
+    })
+    await expect.poll(handlesPinch).toBe(true)
+    const readScale = () => scene.evaluate(node => (node as unknown as SVGGElement).getCTM()!.a)
+    const scale = await readScale()
+    const handled = await canvas.evaluate(node => {
+      const rect = node.getBoundingClientRect()
+      const event = new WheelEvent('wheel', {
+        clientX: rect.x + rect.width / 2, clientY: rect.y + rect.height / 2,
+        ctrlKey: true, deltaY: -120, bubbles: true, cancelable: true,
+      })
+      node.dispatchEvent(event)
+      return event.defaultPrevented
+    })
+    expect(handled).toBe(true)
+    await expect.poll(readScale).not.toBe(scale)
+  }
+  await page.goto('./')
+  await zoom()
+  await page.getByTestId('workspace-mode-both').click()
+  await page.locator('canvas.three-preview-canvas').waitFor()
+  await zoom()
+  await page.getByTestId('workspace-mode-2d').click()
+  await zoom()
 })

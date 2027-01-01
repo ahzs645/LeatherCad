@@ -13,7 +13,7 @@
  */
 
 import type { PieceEdgeSpan, SeamConnection } from '../cad/cad-types'
-import { edgeAtIndex, edgesForShape, type PieceMeshData, type PieceOutlineEdge } from '../three/piece-mesh'
+import { edgeAtIndex, edgesForShape, type PieceMeshData, type PieceOutlineEdge } from '../three/piece-mesh-data'
 import { resolveSeamSpans, type SeamSide } from './seam-spans'
 
 /**

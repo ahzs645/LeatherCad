@@ -13,7 +13,6 @@ export function buildEditorScreenCanvasPaneParams({
   layerState,
   toolState,
   viewportState,
-  screenRefs,
   derivedState,
   canvasController,
   patternPieceSelection,
@@ -63,7 +62,6 @@ export function buildEditorScreenCanvasPaneParams({
   const { setShapes } = documentState
   const { tool, showStitchSequenceLabels } = toolState
   const { viewport } = viewportState
-  const { svgRef } = screenRefs
   const {
     lineTypesById,
     selectedShapeIdSet,
@@ -131,7 +129,7 @@ export function buildEditorScreenCanvasPaneParams({
   const effectiveGridBackgroundMode = gridBackgroundMode === 'theme' ? resolvedThemeMode : gridBackgroundMode
 
   return buildCanvasPaneParams({
-    svgRef,
+    svgRef: canvasController.attachCanvas,
     onPointerDown: handlePointerDown,
     onPointerMove: handlePointerMove,
     onPointerUp: handlePointerUp,

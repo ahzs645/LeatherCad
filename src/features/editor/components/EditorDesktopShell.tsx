@@ -8,9 +8,11 @@ import { ScreenTour } from './ScreenTour'
 import { EditorWorkbench, type EditorWorkbenchProps } from '../workbench/EditorWorkbench'
 import type { DocumentInspectorPanelProps } from '../workbench/DocumentInspectorPanel'
 import type { SelectionInspectorPanelProps } from '../workbench/SelectionInspectorPanel'
-import { WorkbenchThreeWorkspace } from '../workbench/WorkbenchThreeWorkspace'
 import { useTranslate } from '../hooks/useTranslate'
 
+const WorkbenchThreeWorkspace = lazy(() =>
+  import('../workbench/WorkbenchThreeWorkspace').then((mod) => ({ default: mod.WorkbenchThreeWorkspace })),
+)
 const SelectionInspectorPanel = lazy(() =>
   import('../workbench/SelectionInspectorPanel').then((mod) => ({ default: mod.SelectionInspectorPanel })),
 )
@@ -99,11 +101,22 @@ export function EditorDesktopShell({
 
   return (
     <>
-      <Suspense fallback={renderWorkbench(loadingState, loadingState)}>
-        <WorkbenchThreeWorkspace {...workbenchThreeWorkspaceProps}>
-          {({ threeDPane, previewContent }) => renderWorkbench(threeDPane, previewContent)}
-        </WorkbenchThreeWorkspace>
-      </Suspense>
+      <ErrorBoundary fallback={() => {
+        // A failed model download must leave the drawing and its controls available.
+        const failed = (
+          <div className="workbench-empty-state" role="alert">
+            <strong>{t('Something went wrong')}</strong>
+            <button type="button" onClick={() => workbenchProps.onSetWorkspaceMode('2d')}>{t('2D draft')}</button>
+          </div>
+        )
+        return renderWorkbench(failed, failed)
+      }}>
+        <Suspense fallback={renderWorkbench(loadingState, loadingState)}>
+          <WorkbenchThreeWorkspace {...workbenchThreeWorkspaceProps}>
+            {({ threeDPane, previewContent }) => renderWorkbench(threeDPane, previewContent)}
+          </WorkbenchThreeWorkspace>
+        </Suspense>
+      </ErrorBoundary>
       <ScreenTour />
     </>
   )

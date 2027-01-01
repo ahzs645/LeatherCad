@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from 'react'
+import { useCallback, useLayoutEffect, useRef } from 'react'
 import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { Viewport } from '../../cad/cad-types'
 import { useInterfacePreferences } from '../../ops/interface-preferences'
@@ -35,12 +35,17 @@ export function useCanvasPanAndZoom({
     svgRef.current?.removeAttribute('data-panning')
   }, [panRef, svgRef])
 
-  useEffect(() => {
-    const svg = svgRef.current
-    if (!svg) {
-      return
-    }
+  const wheelAction = useRef<((event: WheelEvent, svg: SVGSVGElement) => void) | null>(null)
 
+  // Shell changes and the 3D loading boundary replace the SVG independently
+  // of the editor controller. Keep native events on the mounted canvas.
+  const attachCanvas = useCallback((svg: SVGSVGElement | null) => {
+    if (!svg) return
+    svgRef.current = svg
+    const handleWheel = (event: WheelEvent) => wheelAction.current?.(event, svg)
+    const handleVisibility = () => {
+      if (document.hidden) cancelPan()
+    }
     const lostCapture = (event: PointerEvent) => {
       if (event.pointerId === panRef.current?.pointerId) cancelPan()
     }
@@ -53,7 +58,10 @@ export function useCanvasPanAndZoom({
       }
     }
 
+    document.addEventListener('visibilitychange', handleVisibility)
+    window.addEventListener('pagehide', cancelPan)
     window.addEventListener('blur', cancelPan)
+    svg.addEventListener('wheel', handleWheel, { passive: false })
     svg.addEventListener('lostpointercapture', lostCapture)
     svg.addEventListener('gesturestart', preventGestureDefault, { passive: false })
     svg.addEventListener('gesturechange', preventGestureDefault, { passive: false })
@@ -62,8 +70,14 @@ export function useCanvasPanAndZoom({
     svg.addEventListener('touchmove', preventMultiTouchDefault, { passive: false })
 
     return () => {
-      cancelPan()
+      if (svgRef.current === svg) {
+        cancelPan()
+        svgRef.current = null
+      }
+      document.removeEventListener('visibilitychange', handleVisibility)
+      window.removeEventListener('pagehide', cancelPan)
       window.removeEventListener('blur', cancelPan)
+      svg.removeEventListener('wheel', handleWheel)
       svg.removeEventListener('lostpointercapture', lostCapture)
       svg.removeEventListener('gesturestart', preventGestureDefault)
       svg.removeEventListener('gesturechange', preventGestureDefault)
@@ -73,13 +87,10 @@ export function useCanvasPanAndZoom({
     }
   }, [cancelPan, panRef, svgRef])
 
-  useEffect(() => {
-    const svg = svgRef.current
-    if (!svg) {
-      return
-    }
-
-    const handleWheel = (event: WheelEvent) => {
+  // Selection handlers can change on every render. Refresh the action
+  // without removing the wheel listener or interrupting the current drag.
+  useLayoutEffect(() => {
+    wheelAction.current = (event, svg) => {
       event.preventDefault()
       if (event.deltaX === 0 && event.deltaY === 0) return
 
@@ -107,30 +118,32 @@ export function useCanvasPanAndZoom({
       const rect = svg.getBoundingClientRect()
       const screenX = event.clientX - rect.left
       const screenY = event.clientY - rect.top
-      setViewport(previous => navigateWithWheel(previous, event, { wheelMode, trackpadSensitivity }, { x: screenX, y: screenY, height: rect.height }, reverseZoomDirection))
-    }
+      const navigate = (previous: Viewport) =>
+        navigateWithWheel(previous, event, { wheelMode, trackpadSensitivity }, { x: screenX, y: screenY, height: rect.height }, reverseZoomDirection)
+      const pan = panRef.current
+      if (!pan) {
+        setViewport(navigate)
+        return
+      }
 
-    svg.addEventListener('wheel', handleWheel, { passive: false })
-
-    return () => {
-      svg.removeEventListener('wheel', handleWheel)
+      // A move, multiple wheel ticks and pointerup can share a render. Apply
+      // each tick to the last sample and keep the original press for hit tests.
+      const dx = pan.dx ?? 0, dy = pan.dy ?? 0
+      const next = navigate({ x: pan.originX + dx, y: pan.originY + dy, scale: pan.wheelScale ?? viewport.scale })
+      pan.originX = next.x - dx
+      pan.originY = next.y - dy
+      pan.wheelScale = next.scale
+      setViewport(next)
     }
-  }, [
-    setViewport,
-    svgRef,
-    reverseZoomDirection,
-    wheelMode,
-    trackpadSensitivity,
-    onWheelRotateSelection,
-    onWheelScaleSelection,
-    onWheelAdjustThickness,
-  ])
+  })
 
   // React batches pointer samples. Scheduling another frame here would
   // leave the camera one frame behind input and add work on release.
   const movePan = (pan: PanState, clientX: number, clientY: number) => {
-    const x = pan.originX + (clientX - pan.startX)
-    const y = pan.originY + (clientY - pan.startY)
+    pan.dx = clientX - pan.startX
+    pan.dy = clientY - pan.startY
+    const x = pan.originX + pan.dx
+    const y = pan.originY + pan.dy
     setViewport(previous => previous.x === x && previous.y === y ? previous : { ...previous, x, y })
   }
 
@@ -161,17 +174,21 @@ export function useCanvasPanAndZoom({
       cancelPan()
       return
     }
-    // Show the final camera position before rerasterizing the sharp, static
-    // drawing. A new drag or focus loss cancels either pending callback.
+    // Give the final camera position one paint before rebuilding the sharp
+    // drawing. Once a long frame (50 ms) has passed, avoid another wait.
+    const deadline = performance.now() + 50
+    const release = () => {
+      releaseFrame.current = null
+      svg.removeAttribute('data-panning')
+    }
     releaseFrame.current = requestAnimationFrame(() => {
-      releaseFrame.current = requestAnimationFrame(() => {
-        releaseFrame.current = null
-        svg.removeAttribute('data-panning')
-      })
+      if (performance.now() >= deadline) release()
+      else releaseFrame.current = requestAnimationFrame(release)
     })
   }
 
   return {
+    attachCanvas,
     beginPan,
     cancelPan,
     handlePanPointerMove,

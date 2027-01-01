@@ -5,6 +5,10 @@ export type PanState = {
   startY: number
   originX: number
   originY: number
+  /** Screen displacement and wheel scale can be ahead of the React commit. */
+  dx?: number
+  dy?: number
+  wheelScale?: number
   didMove?: boolean
   pointerId: number
 }

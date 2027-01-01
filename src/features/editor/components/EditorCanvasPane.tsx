@@ -1,4 +1,4 @@
-import { useEffect, useMemo, type PointerEvent, type MouseEventHandler, type PointerEventHandler, type ReactElement, type RefObject } from 'react'
+import { useEffect, useMemo, type PointerEvent, type MouseEventHandler, type PointerEventHandler, type ReactElement, type Ref } from 'react'
 import { CanvasContextMenu, type ContextMenuItem } from './CanvasContextMenu'
 import type {
   DimensionLine,
@@ -87,7 +87,7 @@ type PieceEdgeLabel = {
 
 export type EditorCanvasPaneProps = {
   hideCanvasPane: boolean
-  svgRef: RefObject<SVGSVGElement | null>
+  svgRef: Ref<SVGSVGElement>
   onPointerDown: PointerEventHandler<SVGSVGElement>
   onPointerMove: PointerEventHandler<SVGSVGElement>
   onPointerUp: PointerEventHandler<SVGSVGElement>

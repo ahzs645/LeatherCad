@@ -149,7 +149,7 @@ function Harness({
     createElement('button', { type: 'button', 'data-testid': 'offset', onClick: () => interactions.runPrecisionCommand('offset') }, 'Offset'),
     createElement('button', { type: 'button', 'data-testid': 'corner', onClick: () => interactions.runPrecisionCommand('corner') }, 'Corner'),
     createElement('svg', {
-      ref: svgRef,
+      ref: interactions.attachCanvas,
       'data-testid': 'canvas',
       onPointerDown: interactions.handlePointerDown,
       onPointerMove: interactions.handlePointerMove,

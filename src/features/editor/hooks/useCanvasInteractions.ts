@@ -284,7 +284,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
     setStatus,
   })
 
-  const { beginPan, cancelPan, handlePanPointerMove, handlePanPointerUp } = useCanvasPanAndZoom({
+  const { attachCanvas, beginPan, cancelPan, handlePanPointerMove, handlePanPointerUp } = useCanvasPanAndZoom({
     svgRef,
     panRef,
     viewport,
@@ -1020,6 +1020,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   const toolHint = cadCommandMode ? COMMAND_HINTS[cadCommandMode] : resolveToolHint(draftPoints)
 
   return {
+    attachCanvas,
     handleZoomStep,
     handleResetView,
     handleFitView,

@@ -8,7 +8,7 @@ import {
 import { findNearestStitchAnchor, createPrickingIronStitchHoles } from '../ops/stitch-hole-ops'
 import { keepSharedCorners } from '../assembly/seam-direction'
 import { withMirroredSingleRefs } from '../assembly/seam-spans'
-import { buildPieceMeshes } from '../three/piece-mesh'
+import { buildPieceMeshes } from '../three/piece-mesh-data'
 import {
   advanceSeamToolPhase,
   applySeamPick,

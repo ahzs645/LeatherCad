@@ -158,12 +158,43 @@ test('a dense pan keeps the stitch targets and releases the temporary layers', a
   await settled()
   await page.mouse.up({ button: 'middle' })
 
-  // Release and press again before the old frame callback could run.
-  const retained = await canvas.evaluate(async svg => {
+  const release = await canvas.evaluate(async svg => {
     const send = (type: string, pointerId: number, x: number) => svg.dispatchEvent(new PointerEvent(type, {
       pointerType: 'mouse', button: 1, buttons: type === 'pointerup' || type === 'pointercancel' ? 0 : 4,
       pointerId, clientX: x, clientY: 250, bubbles: true, cancelable: true,
     }))
+    // Control the frame delays without sleeping or depending on the
+    // browser's current load. Keep the real scheduler for the next drag.
+    const releaseAfter = (delay: number) => {
+      send('pointerdown', 70, 710)
+      send('pointermove', 70, 720)
+      const request = window.requestAnimationFrame
+      const now = Performance.prototype.now
+      const pending: FrameRequestCallback[] = []
+      let time = performance.now()
+      const tick = (ms: number) => {
+        time += ms
+        for (const callback of pending.splice(0)) callback(time)
+      }
+      try {
+        window.requestAnimationFrame = callback => -pending.push(callback)
+        Performance.prototype.now = () => time
+        send('pointerup', 70, 720)
+        const active = svg.hasAttribute('data-panning')
+        tick(delay)
+        const released = !svg.hasAttribute('data-panning')
+        tick(16)
+        return { active, released, settled: !svg.hasAttribute('data-panning') }
+      } finally {
+        Performance.prototype.now = now
+        window.requestAnimationFrame = request
+      }
+    }
+    const fast = releaseAfter(16)
+    const busy = releaseAfter(40)
+    const slow = releaseAfter(50)
+
+    // Release and press again before the old frame callback could run.
     send('pointerdown', 71, 720)
     send('pointermove', 71, 730)
     send('pointerup', 71, 730)
@@ -172,8 +203,13 @@ test('a dense pan keeps the stitch targets and releases the temporary layers', a
     for (let i = 0; i < 3; i++) await new Promise<void>(done => requestAnimationFrame(() => done()))
     const state = getComputedStyle(svg.querySelector('#canvas-scene')!).willChange
     send('pointercancel', 72, 750)
-    return state
+    return { fast, busy, slow, state }
   })
-  expect(retained).toBe('transform')
+  expect(release).toEqual({
+    fast: { active: true, released: false, settled: true },
+    busy: { active: true, released: false, settled: true },
+    slow: { active: true, released: true, settled: true },
+    state: 'transform',
+  })
   await settled()
 })
