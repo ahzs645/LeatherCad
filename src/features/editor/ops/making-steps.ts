@@ -121,8 +121,14 @@ function derivedSteps({ document, study, sewing, spots, edges }: Params): Making
       details: holesFor(holed).map(([, set]) => say('{size} mm for {fitting}, in {pieces}', { size: tidy(set[0].holeDiameterMm), fitting: set[0].label, pieces: namesOf(set.map((marker) => pieceUnder(marker, contents)!)) })),
     })
   }
-  const stitched = pieces.filter(({ id }) => stitchHoles.some((hole) => contents.get(id)!.holds(hole.point)))
-  if (!holesGlued && stitched.length > 0) {
+  // Try holes in this piece's rows first. Unassigned holes can still belong
+  // to the piece, so keep the geometric check for every other candidate.
+  const stitched = holesGlued ? [] : pieces.filter(({ id }) => {
+    const { holds } = contents.get(id)!
+    return sewing.some((row) => row.pieceIds.includes(id) && row.holeIds.some((holeId) => holds(holeById.get(holeId)!.point))) ||
+      stitchHoles.some((hole) => holds(hole.point))
+  })
+  if (stitched.length > 0) {
     add('cut', 'stitch-holes', say('Punch the stitch holes in {pieces}', { pieces: stitched.map(({ name }) => name) }), {
       needs: ['cut'], pieceIds: stitched.map(({ id }) => id), holeIds: stitchHoles.map(({ id }) => id), does: { punches: stitchHoles.map(({ id }) => id) },
       details: grouped(stitchHoles, (hole) => { const { text, values } = holeSaid(hole); return text + JSON.stringify(values) }).map(([, holes]) => ({ ...holeSaid(holes[0]), count: holes.length })),
@@ -242,6 +248,31 @@ function derivedSteps({ document, study, sewing, spots, edges }: Params): Making
     found.delete(from)
     return [...found]
   }
+  // The pending rows change as pieces are joined. Their hole positions and the
+  // outlines in the finished assembly stay fixed while we order the steps.
+  const rowPoints = new Map<SewnRow, Point[]>()
+  const placedHoles = (row: SewnRow) => {
+    let points = rowPoints.get(row)
+    if (!points) {
+      points = row.holeIds.flatMap((holeId) => {
+        const { point } = holeById.get(holeId)!
+        const on = row.pieceIds.find((piece) => contents.get(piece)?.holds(point))
+        const at = on === undefined ? undefined : placed.get(on)
+        return at ? [at.placing(point)] : []
+      })
+      rowPoints.set(row, points)
+    }
+    return points
+  }
+  const placedEdges = new Map<string, Point[]>()
+  const placedOutline = (piece: string) => {
+    let outer = placedEdges.get(piece)
+    if (!outer) {
+      outer = meshById.get(piece)!.outer.map(placed.get(piece)!.placing)
+      placedEdges.set(piece, outer)
+    }
+    return outer
+  }
   /** Everything that goes on a piece, before the piece itself goes on anything. Gives back what now hangs together. */
   const build = (id: string, isBottom: boolean): string[] => {
     seen.add(id)
@@ -253,11 +284,9 @@ function derivedSteps({ document, study, sewing, spots, edges }: Params): Making
     }
     const open = (links.get(id) ?? []).filter(({ other }) => !seen.has(other))
     /** Rows that would go through one piece too many, or out of sight, once this one is on. */
-    const coveredBy = (under: readonly string[]) => waiting.filter((row) => !row.pieceIds.some((piece) => under.includes(piece)) && row.holeIds.some((holeId) => {
-      const { point } = holeById.get(holeId)!
-      const on = row.pieceIds.find((piece) => contents.get(piece)?.holds(point))
-      return on !== undefined && placed.has(on) && under.some((piece) => contains(meshById.get(piece)!.outer.map(placed.get(piece)!.placing), placed.get(on)!.placing(point)))
-    }))
+    const coveredBy = (under: readonly string[]) => waiting.filter((row) =>
+      !row.pieceIds.some((piece) => under.includes(piece)) &&
+      placedHoles(row).some((point) => under.some((piece) => contains(placedOutline(piece), point))))
     while (open.length > 0) {
       // First of all what has to be sewn on before the others cover it.
       const next = open.findIndex(({ other }) => !coveredBy(beyond(other, id)).some((row) => open.some((sibling) => sibling.other !== other && beyond(sibling.other, id).some((piece) => row.pieceIds.includes(piece)))))

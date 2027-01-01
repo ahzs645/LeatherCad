@@ -6,7 +6,7 @@ import { fillText } from '../ops/fill-text'
 import { suggestedLineType } from '../ops/photo-trace/photo-trace-commit'
 import { distanceSlip, KNOWN_SHEETS, shapeMismatch } from '../ops/photo-trace/photo-size'
 import { tracedPathData } from '../ops/photo-trace/photo-trace-shapes'
-import type { FlatArea, PhotoTraceResult } from '../ops/photo-trace/photo-trace-types'
+import type { FlatArea, PhotoTraceFrame, PhotoTraceResult } from '../ops/photo-trace/photo-trace-types'
 import { formatDisplayDistance, type DisplayUnit } from '../ops/unit-ops'
 import { LengthInput } from './LengthInput'
 import { ModalWindow } from './ModalWindow'
@@ -16,6 +16,7 @@ import './PhotoTraceDialog.css'
 export type PhotoTraceTarget = { layerId: string | null; lineTypeId: string; keepPhoto: boolean }
 
 export type PhotoTraceDialogProps = {
+  frame?: PhotoTraceFrame
   overlay: TracingOverlay | null
   overlays: readonly TracingOverlay[]
   layers: readonly Layer[]
@@ -31,13 +32,13 @@ export function PhotoTraceDialog(props: PhotoTraceDialogProps) {
   const { overlay, overlays, layers, activeLayerId, lineTypes, activeLineTypeId, unit, onCreate, onClose } = props
   const t = useTranslate()
   const fileRef = useRef<HTMLInputElement>(null)
-  const model = usePhotoTrace(overlay)
+  const model = usePhotoTrace(overlay, props.frame)
   const { source, step, result, settings } = model
   const [held, setHeld] = useState<Point | null>(null)
   const activeLayer = layers.find((layer) => layer.id === activeLayerId) ?? null
   const [ownLayer, setOwnLayer] = useState(true)
   const [lineType, setLineType] = useState<string | null>(null)
-  const [keepPhoto, setKeepPhoto] = useState(true)
+  const [keepPhoto, setKeepPhoto] = useState(!props.frame)
   const [creating, setCreating] = useState(false)
   const [createFailed, setCreateFailed] = useState(false)
 

@@ -2,6 +2,15 @@
 
 **Draft › Patterns** (or *Pattern library* in the top bar's menu and the phone's tool list) shows the patterns that come with the app, and under *My patterns* the ones kept in this browser. Choosing one shows what it takes: pieces, leather with waste, thread, fittings and making steps, counted from the drawing itself. Opening one replaces the open drawing, and undo brings that back.
 
+## Reconstructing a wallet
+
+Go to **Draft › Patterns › Wallets** and choose **Mini trifold wallet** (10 pieces) or **Stra mini book trifold** (14 pieces). Search also finds WhiteStitch and LeatherWorks TANTAN. Both patterns are independent prototypes. Check the fit on paper before cutting leather.
+
+- **Open** creates a fresh drawing at the catalog dimensions. Changes to a drawing leave the catalog intact.
+- **Customize in Wallet studio** goes to the selected construction and recalls its edits for this session. Change the dimensions, inspect the moving parts or measure a local reference. The [studio guide](WALLET_STUDIO.md) covers the controls and how to save a recipe.
+
+The library generates both drawings from the studio defaults via `walletDesign`. Edit the defaults and regenerate the pictures when changing these patterns.
+
 ## Keeping your own
 
 Open or import a drawing, go to **Patterns › My patterns**, name it and press *Keep it*. Keeping under the same name replaces the earlier one. Kept patterns are the saved templates of the Templates window, so exporting and importing that list carries them to another browser.

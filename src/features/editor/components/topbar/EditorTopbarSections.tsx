@@ -1,4 +1,5 @@
 import { showPatternLibrary } from '../../ops/pattern-library-store'
+import { showWalletStudio } from '../../wallet-reference/studio-store'
 import { FaceJoinList } from '../FaceJoinBar'
 import { LanguageSelector } from '../LanguageSelector'
 import { useTranslate } from '../../hooks/useTranslate'
@@ -725,6 +726,7 @@ export function FileSection({
               <option value="load-json">{t('Load JSON / LCC')}</option>
               <option value="import-svg">{t('Import SVG')}</option>
               <option value="pattern-library">{t('Pattern library')}</option>
+              <option value="wallet-studio">{t('Wallet studio')}</option>
               <option value="import-tracing">{t('Import image / PDF tracing')}</option>
               <option value="photo-trace">{t('Photo to lines')}</option>
               <option value="import-pattern-pdf">{t('Import pattern PDF')}</option>
@@ -770,6 +772,7 @@ export function FileSection({
               <button onClick={onOpenLoadJson}>{t('Load JSON / LCC')}</button>
               <button onClick={onOpenImportSvg}>{t('Import SVG')}</button>
               <button onClick={() => showPatternLibrary(true)}>{t('Pattern library')}</button>
+              <button onClick={() => showWalletStudio()}>{t('Wallet studio')}</button>
               <button onClick={onOpenTracingImport}>{t('Import tracing (image / PDF)')}</button>
               <button onClick={onOpenPatternPdfImport}>{t('Import pattern PDF')}</button>
             </div>

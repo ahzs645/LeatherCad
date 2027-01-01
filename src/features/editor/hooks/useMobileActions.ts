@@ -2,6 +2,7 @@ import type { Dispatch, RefObject, SetStateAction } from 'react'
 import type { MobileFileAction, MobileLayerAction } from '../editor-types'
 import { showClosureLibrary } from '../ops/closure-library-store'
 import { showPatternLibrary } from '../ops/pattern-library-store'
+import { showWalletStudio } from '../wallet-reference/studio-store'
 import { showCuttingList } from '../ops/cutting-list-store'
 import { openPhotoTrace } from '../ops/photo-trace/photo-trace-store'
 
@@ -230,6 +231,11 @@ export function useMobileActions(params: UseMobileActionsParams) {
 
     if (mobileFileAction === 'pattern-library') {
       showPatternLibrary(true)
+      return
+    }
+
+    if (mobileFileAction === 'wallet-studio') {
+      showWalletStudio()
       return
     }
 

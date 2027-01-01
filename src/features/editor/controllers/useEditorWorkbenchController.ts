@@ -1,5 +1,6 @@
 import { showClosureLibrary } from '../ops/closure-library-store'
 import { showPatternLibrary } from '../ops/pattern-library-store'
+import { showWalletStudio } from '../wallet-reference/studio-store'
 import { showCuttingList } from '../ops/cutting-list-store'
 import { openPhotoTrace } from '../ops/photo-trace/photo-trace-store'
 import { updateDrawingCheck } from '../ops/drawing-check-store'
@@ -551,6 +552,9 @@ export function useEditorWorkbenchController({
         break
       case 'pattern-library':
         showPatternLibrary(true)
+        break
+      case 'wallet-studio':
+        showWalletStudio()
         break
       case 'closure-library':
         showClosureLibrary(true)

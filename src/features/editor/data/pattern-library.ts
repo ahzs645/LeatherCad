@@ -1,3 +1,5 @@
+import type { WalletDesign } from '../wallet-reference/spec'
+
 /**
  * The patterns everyone finds in the pattern library. Only what a list needs is here; the
  * drawings themselves are read when one is looked at (`pattern-library-docs.ts`).
@@ -18,7 +20,7 @@ export type PatternKind = (typeof PATTERN_KINDS)[number]['id']
 
 /** Where the measurements came from, when they are not our own. */
 export type PatternCredit = { title: string; author: string; url: string; terms: string }
-export type LibraryPattern = { id: string; name: string; kind: PatternKind; about: string; credit?: PatternCredit }
+export type LibraryPattern = { id: string; name: string; kind: PatternKind; about: string; credit?: PatternCredit; walletDesign?: WalletDesign }
 
 const BY_NC_SA = 'CC BY-NC-SA 4.0'
 
@@ -26,6 +28,16 @@ export const LIBRARY_PATTERNS: readonly LibraryPattern[] = [
   { id: 'trifold-middle-pocket', name: 'Trifold wallet with a middle pocket', kind: 'wallet', about: 'Lined, for bills, cards and coins. The coin pouch folds out and has a small pocket between its sides. A hidden snap keeps it shut.' },
   { id: 'trifold-hidden-snap', name: 'Trifold wallet with a hidden snap', kind: 'wallet', about: 'Bills behind a divider, a coin pocket and a card pocket. The snap is under the leather, so no metal shows outside.' },
   { id: 'trifold-magnets', name: 'Trifold wallet with magnets', kind: 'wallet', about: 'The same wallet, closed by magnets and stiffened by a metal plate. Both lie between two layers of leather.' },
+  {
+    id: 'mini-trifold', name: 'Mini trifold wallet', kind: 'wallet', walletDesign: 'trifold',
+    about: 'A 102 × 75 mm prototype with a separate pouch lid, a lower card pocket and a transit slot on the back.',
+    credit: { title: 'Mini trifold', author: 'WhiteStitch', url: 'https://www.idus.com/v2/product/4f83abe5-24e0-46e4-96d4-a4a6b4069eb7', terms: 'Independent study from published dimensions' },
+  },
+  {
+    id: 'stra-mini', name: 'Stra mini book trifold', kind: 'wallet', walletDesign: 'book',
+    about: 'A 95 × 80 mm prototype with a turning bill divider, a folding coin box and a lined ID sleeve.',
+    credit: { title: 'Stra mini', author: 'LeatherWorks TANTAN', url: 'https://www.creema-springs.jp/projects/ambico-mini', terms: 'Independent study from published dimensions' },
+  },
   { id: 'billfold', name: 'Billfold', kind: 'wallet', about: 'Folds once. Bills behind a lining, and a card slot on each side.' },
   {
     id: 'makesupply-keychain-snap-wallet', name: 'Keychain wallet with a snap', kind: 'wallet', about: 'Read from a published pattern PDF, with its outlines, stitch holes and snaps.',

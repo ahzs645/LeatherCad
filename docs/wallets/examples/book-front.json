@@ -1,0 +1,9 @@
+{
+  "field": "heightMm",
+  "source": "Book trifold · Stepped front",
+  "timeSec": 18.2,
+  "widthPx": 720,
+  "heightPx": 1280,
+  "knownMm": 95,
+  "marksPx": [[258, 480], [640, 651], [393, 543], [257, 863]]
+}

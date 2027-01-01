@@ -16,11 +16,11 @@ const PhotoTraceDialog = lazy(() => import('./PhotoTraceDialog').then((mod) => (
 
 /** The photo dialog, when it is open, and what becomes of its lines. */
 export function PhotoTraceHost() {
-  const { open, overlayId } = usePhotoTraceState()
-  return open ? <OpenPhotoTrace overlayId={overlayId} /> : null
+  const state = usePhotoTraceState()
+  return state.open ? <OpenPhotoTrace {...state} /> : null
 }
 
-function OpenPhotoTrace({ overlayId }: { overlayId: string | null }) {
+function OpenPhotoTrace({ overlayId, frame, onCreated }: ReturnType<typeof usePhotoTraceState>) {
   const t = useTranslate()
   const { shapes, setShapes, lineTypes, activeLineTypeId, tracingOverlays, setTracingOverlays, setActiveTracingOverlayId } = useEditorDocumentState()
   const { layers, setLayers, activeLayerId, setActiveLayerId } = useEditorLayers()
@@ -56,12 +56,14 @@ function OpenPhotoTrace({ overlayId }: { overlayId: string | null }) {
     setSelectedShapeIds(change.shapes.map((shape) => shape.id))
     setStatus(t('{count} shapes made from the photo').replace('{count}', String(change.shapes.length)))
     closePhotoTrace()
+    onCreated?.()
     requestCanvasPoint(change.center, change.spanMm)
   }
 
   return (
     <Suspense fallback={null}>
       <PhotoTraceDialog
+        frame={frame}
         overlay={tracingOverlays.find((overlay) => overlay.id === overlayId) ?? null}
         overlays={tracingOverlays}
         layers={layers}

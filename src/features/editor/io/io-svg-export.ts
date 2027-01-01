@@ -38,7 +38,7 @@ function pathData(shape: Exclude<Shape, TextShape>): string {
 }
 
 /** One path for shapes that touch, going on from each to the next without lifting. */
-function runPath(run: JoinedRun): string {
+export function runPath(run: JoinedRun): string {
   const pieces = run.parts.map(({ shape, reversed }) => pathData((reversed ? reversedShape(shape) : shape) as Exclude<Shape, TextShape>))
   const data = pieces.map((piece, index) => (index === 0 ? piece : piece.replace(/^M \S+ \S+ /, ''))).join(' ')
   return run.closed ? `${data} Z` : data

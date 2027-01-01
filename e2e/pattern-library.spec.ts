@@ -81,3 +81,37 @@ test('a drawing kept in the library is there after a reload, is replaced by name
   await windowOf(page).getByRole('button', { name: 'Remove it for good' }).click()
   await expect(windowOf(page)).toContainText('Nothing here yet')
 })
+
+test('the reference wallets open from Wallets and select their own studio designs', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('svg.canvas').waitFor()
+  const library = windowOf(page)
+  const studio = page.getByTestId('wallet-studio-window')
+  const width = studio.getByLabel('Closed width (mm)')
+  for (const [id, query, count, mm] of [
+    ['mini-trifold', 'whitestitch', 10, '102'],
+    ['stra-mini', 'stra mini', 14, '95'],
+  ] as const) {
+    await openLibrary(page)
+    await library.getByRole('button', { name: /^Wallets/ }).click()
+    await library.getByRole('searchbox').fill(query)
+    await library.getByTestId('pattern-' + id).click()
+    await expect(library.locator('.fact-list')).toContainText('Pieces' + count)
+    await library.getByTestId('pattern-customize-wallet').click()
+    await expect(width).toHaveValue(mm)
+    if (id === 'mini-trifold') {
+      await width.fill('109')
+      await width.press('Enter')
+    }
+    await studio.getByRole('button', { name: 'Close', exact: true }).click()
+  }
+  await openLibrary(page)
+  await library.getByTestId('pattern-mini-trifold').click()
+  await library.getByRole('button', { name: 'Wallet studio', exact: true }).click()
+  await expect(width).toHaveValue('109')
+  await studio.getByRole('button', { name: 'Close', exact: true }).click()
+  await openLibrary(page)
+  await library.getByTestId('pattern-stra-mini').click()
+  await library.getByTestId('pattern-open').click()
+  await pieces(page, 14)
+})

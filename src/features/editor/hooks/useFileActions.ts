@@ -511,6 +511,20 @@ export function useFileActions(params: UseFileActionsParams) {
     }
   }
 
+  const handleOpenWallet = (doc: DocFile) => {
+    // Consume the same document intent as an import, including cancelling a
+    // pending startup sample. The active project must never be overwritten.
+    beginImport()
+    const sample = structuredClone(doc)
+    applyLoadedDocument(sample, `Opened ${sample.documentName ?? 'wallet'} (${sample.objects.length} shapes, ${sample.foldLines.length} folds)`)
+    setShowThreePreview(true)
+    if (isMobileLayout) {
+      setMobileViewMode('editor')
+      setShowMobileMenu(false)
+    }
+    void createLocalProjectFromLoadedDoc(sample, 'Wallet')
+  }
+
   const handleOpenInNewTab = () => {
     if (typeof window === 'undefined') {
       return
@@ -563,6 +577,7 @@ export function useFileActions(params: UseFileActionsParams) {
     handleImportPatternPdf,
     handleLoadPreset,
     handleOpenInNewTab,
+    handleOpenWallet,
     handleSaveLocalProject,
     handleLoadLocalProject,
     handleDeleteLocalProject,
