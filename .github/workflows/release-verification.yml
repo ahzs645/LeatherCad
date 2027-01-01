@@ -19,7 +19,7 @@ jobs:
         with:
           repository: ahzs645/atelier
           path: atelier
-          ref: 946c4153ac51581354824500242c9b8d88fce97e
+          ref: 6141574175a56adaebed6b989727faa4427716c5
       - uses: pnpm/action-setup@v4
         with:
           version: 10.18.1
