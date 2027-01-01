@@ -12,7 +12,7 @@ Use the repository root and [Wallet studio](../../../docs/WALLET_STUDIO.md). Wor
 ```sh
 pnpm check:engine
 pnpm wallet:build --recipe path/to/design.wallet.json --check
-pnpm wallet:build --recipe path/to/design.wallet.json --out artifacts/fit-study
+pnpm wallet:build --recipe path/to/design.wallet.json --samples --out artifacts/fit-study
 pnpm wallet:verify
 ```
 
@@ -29,7 +29,7 @@ pnpm wallet:verify
 ## Check the physical pattern
 
 - Print the correct A4 or US Letter sheets at **100% / actual size**. Measure each 50 mm gauge and one known cut length on each axis. Stop if the printer changed scale.
-- Make a paper sample. Use blank 85.60 × 53.98 mm cards and a paper rectangle sized for the intended note. Start with one item per opening, then the intended stack. Check insertion, retrieval, retention, the free bill path and closure.
+- Choose **Pattern → Print → Fit samples** or open the generated sample sheet. Check both axes. Read the 85.60 × 53.98 mm card ruler at the lip. Use a 154 × 68 or 160 × 76 mm blank for the bill path. Start with one item per opening. Test the intended stack separately with realistic thickness. Check insertion, retrieval, retention and closure.
 - Repeat the folds with scrap from the intended hide, including lining, edge turn and reinforcement. Check folded thickness and post length. Transfer snap centres from the loaded mock-up before punching the final leather.
 
 Report what passed numerically, warnings, any failure, which input and pose produced it and whether the physical trial took place. Never infer a tested loaded capacity from empty bounds or a successful GLB export.

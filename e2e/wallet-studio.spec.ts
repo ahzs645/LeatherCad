@@ -3,15 +3,18 @@ import { devices, expect, test, type Page } from '@playwright/test'
 const studio = (page: Page) => page.getByTestId('wallet-studio-window')
 const action = (page: Page, name: string) => studio(page).getByRole('button', { name, exact: true })
 
-async function enter(page: Page) {
+async function enter(page: Page, withDrawing = false) {
   await page.goto('/')
+  // The startup sample loads asynchronously. A blank canvas opens a new
+  // wallet directly and has no existing work to confirm replacing.
+  if (withDrawing) await expect(page.locator('.workbench-inspector-dock')).toContainText(/[1-9]\d* shapes across/)
   await page.getByTestId('ribbon-tab-draft').click()
   await page.getByTestId('ribbon-command-wallet-studio').click()
   await expect(studio(page)).toBeVisible()
 }
 
 test('two independent designs, recipe round-trip and export without replacing the current work', async ({ page }) => {
-  await enter(page)
+  await enter(page, true)
   const modal = studio(page)
   const width = modal.getByLabel('Closed width (mm)')
   await expect(width).toHaveValue('102')
@@ -46,6 +49,7 @@ test('two independent designs, recipe round-trip and export without replacing th
   await action(page, 'Keep drawing').click()
   await action(page, 'Close').click()
   await expect(modal).toBeHidden()
+  await expect(page.locator('.workbench-inspector-dock')).toContainText(/[1-9]\d* shapes across/)
   await page.getByTestId('ribbon-command-pattern-library').click()
   await page.getByRole('dialog', { name: 'Pattern library' }).getByRole('button', { name: 'Wallet studio' }).click()
   await expect(width).toHaveValue('109.5')
@@ -168,11 +172,8 @@ test('follows the page seam from the cutting layout into 3D and back', async ({ 
 })
 
 test('the book wallet opens in the native editor, with undo back to the previous drawing', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.locator('.workbench-inspector-dock')).toContainText(/[1-9]\d* shapes across/)
+  await enter(page, true)
   const count = await page.locator('svg.canvas .shape-line').count()
-  await page.getByTestId('ribbon-tab-draft').click()
-  await page.getByTestId('ribbon-command-wallet-studio').click()
   await studio(page).getByRole('button', { name: /Book trifold/ }).click()
   await action(page, 'Open in editor').click()
   await action(page, 'Open as new project').click()

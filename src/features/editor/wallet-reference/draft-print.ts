@@ -4,6 +4,7 @@ import type { PrintPaper } from '../preview/print-preview'
 import { dimensions, draftParts, ink, pieceLabel, type DraftPart } from './draft'
 import { draftJoins } from './draft-joins'
 import { plotLayers, xml } from './draft-svg'
+import { fitSampleSheet } from './fit-samples'
 import type { WalletSpec } from './spec'
 
 const paperSize = { a4: [210, 297], letter: [215.9, 279.4] } as const
@@ -167,6 +168,18 @@ export function buildWalletPrintHtml(doc: DocFile, spec: WalletSpec, paper: Prin
     ${footer(height - 9)}
   </svg>
 </section>`).join('\n')
+  return printHtml(paper, name, sheets, pages.length, `Verify the 50 mm line and snap post size.${match}`)
+}
+
+export function buildFitSamplesHtml(paper: PrintPaper) {
+  const [width, height] = paperSize[paper]
+  const sheet = fitSampleSheet(width, height, paper === 'a4' ? 'A4' : 'US Letter')
+  return printHtml(paper, 'Wallet fit samples', sheet, 1, 'Measure both 50 mm scales before cutting.')
+}
+
+function printHtml(paper: PrintPaper, name: string, sheets: string, count: number, advice: string) {
+  const [width, height] = paperSize[paper]
+  const format = paper === 'a4' ? 'A4' : 'US Letter'
   return `<!doctype html>
 <html lang="en"><head><meta charset="UTF-8"><title>LeatherCad · ${name} · ${format}</title>
 <style>
@@ -180,8 +193,8 @@ export function buildWalletPrintHtml(doc: DocFile, spec: WalletSpec, paper: Prin
   @media print { header { display: none } section { margin: 0 } body { background: white } }
 </style></head>
 <body>
-<header><button type="button" onclick="window.print()">Print ${format} · ${pages.length} pages</button>
-Choose actual size (100%), no margins. Verify the 50 mm line and snap post size.${match}</header>
+<header><button type="button" onclick="window.print()">Print ${format} · ${count} ${count === 1 ? 'page' : 'pages'}</button>
+Choose actual size (100%), no margins. ${advice}</header>
 ${sheets}
 </body></html>`
 }

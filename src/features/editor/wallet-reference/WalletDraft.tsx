@@ -6,7 +6,7 @@ import { dimensions, draftParts, snapLabels, type DraftPart } from './draft'
 import { useDraftCamera } from './draft-camera'
 import { DraftCanvas } from './draft-canvas'
 import { draftJoins } from './draft-joins'
-import { buildWalletPrintHtml } from './draft-print'
+import { buildFitSamplesHtml, buildWalletPrintHtml } from './draft-print'
 import { buildWalletSvg } from './draft-svg'
 import type { WalletSpec } from './spec'
 import './draft.css'
@@ -47,9 +47,11 @@ function DraftView({ doc, spec, parts, onInspect3D }: Props & { parts: DraftPart
     onInspect3D?.(mate && mate !== id ? [id, mate] : [id])
   }
   const save = () => downloadFile(`${walletFileStem(spec)}.svg`, buildWalletSvg(doc, spec), 'image/svg+xml;charset=utf-8')
-  const print = (paper: string) => {
+  const print = (choice: string) => {
+    const samples = choice.startsWith('samples-')
+    const paper = samples ? choice.slice('samples-'.length) : choice
     if (paper !== 'a4' && paper !== 'letter') return
-    const html = buildWalletPrintHtml(doc, spec, paper)
+    const html = samples ? buildFitSamplesHtml(paper) : buildWalletPrintHtml(doc, spec, paper)
     try {
       const popup = window.open('', '_blank')
       if (popup) {
@@ -62,7 +64,8 @@ function DraftView({ doc, spec, parts, onInspect3D }: Props & { parts: DraftPart
       }
     } catch { /* Embedded browsers may prohibit opening or writing a local tab. */ }
     setPrintFallback(true)
-    downloadFile(`${walletFileStem(spec)}-${paper}.html`, html, 'text/html;charset=utf-8')
+    const stem = samples ? 'wallet-fit-samples' : walletFileStem(spec)
+    downloadFile(`${stem}-${paper}.html`, html, 'text/html;charset=utf-8')
   }
 
   return <section className="wr-draft" aria-label="Wallet pattern">
@@ -77,8 +80,14 @@ function DraftView({ doc, spec, parts, onInspect3D }: Props & { parts: DraftPart
       </div>
       <select className="wr-draft-print" aria-label="Print pattern at actual size" value="" onChange={e => print(e.target.value)}>
         <option value="" disabled>Print…</option>
-        <option value="a4">A4</option>
-        <option value="letter">US Letter</option>
+        <optgroup label="Pattern">
+          <option value="a4">A4</option>
+          <option value="letter">US Letter</option>
+        </optgroup>
+        <optgroup label="Cards, notes and coin">
+          <option value="samples-a4">Fit samples · A4</option>
+          <option value="samples-letter">Fit samples · US Letter</option>
+        </optgroup>
       </select>
       <button type="button" className="wr-draft-save" onClick={save} aria-label="Download full-size SVG"
         title="Download the full sheet with all marks. Print at 100% and check the 50 mm gauge.">

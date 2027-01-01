@@ -9,6 +9,7 @@ const help = [
   'pnpm wallet:build (--design trifold|book | --recipe FILE) [--set key=value] [--measure FILE] --out DIR',
   'Use --check instead of --out to inspect without writing. Repeat --set or --measure as needed.',
   'Use --no-glb to skip binary 3D files. Existing outputs require --force to replace.',
+  'Add --samples to include full-size paper test inserts on A4 and US Letter.',
   'Recipes and pixel measurements are described in docs/WALLET_STUDIO.md.',
 ].join('\n')
 
@@ -34,6 +35,7 @@ async function build() {
       design: { type: 'string' }, recipe: { type: 'string' }, out: { type: 'string' },
       set: { type: 'string', multiple: true }, measure: { type: 'string', multiple: true },
       check: { type: 'boolean' }, force: { type: 'boolean' }, 'no-glb': { type: 'boolean' },
+      samples: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
     },
   })
@@ -74,7 +76,7 @@ async function build() {
     }
     if (report.errors.length) throw new Error(report.errors.join(' '))
     const { buildWalletSvg } = await moduleOf('draft-svg')
-    const { buildWalletPrintHtml } = await moduleOf('draft-print')
+    const { buildFitSamplesHtml, buildWalletPrintHtml } = await moduleOf('draft-print')
     const stem = path.join(values.out, walletFileStem(recipe.spec))
     const files = {
       '.wallet.json': json(recipe),
@@ -83,6 +85,10 @@ async function build() {
       '.svg': buildWalletSvg(doc, recipe.spec),
       '.a4.html': buildWalletPrintHtml(doc, recipe.spec, 'a4'),
       '.letter.html': buildWalletPrintHtml(doc, recipe.spec, 'letter'),
+    }
+    if (values.samples) {
+      files['.samples-a4.html'] = buildFitSamplesHtml('a4')
+      files['.samples-letter.html'] = buildFitSamplesHtml('letter')
     }
     if (!values['no-glb']) {
       globalThis.FileReader ??= BinaryReader

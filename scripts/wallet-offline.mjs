@@ -50,6 +50,7 @@ const html = [
   '<meta name="referrer" content="no-referrer">',
   '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; img-src data: blob:; media-src data: blob:; worker-src blob:; frame-src blob:; base-uri \'none\'">',
   '<title>Wallet studio · Leather CAD</title>',
+  '<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%23175f55%22/%3E%3Cpath d=%22M7 10L21 7V11M7 10V24H25V11H7M25 15H19V20H25%22 stroke=%22white%22 stroke-width=%221.8%22 fill=%22none%22/%3E%3C/svg%3E">',
   '<style>html,body,#wallet-root{height:100%;margin:0;background:#eeefe9}body{overflow:hidden}',
   css, '</style></head><body><div id="wallet-root"></div>',
   '<script id="wallet-frames" type="application/json">' + JSON.stringify(frames) + '</script>',

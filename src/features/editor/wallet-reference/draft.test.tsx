@@ -4,7 +4,7 @@ import { getBounds } from '../cad/cad-geometry'
 import { importSvgAsShapes } from '../io/io-svg'
 import { draftParts, partBounds } from './draft'
 import { draftJoins } from './draft-joins'
-import { buildWalletPrintHtml, printPages } from './draft-print'
+import { buildFitSamplesHtml, buildWalletPrintHtml, printPages } from './draft-print'
 import { buildWalletSvg } from './draft-svg'
 import { buildWalletPattern } from './pattern'
 import { walletDefaults, walletRanges, walletDimensions } from './spec'
@@ -146,6 +146,39 @@ it('selects pieces and traces connected edges, toggles layers, fits and prints t
   changeValue(root.querySelector('select[aria-label="Print pattern at actual size"]'), 'a4')
   expect(preview.querySelectorAll('[data-piece]')).toHaveLength(doc.patternPieces!.length)
   expect(preview.querySelectorAll('[stroke-dasharray="4 1.5 .7 1.5"] path')).toHaveLength(doc.foldLines.length)
+})
+
+it.each(['a4', 'letter'] as const)('prints the two ruler cards, both note blanks, pouch card and coin at full size on %s', paper => {
+  const html = buildFitSamplesHtml(paper)
+  const sheet = new DOMParser().parseFromString(html, 'text/html')
+  expect(sheet.querySelectorAll('section')).toHaveLength(1)
+  expect(sheet.querySelector('svg')?.getAttribute('viewBox')).toBe(paper === 'a4' ? '0 0 210 297' : '0 0 215.9 279.4')
+  const read = (id: string, name: string) => Number(sheet.querySelector(`[data-sample="${id}"]`)?.getAttribute(name))
+  expect(sheet.querySelectorAll('[data-sample]')).toHaveLength(6)
+  for (const id of ['card-top', 'card-side']) {
+    expect(read(id, 'width')).toBe(85.6)
+    expect(read(id, 'height')).toBe(53.98)
+    expect(sheet.querySelector(`[data-sample="${id}"] + g`)?.querySelectorAll('path')).toHaveLength(20)
+  }
+  expect([read('mini-note', 'width'), read('mini-note', 'height')]).toEqual([154, 68])
+  expect([read('book-note', 'width'), read('book-note', 'height')]).toEqual([160, 76])
+  expect([read('pouch', 'width'), read('pouch', 'height')]).toEqual([90, 50])
+  expect(2 * read('coin', 'r')).toBe(26.5)
+  expect(sheet.body.textContent?.match(/Check 50 mm/g)).toHaveLength(2)
+  expect(sheet.querySelector('[data-piece]')).toBeNull()
+})
+
+it('prints the fit samples from the pattern menu without changing the pattern', () => {
+  const spec = walletDefaults('trifold')
+  const doc = buildWalletPattern(spec)
+  rendered = renderForTest(<WalletDraft doc={doc} spec={spec} />)
+  const root = rendered.container
+  const preview = document.implementation.createHTMLDocument('Preview')
+  vi.spyOn(window, 'open').mockReturnValue({ document: preview } as Window)
+  changeValue(root.querySelector('select[aria-label="Print pattern at actual size"]'), 'samples-letter')
+  expect(preview.querySelector('svg')?.getAttribute('width')).toBe('215.9mm')
+  expect(preview.querySelectorAll('[data-sample]')).toHaveLength(6)
+  expect(root.querySelectorAll('.wr-draft-paper [data-sample]')).toHaveLength(0)
 })
 
 it('offers a self-contained print file if a new tab is blocked', () => {

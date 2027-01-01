@@ -45,6 +45,7 @@ The default drawings use maker dimensions where available. The blue card at 4.00
 | `.doc.json` | Open with **Load JSON / LCC** to edit the actual pieces, fold lines, stitch holes, sewn connections and hardware in LeatherCad. |
 | `.svg` | A full-size vector layout with millimetre units. Verify the cut layer before sending any paths to a cutter. |
 | A4 or US Letter | Print paper samples at 100%. The default pieces fit whole. Long custom pieces can use a marked 12 mm overlap. |
+| Fit samples | Print two ID-1 blanks with rulers, a 90 × 50 mm pouch card, a coin disc and two note-sized slips on one sheet. |
 | `.glb` | One current 3D pose, including any layer separation. Materials, stitches and hardware are included. Example inserts and inspection colours are omitted. Units are metres. |
 | `.report.json` | Dimensions, connectivity, expected openings, one-item checks and warnings for the selected design. |
 
@@ -54,8 +55,9 @@ The app keeps a short undo history for each construction. Save before reloading.
 
 1. Read **Fit & build**. Check the measured opening and exposed edge for each item. The bill tests use paper measuring 154 × 68 mm or 160 × 76 mm. A separate estimate checks the width between the folded side rails. A single insert cannot prove capacity.
 2. Print on the selected paper at actual size with scaling disabled. Measure every 50 mm line, then the wrap width and length. A solid outline is a cut. Blue marks are folds. The stitch marks and snap centres need a trial with your own punch and fittings. The last sheet lists joining partners.
-3. Make a paper sample. Keep the long bill edge open. Test with blank cards and note-sized paper. Close the small pouch, tuck the page in, fold up the lower leaf and bring the upper flap over it.
-4. Repeat with scrap of the intended thickness and reinforcement. Try the intended load, check card retrieval and make sure no metal rubs a card. Mark snap centres under compression. Check post length against the actual stack before punching.
+3. In **Pattern → Print**, choose **Fit samples** for A4 or US Letter. Verify both the vertical and horizontal 50 mm lines. Cut along the dark outlines. The two rulers start at different edges so you can read the visible card length at the lip of a top or side opening. Paper tests reach. Use a 0.76 mm blank for stiffness and thickness.
+4. Make a paper sample. Keep the long bill edge open. Test with blank cards and note-sized paper. Close the small pouch, tuck the page in, fold up the lower leaf and bring the upper flap over it.
+5. Repeat with scrap of the intended thickness and reinforcement. Try the intended load, check card retrieval and make sure no metal rubs a card. Mark snap centres under compression. Check post length against the actual stack before punching.
 
 The preview moves the cut pieces about their hinges. It cannot predict leather stretch, friction, wear, local skiving or every collision. The fit report is a screening tool. Hidden stitch routes, the Book page hinge and both bellows are design assumptions.
 ## Repeat or automate a study
@@ -64,7 +66,7 @@ Use the [normal repository setup](../README.md) with its matching [Atelier check
 
 ```sh
 pnpm check:engine
-pnpm wallet:build --design trifold --out artifacts/mini
+pnpm wallet:build --design trifold --samples --out artifacts/mini
 pnpm wallet:build --design book --set hand=left --set thicknessMm=0.9 --out artifacts/book-left
 pnpm wallet:build --recipe artifacts/mini/wallet-trifold-right-102x75.wallet.json --check
 pnpm wallet:build --design trifold --measure docs/wallets/examples/trifold-card-edge.json --check
@@ -74,7 +76,7 @@ pnpm wallet:offline --out artifacts/wallet-studio.html
 pnpm wallet:verify
 ```
 
-- Use `--check` for a report without writing files. Use `pnpm --silent wallet:build` for machine-readable stdout. `--out` writes a recipe, native document, report, SVG, two printable HTML files and two fixed-pose GLBs. Browser exports include texture maps. The CLI supplies material colours without those maps. `--no-glb` skips GLBs. Existing outputs require `--force` to replace them.
+- Use `--check` for a report without writing files. Use `pnpm --silent wallet:build` for machine-readable stdout. `--out` writes a recipe, native document, report, SVG, two printable HTML files and two fixed-pose GLBs. Add `--samples` to produce the two printable fit sheets. Browser exports include texture maps. The CLI supplies material colours without those maps. `--no-glb` skips GLBs. Existing outputs require `--force` to replace them.
 - Use [spec.ts](../src/features/editor/wallet-reference/spec.ts) for ranges. Repeat `--set` using a dimension name, `hand=left`, `hand=right`, `leatherColor` or `threadColor` with a quoted hex value. Numeric fields are in millimetres.
 - Apply one or more `--measure` files after the overrides. In the [two-point example](wallets/examples/trifold-card-edge.json), `marksPx` starts with two scale points. In the [perspective example](wallets/examples/plane.json), `knownHeightMm` selects four ordered rectangle corners. Both formats end with the two measured points. Coordinates are [x, y] from the top left in the stated frame resolution. Use `intervals` to average pitch across gaps. The synthetic plane recovers 100 mm. The latest reading for a field takes precedence.
 - The offline builder includes no reference media by default. To reproduce the private gallery, supply `--frames path/to/local-stills` containing PNGs named `trifold-external.png`, `book-closed.png` and so on. Use only the corresponding time and crop from [evidence.ts](../src/features/editor/wallet-reference/evidence.ts). Those example marks assume the two study views. For unrelated photos or videos, use the file picker. Keep any build with private stills private.

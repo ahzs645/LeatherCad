@@ -74,7 +74,9 @@ function Viewer({ doc, spec, initialPose }: Props) {
   useEffect(() => {
     const host = viewport.current!
     // A studio can open on any tab. Don't allocate a GPU context for a hidden preview.
-    const observer = new ResizeObserver(() => {
+    let queued = 0
+    function mount() {
+      queued = 0
       if (!host.clientWidth || !host.clientHeight || stage.current) return
       observer.disconnect()
       try {
@@ -88,9 +90,15 @@ function Viewer({ doc, spec, initialPose }: Props) {
       } catch {
         setFailed(true)
       }
+    }
+    // The stage observes the same host. Register it on the next frame so
+    // WebKit finishes delivering the first observation before handoff.
+    const observer = new ResizeObserver(() => {
+      if (!queued && host.clientWidth && host.clientHeight) queued = requestAnimationFrame(mount)
     })
     observer.observe(host)
     return () => {
+      cancelAnimationFrame(queued)
       observer.disconnect()
       stage.current?.dispose()
       stage.current = null
