@@ -27,7 +27,7 @@ export default function StlMeshPreview({ mesh, label, unavailableMessage, color 
     const releases: Array<() => void> = []
     function dispose() {
       for (const release of releases.splice(0).reverse()) {
-        try { release() } catch (error) { console.error('Failed to release STL preview resources', error) }
+        try { release() } catch (error) { console.error(error, { resource: 'stl-preview', operation: 'dispose' }) }
       }
     }
     function fail() {
