@@ -86,3 +86,7 @@ pnpm wallet:verify
 The [wallet-reference directory](../src/features/editor/wallet-reference) holds the shared generator and views. Add a new design and bounded parameters in `spec.ts`, label its observed and inferred features in `evidence.ts` and validate recipe compatibility. In `pattern-layout.ts`, keep cutting-sheet coordinates distinct from placement on the open shell. In `pattern.ts`, define named edges and joins, set the correct material face and leave each opening free. Pair punches from the same run. Register the motion in `preview-assembly.ts` and its clearance checks in `report.ts`. The drawing, printing and GLB paths should consume the same pieces.
 
 For geometry changes, run the regular suite and `pnpm wallet:verify`. The latter adds 160 seeded cut checks and exercises 48 native assemblies in three poses after JSON import. Check representative left and right designs, high and low thicknesses, long wraps and narrow openings. Reopen the exported drawing and run the [browser workflow](../e2e/wallet-studio.spec.ts) as well. Include the measured error and untested physical conditions in a handoff.
+
+## Matching the source camera
+
+The [motion comparison](../scripts/wallet-motion/README.md) follows the mini trifold and Stra mini in the two supplied videos. It includes matched views, projected contours, an optional crop that follows the wallet and a GLB export for each fitted pose. Use the overlay to locate discrepancies in silhouette, pocket height and fold order before changing the paper pattern.

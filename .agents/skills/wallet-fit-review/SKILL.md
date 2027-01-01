@@ -33,3 +33,7 @@ pnpm wallet:verify
 - Repeat the folds with scrap from the intended hide, including lining, edge turn and reinforcement. Check folded thickness and post length. Transfer snap centres from the loaded mock-up before punching the final leather.
 
 Report what passed numerically, warnings, any failure, which input and pose produced it and whether the physical trial took place. Never infer a tested loaded capacity from empty bounds or a successful GLB export.
+
+## Check the camera against footage
+
+When the reference moves, follow the [motion comparison guide](../../../scripts/wallet-motion/README.md). Mark cuts and occlusions. Compare the projected silhouette, then the panel boundaries and snap centres. Check both the key poses and frames between them. In an edge view, check the rounded roll and lower return. In a top view, check the gap, floor and folded sides of the open pouch. Keep changes to perspective and illustrative spread separate from physical dimensions. Report the skipped intervals and any uncertain joins.

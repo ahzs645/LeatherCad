@@ -36,31 +36,36 @@ function prepareExport(root: Group) {
   })
 }
 
+/** Export a temporary assembly in mm. Mutates the geometry, materials and root scale. */
+export async function exportWalletAssembly(group: Group): Promise<ArrayBuffer> {
+  const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js')
+  prepareExport(group)
+  group.scale.setScalar(0.001) // glTF uses metres
+  const exporter = new GLTFExporter()
+  exporter.register(() => ({
+    writeMesh(mesh, definition) {
+      if (!Array.isArray(mesh.material)) return
+      // Three shares the grain attributes between the face and painted
+      // edge primitives. Only the face uses them.
+      const edge = (definition.primitives as { attributes: Record<string, number> }[])[1]
+      if (!edge) return
+      edge.attributes = { ...edge.attributes }
+      delete edge.attributes.TANGENT
+      delete edge.attributes.TEXCOORD_0
+    },
+  }))
+  const result = await exporter.parseAsync(group, { binary: true })
+  if (!(result instanceof ArrayBuffer)) throw new Error('Expected a binary glTF file.')
+  return result
+}
+
 /** Export the displayed pose, including material, saddle stitching and snap geometry, without camera or floor. */
 export async function exportWalletGlb(doc: DocFile, spec: WalletSpec, pose: Partial<WalletPose> = {}): Promise<ArrayBuffer> {
-  const { GLTFExporter } = await import('three/examples/jsm/exporters/GLTFExporter.js')
   const textured = typeof ImageData !== 'undefined' && typeof document !== 'undefined' && !!document.createElement('canvas').getContext('2d')
   const model = createWalletModel(doc, spec, textured)
   try {
     model.pose(pose)
-    prepareExport(model.group)
-    model.group.scale.setScalar(0.001) // glTF uses metres
-    const exporter = new GLTFExporter()
-    exporter.register(() => ({
-      writeMesh(mesh, definition) {
-        if (!Array.isArray(mesh.material)) return
-        // Three shares the grain attributes between the face and painted
-        // edge primitives. Only the face uses them.
-        const edge = (definition.primitives as { attributes: Record<string, number> }[])[1]
-        if (!edge) return
-        edge.attributes = { ...edge.attributes }
-        delete edge.attributes.TANGENT
-        delete edge.attributes.TEXCOORD_0
-      },
-    }))
-    const result = await exporter.parseAsync(model.group, { binary: true })
-    if (!(result instanceof ArrayBuffer)) throw new Error('Expected a binary glTF file.')
-    return result
+    return await exportWalletAssembly(model.group)
   } finally {
     model.dispose()
   }
