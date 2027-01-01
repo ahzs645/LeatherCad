@@ -11,6 +11,8 @@ type DrawnAt = (model: AssembledPieceModel, point: Point, height: number) => Vec
 type Models = ReadonlyMap<string, AssembledPieceModel>
 
 const [GLUE_MM, EDGE_MM, GUIDE_MM] = [1.1, 0.7, 0.18]
+/** Lower than this there is nothing left to guide. */
+const GUIDED_MM = 2
 /** How often a line is looked up on the leather, which may be bent. */
 const STEP_MM = 4
 const middleOf = (points: readonly Point[]): Point => ({ x: points.reduce((sum, { x }) => sum + x, 0) / points.length, y: points.reduce((sum, { y }) => sum + y, 0) / points.length })
@@ -48,6 +50,7 @@ export function addStepLines(group: Group, { lines, raised }: StepView, { models
   }
   const [above, below] = [raised && models.get(raised.pieceId), raised && models.get(raised.ontoPieceId)]
   if (!raised || !above || !below) return
+  if (raised.liftMm < GUIDED_MM) return
   // Down from the corners to where they will be.
   const { outer } = above.pieceMesh
   const middle = middleOf(outer)

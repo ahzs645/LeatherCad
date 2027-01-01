@@ -8,6 +8,9 @@ import { LeatherBendingFields } from './LeatherBendingFields'
 import { LeatherThicknessField } from './LeatherThicknessField'
 import { MakingStepBar, MakingStepsPanel } from './MakingStepsPanel'
 import { OpenCloseBar } from './OpenCloseBar'
+import { PresentationFoot, PresentationHead, presentationKeys } from './PresentationBar'
+import { useModalDialogFocus } from '../hooks/useModalDialogFocus'
+import { useOptionalEditorDocumentApi } from '../state/providers/EditorDocumentStateProvider'
 import { SeamGapReport } from './SeamGapReport'
 import { describeSeamGaps } from './seam-gap-text'
 import {
@@ -153,13 +156,22 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
     seamToolStatus,
     onViewportSeamPick,
     onViewportSelect,
+    presentation,
   } = controller
+  const isPresenting = interactive && presentation.isOpen
+  const viewportRef = useRef<HTMLDivElement | null>(null)
+  const title = useOptionalEditorDocumentApi()?.state.documentName || t('3D preview')
+  useModalDialogFocus({ dialogRef: viewportRef, open: isPresenting, onClose: presentation.close })
   const pressRef = useRef<{ x: number; y: number } | null>(null)
   const showFinalFoldDrawer = !compact && interactive && threePreviewSettings.mode === 'final'
   const showFinalFoldModeTab = !compact && interactive && threePreviewSettings.mode === 'fold' && foldLines.length > 0
   return (
-    <div className={`workbench-three-viewport ${compact ? 'compact' : ''} ${interactive ? '' : 'read-only'} ${showFinalFoldDrawer ? 'with-final-fold-drawer' : ''}`}>
-      <div className="workbench-three-viewport-header">
+    <div
+      ref={viewportRef}
+      className={`workbench-three-viewport ${compact ? 'compact' : ''} ${interactive ? '' : 'read-only'} ${showFinalFoldDrawer ? 'with-final-fold-drawer' : ''} ${isPresenting ? 'is-presenting' : ''}`}
+      {...(isPresenting ? { role: 'dialog', 'aria-modal': true, 'aria-label': title, tabIndex: -1, onKeyDown: presentationKeys(presentation) } : {})}
+    >
+      {isPresenting ? <PresentationHead presentation={presentation} title={title} /> : <div className="workbench-three-viewport-header">
         <div>
           <strong>{t('3D preview')}</strong>
           <span>{` ${fillText(t('{shapes} shapes | {pieces} pieces'), { shapes: shapesIn3dView.length, pieces: visiblePatternPieces.length })}`}</span>
@@ -169,7 +181,7 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
             {fillText(t('Mode {mode} | {folds} folds | {seams} seams'), { mode: t(`mode.${threePreviewSettings.mode}`, threePreviewSettings.mode), folds: foldLines.length, seams: seamConnections.length })}
           </span>
         )}
-      </div>
+      </div>}
       <div
         ref={containerRef}
         className="three-preview-canvas-wrap workbench-three-canvas-wrap"
@@ -180,7 +192,7 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
           className="three-preview-canvas"
           onPointerDown={(event) => {
             pressRef.current = null
-            if (!interactive || event.button !== 0) {
+            if (!interactive || isPresenting || event.button !== 0) {
               return
             }
             // Only claim the gesture while a seam tool is active; otherwise the
@@ -199,16 +211,17 @@ export function WorkbenchThreePreviewViewport({ controller, compact = false, int
             }
           }}
         />
-        <div className="workbench-three-readouts">
+        {!isPresenting && <div className="workbench-three-readouts">
           <GroundGridScale controller={controller} />
           <SeamClosure controller={controller} interactive={interactive} />
-        </div>
-        {interactive && (controller.making.shown ? <MakingStepBar making={controller.making} /> : <OpenCloseBar openClose={controller.openClose} film={controller.film} why={controller.whyItStops} />)}
+        </div>}
+        {interactive && !isPresenting && (controller.making.shown ? <MakingStepBar making={controller.making} /> : <OpenCloseBar openClose={controller.openClose} film={controller.film} why={controller.whyItStops} onPresent={presentation.open} />)}
       </div>
+      {isPresenting && <PresentationFoot presentation={presentation} />}
       {interactive && seamToolActive && seamToolStatus ? (
         <p className="hint workbench-three-seam-hint">{seamToolStatus}</p>
       ) : null}
-      {outlineWarnings.length > 0 && !compact && (
+      {outlineWarnings.length > 0 && !compact && !isPresenting && (
         <p className="hint workbench-three-warning" role="status">
           {t(outlineWarnings[0].message)}
           {outlineWarnings.length > 1 && ` ${fillText(t('(and {count} more)'), { count: outlineWarnings.length - 1 })}`}
@@ -684,7 +697,7 @@ export function WorkbenchThreePreviewInspector({
         </div>
       )}
 
-      <MakingStepsPanel making={controller.making} />
+      <MakingStepsPanel making={controller.making} onPresent={controller.presentation.open} />
       <EdgePanel />
       <FilmPanel film={controller.film} />
       <WhatFitsPanel whatFits={controller.whatFits} resize={controller.resize} unit={displayUnit} selectedPieceIds={controller.selectedPieceIds} onSelectPiece={controller.handleSelectPiece} />

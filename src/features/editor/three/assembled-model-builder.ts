@@ -75,6 +75,7 @@ import { addSewing } from './stitches'
 import { stitchesByPiece } from './stitches-of-piece'
 import { addStepLines, raisePieces } from './step-marks'
 import type { StepView } from './step-view'
+import type { PieceLook } from './presentation'
 
 /** Leather is drawn as thick as it is, however large the drawing. Without any thickness its two faces would flicker. */
 const THINNEST_MM = 0.2
@@ -1384,6 +1385,7 @@ function createAssembledPieceGroup({
   threadColor,
   threadMm,
   step,
+  shownAs,
   foldDrape,
   carried,
   openings = [],
@@ -1409,6 +1411,7 @@ function createAssembledPieceGroup({
   threadColor: string
   threadMm?: number
   step: StepView | null
+  shownAs?: PieceLook
   /** Where finished drapes are kept. Absent solves each fold in place. */
   foldDrape?: FoldDrapeStore
   carried?: ReadonlySet<string>
@@ -1423,19 +1426,20 @@ function createAssembledPieceGroup({
   const thicknessWorld = Math.max(previewSettings.thicknessMm, THINNEST_MM) * transform.scale
   const halfThickness = thicknessWorld / 2
   const usesTexture = pieceUsesTexture(piece, texturedShapeIdSet, hasActiveTexture)
-  const skin = materials.leather?.skinFor(piece.id, materials.assembledFrontMaterial) ?? null
-  const frontMaterial = skin?.front ?? (usesTexture ? materials.leftTextureMaterial : materials.assembledFrontMaterial)
-  const backMaterial = skin?.back ?? materials.assembledBackMaterial
+  const plain = shownAs && materials.shared.presented(shownAs)
+  const skin = plain ? null : materials.leather?.skinFor(piece.id, materials.assembledFrontMaterial) ?? null
+  const frontMaterial = plain ?? skin?.front ?? (usesTexture ? materials.leftTextureMaterial : materials.assembledFrontMaterial)
+  const backMaterial = plain ?? skin?.back ?? materials.assembledBackMaterial
   const stamp = materials.stamps?.stampFor(piece.id) ?? null
   const isPressed = pressed.pared !== null || pressed.sink !== null
   const movedAt = (side: 1 | -1) => (point: Point) => (isPressed ? faceMoved(pressed, side, point) * transform.scale : 0)
   const rawEdge = skin?.edge ?? (usesTexture ? materials.leftTextureMaterial : materials.assembledSideMaterial)
-  const cloth = piece.cloth && { material: materials.shared.cloth(piece.cloth, transform.scale), side: piece.cloth.side === 'front' ? 1 : -1, thick: piece.cloth.thicknessMm * transform.scale }
+  const cloth = piece.cloth && { material: plain ?? materials.shared.cloth(piece.cloth, transform.scale), side: piece.cloth.side === 'front' ? 1 : -1, thick: piece.cloth.thicknessMm * transform.scale }
   /** How far a face is from the middle of the leather, its cloth on it. */
   const faceAt = (side: 1 | -1) => halfThickness + (cloth?.side === side ? cloth.thick : 0)
   const isFinished = piece.edgeFinish?.enabled === true
-  const sideMaterial = isFinished ? edgeMaterialForPiece(piece, materials, skin?.edge ?? materials.assembledSideMaterial) : rawEdge
-  const outlineColor = previewSettings.showPieceOutlines
+  const sideMaterial = plain ?? (isFinished ? edgeMaterialForPiece(piece, materials, skin?.edge ?? materials.assembledSideMaterial) : rawEdge)
+  const outlineColor = shownAs ? shownAs.outline : previewSettings.showPieceOutlines
     ? PIECE_OUTLINE_PALETTE[index % PIECE_OUTLINE_PALETTE.length]
     // A pale hairline would hide the colour of a finished edge.
     : isFinished ? `#${sideMaterial.color.getHexString()}` : PIECE_OUTLINE_NEUTRAL_COLOR
@@ -1936,6 +1940,7 @@ export function rebuildAssembledModel({
   hardware = [],
   laidLeather = new Map(),
   step = null,
+  looks = null,
 }: RebuildAssembledModelParams): AssembledModel {
   const models = new Map<string, AssembledPieceModel>()
   let placements = piecePlacements3d
@@ -2016,6 +2021,7 @@ export function rebuildAssembledModel({
         threadColor,
         threadMm,
         step,
+        shownAs: looks?.get(pieceId),
         foldDrape,
         pressed: { pared: paredOf(pieceId), sink: sinkOf(pieceId) },
         // A flap that closes on its own piece is held by that, open or shut, and folds as joined leather does.

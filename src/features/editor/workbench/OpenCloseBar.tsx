@@ -4,7 +4,7 @@ import { useTranslate } from '../hooks/useTranslate'
 import { fillText } from '../ops/fill-text'
 
 /** Opens and closes the finished piece at the folds nothing sewn holds shut. */
-export function OpenCloseBar({ openClose, film, why }: { openClose: OpenClose; film: OpeningFilm; why: string | null }) {
+export function OpenCloseBar({ openClose, film, why, onPresent }: { openClose: OpenClose; film: OpeningFilm; why: string | null; onPresent?: () => void }) {
   const t = useTranslate()
   const { opening, player } = openClose
   const { closed, isPlaying, reach } = useOpeningPosition(openClose)
@@ -36,6 +36,7 @@ export function OpenCloseBar({ openClose, film, why }: { openClose: OpenClose; f
         onChange={(event) => player.setClosed(Number(event.target.value))}
       />
       <output>{state}</output>
+      {onPresent && <button type="button" onClick={onPresent}>{t('Present')}</button>}
       {isStopped && why && <p role="status">{why}</p>}
     </div>
   )

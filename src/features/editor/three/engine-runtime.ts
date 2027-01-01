@@ -43,6 +43,9 @@ type Bounds3 = {
   maxZ: number
 }
 
+/** What a model that is presented stands on. */
+const PLAIN_GROUND = { mode: 'light', color: '#f3f1ed' } as const
+
 export type CameraFitMode = 'orbit' | 'pattern' | 'top' | 'front' | 'side' | 'step'
 
 const SLOW_FRAME_MS = 250
@@ -308,6 +311,29 @@ export class EngineRuntime {
     this.viewIsFramed = true
     this.framedAspect = camera.aspect
     this.invalidate()
+  }
+
+  /** Looks at the model from one side, as near as `viewFor` says all of it can be seen. */
+  lookAtModel(toCamera: Vector3, viewFor: (fovDeg: number, aspect: number) => { center: Vector3; distance: number }) {
+    const camera = this.perspectiveCamera
+    if (!camera) return
+    const { center, distance } = viewFor(camera.fov, Math.max(camera.aspect, 0.1))
+    const { controls } = this
+    controls.target.copy(center)
+    controls.minDistance = Math.max(0.1, distance * 0.3)
+    controls.maxDistance = Math.max(5.5, distance * 4)
+    camera.up.set(0, 1, 0)
+    camera.position.copy(center).addScaledVector(toCamera, distance)
+    camera.lookAt(center)
+    controls.update()
+    this.viewIsFramed = true
+    this.framedAspect = camera.aspect
+    this.invalidate()
+  }
+
+  /** A plain ground instead of the ruled one. */
+  setPlain(isPlain: boolean) {
+    this.stage.setPlain(isPlain ? PLAIN_GROUND : null)
   }
 
   /** The corners of the box round all that is drawn of the model, in the scene. */

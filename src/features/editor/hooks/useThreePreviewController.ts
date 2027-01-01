@@ -39,6 +39,7 @@ import { foldLinesForPiece } from '../three/assembled-fold-regions'
 import { useOpening } from './useOpening'
 import { useOpeningFilm } from './useOpeningFilm'
 import { useMakingSteps } from './useMakingSteps'
+import { usePresentation, usePresentationMotion, usePresentationPosition } from './usePresentation'
 import { useResize } from './useResize'
 import { useWhatFits } from './useWhatFits'
 import { useSeamAssembly } from './useSeamAssembly'
@@ -475,8 +476,15 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     setSelectedSeamId(null)
     setSelectedShapeIds([...new Set(pieceMeshes.filter(({ pieceId }) => pieceIds.includes(pieceId)).flatMap(({ shapeSegments }) => shapeSegments.map(({ shapeId }) => shapeId)))])
   }, [pieceMeshes, setSelectedSeamId, setSelectedShapeIds])
-  const making = useMakingSteps({ enabled: threePreviewSettings.mode === 'assembled', document: documentState, openedAt: openClose.openedAt, onSelect: selectPieces })
-  const shownStep = making.shown
+  const selectedPieceIds = useMemo(() => {
+    const selected = new Set(selectedShapeIds)
+    return new Set(pieceMeshes.filter(({ shapeSegments }) => shapeSegments.some(({ shapeId }) => selected.has(shapeId))).map(({ pieceId }) => pieceId))
+  }, [pieceMeshes, selectedShapeIds])
+  const presentationPlace = usePresentationPosition()
+  const making = useMakingSteps({ enabled: threePreviewSettings.mode === 'assembled', isPresenting: presentationPlace.position !== null, document: documentState, openedAt: openClose.openedAt, onSelect: selectPieces })
+  const presentation = usePresentation({ place: presentationPlace, making, openClose, document: documentState, selectedPieceIds })
+  const { presented } = presentation
+  const shownStep = presentation.isOpen ? presentation.shown : making.shown
 
   const leatherCoversIn3d = useMemo(
     () => (leatherImageFills.length > 0 ? leatherCovers(leatherImageFills, shapesIn3dView, lineTypes) : NO_COVERS),
@@ -598,6 +606,10 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
   }, [isBridgeReady])
 
   useEffect(() => {
+    if (isBridgeReady) bridgeRef.current?.setPresented(presented)
+  }, [isBridgeReady, presented])
+
+  useEffect(() => {
     const bridge = bridgeRef.current
     if (!isBridgeReady || !bridge) {
       return
@@ -616,6 +628,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     }
     return openClose.player.subscribe(() => bridge.setOpened(openClose.opened()))
   }, [documentState, isBridgeReady, openClose, shownStep])
+  usePresentationMotion({ bridgeRef, presentation, place: presentationPlace, openClose })
 
   useEffect(() => {
     if (isBridgeReady) {
@@ -630,10 +643,6 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
       bridgeRef.current?.setSelection(selectedShapeIds, selectedSeamId)
     }
   }, [isBridgeReady, selectedSeamId, selectedShapeIds])
-  const selectedPieceIds = useMemo(() => {
-    const selected = new Set(selectedShapeIds)
-    return new Set(pieceMeshes.filter(({ shapeSegments }) => shapeSegments.some(({ shapeId }) => selected.has(shapeId))).map(({ pieceId }) => pieceId))
-  }, [pieceMeshes, selectedShapeIds])
   const handleSelectPiece = (pieceId: string) => {
     if (pieceMeshes.some((entry) => entry.pieceId === pieceId)) selectPieces([pieceId])
   }
@@ -1078,6 +1087,7 @@ export function useThreePreviewController(props: ThreePreviewControllerProps) {
     whyItStops: whatFits.filled ? describeStop(whatFits.filled.closing, displayUnit, t) : null,
     film,
     making,
+    presentation,
     whatFits,
     selectedPieceIds,
     handleSelectPiece,

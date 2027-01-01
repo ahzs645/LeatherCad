@@ -12,8 +12,10 @@ import type { ThreeBridgeDocument } from '../three/three-bridge-types'
 const NONE: Tool[] = []
 
 /** The steps of the drawing, and the one the model stands at. Which one that is, is only a way of looking. */
-export function useMakingSteps({ enabled, document, openedAt, onSelect }: {
+export function useMakingSteps({ enabled, isPresenting, document, openedAt, onSelect }: {
   enabled: boolean
+  /** The steps are wanted for showing them to somebody. */
+  isPresenting: boolean
   document: ThreeBridgeDocument
   openedAt: OpenClose['openedAt']
   /** Marks the pieces of a step on the drawing. */
@@ -24,7 +26,7 @@ export function useMakingSteps({ enabled, document, openedAt, onSelect }: {
   const setMaking = api?.actions.setMaking
   const [isOpen, setIsOpen] = useState(false)
   const [stepId, setStepId] = useState<string | null>(null)
-  const isWanted = enabled && state !== undefined && (isOpen || stepId !== null)
+  const isWanted = enabled && state !== undefined && (isOpen || stepId !== null || isPresenting)
   const { shapes, lineTypes, foldLines, patternPieces, stitchHoles, hardwareMarkers, seamConnections, faceJoins, making } = state ?? {}
   const thicknessMm = state?.threePreviewSettings.thicknessMm ?? 1
   const list = useMemo(() => (isWanted ? buildCuttingList({
@@ -62,7 +64,7 @@ export function useMakingSteps({ enabled, document, openedAt, onSelect }: {
     setMaking?.((plan) => withPlan(plan, { own: [...(plan?.own ?? []), { id, text: text.slice(0, 500) }], order }))
   }
   return {
-    enabled, isOpen, setIsOpen, tools: list?.tools ?? NONE, threadMm: list?.thread?.usualMm ?? null, steps, index, shown, plan: making, show, go, change, setPlan, move, add,
+    enabled, list, isOpen, setIsOpen, tools: list?.tools ?? NONE, threadMm: list?.thread?.usualMm ?? null, steps, index, shown, plan: making, show, go, change, setPlan, move, add,
     remove: (id: string) => setMaking?.((plan) => withoutOwnStep(plan, id)),
     reset: () => setPlan({ order: undefined, changes: undefined }),
   }

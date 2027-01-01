@@ -21,6 +21,7 @@ import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import type { LaidLeather } from './joined-models'
 import type { FoldDrapeStore } from './fold-drape-store'
 import type { FilledPockets } from './contents-model'
+import type { PieceLook } from './presentation'
 import type { StepView } from './step-view'
 import type { OutlinePolygon } from './three-bridge-types'
 import type { Bounds2 } from './bridge/geometry-utils'
@@ -105,6 +106,8 @@ export type RebuildAssembledModelParams = CommonRebuildParams & {
   latchedJoinIds?: readonly string[]
   /** Part of the way through being made. */
   step?: StepView | null
+  /** Colours to tell the pieces apart by, instead of the leather they are made of. */
+  looks?: ReadonlyMap<string, PieceLook> | null
   /** Bills, cards and coins in the pockets. */
   filled?: FilledPockets | null
   /** Clasps, magnets and trim, with the piece each is on. */

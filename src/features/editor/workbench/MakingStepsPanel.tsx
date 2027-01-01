@@ -33,7 +33,7 @@ export function MakingStepBar({ making }: { making: MakingSteps }) {
 }
 
 /** Everything there is to do, in order. Read off the drawing, and changed here where one works in another way. */
-export function MakingStepsPanel({ making }: { making: MakingSteps }) {
+export function MakingStepsPanel({ making, onPresent }: { making: MakingSteps; onPresent: () => void }) {
   const t = useTranslate()
   const { enabled, isOpen, setIsOpen, steps, index, plan, setPlan, show, add, reset } = making
   const [text, setText] = useState('')
@@ -63,6 +63,7 @@ export function MakingStepsPanel({ making }: { making: MakingSteps }) {
       ))}
       <div className="button-row">
         <button type="button" disabled={steps.length === 0} onClick={() => show(steps.find(({ isHidden }) => !isHidden)?.id ?? null)}>{t('Show from the start')}</button>
+        <button type="button" disabled={steps.length === 0} onClick={onPresent}>{t('Present')}</button>
         <button type="button" onClick={() => showCuttingList('steps')}>{t('Instructions…')}</button>
       </div>
       <label className="field-stack">

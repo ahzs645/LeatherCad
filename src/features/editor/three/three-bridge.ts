@@ -33,7 +33,7 @@ import { ThreeMaterialManager } from './material-manager'
 import type { PieceMeshData } from './piece-mesh'
 import { EngineRuntime, type CameraFitMode } from './engine-runtime'
 import { panelFrame, panelOnTable, type Panel } from './panel-on-table'
-import { FILM_LOOKS, FILM_VIEWS, filmViews, type FilmFrame, type FilmSettings } from './opening-film'
+import { FILM_LOOKS, FILM_VIEWS, filmViews, viewOf, type FilmFrame, type FilmSettings } from './opening-film'
 import {
   ASSEMBLED_DRAPE_MESH_NAME,
   captureCoupledLeatherSurface,
@@ -45,6 +45,7 @@ import type { ResolvedFaceJoin } from '../assembly/face-join-spots'
 import type { FaceJoinGap } from './face-join-placement'
 import type { FilledPockets } from './contents-model'
 import type { StepView } from './step-view'
+import type { Presented } from './presentation'
 import type { LaidLeather } from './joined-models'
 import type { RollPlan } from './opening'
 import { poseFromPlacement } from './piece-pose'
@@ -124,6 +125,12 @@ const SELECTED_SEAM_LINE = { color: LINKED_POINT_COLOR, width: 5 }
 /** Marker radius as a share of its distance to the camera, so it keeps its size on screen. */
 const LINKED_MARKER_SIZE = 0.009
 
+/** What helps while working on it and gets in the way of a picture. */
+const WITHOUT_MARKS = { showSeams: false, showEdgeLabels: false, showPieceOutlines: false, showFoldStressOverlay: false, showFoldClashOverlay: false } as const
+
+/** From the piece to the camera while it is presented: where whoever makes it sits. */
+const PRESENTED_FROM = new Vector3(0.35, 1.1, 0.8).normalize()
+
 /** How far it closes, counted over the flaps on the strip and the strip itself. */
 const reachOf = ({ plan: { flapSteps, stepCount }, model }: { plan: RollPlan; model: RolledModel }) => (flapSteps + model.reach() * stepCount) / (flapSteps + stepCount)
 
@@ -163,6 +170,7 @@ export class ThreeBridge {
   private opened: OpenedLeather | null = null
   private filled: FilledPockets | null = null
   private step: StepView | null = null
+  private presented: Presented | null = null
   private isTurnedOver = false
   private readonly laidLeather: LaidLeather = new Map()
   private readonly openLeather: LaidLeather = new Map()
@@ -268,7 +276,8 @@ export class ThreeBridge {
   }
 
   private fitControlsToModel() {
-    if (!this.fitAfterRebuild) {
+    // What is presented is framed once it is all there, see `framePresented`.
+    if (!this.fitAfterRebuild || this.presented) {
       return
     }
     this.runtimeManager.fitControlsToModel(this.modelRoot, this.step ? 'step' : cameraForMode(this.threePreviewSettings))
@@ -371,8 +380,8 @@ export class ThreeBridge {
       seamConnections: this.seamConnections,
       faceJoins: this.faceJoins,
       // A step marks what it is about itself.
-      selectedShapeIds: this.step ? [] : this.selection.shapeIds,
-      selectedSeamId: this.step ? null : this.selection.seamId,
+      selectedShapeIds: this.step || this.presented ? [] : this.selection.shapeIds,
+      selectedSeamId: this.step || this.presented ? null : this.selection.seamId,
     })
     this.modelRoot.updateMatrixWorld(true)
     this.runtimeManager.setMarkedLines('selected-shapes', pathSegments(shapes, this.placeOnLeather), SELECTION_LINE)
@@ -578,7 +587,7 @@ export class ThreeBridge {
       piecePlacements3d: opened?.placements ?? this.piecePlacements3d,
       seamConnections: this.seamConnections,
       stitchPairs: this.stitchPairs,
-      previewSettings: this.threePreviewSettings,
+      previewSettings: this.presented ? { ...this.threePreviewSettings, ...WITHOUT_MARKS, explodedFactor: 0 } : this.threePreviewSettings,
       pieceMeshes: this.pieceMeshes,
       transform: this.transform,
       documentBounds,
@@ -610,8 +619,10 @@ export class ThreeBridge {
       foldDrape: opened ? NO_DRAPE : this.foldDrape,
       faceJoins: this.faceJoins,
       releasedJoinIds: opened?.releasedJoinIds,
-      filled: this.step ? null : this.filled,
+      // Cards and money in the way of a piece would hide it.
+      filled: this.step || this.presented?.looks ? null : this.filled,
       step: this.step,
+      looks: this.presented?.looks,
       latchedJoinIds: opened?.roll && opened.roll.closed >= 1 && !this.isOverfull() ? opened.releasedJoinIds : [],
       hardware: this.hardware,
       laidLeather: opened?.roll ? this.openLeather : this.step ? new Map() : this.laidLeather,
@@ -799,7 +810,7 @@ export class ThreeBridge {
     if (this.disposed || this.filming) return null
     const [settings, selection] = [this.threePreviewSettings, this.selection]
     this.filming = true
-    this.threePreviewSettings = { ...settings, showSeams: false, showEdgeLabels: false, showPieceOutlines: false, showFoldStressOverlay: false, showFoldClashOverlay: false }
+    this.threePreviewSettings = { ...settings, ...WITHOUT_MARKS }
     this.linkedMarker.visible = false
     this.materialManager.shared.showOutlines(false)
     this.setSelection([], null)
@@ -860,6 +871,39 @@ export class ThreeBridge {
     }
   }
 
+  /** Shown to somebody: on a plain ground, without marks, and with the pieces coloured. Null goes back to work. */
+  setPresented(presented: Presented | null) {
+    if (this.disposed || this.presented === presented) return
+    this.closeCoupledTrial()
+    const isNew = (this.presented === null) !== (presented === null)
+    this.presented = presented
+    if (isNew) this.runtimeManager.setPlain(presented !== null)
+    this.rebuildInPlace()
+    if (!isNew) return
+    if (presented) this.framePresented()
+    else this.fitControlsToModel()
+  }
+
+  /** How far the piece that is put on hangs over its place: 1 as the step has it, 0 once it lies there. */
+  setLift(liftMm: number) {
+    const { step } = this
+    if (this.disposed || !step?.raised || step.raised.liftMm === liftMm) return
+    this.step = { ...step, raised: { ...step.raised, liftMm } }
+    this.rebuildInPlace()
+  }
+
+  /** All that it takes up while it opens and shuts, so that nothing of it leaves the picture. */
+  private framePresented() {
+    const { presented, opened, runtimeManager } = this
+    if (!presented) return
+    const corners = this.step ? runtimeManager.modelCorners(this.modelRoot) : [0, 0.5, 1].flatMap((closed) => {
+      this.setOpened(presented.openedAt(closed))
+      return runtimeManager.modelCorners(this.modelRoot)
+    })
+    if (!this.step) this.setOpened(opened)
+    if (corners.length > 0) runtimeManager.lookAtModel(PRESENTED_FROM, (fovDeg, aspect) => viewOf(corners, PRESENTED_FROM, fovDeg, aspect))
+  }
+
   /** `step` shows it part of the way through being made. */
   updateDocument(document: ThreeBridgeDocument, opened: OpenedLeather | null = null, step: StepView | null = null) {
     this.opened = opened
@@ -883,6 +927,7 @@ export class ThreeBridge {
       document.faceJoins ?? [],
     )
     this.fitAfterRebuild = true
+    if (!isFramed) this.framePresented()
   }
 
   async updatePresentation(presentation: ThreeBridgePresentationState) {
@@ -1140,9 +1185,9 @@ export class ThreeBridge {
     if (this.filming) return
     // The engine viewport measures its own container.
     this.runtimeManager.resize()
-    if (this.runtimeManager.needsReframe) {
-      this.runtimeManager.fitControlsToModel(this.modelRoot, cameraForMode(this.threePreviewSettings))
-    }
+    if (!this.runtimeManager.needsReframe) return
+    if (this.presented) this.framePresented()
+    else this.runtimeManager.fitControlsToModel(this.modelRoot, this.step ? 'step' : cameraForMode(this.threePreviewSettings))
   }
 
   dispose() {

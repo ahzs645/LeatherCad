@@ -22,6 +22,7 @@
 
 import type { PieceCloth } from '../cad/cad-types'
 import { CLOTHS } from '../ops/piece-cloth'
+import type { PieceLook } from './presentation'
 import {
   Color,
   DataTexture,
@@ -196,6 +197,14 @@ export class SharedMaterials {
   /** Edges that a step is about. */
   worked() {
     return this.reuse('worked', () => new MeshStandardMaterial({ color: '#f97316', emissive: '#f97316', emissiveIntensity: 0.55, roughness: 0.6, metalness: 0 }))
+  }
+
+  /** Leather in a colour of its own, so that one piece can be told from the next. */
+  presented({ color, isFaint = false }: PieceLook) {
+    return this.reuse(`presented:${color}:${isFaint}`, () => new MeshStandardMaterial({
+      // The light on the plain ground is bright: this much darker it comes out as the colour that was asked for.
+      color: new Color(color).multiplyScalar(0.42), roughness: 0.85, metalness: 0, envMapIntensity: 0.5, ...(isFaint ? { transparent: true, opacity: 0.16, depthWrite: false } : {}),
+    }))
   }
 
   /** Rivets, snaps and the rest of what is punched through leather. */

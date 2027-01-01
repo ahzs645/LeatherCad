@@ -1,0 +1,92 @@
+/* A pattern shown to somebody: the 3D view over the whole window. */
+.app-shell .workbench-three-viewport.is-presenting {
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  border: 0;
+  border-radius: 0;
+}
+
+.presentation-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border-color);
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 20px;
+  }
+}
+
+.presentation-pieces {
+  display: flex;
+  flex-basis: 100%;
+  gap: 6px;
+  overflow-x: auto;
+
+  .app-shell & button {
+    flex: none;
+    gap: 6px;
+  }
+
+  .app-shell & button[aria-pressed='true'] {
+    border-color: var(--accent-border);
+    background: var(--cad-accent-soft);
+    font-weight: 600;
+  }
+}
+
+.presentation-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.presentation-foot {
+  display: grid;
+  gap: 12px;
+  padding: 14px 20px 18px;
+  border-top: 1px solid var(--border-color);
+}
+
+/* As tall for a step with much to say as for one without, so the model stays where it is. */
+.presentation-said {
+  min-height: 92px;
+
+  h3 {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.3;
+  }
+
+  ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    color: var(--text-muted-strong);
+    font-size: 14px;
+  }
+}
+
+.presentation-way {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  input {
+    flex: 1;
+    min-width: 0;
+  }
+
+  output {
+    min-width: 64px;
+    color: var(--text-muted-strong);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+}
