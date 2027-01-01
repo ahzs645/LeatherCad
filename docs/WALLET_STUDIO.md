@@ -18,6 +18,12 @@ Both are independent reconstructions. The maker’s roughly 30 mm and 40 mm dept
 
 **Fit & build** measures the closed studio mesh including bends, thread and hardware. The native editor uses a separate folding approximation, so its outer dimensions can differ. For a tight case or bag, use the measured outside of a loaded physical prototype. The Book study includes the hidden ID lining and the note stops. The maker’s extra side ticket slit and large rear cutout are omitted because their cutting geometry is uncertain.
 
+## Check the angle against the original clip
+
+Choose **Draft → Patterns → Wallets**, select **Mini trifold wallet** or **Stra mini book trifold**, then choose **Customize in Wallet studio → Motion**. Select a named pose or move the slider to check the opening sequence. **Add photo or video** places a local reference under the model. Adjust **Model opacity** or switch on **Contours** to see where the edges line up. **Save pose GLB** exports the current fitted model.
+
+Motion follows the timing and framing of each original clip at 15 samples per second. The public app includes the fitted poses only. Supply the corresponding uncropped clip for a synchronized overlay. Other photos and videos need manual comparison. Frames with insufficient evidence have no model. Use **3D view** to evaluate edits to the pattern dimensions.
+
 ## Work from a photo or clip
 
 1. **Measure** a local still or video. With video, scrub or use **Find clear frames**. It samples three frames per interval and keeps the one with the most defined edges in each of up to eight intervals. It may favour a textured background. Select a thumbnail, fine-tune the time and choose **Use frame**. The named times in the study menu apply only to the original clips. For unsupported codecs use a still image.

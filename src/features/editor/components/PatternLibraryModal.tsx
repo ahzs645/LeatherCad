@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { DocFile } from '../cad/cad-types'
-import { isFound, LIBRARY_PATTERNS, PATTERN_KINDS, pictureOf, type PatternCredit, type PatternKind } from '../data/pattern-library'
+import { isFound, LIBRARY_PATTERNS, PATTERN_KINDS, pictureOf, type LibraryPattern, type PatternKind } from '../data/pattern-library'
 import { useTranslate } from '../hooks/useTranslate'
 import { showPatternLibrary } from '../ops/pattern-library-store'
 import { showWalletStudio } from '../wallet-reference/studio-store'
@@ -20,7 +20,7 @@ type PatternLibraryModalProps = {
   onRemoveOwn: (entryId: string) => void
 }
 type View = PatternKind | 'all' | 'own'
-type Shown = { key: string; id: string; name: string; about: string; picture?: string; credit?: PatternCredit; kept?: TemplateRepositoryEntry }
+type Shown = Omit<LibraryPattern, 'kind'> & { key: string; picture?: string; kept?: TemplateRepositoryEntry }
 
 /** What a drawing comes to, read and counted once somebody looks at it. */
 const summaries = new WeakMap<DocFile, PatternSummary>()
@@ -71,7 +71,7 @@ export function PatternLibraryModal({ own, onOpenPattern, onOpenOwn, onKeep, onR
   const shown = useMemo<Shown[]>(() => {
     const kept = mine.map((entry) => ({ key: `own:${entry.id}`, id: entry.id, name: entry.name, about: t('Kept in this browser.'), kept: entry }))
     if (view === 'own') return kept.filter((entry) => isFound([entry.name], looked))
-    const all = LIBRARY_PATTERNS.filter(({ kind }) => view === 'all' || kind === view).map(({ kind, ...entry }) => ({ ...entry, name: t(entry.name), about: t(entry.about), key: entry.id, picture: pictureOf(entry.id), said: [entry.name, entry.about, t(entry.name), t(entry.about), t(PATTERN_KINDS.find(({ id }) => id === kind)!.name)] }))
+    const all = LIBRARY_PATTERNS.filter(({ kind }) => view === 'all' || kind === view).map(({ kind, ...entry }) => ({ ...entry, name: t(entry.name), about: t(entry.about), key: entry.id, picture: pictureOf(entry.id), said: [entry.name, entry.about, entry.credit?.author ?? '', entry.credit?.title ?? '', t(entry.name), t(entry.about), t(PATTERN_KINDS.find(({ id }) => id === kind)!.name)] }))
     return [...all.filter(({ said }) => isFound(said, looked)), ...(view === 'all' ? kept.filter((entry) => isFound([entry.name], looked)) : [])]
   }, [mine, view, looked, t])
   const chosen = shown.find(({ key }) => key === chosenKey) ?? null
@@ -104,7 +104,7 @@ export function PatternLibraryModal({ own, onOpenPattern, onOpenOwn, onKeep, onR
       </>}
     >
       <div className="window-nav">
-        <button type="button" onClick={() => { close(); showWalletStudio() }}>{t('Wallet studio')}</button>
+        <button type="button" onClick={() => { close(); showWalletStudio(chosen?.walletDesign) }}>{t('Wallet studio')}</button>
         <label className="field-stack"><span>{t('Search')}</span><input type="search" value={looked} onChange={(event) => setLooked(event.target.value)} /></label>
         <nav aria-label={t('Kinds of pattern')}>
           {views.map(([id, label, count]) => <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>{label} <small>{count}</small></button>)}
@@ -136,6 +136,12 @@ export function PatternLibraryModal({ own, onOpenPattern, onOpenOwn, onKeep, onR
           <div className="window-section">
             <h3>{chosen.name}</h3>
             <p>{chosen.about}</p>
+            {chosen.walletDesign && (
+              <button type="button" data-testid="pattern-customize-wallet" onClick={() => {
+                close()
+                showWalletStudio(chosen.walletDesign)
+              }}>{t('Customize in Wallet studio')}</button>
+            )}
             {!counted ? <p className="hint">{t('Counting…')}</p> : facts?.length ? <dl className="fact-list">{facts.map(([what, value]) => <Fragment key={what}><dt>{what}</dt><dd>{value}</dd></Fragment>)}</dl> : <p className="hint">{t('No pieces yet')}</p>}
           </div>
           {chosen.credit && (

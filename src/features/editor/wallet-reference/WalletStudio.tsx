@@ -12,11 +12,13 @@ import { WalletControls } from './WalletControls'
 import { ComparePanel, FrameRail, type Comparison } from './WalletCompare'
 import { WalletDraft } from './WalletDraft'
 import { WalletPreview, type WalletInitialPose } from './WalletPreview'
+import { WalletMotion } from './WalletMotion'
 import { WalletReview } from './WalletReview'
 import './studio.css'
 
 const views = [
   { id: 'model', label: '3D view', path: 'M12 2l9 5v10l-9 5-9-5V7l9-5zM3 7l9 5 9-5M12 12v10' },
+  { id: 'motion', label: 'Motion', path: 'M5 4v16l14-8z' },
   { id: 'draft', label: 'Pattern', path: 'M3 4h9v16H3zM16 4h5v6h-5zM16 14h5v6h-5zM6 7h3M6 17h3' },
   { id: 'measure', label: 'Measure', path: 'M3 6h4l2-3h6l2 3h4v14H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0' },
   { id: 'review', label: 'Fit & build', path: 'M5 5h14v16H5zM9 3h6v4H9zM8 14l3 3 5-6' },
@@ -45,11 +47,11 @@ function jsonFile(name: string, data: object) {
   downloadFile(name, JSON.stringify(data, null, 2) + '\n', 'application/json;charset=utf-8')
 }
 
-export function WalletStudio({ initialDesign = 'trifold', frames, onOpen, onTrace, hasDrawing, session, onSession }: Props) {
+export function WalletStudio({ initialDesign, frames, onOpen, onTrace, hasDrawing, session, onSession }: Props) {
   const [history, setHistory] = useState<History>(() => session?.history ?? {
     trifold: [walletRecipe('trifold')], book: [walletRecipe('book')],
   })
-  const [design, setDesign] = useState<WalletDesign>(() => session?.design ?? initialDesign)
+  const [design, setDesign] = useState<WalletDesign>(() => initialDesign ?? session?.design ?? 'trifold')
   const [view, setView] = useState<View>('model')
   const [frameIds, setFrameIds] = useState<Partial<Record<WalletDesign, string>>>({})
   const [frameVersions, setFrameVersions] = useState({ trifold: 0, book: 0 })
@@ -175,6 +177,9 @@ export function WalletStudio({ initialDesign = 'trifold', frames, onOpen, onTrac
             <WalletPreview key={poseVersion} doc={doc} spec={spec} initialPose={comparison?.pose ?? inspection} />
             {comparison && <ComparePanel still={comparison} onClose={() => setComparison(undefined)} onMeasure={() => changeView('measure')} />}
           </div>
+          {view === 'motion' && <div className="wr-pane">
+            <WalletMotion key={design} design={design} />
+          </div>}
           <div hidden={view !== 'draft'} className="wr-pane">
             <WalletDraft doc={doc} spec={spec} onInspect3D={(highlight) => {
               setComparison(undefined)

@@ -37,3 +37,23 @@ describe('the pattern library', () => {
     expect(isFound(['Tote bag'], '  ')).toBe(true)
   })
 })
+
+describe('wallet studio patterns in the library', () => {
+  it.each([
+    ['mini-trifold', 'trifold', 10, 'transit'],
+    ['stra-mini', 'book', 14, 'page'],
+  ] as const)('%s supplies an independent copy of the editable draft', async (id, design, count, detail) => {
+    const entry = LIBRARY_PATTERNS.find((item) => item.id === id)
+    expect(entry?.walletDesign).toBe(design)
+    expect(entry?.kind).toBe('wallet')
+    const first = (await readLibraryPattern(id))!
+    const second = (await readLibraryPattern(id))!
+    expect(first.patternPieces).toHaveLength(count)
+    expect(first.patternPieces?.some((item) => item.id.includes(detail))).toBe(true)
+    expect(first.projectMemo).toContain(entry!.credit!.url)
+    expect(first.objects).not.toBe(second.objects)
+    expect(first.faceJoins?.length).toBeGreaterThan(0)
+    expect(first.threePreviewSettings?.foldTimeline).toHaveLength(3)
+    expect(summarisePattern(first).facts(same, 'mm')).toContainEqual(['Pieces', String(count)])
+  })
+})

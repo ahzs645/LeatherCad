@@ -4,8 +4,8 @@
  *   pnpm dev --port 5199                              # in one terminal
  *   node scripts/pattern-library-pictures.mjs [id …]  # in another; all of them without an id
  *
- * Every pattern is opened from the library, closed the way a maker does it, and cropped to
- * what was made. `--base-url=…` when the app is served elsewhere.
+ * Studio wallets use their fitted 3D poses so the card pocket and coin box are visible.
+ * Other patterns use the editor's 3D view. Use `--base-url=…` for a different dev server.
  */
 
 import fs from 'node:fs'
@@ -20,6 +20,7 @@ const wanted = args.filter((arg) => !arg.startsWith('--'))
 const out = path.resolve('public/patterns')
 /** How far a wallet is closed in its picture: far enough to stand, and its inside still shows. */
 const CLOSED = 0.42
+const studioPoses = new Map([['mini-trifold', ['t', 66]], ['stra-mini', ['b', 163]]])
 const [WIDTH, HEIGHT] = [480, 360]
 
 fs.mkdirSync(out, { recursive: true })
@@ -50,7 +51,11 @@ const madeIn = (shot, isCropped = false) => page.evaluate(async ({ source, width
   pen.drawImage(image, 0, 0)
   // The table and its grid are pale and grey. What was made is darker or has a colour.
   const { data } = pen.getImageData(0, 0, image.width, image.height)
-  const isMade = (at) => { const [r, g, b] = [data[at], data[at + 1], data[at + 2]]; return Math.max(r, g, b) < 110 || (r - b > 24 && r > g) }
+  const isMade = (at) => {
+    if (data[at + 3] < 64) return false
+    const [r, g, b] = [data[at], data[at + 1], data[at + 2]]
+    return Math.max(r, g, b) < 110 || (r - b > 24 && r > g)
+  }
   const [columns, rows] = [new Uint32Array(image.width), new Uint32Array(image.height)]
   for (let y = 0; y < image.height; y += 1) for (let x = 0; x < image.width; x += 1) if (isMade((y * image.width + x) * 4)) { columns[x] += 1; rows[y] += 1 }
   const ends = (line) => [line.findIndex((many) => many > 3), line.length - 1 - [...line].reverse().findIndex((many) => many > 3)]
@@ -71,7 +76,17 @@ const madeIn = (shot, isCropped = false) => page.evaluate(async ({ source, width
   return { share, picture: [...new Uint8Array(await blob.arrayBuffer())] }
 }, { source: `data:image/png;base64,${shot.toString('base64')}`, width: WIDTH, height: HEIGHT, isCropped })
 
-for (const id of ids) {
+async function pictureOf(id) {
+  const pose = studioPoses.get(id)
+  if (pose) {
+    const png = await page.evaluate(async ([clip, index]) => {
+      const { createMotionStage } = await import('/scripts/wallet-motion/stage.js')
+      const stage = createMotionStage()
+      try { return await stage.frame(clip, index, 2, { orbit: [0, 0] }) }
+      finally { stage.dispose() }
+    }, pose)
+    return (await madeIn(Buffer.from(png.split(',')[1], 'base64'), true)).picture
+  }
   await openPattern(page, id)
   await page.getByTestId('workspace-mode-3d').click()
   const close = page.locator('.workbench-three-seams').getByRole('button', { name: 'Close seams' })
@@ -89,7 +104,11 @@ for (const id of ids) {
     await page.mouse.wheel(0, -240)
     await page.waitForTimeout(1200)
   }
-  const picture = (await madeIn(await canvas.screenshot(), true)).picture
+  return (await madeIn(await canvas.screenshot(), true)).picture
+}
+
+for (const id of ids) {
+  const picture = await pictureOf(id)
   fs.writeFileSync(path.join(out, `${id}.webp`), Buffer.from(picture))
   console.log(`${id}: ${(picture.length / 1024).toFixed(0)} KB`)
 }

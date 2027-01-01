@@ -10,7 +10,7 @@ export function WalletStudioHost({ onOpen }: { onOpen: (doc: DocFile) => void })
   const [session, setSession] = useState<WalletSession>()
   return design ? (
     <Suspense fallback={null}>
-      <StudioWindow initialDesign={design} onOpen={onOpen} session={session} onSession={setSession} />
+      <StudioWindow initialDesign={design === 'resume' ? undefined : design} onOpen={onOpen} session={session} onSession={setSession} />
     </Suspense>
   ) : null
 }
