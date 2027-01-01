@@ -155,6 +155,20 @@ export const JAPANESE_WORKBENCH: Record<string, string> = {
   'Clearance (mm)': 'すき間 (mm)',
   'Neutral axis ratio': '中立軸の比率',
   Stiffness: '硬さ',
+  // Showing it to somebody
+  Present: 'プレゼンテーション',
+  'Leave the presentation': 'プレゼンテーションを終了',
+  'What is shown': '表示するもの',
+  'The whole piece': '作品全体',
+  'Reading the drawing…': '図面を読み込んでいます…',
+  Play: '再生', Pause: '一時停止', Slide: 'スライド',
+  '{step} of {count}': '{step} / {count}',
+  'The finished piece': '完成した作品',
+  'Where {piece} sits': '{piece}の位置',
+  '{piece} on its own': '{piece}だけ',
+  'The {count} pieces': '{count} 枚のパーツ',
+  'Folded shut': '折りたたんだ状態',
+
   // Making it, step by step
   'Round corners': '角の丸め',
   'Thread ends': '糸端の始末',

@@ -1,12 +1,17 @@
 # Making steps
 
 Every pattern comes with the steps to make it. They are read off the drawing, so they
-change when it does. The same list is used in three places:
+change when it does. The same list is used in four places:
 
 - **3D › Making steps** shows them one by one on the model: what is glued so far, which
   edges and holes the step is about, and whether the pieces lie flat or stand up.
 - **Output › Making instructions** prints them with a picture for each step, the tools and
   the materials. It saves as PDF or for Word.
+- **Present**, in the steps panel and beside Open/Close, shows the pattern to somebody as
+  slides over the whole window: the finished piece, its pieces, each joining step, and the
+  piece folding shut. Choose one piece at the top to see where it sits, what it looks like on
+  its own and only the steps it takes part in; it is orange and the rest see-through. Arrow
+  keys turn the slides, the space bar plays them and Esc leaves. Nothing of it is saved.
 - The project file keeps what you changed: your notes, steps you added, left out, ticked or
   moved, and the choices below. The rest is worked out again when it is opened.
 

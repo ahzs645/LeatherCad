@@ -31,7 +31,7 @@ const SAID_IN = ['t', 'sayNow', 'translateNow']
 /** Fields of a list or a table whose text ends up on a button or beside a field. */
 const SHOWN = ['label', 'title', 'hint', 'name', 'value', 'message', 'disabledReason']
 /** Drawn paths of the icons, keys of the keyboard and names of errors. */
-const NOT_SAID = /^(?:M[\d.]+[ aAhHvVlLqcC-].*|Enter|Escape|Arrow\w+|\w+Error)$/
+const NOT_SAID = /^(?:M[\d.]+[ aAhHvVlLqcC-].*|Enter|Escape|Arrow\w+|Page(?:Up|Down)|\w+Error)$/
 /** A sentence, not an id: a capital first and a space or a lower-case letter after it. */
 const isSentence = (text: string) => /^[A-Z][^A-Z]*[ a-z]/.test(text) && !/^[A-Z]\w*-/.test(text) && !NOT_SAID.test(text)
 
