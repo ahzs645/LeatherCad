@@ -13,6 +13,12 @@
   overflow: hidden;
 }
 .wallet-studio {
+  /* The window around it may be dark. Fields and menus in here are not. */
+  color-scheme: light;
+  --app-text: #253532;
+  --surface-input: #fff;
+  --cad-field-bg: #fff;
+  --cad-field-border: #cdd3cc;
   --wr-ink: #253532;
   --wr-muted: #61716a;
   --wr-line: #d6dcd7;
@@ -169,12 +175,12 @@
 .wallet-studio .wr-segment { display: inline-flex; border-radius: 6px; border: 1px solid var(--wr-line); padding: 2px; background: #f8f8f4; }
 .wallet-studio .wr-segment button { min-width: 58px; padding: 5px 10px; border-radius: 4px; color: var(--wr-muted); }
 .wallet-studio .wr-segment button[aria-pressed="true"] { color: var(--wr-paper); background: var(--wr-accent); }
-.wallet-studio .wr-swatches { display: flex; justify-content: space-between; gap: 6px; }
+.wallet-studio .wr-swatches { display: flex; justify-content: space-between; gap: 2px; }
 .wallet-studio .wr-swatches button { padding: 3px; border-radius: 50%; border: 1.5px solid transparent; }
 .wallet-studio .wr-swatches button[aria-pressed="true"] { border-color: var(--wr-accent); }
 .wallet-studio .wr-swatches span {
   display: flex; align-items: center; justify-content: center; border-radius: 50%;
-  width: clamp(24px, 2.35vw, 37px); height: auto; aspect-ratio: 1;
+  width: clamp(22px, 2vw, 30px); height: auto; aspect-ratio: 1;
   box-shadow: inset 0 1px 4px #0003, 0 1px 2px #0002;
 }
 .wallet-studio .wr-swatches span::after { content: ""; width: 75%; border-top: 1.5px dashed; transform: rotate(-30deg); }

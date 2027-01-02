@@ -29,6 +29,7 @@ import { useHardwareMarkerActions } from './hooks/useHardwareMarkerActions'
 import { useLoadedDocumentActions } from './hooks/useLoadedDocumentActions'
 import { useSketchGroupActions } from './hooks/useSketchGroupActions'
 import { useHistoryActions } from './hooks/useHistoryActions'
+import { useSaveShortcut } from './hooks/useSaveShortcut'
 import { useEditorStateActions } from './hooks/useEditorStateActions'
 import { useSelectionActions } from './hooks/useSelectionActions'
 import { useTransformActions } from './hooks/useTransformActions'
@@ -465,7 +466,7 @@ export function useEditorScreenController() {
     currentSnapshot,
     applyEditorSnapshot,
   })
-  const { handleUndo, handleRedo } = historyActions
+  const { handleUndo, handleRedo, handleStartHistoryHere } = historyActions
 
   const selectionActions = useSelectionActions({
     dimensionLines,
@@ -895,10 +896,11 @@ export function useEditorScreenController() {
     setShowMobileMenu,
   })
   const { handleSaveJson, handleSaveLcc, handleLoadPreset } = fileActions
+  useSaveShortcut(handleSaveJson)
   const interchangePanels = useInterchangePanels()
 
   const recovery = useDraftRecovery({ buildDoc: buildCurrentDocFile, applyLoadedDocument,
-    activeLocalDocumentId, setActiveLocalDocumentId, setStatus, autoSaveEnabled })
+    activeLocalDocumentId, setActiveLocalDocumentId, setStatus, autoSaveEnabled, onReopened: handleStartHistoryHere })
   const { noteStart, isUntouched } = useUntouchedStart(buildCurrentDocFile)
 
   useAutoSave({
@@ -931,8 +933,8 @@ export function useEditorScreenController() {
     if (shapes.length > 0 || foldLines.length > 0 || stitchHoles.length > 0) return
     demoAutoLoadedRef.current = true
     const stillAtStart = beginStartupDemo()
-    void handleLoadPreset(undefined, stillAtStart, noteStart)
-  }, [beginStartupDemo, recovery.ready, recovery.restored, panelState.loadDemoOnStartup, shapes.length, foldLines.length, stitchHoles.length, handleLoadPreset, noteStart])
+    void handleLoadPreset(undefined, stillAtStart, () => { noteStart(); handleStartHistoryHere() })
+  }, [beginStartupDemo, recovery.ready, recovery.restored, panelState.loadDemoOnStartup, shapes.length, foldLines.length, stitchHoles.length, handleLoadPreset, noteStart, handleStartHistoryHere])
 
   // Surface a one-shot status banner if a newer build is bundled (source v1.7.0).
   const versionCheckRanRef = useRef(false)

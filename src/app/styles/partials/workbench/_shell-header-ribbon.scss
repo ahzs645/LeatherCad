@@ -182,7 +182,8 @@
 .workbench-header-tabs {
   display: flex;
   align-items: center;
-  justify-content: center;
+  /* "safe": with no room for all of them the first stays in reach, and the rest scroll. */
+  justify-content: safe center;
   gap: 4px;
   min-width: 0;
   overflow-x: auto;

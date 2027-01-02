@@ -416,15 +416,16 @@ export function WorkbenchThreePreviewInspector({
           </label>
         )}
         {threePreviewSettings.mode === 'assembled' && (
-          <>
-            <button type="button" onClick={exportCoupledSurface}>{t('Export coupled surface')}</button>
+          <details className="simulation-trial">
+            <summary>{t('Leather simulation (experimental)')}</summary>
+            <button type="button" onClick={exportCoupledSurface}>{t('Export the joined surface')}</button>
             <label className="field-row">
               <span>{t('Physical steps')}</span>
               <input type="number" min={1} step={1} value={coupledSteps} disabled={coupledBusy}
                 onChange={event => setCoupledSteps(Number(event.target.value))} />
             </label>
-            <button type="button" onClick={() => void runCoupledTrial('webgpu')} disabled={coupledBusy}>{t('Run coupled WebGPU trial')}</button>
-            <button type="button" onClick={() => void runCoupledTrial('cpu')} disabled={coupledBusy}>{t('Run coupled CPU trial')}</button>
+            <button type="button" onClick={() => void runCoupledTrial('webgpu')} disabled={coupledBusy}>{t('Run on the graphics card')}</button>
+            <button type="button" onClick={() => void runCoupledTrial('cpu')} disabled={coupledBusy}>{t('Run on the processor')}</button>
             {coupledBusy && <p role="status">{t('Solving all visible panels together…')} {activeTrial?.progress}/{coupledSteps}</p>}
             {coupledReport && (
               <p role="status">
@@ -435,7 +436,7 @@ export function WorkbenchThreePreviewInspector({
               <button type="button" onClick={closeCoupledTrial}>{t(coupledBusy ? 'Cancel trial' : 'Close trial')}</button>
             )}
             {surfaceExportError && <p role="alert">{t(surfaceExportError)}</p>}
-          </>
+          </details>
         )}
         {threePreviewSettings.mode === 'final' && (
           <div className="field-row">

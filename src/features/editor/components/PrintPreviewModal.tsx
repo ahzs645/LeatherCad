@@ -50,7 +50,7 @@ type PrintPreviewModalProps = {
   printPlan: PrintPlan | null
   showPrintAreas: boolean
   onTogglePrintAreas: () => void
-  onFitView: () => void
+  onFitPages: () => void
   onOpenPrintTiles: () => void
 }
 
@@ -94,7 +94,7 @@ export function PrintPreviewModal({
   printPlan,
   showPrintAreas,
   onTogglePrintAreas,
-  onFitView,
+  onFitPages,
   onOpenPrintTiles,
 }: PrintPreviewModalProps) {
   const t = useTranslate(), tileId = useId()
@@ -133,7 +133,7 @@ export function PrintPreviewModal({
     <ModalWindow
       title={t('Print Preview + Tiling', 'Print preview and tiles')} size="l" onClose={onClose}
       footer={<>
-        <button type="button" onClick={onFitView}>{t('Fit to content')}</button>
+        <button type="button" onClick={onFitPages} disabled={!printPlan}>{t('Use enough pages')}</button>
         <button type="button" className="button-primary" onClick={onOpenPrintTiles} disabled={!printPlan}>{t('Open Printable Tiles', 'Open printable tiles')}</button>
       </>}
     >
@@ -192,7 +192,7 @@ export function PrintPreviewModal({
               </ul>
               {(printPlan.sourceBounds.width * printPlan.effectiveScaleX > printPlan.contentWidthMm + 0.001 ||
                 printPlan.sourceBounds.height * printPlan.effectiveScaleY > printPlan.contentHeightMm + 0.001) && (
-                <p className="window-notice is-problem" role="status">{t('The drawing exceeds these pages at this scale. Increase the tile count to print the complete pattern.')}</p>
+                <p className="window-notice is-problem" role="status">{t('The drawing exceeds these pages at this scale. Choose “Use enough pages” to print the complete pattern.')}</p>
               )}
               {printRulerInside && printPlan.tiles.length > 1 && (
                 <label className="field-row">

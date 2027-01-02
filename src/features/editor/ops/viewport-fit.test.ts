@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitViewportToBounds, fitViewportToShapes } from './viewport-fit'
+import { isAllInView, fitViewportToBounds, fitViewportToShapes } from './viewport-fit'
 
 describe('fitViewportToBounds', () => {
   it('centers bounds and scales them inside the viewport margin', () => {
@@ -23,4 +23,11 @@ describe('fitViewportToBounds', () => {
     expect(covered.y).toBeCloseTo(100)
     expect(covered.y + 100 * covered.scale).toBeCloseTo(400 - 32 - 40)
   })
+})
+
+it('tells whether the whole drawing is in view', () => {
+  const bounds = { minX: 0, minY: 0, width: 100, height: 50 }
+  expect(isAllInView(bounds, { x: 10, y: 10, scale: 2 }, { width: 220, height: 120 })).toBe(true)
+  expect(isAllInView(bounds, { x: 10, y: 10, scale: 2 }, { width: 150, height: 120 })).toBe(false)
+  expect(isAllInView(bounds, { x: -20, y: 10, scale: 2 }, { width: 220, height: 120 })).toBe(false)
 })

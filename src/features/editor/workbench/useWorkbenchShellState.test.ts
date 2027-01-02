@@ -1,5 +1,5 @@
 import { createElement, useEffect } from 'react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanupRender, click, renderForTest } from '../../../test/render'
 import type { DockLayoutState } from './workbench-types'
 import { clampDockLayoutState, useWorkbenchShellState } from './useWorkbenchShellState'
@@ -62,8 +62,13 @@ describe('useWorkbenchShellState', () => {
   const storage = new Map<string, string>()
   let lastRender: ReturnType<typeof renderForTest> | null = null
 
+  /** Wider than 1100 px, where the panels stand beside the drawing. */
+  let wide = true
+
   beforeEach(() => {
     storage.clear()
+    wide = true
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: !wide, media: query, addEventListener() {}, removeEventListener() {} }) as unknown as MediaQueryList)
     Object.defineProperty(window, 'localStorage', {
       configurable: true,
       value: {
@@ -117,6 +122,7 @@ describe('useWorkbenchShellState', () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     cleanupRender(lastRender)
     lastRender = null
     globalThis.ResizeObserver = OriginalResizeObserver
@@ -188,6 +194,16 @@ describe('useWorkbenchShellState', () => {
     const stored = readStoredLayout()
     expect(stored.activeInspectorTab).toBe('document')
     expect(stored.inspectorOpen).toBe(true)
+  })
+
+  it('starts with the inspector closed where it would lie over the drawing', () => {
+    wide = false
+    function Harness() {
+      const shell = useWorkbenchShellState({ enabled: true, secondaryPreviewMode: '3d-peek' })
+      return createElement('main', { ref: shell.shellRef, 'data-open': String(shell.effectiveLayout.inspectorOpen) })
+    }
+    lastRender = renderForTest(createElement(Harness))
+    expect(lastRender.container.querySelector('main')!.dataset.open).toBe('false')
   })
 
   it('persists inspector open and closed state', () => {

@@ -268,7 +268,7 @@ export function useStitchActions(params: UseStitchActionsParams) {
     const selectedStitchShapes = getSelectedStitchShapes()
 
     if (selectedStitchShapes.length === 0) {
-      setStatus('Selected paths are not editable stitch-role paths')
+      setStatus('Select lines drawn as stitching first. These cannot take holes')
       return
     }
 
@@ -290,7 +290,7 @@ export function useStitchActions(params: UseStitchActionsParams) {
 
     const selectedStitchShapes = getSelectedStitchShapes()
     if (selectedStitchShapes.length === 0) {
-      setStatus('Selected paths are not editable stitch-role paths')
+      setStatus('Select lines drawn as stitching first. These cannot take holes')
       return
     }
 
@@ -333,7 +333,7 @@ export function useStitchActions(params: UseStitchActionsParams) {
     }
     const selectedStitchShapes = getSelectedStitchShapes()
     if (selectedStitchShapes.length === 0) {
-      setStatus('Selected paths are not editable stitch-role paths')
+      setStatus('Select lines drawn as stitching first. These cannot take holes')
       return
     }
     if (!Number.isInteger(count) || count < 2 || count > 10000) {
@@ -441,7 +441,7 @@ export function useStitchActions(params: UseStitchActionsParams) {
 
     const lineTypeRole = lineTypesById[targetShape.lineTypeId]?.role ?? 'cut'
     if (lineTypeRole !== 'stitch') {
-      setStatus('Selected stitch hole is not on a stitch-role path')
+      setStatus('This hole is not on a line drawn as stitching')
       return
     }
 

@@ -280,6 +280,7 @@ export function useCanvasInteractions(params: UseCanvasInteractionsParams) {
   const { handleZoomStep, handleResetView, handleFitView } = useCanvasViewportControls({
     svgRef,
     displayShapes,
+    viewport,
     setViewport,
     setStatus,
   })

@@ -5,7 +5,7 @@ import { normalizeHexColor } from '../editor-utils'
 import { EditorModalStack } from '../components/EditorModalStack'
 import type { TemplateRepositoryEntry, TemplateRepositoryFolder, TemplateRepositoryMoveDirection, TemplateRepositorySortKey } from '../templates/template-repository'
 import type { CatalogGroupPatch, CatalogItemPatch, CatalogRepositoryMoveDirection, CatalogRepositoryShop, CatalogRepositorySortKey, CatalogShopPatch } from '../templates/catalog-repository'
-import type { PrintPlan } from '../preview/print-preview'
+import { pagesToHold, type PrintPlan } from '../preview/print-preview'
 import { useEditorDocumentActions, useEditorDocumentSelector } from '../state/providers/EditorDocumentStateProvider'
 import { useEditorLayerActions, useEditorLayerSelector } from '../state/providers/EditorLayerStateProvider'
 import { useEditorPanelActions, useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
@@ -758,7 +758,13 @@ export function useEditorModalStackProps(params: UseEditorModalStackPropsParams)
       printPlan,
       showPrintAreas,
       onTogglePrintAreas: () => setShowPrintAreas((previous) => !previous),
-      onFitView: handleFitView,
+      onFitPages: () => {
+        if (!printPlan) return
+        const { tileX, tileY } = pagesToHold(printPlan)
+        setPrintTileX(tileX)
+        setPrintTileY(tileY)
+        handleFitView()
+      },
       onOpenPrintTiles: handleOpenPrintTiles,
     },
   }

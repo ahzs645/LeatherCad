@@ -39,3 +39,9 @@ export function fitViewportToShapes(shapes: Shape[], size: ViewportFitSize, marg
   const viewport = fitViewportToBounds(getBounds(shapes, 0), { width: size.width, height }, margin)
   return { ...viewport, y: viewport.y + coveredTopPx }
 }
+
+/** Whether the whole drawing shows in a view of this size. */
+export function isAllInView(bounds: { minX: number; minY: number; width: number; height: number }, { x, y, scale }: Viewport, size: ViewportFitSize) {
+  const left = bounds.minX * scale + x, top = bounds.minY * scale + y
+  return left >= -1 && top >= -1 && left + bounds.width * scale <= size.width + 1 && top + bounds.height * scale <= size.height + 1
+}

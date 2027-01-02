@@ -86,6 +86,9 @@
 }
 
 .topbar {
+  /* What opens from the bar lies over the canvas. */
+  position: relative;
+  z-index: 20;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: center;

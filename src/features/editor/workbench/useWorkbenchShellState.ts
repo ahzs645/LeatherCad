@@ -49,7 +49,7 @@ function readStoredLayout(): DockLayoutState {
   try {
     const raw = safeLocalStorageGet(STORAGE_KEY)
     if (!raw) {
-      return DEFAULT_LAYOUT
+      return defaultLayout()
     }
     const parsed = JSON.parse(raw) as Partial<DockLayoutState>
     return {
@@ -68,6 +68,14 @@ function readStoredLayout(): DockLayoutState {
   } catch {
     return DEFAULT_LAYOUT
   }
+}
+
+/** Up to this width the panels lie over the drawing (see _responsive.scss), so they start out of its way. */
+const OVERLAY_DOCKS_QUERY = '(max-width: 1100px)'
+
+function defaultLayout(): DockLayoutState {
+  const overlays = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(OVERLAY_DOCKS_QUERY).matches
+  return overlays ? { ...DEFAULT_LAYOUT, inspectorOpen: false } : DEFAULT_LAYOUT
 }
 
 export function clampDockLayoutState(

@@ -85,6 +85,18 @@ export function applyPrintCalibration(plan: PrintPlan, calibrationXPercent: numb
     plan.overlapMm, plan.tileX, plan.tileY, calibration.effectiveScaleX, calibration.effectiveScaleY) }
 }
 
+/** How many pages across and down hold the whole drawing at the chosen size. */
+export function pagesToHold(plan: PrintPlan): { tileX: number; tileY: number } {
+  const count = (sourceMm: number, scale: number, paperMm: number) => {
+    const printable = paperMm - 2 * plan.marginMm
+    return Math.max(1, Math.min(25, Math.ceil((sourceMm * scale - plan.overlapMm) / (printable - plan.overlapMm) - 1e-6)))
+  }
+  return {
+    tileX: count(plan.sourceBounds.width, plan.effectiveScaleX, plan.paperWidthMm),
+    tileY: count(plan.sourceBounds.height, plan.effectiveScaleY, plan.paperHeightMm),
+  }
+}
+
 export function buildPrintPlan(
   shapes: Shape[],
   options: {

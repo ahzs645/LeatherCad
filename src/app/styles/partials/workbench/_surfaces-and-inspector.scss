@@ -1,6 +1,9 @@
 .workbench-tool-rail {
   display: flex;
   justify-content: center;
+  min-height: 0;
+  overflow: hidden auto;
+  scrollbar-width: none;
   border-right: 1px solid var(--border-soft);
   background: var(--surface-panel);
 }
@@ -670,9 +673,10 @@
     min-width: 64px;
   }
 
+  /* In half a screen it takes a row of its own rather than shrink to a few steps. */
   input {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 120px;
+    min-width: 120px;
   }
 
   output {

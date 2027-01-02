@@ -15,6 +15,8 @@ type RecoveryParams = {
   setStatus: (status: string) => void
   /** The last drawing opens again by itself while automatic saving is on. */
   autoSaveEnabled?: boolean
+  /** The last drawing is open again, without anyone asking. */
+  onReopened?: () => void
 }
 
 function documentFromDraft(draft: RecoveryDraft): DocFile {
@@ -83,6 +85,7 @@ export function useDraftRecovery(params: RecoveryParams) {
               latest.current.setActiveLocalDocumentId(localDocumentId)
               setRestored(true)
             })
+            latest.current.onReopened?.()
             if (reason === 'autosave') return
             // Keep a durable ordinary recovery copy before consuming the one-use
             // marker; callback failure and reload use the same restoration path.

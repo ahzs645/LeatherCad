@@ -1,13 +1,14 @@
-import { useEffect, type Dispatch, type RefObject, type SetStateAction } from 'react'
-import { clamp } from '../../cad/cad-geometry'
+import { useEffect, useLayoutEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react'
+import { clamp, getBounds } from '../../cad/cad-geometry'
 import type { Shape, Viewport } from '../../cad/cad-types'
 import { MAX_ZOOM, MIN_ZOOM } from '../../editor-constants'
 import { CANVAS_POINT_EVENT, type CanvasPointRequest } from '../../ops/editor-events'
-import { fitViewportToShapes } from '../../ops/viewport-fit'
+import { fitViewportToShapes, isAllInView } from '../../ops/viewport-fit'
 
 type UseCanvasViewportControlsParams = {
   svgRef: RefObject<SVGSVGElement | null>
   displayShapes: Shape[]
+  viewport: Viewport
   setViewport: Dispatch<SetStateAction<Viewport>>
   setStatus: (status: string) => void
 }
@@ -15,6 +16,7 @@ type UseCanvasViewportControlsParams = {
 export function useCanvasViewportControls({
   svgRef,
   displayShapes,
+  viewport,
   setViewport,
   setStatus,
 }: UseCanvasViewportControlsParams) {
@@ -63,6 +65,37 @@ export function useCanvasViewportControls({
     setViewport(fitViewportToShapes(displayShapes, rect, 40, bar ? Math.max(0, bar.bottom - rect.top) : 0))
     setStatus('View fit to current sketch view')
   }
+
+  // A drawing that was all in view stays so when its pane changes size, as when a
+  // panel opens or the 3D view comes beside it. A view someone zoomed into is left alone.
+  const latest = useRef({ displayShapes, viewport })
+  const sizeBefore = useRef({ width: 0, height: 0 })
+  const observer = useRef<ResizeObserver | null>(null)
+  const observed = useRef<SVGSVGElement | null>(null)
+  useLayoutEffect(() => {
+    latest.current = { displayShapes, viewport }
+    // The canvas is another element once it moves to another pane.
+    const svg = svgRef.current
+    if (!svg || svg === observed.current || typeof ResizeObserver === 'undefined') return
+    observer.current?.disconnect()
+    observed.current = svg
+    observer.current = new ResizeObserver(() => {
+      const { width, height } = svg.getBoundingClientRect()
+      const old = sizeBefore.current
+      if (width < 1 || height < 1) return
+      const now = { width, height }
+      sizeBefore.current = now
+      const { displayShapes: shapes, viewport: view } = latest.current
+      if (old.width < 1 || shapes.length === 0 || (Math.abs(old.width - width) < 1 && Math.abs(old.height - height) < 1)) return
+      const bounds = getBounds(shapes, 0)
+      if (isAllInView(bounds, view, old) && !isAllInView(bounds, view, now)) setViewport(fitViewportToShapes(shapes, now))
+    })
+    observer.current.observe(svg)
+  })
+  useEffect(() => () => {
+    observer.current?.disconnect()
+    observed.current = null
+  }, [])
 
   useEffect(() => {
     const onPoint = (event: Event) => {

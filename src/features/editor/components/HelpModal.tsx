@@ -18,13 +18,6 @@ const EXTERNAL_LINKS: HelpLink[] = [
   { label: 'License agreement', url: 'https://www.leathercraftcad.com/license' },
 ]
 
-const CRYPTO_WALLETS: Array<{ label: string; address: string }> = [
-  { label: 'Bitcoin (BTC)', address: 'bc1qexampleexampleexampleexampleexampleex' },
-  { label: 'Ethereum (ETH)', address: '0xExampleExampleExampleExampleExampleExample' },
-  { label: 'Stellar (XLM)', address: 'GEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMPLE' },
-  { label: 'Ripple (XRP)', address: 'rEXAMPLEEXAMPLEEXAMPLEEXAMPLEEXAMP' },
-]
-
 const LICENSE_TEXT = `MIT License
 
 LeatherCad is an open-source reimplementation of Leathercraft CAD (Taiwan Studio).
@@ -80,7 +73,7 @@ const SHORTCUTS = [
   'Cmd/Ctrl+arrows nudge 1 mm, +Shift 0.1 mm, +Alt 0.01 mm',
   'Cmd/Ctrl+Z undo, Cmd/Ctrl+Shift+Z or Cmd/Ctrl+Y redo',
   'Cmd/Ctrl+C / X / V clipboard, Cmd/Ctrl+D duplicate',
-  'Cmd/Ctrl+A select all, Cmd/Ctrl+, options',
+  'Cmd/Ctrl+S save, Cmd/Ctrl+A select all, Cmd/Ctrl+, options',
   'Delete / Backspace removes selected shapes',
   'S edge rulers, G grid, N mm/inch, Shift+T tracing overlays',
   '[ ] rotate 1°, { } rotate 5°',
@@ -107,15 +100,6 @@ const PARITY_NOTES = [
   'Major parity covered: drafting, line palette, layers, stitch holes, pricking irons, tracing, SVG/DXF/PDF workflows, templates, catalogs, print calibration, bonus generators, mandala helpers, and 3D preview extensions.',
   'Known intentional differences: remote version checks and member entitlement handshakes are offline-friendly or out of scope for this web rebuild.',
 ]
-
-function copyToClipboard(value: string) {
-  if (typeof navigator === 'undefined' || !navigator.clipboard) {
-    return
-  }
-  navigator.clipboard.writeText(value).catch(() => {
-    // Ignore clipboard errors — non-secure contexts will reject silently.
-  })
-}
 
 export function HelpModal({ open, onClose }: HelpModalProps) {
   const t = useTranslate()
@@ -215,25 +199,6 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
                 </a>
               </li>
             </ul>
-            <h4>{t('Crypto wallets')}</h4>
-            <div className="help-wallets">
-              {CRYPTO_WALLETS.map((wallet) => (
-                <div key={wallet.label}>
-                  <span>{wallet.label}</span>
-                  <code>{wallet.address}</code>
-                  <button
-                    type="button"
-                    onClick={() => copyToClipboard(wallet.address)}
-                    title={t('Copy wallet address')}
-                  >
-                    {t('Copy')}
-                  </button>
-                </div>
-              ))}
-            </div>
-            <p className="hint">
-              {t("Wallet addresses shown are placeholders — replace with project owner's actual addresses.")}
-            </p>
           </section>
         )}
 

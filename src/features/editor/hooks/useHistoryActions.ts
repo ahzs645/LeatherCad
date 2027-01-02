@@ -1,8 +1,5 @@
 import { useCallback } from 'react'
-import {
-  undoOperation,
-  redoOperation,
-} from '../ops/operation-history'
+import { createOperationHistory, undoOperation, redoOperation } from '../ops/operation-history'
 import type { EditorSnapshot } from '../editor-types'
 import {
   useEditorHistoryActions,
@@ -51,7 +48,11 @@ export function useHistoryActions(params: UseHistoryActionsParams) {
     setStatus('Redo applied')
   }, [opHistory, currentSnapshot, applyEditorSnapshot, applyingHistoryRef, setOpHistory, setStatus])
 
+  /** The drawing the app starts with is where the work begins: undo does not go back to the empty page before it. */
+  const handleStartHistoryHere = useCallback(() => setOpHistory(createOperationHistory()), [setOpHistory])
+
   return {
+    handleStartHistoryHere,
     handleUndo,
     handleRedo,
   }

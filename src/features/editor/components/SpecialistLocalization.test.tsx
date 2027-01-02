@@ -35,7 +35,7 @@ function printProps(): ComponentProps<typeof PrintPreviewModal> {
     onSetPrintRulerInside: noop, printRulerAnchorTileIndex: null, onSetPrintRulerAnchorTileIndex: noop, printInColor: true,
     onSetPrintInColor: noop, printStitchAsDots: false, onSetPrintStitchAsDots: noop, printLineThicknessScalePercent: 100,
     onSetPrintLineThicknessScalePercent: noop, printShowIgnoredLineTypes: false, onSetPrintShowIgnoredLineTypes: noop,
-    printPlan: null, showPrintAreas: false, onTogglePrintAreas: noop, onFitView: noop, onOpenPrintTiles: noop,
+    printPlan: null, showPrintAreas: false, onTogglePrintAreas: noop, onFitPages: noop, onOpenPrintTiles: noop,
   }
 }
 
@@ -139,7 +139,7 @@ it('localizes print fields, clipping warnings and placeholder summaries while pr
   rendered.rerender(createElement(PrintPreviewModal, { ...props, printPlan: plan }))
   expect(rendered.container.textContent).toContain('IMPORTED 1')
   expect(rendered.container.textContent).toContain('CUSTOM PAPER')
-  expect(rendered.container.querySelector('[role=status]')?.textContent).toContain('分割ページ数を増やしてください')
+  expect(rendered.container.querySelector('[role=status]')?.textContent).toContain('「必要なページ数にする」を選んでください')
   expect(rendered.container.textContent).not.toMatch(/\{(?:count|width|height|percent|visibility)\}/)
   expect(JSON.stringify(plan)).toBe(original)
 })
@@ -152,6 +152,6 @@ it('uses calibrated axis scales for clipping and shows orientation-adjusted DPI'
   expect(rendered.container.querySelector('[role=status]')).toBeNull()
   expect(rendered.container.textContent).toContain('Active DPI: 48 × 96')
   rendered.rerender(createElement(PrintPreviewModal, { ...props, printOrientation: 'landscape', printCalibrationYPercent: 200, printPlan: buildPrintPlan(shapes, { ...base, orientation: 'landscape', calibrationYPercent: 200 }) }))
-  expect(rendered.container.querySelector('[role=status]')?.textContent).toContain('Increase the tile count')
+  expect(rendered.container.querySelector('[role=status]')?.textContent).toContain('Choose “Use enough pages”')
   expect(rendered.container.textContent).toContain('Active DPI: 192 × 48')
 })

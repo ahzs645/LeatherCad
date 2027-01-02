@@ -9,6 +9,7 @@ import { hardwareShapes } from '../ops/hardware-parts'
 import { buildCutterSvg, buildDrawingSvg } from '../io/io-svg-export'
 import type { DisplayUnit } from '../ops/unit-ops'
 import { dimensionShapes } from '../ops/dimension-drawing'
+import { documentFileName } from '../ops/document-name'
 import { useEditorDocumentSelector } from '../state/providers/EditorDocumentStateProvider'
 import { useEditorPanelSelector } from '../state/providers/EditorPanelStateProvider'
 import { useEditorUIActions, useEditorUISelector } from '../state/providers/EditorUIStateProvider'
@@ -41,6 +42,8 @@ const HOLE_EXPORT_TYPE: LineType = { id: 'hardware-hole-export', name: 'Hardware
 const HARDWARE_MARK_EXPORT_TYPE: LineType = { id: 'hardware-mark-export', name: 'Hardware marks', role: 'mark', style: 'solid', color: '#64748b', visible: true }
 
 export function useExportActions(params: UseExportActionsParams) {
+  const documentName = useEditorDocumentSelector((state) => state.documentName)
+  const fileName = (extension: string) => documentFileName(documentName?.trim() || 'leathercraft-export', extension)
   const documentSession = useRef(params.documentSessionKey)
   useLayoutEffect(() => { documentSession.current = params.documentSessionKey }, [params.documentSessionKey])
   const {
@@ -227,7 +230,7 @@ export function useExportActions(params: UseExportActionsParams) {
   const handleExportSvg = () => {
     const built = buildSvg('drawing')
     if (!built) return
-    downloadFile('leathercraft-export.svg', built.svg, 'image/svg+xml;charset=utf-8')
+    downloadFile(fileName('svg'), built.svg, 'image/svg+xml;charset=utf-8')
     setStatus(`Exported SVG (${built.counts})`)
   }
 
@@ -257,11 +260,11 @@ export function useExportActions(params: UseExportActionsParams) {
         })
         const download = () => {
           if (documentSession.current !== startedSession) return
-          downloadFile('leathercraft-export.dxf', content, 'application/dxf')
+          downloadFile(fileName('dxf'), content, 'application/dxf')
           setStatus(`Exported DXF ${dxfVersion.toUpperCase()} (${segmentCount} segments, ${exportStitchHoles.length} stitch holes, flipY ${dxfFlipY ? 'on' : 'off'})${warnings.length ? ` — ${warnings.join('; ')}` : ''}`)
         }
         if (warnings.length && params.onReviewExport) params.onReviewExport({
-          fileName: 'leathercraft-export.dxf', title: 'Review DXF export', actionLabel: 'Download DXF',
+          fileName: fileName('dxf'), title: 'Review DXF export', actionLabel: 'Download DXF',
           summary: [{ label: 'Shapes', value: String(exportShapes.length) }, { label: 'Output units', value: exportUnit }, { label: 'Curve tolerance', value: '0.02 mm' }],
           shapes: exportShapes, warnings, onApply: download, onClose: () => setStatus('DXF export canceled'),
         })
@@ -294,7 +297,7 @@ export function useExportActions(params: UseExportActionsParams) {
           lineTypeColors: Object.fromEntries(exportTypes.map((lineType) => [lineType.id, lineType.color])),
         })
 
-        downloadFile('leathercraft-export.pdf', pdf, 'application/pdf')
+        downloadFile(fileName('pdf'), pdf, 'application/pdf')
         setStatus(`Exported PDF (${exportShapes.length} shapes, ${exportStitchHoles.length} stitch holes)`)
       })
       .catch(() => {

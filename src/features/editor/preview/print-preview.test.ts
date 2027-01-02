@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Shape } from '../cad/cad-types'
-import { applyPrintCalibration, buildPrintPlan } from './print-preview'
+import { applyPrintCalibration, buildPrintPlan, pagesToHold } from './print-preview'
 
 const panel: Shape[] = [
   { id: 'x', type: 'line', layerId: 'main', lineTypeId: 'cut', start: { x: -12, y: 8 }, end: { x: 88, y: 8 } },
@@ -26,6 +26,15 @@ describe('physical print coverage', () => {
     expect((second.minX + second.width - third.minX) * 1.25).toBeCloseTo(7, 10)
     expect((first.minY + first.height - nextRow.minY) * 1.25).toBeCloseTo(7, 10)
     expect(plan.contentWidthMm).toBeCloseTo((279.4 - 20) * 3 - 14)
+  })
+
+  it.each([[100, 1, 1], [200, 2, 1], [400, 3, 2]])('finds the pages that hold the drawing at %s percent, and no more', (scalePercent, tileX, tileY) => {
+    const options = { paper: 'a4' as const, marginMm: 10, overlapMm: 5, scalePercent }
+    const pages = pagesToHold(buildPrintPlan(panel, { ...options, tileX: 1, tileY: 1 })!)
+    expect(pages).toEqual({ tileX, tileY })
+    const plan = buildPrintPlan(panel, { ...options, ...pages })!
+    expect(plan.contentWidthMm).toBeGreaterThanOrEqual(scalePercent)
+    expect(plan.contentHeightMm).toBeGreaterThanOrEqual(scalePercent)
   })
 
   it('bounds excessive margins and overlap to positive advancing tiles', () => {

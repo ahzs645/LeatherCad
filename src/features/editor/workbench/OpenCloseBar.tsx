@@ -21,7 +21,7 @@ export function OpenCloseBar({ openClose, film, why, onPresent }: { openClose: O
     )
   }
   const isStopped = reach < 1 && closed >= reach
-  const state = isStopped ? fillText(t('Stops at {percent}%'), { percent: Math.round(reach * 100) }) : closed <= 0 ? t('Open.state', 'Open') : closed >= 1 ? t('Closed') : fillText(t('{percent}% closed'), { percent: Math.round(closed * 100) })
+  const state = isStopped ? fillText(t('Stops at {percent}%'), { percent: Math.round(reach * 100) }) : closed <= 0 ? t('Open.state', 'Open') : closed >= 1 ? t('Closed.state', 'Closed') : fillText(t('{percent}% closed'), { percent: Math.round(closed * 100) })
   return (
     <div className="open-close-bar" role="group" aria-label={t('Open and close')}>
       <button type="button" onClick={() => player.play(opening.steps.length)}>{t(isPlaying ? 'Stop' : closed >= reach ? 'Open' : 'Close')}</button>
