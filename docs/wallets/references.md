@@ -39,6 +39,18 @@ The Japanese clip shows a matte charcoal-black trifold with dark stitching, loca
 | 13.20–14.53 | The lower leaf folds upward first, exposing the outer socket. The upper flap folds over it. | Shut the page and coin box before closing the wrap. |
 | 15.70, 18.17 | Short stitch runs mark opposite edges of the back. Two rounded stitch lines cross the front at different heights. | Preserve the stepped front silhouette and the plain rear field. The closed front hides its hardware. |
 
+A second clip from the maker shows the left-handed version in two leathers: mustard outside, for the coin box and its leaf, and dark green for the lining, the page and the tab. Thread is yellow and the snaps are brass. It settles several points that the charcoal clip leaves dark.
+
+| Clip time | What is visible | Implication for the pattern and motion |
+|---|---|---|
+| 0.00, 18–20 | A dark tab about 56 mm long folds over the free edge of the back, with one stitch row. | Cut it as one piece with the card slip behind the lining. One row holds both sides of the tab. |
+| 1–5, 10 | Side profile with the opening towards the camera. The lining is loose along that edge. | Keep the whole free edge open for a flat note. |
+| 5.5–9 | A stitched band about 18 mm deep carries the stud. The flap covers about 78% of the front and the socket sits on the shell itself. | Set the stud in the lining. Leave out separate snap facings. |
+| 6–9 | The leaf under the coin box runs from the band to the foot. The box has bellows and a slot in its front wall. | Mount the box on a leaf of its own, not on the wrap. |
+| 11–15 | The leaf and a short page turn on the same long edge. The foot of the leaf is sewn for a short way only and curls there. A card pocket with a curved mouth is on the underside of the page. | Sew lining, page and leaf through one spine. Stop the foot seam about 28 mm from it. |
+
+Lengths read from this clip are estimates from the published 95 × 80 mm. The back slip is inferred from the tab and from a stitch row low on the lining.
+
 The maker describes a divider stiffened by two cards, a large rear finger cutout, a side slit for tickets, small bill retainers at both ends and a separate full-length pocket for receipts or a ¥10,000 note. These features explain the moving card edge and open-sided cash access. A useful prototype test is to turn the page with one card removed and check that neither stack of bills springs loose.
 
 Try a right-opening page with a travel of roughly 90° and a mirrored version for the opposite hand. Test a 160 × 76 mm paper insert in the full-length pocket. For cards inserted from the side, allow for the 85.60 mm long dimension across the wallet and expose only a corner. Keep the ID sleeve accessible from above. The precise shapes of the concealed joins, bend allowances, skiving, stitch lengths and unfolded shell remain uncertain.

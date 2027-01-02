@@ -4,7 +4,7 @@
  *   pnpm dev --port 5199                              # in one terminal
  *   node scripts/pattern-library-pictures.mjs [id …]  # in another; all of them without an id
  *
- * Studio wallets use their fitted 3D poses so the card pocket and coin box are visible.
+ * Studio wallets use a fitted 3D pose or a step of the studio's tour, so what is inside is visible.
  * Other patterns use the editor's 3D view. Use `--base-url=…` for a different dev server.
  */
 
@@ -20,7 +20,9 @@ const wanted = args.filter((arg) => !arg.startsWith('--'))
 const out = path.resolve('public/patterns')
 /** How far a wallet is closed in its picture: far enough to stand, and its inside still shows. */
 const CLOSED = 0.42
-const studioPoses = new Map([['mini-trifold', ['t', 66]], ['stra-mini', ['b', 163]]])
+const studioPoses = new Map([['mini-trifold', ['t', 66]]])
+/** Studio wallets that are shown as the pattern makes them, at a step of the tour. */
+const tourSteps = new Map([['stra-mini', ['Book trifold', 8]]])
 const [WIDTH, HEIGHT] = [480, 360]
 
 fs.mkdirSync(out, { recursive: true })
@@ -33,7 +35,8 @@ page.setDefaultTimeout(60_000)
 await page.goto(baseUrl)
 await page.locator('svg.canvas').waitFor()
 // Only the model is wanted, not what is written over it.
-await page.addStyleTag({ content: '.workbench-three-canvas-wrap > :not(canvas) { opacity: 0 }' })
+await page.addStyleTag({ content: `.workbench-three-canvas-wrap > :not(canvas) { opacity: 0 }
+  .wallet-studio .wr-preview-scene { background: #dcdee3 !important } .wr-preview-scene > :not(.wr-preview-viewport) { opacity: 0 }` })
 
 await page.getByTestId('ribbon-tab-draft').click()
 await page.getByTestId('ribbon-command-pattern-library').click()
@@ -86,6 +89,21 @@ async function pictureOf(id) {
       finally { stage.dispose() }
     }, pose)
     return (await madeIn(Buffer.from(png.split(',')[1], 'base64'), true)).picture
+  }
+  const tour = tourSteps.get(id)
+  if (tour) {
+    const [design, step] = tour
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.getByTestId('ribbon-command-wallet-studio').click()
+    const studio = page.getByTestId('wallet-studio-window')
+    await studio.getByRole('button', { name: new RegExp(design) }).click()
+    await studio.getByRole('button', { name: '3D view', exact: true }).click()
+    await studio.getByRole('button', { name: 'Tour', exact: true }).click()
+    for (let at = 1; at < step; at += 1) await studio.getByRole('button', { name: 'Next feature' }).click()
+    await page.waitForTimeout(3000)
+    const shot = await studio.locator('.wr-preview-viewport canvas').screenshot()
+    await page.keyboard.press('Escape')
+    return (await madeIn(shot, true)).picture
   }
   await openPattern(page, id)
   await page.getByTestId('workspace-mode-3d').click()

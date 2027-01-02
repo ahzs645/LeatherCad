@@ -90,7 +90,7 @@ test('the reference wallets open from Wallets and select their own studio design
   const width = studio.getByLabel('Closed width (mm)')
   for (const [id, query, count, mm] of [
     ['mini-trifold', 'whitestitch', 10, '102'],
-    ['stra-mini', 'stra mini', 14, '95'],
+    ['stra-mini', 'stra mini', 12, '95'],
   ] as const) {
     await openLibrary(page)
     await library.getByRole('button', { name: /^Wallets/ }).click()
@@ -113,5 +113,5 @@ test('the reference wallets open from Wallets and select their own studio design
   await openLibrary(page)
   await library.getByTestId('pattern-stra-mini').click()
   await library.getByTestId('pattern-open').click()
-  await pieces(page, 14)
+  await pieces(page, 12)
 })

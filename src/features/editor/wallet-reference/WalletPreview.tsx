@@ -6,6 +6,7 @@ import type { InsertView } from './preview-inserts'
 import { highlightColors } from './preview-materials'
 import type { WalletPose } from './preview-pose'
 import { createWalletStage } from './preview-stage'
+import { betweenSteps, walletTour, type TourFrame } from './preview-tour'
 import type { WalletSpec } from './spec'
 import './preview.css'
 
@@ -24,6 +25,10 @@ const iconPaths = {
   cards: 'M3 7h16v12H3zM3 11h16M6 4h16v12',
   flip: 'M5 9c1-5 13-5 14 0M16 7l3 3 2-4M19 15c-1 5-13 5-14 0M8 17l-3-3-2 4',
   reset: 'M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5M9 12h6m-3-3v6',
+  play: 'M8 5v14l11-7z',
+  pause: 'M8 5v14M16 5v14',
+  before: 'M15 5l-7 7 7 7',
+  next: 'M9 5l7 7-7 7',
   save: 'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
   zoomIn: 'M5 12h14M12 5v14',
   zoomOut: 'M5 12h14',
@@ -55,21 +60,55 @@ function Viewer({ doc, spec, initialPose }: Props) {
     ...new Set(initialPose?.highlight?.filter((id) => doc.patternPieces?.some((piece) => piece.id === id))),
   ].slice(0, 2))
   const compare = !!initialPose && !initialPose.highlight?.length
+  const [tour, setTour] = useState<{ step: number; playing: boolean } | null>(null)
+  const steps = useMemo(() => walletTour(spec), [spec])
+  const shown = tour && steps[tour.step]
   const insert = inserts ? insertView(spec, motion, amount) : 'empty'
   const coinBox = spec.design === 'book' && insert === 'pouch'
-  const contents = coinBox && showId ? 'id' : insert
+  const contents = shown ? shown.contents : coinBox && showId ? 'id' : insert
   const [size, setSize] = useState('')
   const [hasInserts, setHasInserts] = useState(false)
   const [back, setBack] = useState(initialPose?.back ?? false)
   const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState(false)
-  const pose = useMemo<WalletPose>(() => ({ open: 1, pocket: 0, page: 0, explode: 0, [motion]: amount / 100 }), [motion, amount])
+  const pose = useMemo<WalletPose>(() => shown?.pose ?? { open: 1, pocket: 0, page: 0, explode: 0, [motion]: amount / 100 }, [motion, amount, shown])
   const input = useRef({ doc, spec, pose, contents, back, compare, highlight })
   useEffect(() => {
     input.current = { doc, spec, pose, contents, back, compare, highlight }
-    stage.current?.show(doc, spec, pose, contents, compare, highlight)
-  }, [doc, spec, pose, contents, back, compare, highlight])
+    if (!shown) stage.current?.show(doc, spec, pose, contents, compare, highlight)
+  }, [doc, spec, pose, contents, back, compare, highlight, shown])
+
+  const seen = useRef<TourFrame | null>(null)
+  useEffect(() => {
+    if (!tour) {
+      seen.current = null
+      return
+    }
+    const to = steps[tour.step]
+    const from = seen.current ?? to
+    const still = from === to || window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let frame = 0
+    let wait = 0
+    let start = 0
+    function draw(now: number) {
+      start ||= now
+      const time = still ? 1 : Math.min(1, (now - start) / 1500)
+      const view = time < 1 ? betweenSteps(from, to, time) : to
+      seen.current = view
+      stage.current?.show(doc, spec, view.pose, time < 1 ? 'empty' : to.contents, false, [], view.look)
+      if (time < 1) frame = requestAnimationFrame(draw)
+      else if (tour!.playing) {
+        wait = window.setTimeout(() => setTour((now) => now && (
+          now.step + 1 < steps.length ? { ...now, step: now.step + 1 } : { ...now, playing: false })), 2900)
+      }
+    }
+    frame = requestAnimationFrame(draw)
+    return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(wait)
+    }
+  }, [tour, steps, doc, spec])
 
   useEffect(() => {
     const host = viewport.current!
@@ -105,14 +144,33 @@ function Viewer({ doc, spec, initialPose }: Props) {
     }
   }, [])
 
+  function leaveTour() {
+    if (!tour) return
+    setTour(null)
+    view(false)
+  }
+
+  function startTour() {
+    if (tour) {
+      leaveTour()
+      return
+    }
+    setHighlight([])
+    setInserts(false)
+    setBack(false)
+    setTour({ step: 0, playing: true })
+  }
+
   function update(m: Motion, amount: number) {
+    leaveTour()
     setMotion(m)
     setAmount(amount)
     if (insertView(spec, m, amount) === 'empty') setInserts(false)
   }
 
   function toggleInserts() {
-    if (contents !== 'empty') {
+    leaveTour()
+    if (!tour && contents !== 'empty') {
       setInserts(false)
       return
     }
@@ -130,7 +188,7 @@ function Viewer({ doc, spec, initialPose }: Props) {
     setSaveError(false)
     try {
       const glb = await exportWalletGlb(doc, spec, pose)
-      downloadFile('wallet-' + spec.design + '-' + motion + '-' + amount + '.glb', new Uint8Array(glb), 'model/gltf-binary')
+      downloadFile('wallet-' + spec.design + '-' + (tour ? 'tour-' + (tour.step + 1) : motion + '-' + amount) + '.glb', new Uint8Array(glb), 'model/gltf-binary')
     } catch {
       setSaveError(true)
     } finally {
@@ -139,6 +197,7 @@ function Viewer({ doc, spec, initialPose }: Props) {
   }
 
   function view(reverse: boolean) {
+    setTour(null)
     stage.current?.reset(reverse)
     setBack(reverse)
   }
@@ -170,7 +229,7 @@ function Viewer({ doc, spec, initialPose }: Props) {
               <button type="button" title="Flip over" aria-label="Flip over" aria-pressed={back} onClick={() => view(!back)}><Icon name="flip" /></button>
               <button type="button" title="Reset view" aria-label="Reset 3D view" onClick={() => view(false)}><Icon name="reset" /></button>
             </div>
-            <div className="wr-preview-caption">
+            {!tour && <div className="wr-preview-caption">
               <button type="button" aria-pressed={contents !== 'empty'} onClick={toggleInserts}
                 title="Show unbranded examples for scale in an open compartment. They are excluded from GLB.">
                 <Icon name="cards" />Inserts
@@ -179,7 +238,7 @@ function Viewer({ doc, spec, initialPose }: Props) {
                 title="Switch between sample coins and a card in the hidden lining">ID slot</button>}
               <span>{contents === 'empty' ? 'Drag to orbit · Pinch or scroll to zoom' :
                 hasInserts ? 'For scale · GLB excludes inserts' : 'No insert fits here at this size'}</span>
-            </div>
+            </div>}
           </>
         )}
       </div>
@@ -198,19 +257,35 @@ function Viewer({ doc, spec, initialPose }: Props) {
         )}
         <div className="wr-preview-modes" role="group" aria-label="Inspect motion">
           {(Object.keys(motions) as Motion[]).filter((m) => m !== 'page' || spec.design === 'book').map((m) => (
-            <button key={m} type="button" aria-pressed={motion === m} onClick={() => update(m, motions[m][3])}>{motions[m][0]}</button>
+            <button key={m} type="button" aria-pressed={!tour && motion === m} onClick={() => update(m, motions[m][3])}>{motions[m][0]}</button>
           ))}
+          <button type="button" aria-pressed={!!tour} onClick={startTour} title="Walk through the features in order"><Icon name="play" />Tour</button>
         </div>
         <button type="button" className="wr-preview-save" onClick={save} disabled={saving} title="Export the current pose without example inserts as binary glTF in metres">
           <Icon name="save" />{saving ? 'Saving…' : 'Save GLB'}
         </button>
-        <div className="wr-preview-motion">
+        {tour && shown ? (
+          <div className="wr-preview-tour" role="group" aria-label="Feature tour">
+            <button type="button" aria-label="Previous feature" disabled={tour.step === 0}
+              onClick={() => setTour({ step: tour.step - 1, playing: false })}><Icon name="before" /></button>
+            <button type="button" aria-label={tour.playing ? 'Pause tour' : 'Play tour'}
+              onClick={() => {
+                const again = !tour.playing && tour.step === steps.length - 1
+                if (again) seen.current = null
+                setTour({ step: again ? 0 : tour.step, playing: !tour.playing })
+              }}>
+              <Icon name={tour.playing ? 'pause' : 'play'} /></button>
+            <button type="button" aria-label="Next feature" disabled={tour.step === steps.length - 1}
+              onClick={() => setTour({ step: tour.step + 1, playing: false })}><Icon name="next" /></button>
+            <div aria-live="polite"><strong>{tour.step + 1} / {steps.length} · {shown.title}</strong><span>{shown.text}</span></div>
+          </div>
+        ) : <div className="wr-preview-motion">
           <button type="button" onClick={() => update(motion, 0)}>{motions[motion][1]}</button>
           <input type="range" onPointerDown={() => stage.current?.moving()} min="0" max="100" step="1" value={amount} aria-label={motions[motion][0] + ' motion'}
             aria-valuetext={amount + '%'} onChange={(e) => update(motion, Number(e.target.value))} />
           <button type="button" onClick={() => update(motion, 100)}>{motions[motion][2]}</button>
           <output>{amount}%</output>
-        </div>
+        </div>}
         {saveError && <p role="alert">Couldn’t export this pose. Reset the view and try again.</p>}
       </div>
     </section>

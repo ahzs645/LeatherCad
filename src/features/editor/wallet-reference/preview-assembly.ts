@@ -1,12 +1,16 @@
 import type { Vector3 } from 'three'
 import type { DocFile } from '../cad/cad-types'
-import { patternLayout, walletDimensions } from './pattern-layout'
+import { NOTE_STOP_MM } from './pattern'
+import { backSlip, BOOK, patternLayout, walletDimensions } from './pattern-layout'
 import type { Seats } from './preview-inserts'
 import { spine, walletPose, type WalletPose } from './preview-pose'
 import type { WalletSpec } from './spec'
 
 const clamp = (v: number) => Math.min(1, Math.max(0, v))
 const rise = (v: number) => clamp(v) ** 2 * (3 - 2 * clamp(v))
+
+/** A sheet laid over the edge of another comes down to what is behind it within this much. */
+const DRAPE_MM = 5
 
 /**
  * Carry the same cut surface, punches and hardware together. The fold locations
@@ -33,7 +37,7 @@ export function walletAssembly(doc: DocFile, spec: WalletSpec, state: Partial<Wa
   const lid = spine(-g, -f, 1 - 0.77 * clamp(pose.pocket * 1.5), t * 1.1)
   // The illustrated snap seats in 1 mm. A thinner bridge can only use the
   // space left between its surrounding sheets; no hardware size is inferred.
-  const lidGap = Math.min(1, d.innerSpineMm - (book ? 13 : 9) * t)
+  const lidGap = Math.min(1, d.innerSpineMm - (book ? 14 : 9) * t)
   const lidAir = layout['pouch-lid'].depth + g - f - layout['pouch-front'].depth - t
   const floorDepth = layout[book ? 'id-lining' : 'pouch-front'].depth
   const floor = d.pouchFloorY
@@ -42,13 +46,20 @@ export function walletAssembly(doc: DocFile, spec: WalletSpec, state: Partial<Wa
   const half = d.gussetWingMm
   const rounding = Math.min(t * 0.8, (half - seam) * 0.45)
   const direction = spec.hand === 'right' ? 1 : -1
-  const seamHinge = (pieceId: string) => {
-    const seam = doc.faceJoins?.find((join) => join.pieceId === pieceId && join.ontoPieceId === 'shell')
-    const line = seam?.kind === 'sewn' && doc.objects.find((shape) => shape.id === seam.lines[0].shapeId)
-    return line && line.type === 'line' ? line.start.x + layout[pieceId].u - layout[pieceId].x : d.pageHingeX
+  const hinge = d.pageHingeX
+  const slip = backSlip(spec)
+  const freeEdge = direction > 0 ? w : 0
+  const tab = spine(...slip.creaseMm, 1, t)
+  /** The turning sheets bend from the spine to the first row of the coin box. */
+  const roll = 2 * seam + 2
+  const foot = d.openMm - 1 - seam
+
+  /** Layers under the lining and under the coin leaf. Both come down beside the page and the slip. */
+  function under(id: string, v: number) {
+    const over = (top: number, height: number) => clamp(1 - Math.max(top - v, v - top - height) / DRAPE_MM)
+    const page = over(layout.page.v, layout.page.height)
+    return id === 'bill-liner' ? 1 + 3 * page : over(slip.topY, slip.heightMm)
   }
-  const pageHinge = seamHinge('page')
-  const linerHinge = seamHinge('bill-liner')
 
   function part(id: string) {
     const p = layout[id]
@@ -57,20 +68,37 @@ export function walletAssembly(doc: DocFile, spec: WalletSpec, state: Partial<Wa
     const box = id.startsWith('pouch-') || gusset || id === 'id-lining'
     const turning = id === 'bill-liner' || box
     const page = id === 'page' || id === 'page-pocket'
-    const turn = !book ? 0 : direction * Math.PI * (
-      turning ? 0.89 * clamp(pose.page * 1.8) : page ? 0.63 * clamp((pose.page - 0.56) / 0.44) : 0
+    const turn = !book ? 0 : Math.PI * (
+      turning ? 0.62 * clamp(pose.page * 1.8) : page ? 0.54 * clamp((pose.page - 0.56) / 0.44) : 0
     )
-    const pivot = page ? t : 3 * t
-    const hinge = page ? pageHinge : linerHinge
+    const pivot = (page ? BOOK.page : BOOK.leaf) * t
+    const drapes = book && (id === 'lining' || id === 'bill-liner')
+    const tabbed = id === 'back-slip'
     const lift = id === 'pouch-lid' ? layout['pouch-front'].depth / t + 1 : p.depth / t
     const cuts = gusset
       ? [seam, 2 * half - seam, ...Array.from({ length: 9 }, (_, i) => half + rounding * (i / 4 - 1))].map((x) => p.x + x)
       : (id === 'pouch-lid' ? [...lid.cuts.map((s) => -s), f - 4, f - 9]
         : id === 'pouch-back' ? floorTurn.cuts : [...outer.cuts.map((s) => -s), a - 5, a - 10, ...inner.cuts]).map((y) => p.y + y - p.v)
+    // Stations across the sheet, where the spine, the tab or the drape needs them.
+    const columns: number[] = []
+    const flatX = (u: number) => p.x + (p.mirrorX ? p.width - u + p.u : u - p.u)
+    if (book && (page || id === 'bill-liner')) {
+      columns.push(...Array.from({ length: 9 }, (_, i) => flatX(hinge + direction * roll * i / 8)))
+    }
+    if (id === 'bill-liner' && book) {
+      columns.push(...Array.from({ length: 28 }, (_, i) => flatX(hinge + direction * (roll + 3 + i * 3))))
+      cuts.push(...Array.from({ length: 40 }, (_, i) => p.y + foot + seam - i * 2 - p.v))
+    }
+    if (drapes) {
+      for (const [top, height] of [[slip.topY, slip.heightMm], [layout.page.v, layout.page.height]]) {
+        for (const v of [top, top - DRAPE_MM, top + height, top + height + DRAPE_MM]) cuts.push(p.y + v - p.v)
+      }
+    }
+    if (tabbed) columns.push(...tab.cuts.map((q) => flatX(freeEdge + direction * q)))
 
     const seat = seats?.byPiece.get(id)
-    const paper = p.depth <= 0 || id === 'flap-facing' ? seats?.paper : undefined
-    const across: number[] = []
+    const paper = p.depth <= 0 || id === 'flap-facing' || id === 'lining' || tabbed ? seats?.paper : undefined
+    const across = columns
     for (const pressure of [seat, paper]) {
       if (!pressure) continue
       across.push(...pressure.x.map((u) => p.x + (p.mirrorX ? p.width - u + p.u : u - p.u)))
@@ -81,7 +109,14 @@ export function walletAssembly(doc: DocFile, spec: WalletSpec, state: Partial<Wa
       let u = p.u + (p.mirrorX ? p.width - (x - p.x) : x - p.x)
       let v = p.v + (y - p.y)
       // Apply a seat in flat part coordinates before rotating its hinge.
-      let height = p.depth + (p.mirrorX ? -h : h) + (seat?.lift(u, v) ?? 0)
+      let height = (drapes ? under(id, v) * t + t : p.depth) + (p.mirrorX ? -h : h)
+      if (tabbed) {
+        // Over the free edge and back along the outside of the wrap.
+        const bend = tab.at(direction * (u - freeEdge), -h)
+        u = freeEdge + direction * bend.along
+        height = p.depth - bend.height
+      }
+      height += seat?.lift(u, v) ?? 0
       if (id === 'pouch-lid') {
         // Give the mating snap a little room between the faces of the closed lid.
         const bend = lid.at(-v, h - (lidGap - lidAir) * rise((f - v) / 9) * (1 - pose.pocket))
@@ -124,16 +159,24 @@ export function walletAssembly(doc: DocFile, spec: WalletSpec, state: Partial<Wa
         u -= sign * pose.explode * 19
       }
       height += paper?.lift(u, v) ?? 0
-      if (turn) {
-        const dx = u - hinge
-        const dh = height - pivot
-        u = hinge + dx * Math.cos(turn) - dh * Math.sin(turn)
-        height = pivot + dx * Math.sin(turn) + dh * Math.cos(turn)
+      const away = direction * (u - hinge)
+      if (turn && (box || away > 0)) {
+        // The foot of the coin leaf is sewn a little way in. It curls up from that corner.
+        const angle = id !== 'bill-liner' ? turn
+          : turn * rise((away / (NOTE_STOP_MM + 4) + (foot - v) / 40 - 1))
+        if (angle > 1e-5) {
+          const bent = box ? angle : angle * clamp(away / roll)
+          const r = roll / angle
+          const rest = box ? away - roll : Math.max(0, away - roll)
+          const dh = height - pivot
+          u = hinge + direction * ((r - dh) * Math.sin(bent) + rest * Math.cos(bent))
+          height = pivot + r - (r - dh) * Math.cos(bent) + rest * Math.sin(bent)
+        }
       }
       // The box is secured to the central panel and has its own hinges.
       if (!box && v < middle) {
-        if ((id === 'shell' || id === 'flap-facing') && v < a) {
-          const air = b - a - (e - c) - (book ? 3 : 2) * t
+        if ((id === 'shell' || id === 'flap-facing' || id === 'lining') && v < a) {
+          const air = b - a - (e - c) - 2 * t
           height -= Math.max(0, 1 - air) * rise((a - v) / 10) * clamp(1 - 2 * pose.open)
         }
         const bend = outer.at(-v, height)

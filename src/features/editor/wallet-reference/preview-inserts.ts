@@ -2,7 +2,7 @@ import { ExtrudeGeometry, Group, LatheGeometry, Matrix4, Mesh, MeshStandardMater
 import { sampleShapePoints } from '../cad/cad-geometry'
 import type { DocFile } from '../cad/cad-types'
 import { noteId, pocketItem } from '../fit/pocket-items'
-import { boxFit, patternLayout, walletDimensions } from './pattern-layout'
+import { backSlip, boxFit, patternLayout, walletDimensions } from './pattern-layout'
 import type { walletAssembly } from './preview-assembly'
 import type { WalletSpec } from './spec'
 
@@ -49,10 +49,10 @@ export function samplePlan(doc: DocFile, spec: WalletSpec, view: InsertView) {
 
   // The wrap gives a little under the note while the turning leaves stay
   // straight. Keep the bound edge and the stop seams in their sewn positions.
-  function paperSpace(thickness: number, along: number[]) {
+  function paperSpace(thickness: number, along: number[], cards = 0) {
     const hinge = d.pageHingeX
     const across = right ? [hinge, hinge + 2.2, width + 1, width + 2] : [-2, -1, hinge - 2.2, hinge]
-    const space = thickness + 0.82
+    const space = thickness + 0.82 + cards
     seats.paper = seat(across, along, -space)
     return (t + space) / 2
   }
@@ -84,33 +84,46 @@ export function samplePlan(doc: DocFile, spec: WalletSpec, view: InsertView) {
     }
   } else if (view === 'page' && spec.design === 'book') {
     const note = pocketItem('jpy-10000')!
-    const top = layout['retainer-top'].v + s + 0.6
-    const stop = layout['retainer-bottom']
-    const bottom = stop.v + stop.height - s - 0.6
+    const packed = (gauge + 0.08) * 2
+    // Between the stud band on the flap and the row along the foot.
+    const top = d.bandMm + 0.6
+    const bottom = d.openMm - 1 - s - 0.6
     if (bottom - top >= note.longMm) {
       const start = (top + bottom - note.longMm) / 2
       examples.push({
         kind: 'slip', color: '#d9bf92', width: note.shortMm, length: note.longMm, thickness: note.thicknessMm,
-        on: 'shell', x: right ? width - 4 - note.shortMm / 2 : 4 + note.shortMm / 2,
-        h: paperSpace(note.thicknessMm, [top - 0.6, start, start + note.longMm, bottom + 0.6]), y: (top + bottom) / 2,
+        on: 'lining', x: right ? width - 4 - note.shortMm / 2 : 4 + note.shortMm / 2,
+        h: paperSpace(note.thicknessMm, [top - 0.6, start, start + note.longMm, bottom + 0.6], packed), y: (top + bottom) / 2,
       })
     }
     const band = seamBounds('band-seam')
     if (!band) return { examples, seats, layout }
-    const bound = right ? band.left : band.right
+    const hinge = d.pageHingeX
+    const side = right ? 1 : -1
     const center = (band.top + band.bottom) / 2
-    const inner = right ? bound + 1.1 : bound - 1.1
+    const inner = hinge + side * 1.1
     if (band.bottom - band.top >= h + 1.2) {
       for (let i = 0; i < 2; i++) {
         examples.push({
           ...card, on: 'page', color: i ? '#dfd0af' : '#abc8c8', y: center,
-          x: inner + (right ? 1 : -1) * (w / 2 + (1 - i) * 4.5),
-          h: t / 2 + (gauge + 0.06) * (0.5 + i),
+          x: inner + side * (w / 2 + (1 - i) * 3), h: -(t / 2 + (gauge + 0.06) * (0.5 + i)),
         })
       }
-      const across = right ? [bound, inner, width + 1, width + 2] : [-2, -1, inner, bound]
-      const along = [band.top, center - h / 2, center + h / 2, band.bottom]
-      seats.byPiece.set('page-pocket', seat(across, along, (gauge + 0.08) * 2))
+      const across = right ? [hinge, inner, width + 1, width + 2] : [-2, -1, inner, hinge]
+      seats.byPiece.set('page-pocket', seat(across, [band.top, center - h / 2, center + h / 2, band.bottom], -packed))
+    }
+    // A ticket or transit card, drawn a little way out past the tab on the back.
+    const slip = backSlip(spec)
+    const stop = slip.topY + slip.heightMm - s
+    if (stop - slip.topY >= h + 0.6) {
+      examples.push({
+        ...card, on: 'back-slip', color: '#8fb0bb', y: stop - 0.6 - h / 2,
+        x: (right ? width : 0) + side * (11 - w / 2), h: t / 2 + gauge / 2 + 0.05,
+      })
+      const opened = seat(right ? [hinge, hinge + 2, width + 20, width + 21] : [-21, -20, hinge - 2, hinge],
+        [slip.topY - 6, slip.topY, stop - 0.6, stop], -(gauge + 0.1))
+      seats.byPiece.set('back-slip', opened)
+      seats.byPiece.set('shell', opened)
     }
   } else if (view === 'pouch' && spec.design === 'trifold') {
     const { insert, clears } = boxFit(spec)

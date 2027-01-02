@@ -1,11 +1,11 @@
 import { pointAlong, polylineLengthMm } from '../assembly/face-join-spots'
 import { sampleShapePoints } from '../cad/cad-geometry'
 import type {
-  FaceJoin, FoldLine, HardwareMarker, Layer, PatternPiece, PieceFace, PieceLabel, Point, Shape, StitchHole,
-} from '../cad/cad-types'
+  FaceJoin, FoldLine, HardwareMarker, Layer, PatternPiece, PieceFace, PieceLabel, Point, Shape, StitchHole, LeatherImageFill } from '../cad/cad-types'
 import { CUT_LINE_TYPE_ID, STITCH_LINE_TYPE_ID } from '../cad/line-types'
 import { arc, line, makeLayer } from '../data/sample-builders'
 import type { WalletLayout } from './pattern-layout'
+import { createColorLeather } from '../ops/leather-image-fill-ops'
 import type { WalletSpec } from './spec'
 
 /** A corner, optionally reached through a point on an arc. */
@@ -19,6 +19,16 @@ type SewingOptions = {
   mirrorWing?: boolean
   /** A floor seam on the tab that turns over at the foot of the pouch. */
   returnY?: number
+}
+
+/** Another sheet through holes that are punched already. */
+type SharedRow = {
+  /** Which runs of the row it reaches. All of them unless named. */
+  only?: number[]
+  /** Where its own marks lie, when not under the first ones. One for each run of the row. */
+  runs?: Run[]
+  side?: PieceFace
+  faceDown?: boolean
 }
 
 const diag = 1 - Math.SQRT1_2
@@ -89,13 +99,14 @@ export function patternDraft(layout: WalletLayout, spec: WalletSpec) {
     const part = layout[pieceId]
     const code = String.fromCharCode(65 + patternPieces.length)
     const layer = layerId(pieceId)
+    const hide = part.lining ? spec.liningColor : spec.leatherColor
     const border = draw(pieceId, `${pieceId}-cut`, [...run, run[0]], true)
-    layers.push({ ...makeLayer(layer, `${code} · ${part.name}`, patternPieces.length), annotation: part.notes })
+    layers.push(makeLayer(layer, `${code} · ${part.name}`, patternPieces.length))
     patternPieces.push({
       id: pieceId, name: part.name, code, layerId: layer, boundaryShapeId: border[0].id, internalShapeIds: [],
       quantity: 1, onFold: false, orientation: 'any', allowFlip: false, includeInLayout: true, locked: false,
-      material: `${t} mm leather`, materialSide: 'grain', notes: part.notes, color: spec.leatherColor,
-      edgeFinish: { enabled: true, style: 'paint', color: spec.leatherColor, sealer: 'acrylic' },
+      material: `${t} mm leather`, materialSide: 'grain', notes: part.notes, color: hide,
+      edgeFinish: { enabled: true, style: 'paint', color: hide, sealer: 'acrylic' },
     })
     pieceLabels.push({
       id: `${pieceId}-label`, pieceId, visible: true, kind: 'piece', anchor: 'center', offsetX: 0, offsetY: 0,
@@ -161,12 +172,16 @@ export function patternDraft(layout: WalletLayout, spec: WalletSpec) {
       lines: pairs.flatMap(({ mine }) => mine), ontoLines,
     })
     // A third sheet shares the same holes through the carrier. Reuse that
-    // row rather than drawing another set of punches on top of it.
-    return (nextId: string, nextName: string, nextPiece: string) => {
-      const lines = runs.flatMap((run, i) => stitch(nextPiece, `${nextId}-a${i}`, run, false, pairs[i].intervals).lines)
+    // row rather than drawing another set of punches on top of it. It may take
+    // part of the row only, or come back to it from the other side of an edge.
+    return (nextId: string, nextName: string, nextPiece: string, next: SharedRow = {}) => {
+      const shared = next.only ?? runs.map((_, i) => i)
+      const lines = shared.flatMap((i) =>
+        stitch(nextPiece, `${nextId}-a${i}`, next.runs?.[i] ?? runs[i], false, pairs[i].intervals).lines)
       faceJoins.push({
-        id: nextId, name: nextName, kind: 'sewn', pieceId: nextPiece, ontoPieceId, side,
-        lines, ontoLines: ontoLines.map((line) => ({ ...line })),
+        id: nextId, name: nextName, kind: 'sewn', pieceId: nextPiece, ontoPieceId, side: next.side ?? side,
+        ...(next.faceDown ? { faceDown: true } : {}),
+        lines, ontoLines: shared.flatMap((i) => pairs[i].theirs.map((line) => ({ ...line }))),
       })
     }
   }
@@ -184,7 +199,7 @@ export function patternDraft(layout: WalletLayout, spec: WalletSpec) {
     const marker = (part: string, at: number, on: PieceFace, stud: boolean): HardwareMarker => ({
       id: `${id}-${stud ? 'stud' : 'socket'}`, layerId: layerId(part), point: locate(part, spec.widthMm / 2, at),
       label: `${name} · ${cap} mm snap ${stud ? 'stud' : 'socket'}`, kind: 'snap', visible: true,
-      half: stud ? 'flap' : 'body', face: on, metal: 'stainless', lengthMm: cap,
+      half: stud ? 'flap' : 'body', face: on, metal: spec.metal === 'brass' ? 'brass' : 'stainless', lengthMm: cap,
       installationSide: on === 'front' ? 'grain' : 'flesh', spacingMm: 0, holeDiameterMm: 3,
       notes: 'Pilot size only. Check the actual post and its reach on a scrap stack first.',
     })
@@ -199,6 +214,16 @@ export function patternDraft(layout: WalletLayout, spec: WalletSpec) {
 
   return {
     cut, sew, fold, snap, stitch,
+    /** The leathers as the editor paints them, flat and folded. */
+    leathers() {
+      const parts = Object.entries(layout)
+      const hides = [...new Set([spec.leatherColor, spec.liningColor])]
+      return hides.flatMap((color, i): LeatherImageFill[] => {
+        const ids = parts.filter(([, part]) => (part.lining ? spec.liningColor : spec.leatherColor) === color).map(([id]) => `${id}-cut-`)
+        const assignedShapeIds = objects.map(({ id }) => id).filter((id) => ids.some((cut) => id.startsWith(cut)))
+        return assignedShapeIds.length ? [{ ...createColorLeather(i ? 'Lining' : 'Leather', color), id: i ? 'hide-lining' : 'hide-main', assignedShapeIds }] : []
+      })
+    },
     drawing: { layers, objects, patternPieces, pieceLabels, foldLines, stitchHoles, hardwareMarkers, faceJoins },
   }
 }

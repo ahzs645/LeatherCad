@@ -161,6 +161,21 @@ export function patchPocket(): DocFile {
   })
 }
 
+/** A lining sewn round its edge over a patch that is there already. The patch lies under it, or beside it. */
+export function linedPatch(beside = false): DocFile {
+  const x = beside ? 166 : 80
+  const row = (id: string, left: number, top: number, width: number, height: number) => [
+    line(`${id}-0`, [left, top], [left + width, top]), line(`${id}-1`, [left + width, top], [left + width, top + height]),
+    line(`${id}-2`, [left + width, top + height], [left, top + height]), line(`${id}-3`, [left, top + height], [left, top]),
+  ]
+  const sides = (id: string) => [0, 1, 2, 3].map((side) => `${id}-${side}`)
+  return document('Lined patch', 2, {
+    outlines: [rectangle('panel', 'Panel', 0, 0, 200, 120), rectangle('patch', 'Patch', 240, 0, 30, 60), rectangle('lining', 'Lining', 300, 0, 160, 100)],
+    lines: [...row('on-patch', x, 30, 30, 60), ...row('on-lining', 4, 10, 160, 100)],
+    sewings: [sewn('patch seam', 'patch', sides('patch'), 'panel', sides('on-patch')), sewn('lining seam', 'lining', sides('lining'), 'panel', sides('on-lining'))],
+  })
+}
+
 /** A pouch folded once, with a tab riveted to its back that snaps on its front. */
 export function pouchWithTab(tabLength = 90): DocFile {
   return document('Pouch with a tab', 1.5, {

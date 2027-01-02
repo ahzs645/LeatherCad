@@ -14,6 +14,9 @@ export function palette(id) {
   const spec = walletDefaults(small ? 'trifold' : 'book')
   spec.leatherColor = small ? '#351922' : '#18191c'
   spec.threadColor = small ? '#76453e' : '#525054'
+  // That clip shows one leather and steel snaps.
+  spec.liningColor = spec.leatherColor
+  spec.metal = 'nickel'
   const M = walletMaterials(spec, true)
   M.leather.roughness = small ? 0.48 : 0.52
   M.leather.normalScale.set(0.19, -0.19)

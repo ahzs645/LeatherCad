@@ -43,7 +43,7 @@ function subdivide(poly: Vector3[], axis: Axis, stations: number[], append: (poi
  * Mesh coordinates before assembly are (pattern x, height from the centre plane, pattern y), in mm.
  * Three's bevel is inset so that the outside of the rounded edge still lies on the cutting line.
  */
-export function leatherGeometry(piece: PieceMeshData, gauge: number, axis: Axis, cuts: number[], across: number[] = []) {
+export function leatherGeometry(piece: PieceMeshData, gauge: number, axis: Axis, cuts: number[], across: number[] = [], grainBehind = false) {
   const bevel = Math.min(gauge * 0.3, 0.28)
   const flat = new ExtrudeGeometry(createPieceShape(piece, 1, 0, 0), {
     depth: gauge - bevel * 2, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 2,
@@ -57,7 +57,13 @@ export function leatherGeometry(piece: PieceMeshData, gauge: number, axis: Axis,
   const indices: number[] = []
   const mesh = new BufferGeometry()
   // Rejoin vertices at each station so the normals follow the curve across the hinge.
-  for (const group of flat.groups) {
+  // The caps come as one group. Give the flesh side a group of its own.
+  const grain = grainBehind ? -1 : 1
+  const faces = flat.groups.flatMap((group) => {
+    if (group.materialIndex !== 0) return [{ ...group, side: 0 }]
+    return [1, -1].map((side) => ({ ...group, materialIndex: side === grain ? 0 : 2, side }))
+  })
+  for (const group of faces) {
     const start = indices.length
     const shared = new Map<string, number>()
     function vertex(p: Vector3) {
@@ -72,6 +78,10 @@ export function leatherGeometry(piece: PieceMeshData, gauge: number, axis: Axis,
     }
     function append(poly: Vector3[]) {
       if (poly.length < 3) return
+      // Points in a row along an edge can leave a strip with no surface, and so no normal.
+      const size = new Vector3()
+      for (let i = 2; i < poly.length; i++) size.add(poly[i - 1].clone().sub(poly[0]).cross(poly[i].clone().sub(poly[0])))
+      if (size.length() < 1e-4) return
       const a = vertex(poly[0])
       for (let i = 2; i < poly.length; i++) {
         const b = vertex(poly[i - 1])
@@ -81,6 +91,7 @@ export function leatherGeometry(piece: PieceMeshData, gauge: number, axis: Axis,
     }
     for (let i = group.start; i < group.start + group.count; i += 3) {
       const poly = [0, 1, 2].map((k) => new Vector3().fromBufferAttribute(original, i + k))
+      if (group.side && Math.sign(poly[0].y) !== group.side) continue
       if (!cross.length) subdivide(poly, axis, stations, append)
       else subdivide(poly, axis, stations, (strip) => subdivide(strip, axis === 'x' ? 'z' : 'x', cross, append))
     }

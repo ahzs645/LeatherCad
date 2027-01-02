@@ -41,13 +41,18 @@ function color(input: unknown): string {
 }
 
 export function validateWalletSpec(input: unknown): WalletSpec {
-  const spec = record(input, ['design', 'hand', 'leatherColor', 'threadColor', ...walletDimensions], 'design')
+  const spec = record(input, ['design', 'hand', 'leatherColor', 'liningColor', 'threadColor', 'metal', ...walletDimensions], 'design')
   if (spec.design !== 'trifold' && spec.design !== 'book') throw new Error('Choose trifold or book.')
   if (spec.hand !== 'left' && spec.hand !== 'right') throw new Error('Choose left or right for the opening.')
   const clean = walletDefaults(spec.design)
   clean.hand = spec.hand
   clean.leatherColor = color(spec.leatherColor)
+  // Recipes saved before there was a second leather used one colour and nickel snaps.
+  clean.liningColor = spec.liningColor === undefined ? clean.leatherColor : color(spec.liningColor)
   clean.threadColor = color(spec.threadColor)
+  const metal = spec.metal ?? 'nickel'
+  if (metal !== 'nickel' && metal !== 'brass') throw new Error('Choose nickel or brass snaps.')
+  clean.metal = metal
   for (const field of walletDimensions) clean[field] = checkDimension(field, spec[field])
   return clean
 }

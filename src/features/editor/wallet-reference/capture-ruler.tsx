@@ -265,6 +265,7 @@ function ColorTools({ hex, size, setSize, onSampleColor }: ColorToolsProps) {
         </div>
         <output className="wr-capture-swatch"><span style={{ background: hex }} />{hex}</output>
         <button type="button" className="wr-capture-primary" onClick={() => onSampleColor('leatherColor', hex)}>Use for leather</button>
+        <button type="button" onClick={() => onSampleColor('liningColor', hex)}>Use for lining</button>
         <button type="button" onClick={() => onSampleColor('threadColor', hex)}>Use for thread</button>
       </div>
       <p>Highlights, shadows and camera settings affect the colour. Try several spots away from glare.</p>

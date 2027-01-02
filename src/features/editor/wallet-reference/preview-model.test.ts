@@ -18,7 +18,8 @@ describe.each(['trifold', 'book'] as const)('%s wallet preview', (design) => {
         const bounds = new Box3().setFromObject(model.group)
         if (pose.open === 0) {
           const size = bounds.getSize(new Vector3())
-          expect(size.x).toBeCloseTo(spec.widthMm, 1)
+          // The book's tab goes round one edge.
+          expect(size.x).toBeCloseTo(spec.widthMm + (design === 'book' ? 1.03 : 0), 1)
           // The crease-to-crease height excludes both outside bends and raised thread.
           const radius = (design === 'book' ? 4.25 : 2.5) * spec.thicknessMm
           const outside = spec.heightMm + (4 - Math.PI) * radius + spec.thicknessMm

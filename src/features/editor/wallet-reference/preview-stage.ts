@@ -10,6 +10,7 @@ import type { InsertView } from './preview-inserts'
 import { createWalletModel } from './preview-model'
 import { benchShadow } from './preview-shadow'
 import type { WalletPose } from './preview-pose'
+import type { Look } from './preview-tour'
 import type { WalletSpec } from './spec'
 
 type Model = ReturnType<typeof createWalletModel>
@@ -83,6 +84,8 @@ export function createWalletStage(container: HTMLElement, fail: () => void, meas
   let inserted: InsertView = 'empty'
   let cardPouch = false
   let comparing = false
+  let mirrored = false
+  let look: Look | undefined
   let highlighted = ''
   let benchTop = 0
   let benchBottom = 0
@@ -99,6 +102,12 @@ export function createWalletStage(container: HTMLElement, fail: () => void, meas
   let current: WalletPose | undefined
 
   function orient() {
+    if (look) {
+      camera.position.set(...look).normalize().multiplyScalar(700)
+      controls.target.set(0, 0, 0)
+      controls.update()
+      return
+    }
     const wrap = Math.min(1, (current?.open ?? 1) * 2)
     const portrait = comparing ? 1 : Math.min(1, Math.max(0, (1.08 - width / height) * 3.8))
     const elevation = 1.01 + portrait * (comparing ? 0.72 : 0.43) - (highlighted ? 0.73 : 0.55) * (current?.explode ?? 0)
@@ -110,6 +119,8 @@ export function createWalletStage(container: HTMLElement, fail: () => void, meas
     } else if (!reverse && (inserted === 'pouch' || inserted === 'id')) {
       camera.position.set(-0.56, 0.94, -1.36)
     } else camera.position.set(-side + portrait * (side + tilt), elevation, front + portrait * (0.82 - front))
+    // The book opens along one long edge. Look at it from that side.
+    if (mirrored && !comparing) camera.position.x *= -1
     camera.position.normalize().multiplyScalar(reverse ? -700 : 700)
     controls.target.set(0, 0, 0)
     controls.update()
@@ -139,7 +150,10 @@ export function createWalletStage(container: HTMLElement, fail: () => void, meas
       }
       // Illuminate the inspected face even when the piece has been flipped over.
       const face = camera.position.y > controls.target.y ? 1 : -1
-      key.position.set(-50, 250, -340).multiplyScalar(face)
+      // Seen edge on, the light comes round the side on its way over.
+      const over = Math.max(-1, Math.min(1, (camera.position.y - controls.target.y) / 140))
+      key.position.set(-50 * face, 250 * over, -340 * over)
+      key.position.x += Math.sign(camera.position.x) * 380 * (1 - Math.abs(over))
       ground.mesh.position.y = face > 0 ? benchBottom : benchTop
       ground.mesh.rotation.x = -face * Math.PI / 2
       renderer.render(scene, camera)
@@ -177,6 +191,7 @@ export function createWalletStage(container: HTMLElement, fail: () => void, meas
     camera.zoom = 1
     reverse = back
     customView = false
+    look = undefined
     orient()
     pendingFit = true
     render()
@@ -235,8 +250,12 @@ export function createWalletStage(container: HTMLElement, fail: () => void, meas
   resize()
   reset()
   return {
-    show(doc: DocFile, spec: WalletSpec, pose: WalletPose, view: InsertView, compare: boolean, highlight: readonly string[]) {
+    show(doc: DocFile, spec: WalletSpec, pose: WalletPose, view: InsertView, compare: boolean, highlight: readonly string[], from?: Look) {
       comparing = compare
+      mirrored = spec.design === 'book' && spec.hand === 'right'
+      // A new direction takes over from a view that was turned by hand.
+      if (from !== look && from?.some((value, i) => value !== look?.[i])) customView = false
+      look = from
       cardPouch = view === 'pouch' && spec.design === 'trifold'
       const key = highlight.join(',')
       if (loaded !== doc || inserted !== view || highlighted !== key) {

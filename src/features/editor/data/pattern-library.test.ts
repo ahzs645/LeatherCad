@@ -41,7 +41,7 @@ describe('the pattern library', () => {
 describe('wallet studio patterns in the library', () => {
   it.each([
     ['mini-trifold', 'trifold', 10, 'transit', 524, 35],
-    ['stra-mini', 'book', 14, 'page', 498, 39],
+    ['stra-mini', 'book', 12, 'page', 605, 38],
   ] as const)('%s supplies an independent copy of the editable draft', async (id, design, count, detail, stitches, steps) => {
     const entry = LIBRARY_PATTERNS.find((item) => item.id === id)
     expect(entry?.walletDesign).toBe(design)

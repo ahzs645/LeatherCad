@@ -11,7 +11,7 @@ export type WalletStill = {
   sample?: (point: Point, size: 1 | 5) => string
 }
 
-export type ColorSampler = (field: 'leatherColor' | 'threadColor', hex: string) => void
+export type ColorSampler = (field: 'leatherColor' | 'liningColor' | 'threadColor', hex: string) => void
 export type TraceFrame = (frame: WalletStill, size: PhotoTraceFrame['size']) => void
 
 export type InitialReference = {

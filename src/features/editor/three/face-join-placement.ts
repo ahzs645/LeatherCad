@@ -68,6 +68,11 @@ const MOST_PINS = 24
 const COVER_MM = 0.6
 const LANDED_MM = 0.05
 
+/** Leather laid over the edge of another piece comes down to what is behind within this much for each layer. */
+const DRAPE_MM = 4
+/** As fine as the net of a draped piece is, so that it follows those edges. */
+const DRAPE_NET_MM = 4
+
 /** Sewn down flat, give or take this much. */
 const COVER_OFF_MM = 1.5
 
@@ -77,11 +82,11 @@ const INTRUDES_MM = 4
 type Sheet = { key: string; rest: Float64Array; triangles: Uint32Array }
 const sheets = new WeakMap<PieceMeshData, Sheet>()
 /** The net a piece is bent on, with edges along the lines. */
-function sheetOf(mesh: PieceMeshData, lines: ReadonlyArray<readonly [Point, Point]> = []): Sheet {
-  const key = lines.map((line) => line.map(({ x, y }) => `${x.toFixed(3)},${y.toFixed(3)}`).join(' ')).join('|')
+function sheetOf(mesh: PieceMeshData, lines: ReadonlyArray<readonly [Point, Point]> = [], finest = Infinity): Sheet {
+  const key = `${finest} ` + lines.map((line) => line.map(({ x, y }) => `${x.toFixed(3)},${y.toFixed(3)}`).join(' ')).join('|')
   const known = sheets.get(mesh)
   if (known?.key === key) return known
-  const spacing = Math.max(2, Math.min(mesh.bounds.width, mesh.bounds.height) / 3, Math.max(mesh.bounds.width, mesh.bounds.height) / 90)
+  const spacing = Math.min(finest, Math.max(2, Math.min(mesh.bounds.width, mesh.bounds.height) / 3, Math.max(mesh.bounds.width, mesh.bounds.height) / 90))
   const { rest, triangles } = meshSheet({ outer: mesh.outer, holes: mesh.holes, spacing, ...(lines.length > 0 ? { lines: [...lines], tolerance: 0.2 } : {}) })
   // The page's y runs down it, so anticlockwise on the page faces the bench.
   const made = { key, rest, triangles: triangles.map((_, index, all) => all[index - (index % 3) + (2 - (index % 3))]) }
@@ -95,6 +100,9 @@ function backFrom(onto: (point: Point) => Point, on: Point): Point {
   const [dx, dy] = [on.x - o.x, on.y - o.y]
   return { x: dx * (a.x - o.x) + dy * (a.y - o.y), y: dx * (b.x - o.x) + dy * (b.y - o.y) }
 }
+
+const middleOf = (outline: readonly Point[]): Point =>
+  outline.reduce((sum, { x, y }) => ({ x: sum.x + x / outline.length, y: sum.y + y / outline.length }), { x: 0, y: 0 })
 
 const vec = (vector: Vector3): Vec3 => [vector.x, vector.y, vector.z]
 const outward = (side: PieceFace) => (side === 'front' ? 1 : -1)
@@ -156,12 +164,16 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
   const settled: ResolvedFaceJoin[] = []
 
   /** How much already lies on this face there, its own cloth too, in thicknesses of the leather. */
-  const layersOn = (pieceId: string, face: PieceFace, point: Point, except: string) => {
+  const layersOn = (pieceId: string, face: PieceFace, point: Point, except: string, exceptFace?: PieceFace) => {
     let count = clothMm(meshById.get(pieceId), face) / thicknessMm
+    /** What the other piece has on its far side is not between the two. */
+    const isBeyond = (coverId: string) => exceptFace !== undefined && settled.some((join) =>
+      [seenFrom(join, join.pieceId), seenFrom(join, join.ontoPieceId)].some((seen) =>
+        seen.otherId === except && seen.face !== exceptFace && coverId === (join.pieceId === except ? join.ontoPieceId : join.pieceId)))
     for (const join of settled) {
       for (const seen of [seenFrom(join, join.pieceId), seenFrom(join, join.ontoPieceId)]) {
         const coverId = seen.otherId === join.pieceId ? join.ontoPieceId : join.pieceId
-        if (seen.otherId !== pieceId || seen.face !== face || coverId === except || join.pieceId === join.ontoPieceId) continue
+        if (seen.otherId !== pieceId || seen.face !== face || coverId === except || join.pieceId === join.ontoPieceId || isBeyond(coverId)) continue
         const pairs = join.spots.map((spot): FaceSpot => ({ at: seen.theirs(spot), on: seen.mine(spot) }))
         if (nearestTo(pairs.map(({ at }) => at), point) < COVER_MM || coveredBy(pairs, join, meshById.get(coverId)!, point, drawnFolds?.get(coverId))) {
           count += 1 + clothMm(meshById.get(coverId)) / thicknessMm
@@ -171,8 +183,25 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
     }
     return count
   }
+  /** Pieces that lie flat on this face already, each as the part of its outline that is held there. */
+  const liningUnder = (pieceId: string, face: PieceFace, except: string) =>
+    settled.flatMap((join) => {
+      const seen = [seenFrom(join, join.pieceId), seenFrom(join, join.ontoPieceId)].find((side) => side.otherId === pieceId && side.face === face)
+      if (!seen || join.kind !== 'sewn' || join.pieceId === join.ontoPieceId) return []
+      const coverId = pieceId === join.ontoPieceId ? join.pieceId : join.ontoPieceId
+      const cover = meshById.get(coverId)
+      const pairs = join.spots.map((spot): FaceSpot => ({ at: seen.theirs(spot), on: seen.mine(spot) }))
+      if (!cover || coverId === except || pairs.length < 2) return []
+      const { onto, off } = fitFlat(pairs, liesMirrored(join))
+      if (off > 1) return []
+      const parts = splitPieceByFolds(cover.outer, turningFolds(drawnFolds?.get(coverId) ?? []))
+      const held = parts.length < 2 ? [cover.outer]
+        : parts.map(({ polygon }) => polygon).filter((polygon) => pairs.some((pair) => contains(polygon, pair.on)))
+      const thick = 1 + clothMm(cover) / thicknessMm
+      return held.map((outline) => ({ coverId, outline, onto, thick }))
+    }).filter((entry, index, all) => all.findIndex((other) => other.coverId === entry.coverId) === index)
   const layersBetween = (join: ResolvedFaceJoin, spot: FaceSpot) =>
-    layersOn(join.ontoPieceId, join.side, spot.on, join.pieceId) + layersOn(join.pieceId, touching(join), spot.at, join.ontoPieceId)
+    layersOn(join.ontoPieceId, join.side, spot.on, join.pieceId, touching(join)) + layersOn(join.pieceId, touching(join), spot.at, join.ontoPieceId, join.side)
 
   /** Where a join wants one piece, from where the other is. */
   const heldBy = (join: ResolvedFaceJoin, pieceId: string): Held[] => {
@@ -346,12 +375,45 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
     if (!leather) return null
     const layersUnder = Math.min(...join.spots.map((spot) => layersBetween(join, spot)))
     const away = outward(join.side) * thicknessMm * (1 + layersUnder)
-    const at = (point: Point) => leather.point(onto(point), away)
+    const ownCloth = clothMm(mesh, touching(join)) / thicknessMm + clothMm(behind, join.side) / thicknessMm
+    const sewnDown = by.flatMap((entry) => heldBy(entry, mesh.pieceId).map(({ at: own, to }, index) => ({
+      at: own,
+      // Beside a crease the distance to what is behind is not the height over it.
+      layers: entry.ontoPieceId === join.ontoPieceId && entry.pieceId === mesh.pieceId
+        ? layersBetween(entry, entry.spots[index])
+        : to.distanceTo(leather.point(onto(own))) / thicknessMm - 1,
+    })))
+    // What only lies beside it does not lift it.
+    const under = liningUnder(join.ontoPieceId, join.side, mesh.pieceId).filter((cover) =>
+      [...outline, middleOf(outline)].some((point) => contains(cover.outline, cover.onto(point))) ||
+      [...cover.outline, middleOf(cover.outline)].some((point) => contains(outline, backFrom(cover.onto, point))))
+    // Something lies under part of it that the stitches go past. It comes up over that.
+    const isDraped = under.length > 0 && Math.max(...sewnDown.map((spot) => spot.layers), mostUnder()) > layersUnder + 0.01
+    const at = (point: Point) => leather.point(onto(point), isDraped ? outward(join.side) * thicknessMm * (1 + layersAt(point)) : away)
+    /** Layers of leather behind a point, going down to none beside the edge of each, and exact at the stitches. */
+    function layersAt(point: Point) {
+      const on = onto(point)
+      const over = under.reduce((sum, cover) => {
+        const there = cover.onto(on)
+        const beside = contains(cover.outline, there) ? 0 : distanceToLoop(cover.outline, there)
+        return sum + cover.thick * Math.max(0, 1 - beside / DRAPE_MM)
+      }, ownCloth)
+      const [near, far] = sewnDown.reduce<[typeof sewnDown[number] | null, number]>((best, spot) => {
+        const distance = Math.hypot(spot.at.x - point.x, spot.at.y - point.y)
+        return distance < best[1] ? [spot, distance] : best
+      }, [null, Infinity])
+      return near && far < DRAPE_MM ? near.layers + (over - near.layers) * (far / DRAPE_MM) : over
+    }
+    function mostUnder() {
+      return Math.max(...under.map(({ outline, onto: laid }) => {
+        return layersOn(join!.ontoPieceId, join!.side, backFrom(laid, middleOf(outline)), mesh.pieceId)
+      }))
+    }
     const alongEdge = mesh.edges.flatMap(({ start, end, lengthMm }) => {
       const steps = Math.ceil(lengthMm / 3)
       return Array.from({ length: steps }, (_, step) => ({ x: start.x + ((end.x - start.x) * step) / steps, y: start.y + ((end.y - start.y) * step) / steps }))
     })
-    if (rigid && !alongEdge.some((point) => {
+    if (rigid && !isDraped && !alongEdge.some((point) => {
       const on = onto(point)
       return rigid(point).sub(leather.point(on)).dot(leather.normal(on)) * outward(join.side) < -INTRUDES_MM
     })) return null
@@ -360,11 +422,17 @@ export function layOnFaces(scene: FaceJoinScene): FaceJoinLayout {
     const lines = creasesUnder(join.ontoPieceId).map((line) => line.map((point) => backFrom(onto, point)) as [Point, Point])
     creases.set(mesh.pieceId, lines)
     // In a square crease a layer turns its own thickness before the one behind, and after it.
-    const { rest, triangles } = sheetOf(mesh, lines.flatMap(([start, end]) => {
+    // A draped piece also has a point of its net at every stitch it is measured by.
+    const rows = !isDraped ? [] : held.slice(1).flatMap(({ at: to }, index): Array<[Point, Point]> => {
+      const from = held[index].at
+      const length = Math.hypot(to.x - from.x, to.y - from.y)
+      return length > 0.5 && length < 12 ? [[from, to]] : []
+    })
+    const { rest, triangles } = sheetOf(mesh, rows.concat(lines.flatMap(([start, end]) => {
       const length = Math.hypot(end.x - start.x, end.y - start.y)
       const aside = { x: (-(end.y - start.y) / length) * away, y: ((end.x - start.x) / length) * away }
       return [1, -1].map((side): [Point, Point] => [{ x: start.x + aside.x * side, y: start.y + aside.y * side }, { x: end.x + aside.x * side, y: end.y + aside.y * side }])
-    }))
+    })), isDraped ? DRAPE_NET_MM : Infinity)
     const positions = new Float64Array((rest.length / 2) * 3)
     for (let index = 0; index < rest.length / 2; index += 1) positions.set(vec(at({ x: rest[index * 2], y: rest[index * 2 + 1] })), index * 3)
     return shapedPlacement(mesh, { rest, triangles, positions })

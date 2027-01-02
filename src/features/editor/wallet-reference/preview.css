@@ -129,6 +129,17 @@
   accent-color: var(--wr-accent);
 }
 .wallet-studio .wr-preview-motion output { text-align: right; font-weight: 650; color: var(--wr-accent); }
+.wallet-studio .wr-preview-tour {
+  grid-column: 1 / -1;
+  display: grid;
+  align-items: center;
+  grid-template-columns: repeat(3, 32px) minmax(0, 1fr);
+  gap: 4px;
+}
+.wallet-studio .wr-preview-tour button { padding: 6px; color: var(--wr-accent); }
+.wallet-studio .wr-preview-tour button:disabled { cursor: default; opacity: 0.35; }
+.wallet-studio .wr-preview-tour div { display: grid; gap: 1px; margin-left: 7px; min-height: 48px; align-content: center; }
+.wallet-studio .wr-preview-tour span { color: var(--wr-muted); }
 @container wallet-preview (max-width: 435px) {
   .wallet-studio .wr-preview-panel { padding: 9px; gap: 4px; }
   .wallet-studio .wr-preview-modes button, .wallet-studio .wr-preview button.wr-preview-save { padding: 6px; }

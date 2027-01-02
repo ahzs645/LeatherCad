@@ -5,7 +5,7 @@ import { resolvePatternPieceChains } from '../ops/pattern-piece-ops'
 import { foldLinesForPiece } from './assembled-fold-regions'
 import { closeSeams, type Assembly } from './close-seams'
 import {
-  fixing, joinedPencilCase, patchPocket, pouchWithSewnTab, pouchWithTab, toteWithHandles, toteWithShoulderStrap, trifoldWallet,
+  fixing, joinedPencilCase, linedPatch, patchPocket, pouchWithSewnTab, pouchWithTab, toteWithHandles, toteWithShoulderStrap, trifoldWallet,
 } from './face-join-fixtures'
 import { layOnFaces, measureFaceJoinGaps } from './face-join-placement'
 import { buildPieceMeshes } from './piece-mesh'
@@ -56,6 +56,24 @@ function expectSeamsUntouched(doc: DocFile) {
   return joined
 }
 const round = (value: number) => Math.round(value * 10) / 10 + 0
+
+describe('a lining over a patch', () => {
+  it('rises over the patch, is down at its stitches and comes down beside the patch', () => {
+    const { place, widest } = closed(linedPatch())
+    expect(widest).toBeLessThan(0.05)
+    // Over the middle of the patch, well beside it, and at the sewn edge.
+    const over = (x: number, y: number) => place('lining', 300 + x - 4, y - 10).distanceTo(place('panel', x, y))
+    expect(over(95, 60)).toBeCloseTo(4, 1)
+    expect(over(40, 60)).toBeCloseTo(2, 1)
+    expect(over(95, 10)).toBeCloseTo(2, 1)
+  })
+
+  it('stays flat next to a patch it does not cover', () => {
+    const { closure, place } = closed(linedPatch(true))
+    for (const x of [300, 380, 460]) expect(place('lining', x, 50).distanceTo(place('panel', x - 296, 60))).toBeCloseTo(2, 2)
+    expect(closure.placements.find(({ pieceId }) => pieceId === 'lining')!.fit?.shape).toBeUndefined()
+  })
+})
 
 describe('a tote with riveted handles', () => {
   const tote = closed(toteWithHandles())

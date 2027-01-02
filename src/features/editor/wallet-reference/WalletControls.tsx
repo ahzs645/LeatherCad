@@ -4,11 +4,16 @@ import { walletDimensions as foldGeometry } from './pattern-layout'
 import { dimensionSource, type WalletRecipe } from './recipe'
 import { walletLabels, walletRanges, type WalletDesign, type WalletDimension, type WalletSpec } from './spec'
 
-const finishes = [
-  ['Oxblood', '#49232a', '#9a6962'], ['Ink', '#27282a', '#716d63'],
-  ['Saddle', '#aa5c30', '#ebc18a'], ['Pine', '#26483e', '#b0ae89'],
-  ['Indigo', '#27394d', '#8a9eb3'], ['Sand', '#c49771', '#efe0be'],
-] as const
+type Finish = Pick<WalletSpec, 'leatherColor' | 'threadColor' | 'liningColor' | 'metal'>
+const finish = (leatherColor: string, threadColor: string, liningColor = leatherColor, metal: WalletSpec['metal'] = 'nickel'): Finish =>
+  ({ leatherColor, threadColor, liningColor, metal })
+const finishes: Array<[string, Finish]> = [
+  ['Oxblood', finish('#49232a', '#9a6962')], ['Ink', finish('#27282a', '#716d63')],
+  ['Saddle', finish('#aa5c30', '#ebc18a')], ['Pine', finish('#26483e', '#b0ae89')],
+  ['Indigo', finish('#27394d', '#8a9eb3')], ['Sand', finish('#c49771', '#efe0be')],
+  ['Mustard and pine', finish('#e0921f', '#e3b04e', '#2c3a33', 'brass')],
+]
+const wears = (spec: WalletSpec, look: Finish) => (Object.keys(look) as Array<keyof Finish>).every((key) => spec[key] === look[key])
 
 type Controls = {
   recipe: WalletRecipe
@@ -26,13 +31,13 @@ function Drawing({ design }: { design: WalletDesign }) {
     <svg className="wr-sketch" aria-hidden="true" viewBox="0 0 94 72" fill="none">
       <g transform="translate(4 4) rotate(-6 43 32)">
         <rect x="4" y="7" width="80" height="55" rx="7" fill="#221f1d" opacity=".14" />
-        <rect x="2" y="3" width="80" height="55" rx="6" fill={book ? '#232628' : '#5a271e'} />
-        <rect x="4" y="1" width="78" height="54" rx="5" fill={book ? '#414649' : '#62323a'} />
-        <path d="M7 5v42q0 5 6 5h59q7 0 7-6V4" stroke={book ? '#bbb7af' : '#deaa8e'} strokeDasharray="2 1.7" strokeWidth="0.9" />
-        {book && <><path d="M3 6h79v28q0 9-10 9H15Q3 43 3 32Z" fill="#2b2f30" /><path d="M6 8v23q0 9 10 9h56q7 0 7-6V8" stroke="#a9a195" strokeDasharray="2 1.7" /></>}
+        <rect x="2" y="3" width="80" height="55" rx="6" fill={book ? '#1d2622' : '#5a271e'} />
+        <rect x="4" y="1" width="78" height="54" rx="5" fill={book ? '#2c3a33' : '#62323a'} />
+        <path d="M7 5v42q0 5 6 5h59q7 0 7-6V4" stroke={book ? '#e3b04e' : '#deaa8e'} strokeDasharray="2 1.7" strokeWidth="0.9" />
+        {book && <><path d="M3 6h79v28q0 9-10 9H15Q3 43 3 32Z" fill="#b97512" /><path d="M6 8v23q0 9 10 9h56q7 0 7-6V8" stroke="#f6d48a" strokeDasharray="2 1.7" /></>}
         <path d="M2 6q0-5 5-5h70q5 0 5 5v18q0 10-13 10H15Q2 34 2 24Z" fill="#191311" opacity=".5" />
-        <path d="M2 5q0-5 5-5h70q5 0 5 5v16q0 10-13 10H15Q2 31 2 21Z" fill={book ? '#383c3d' : '#53282f'} />
-        <path d="M5 7v13q0 8 10 8h54q10 0 10-8V7" stroke={book ? '#a9a195' : '#deaa8e'} strokeDasharray="2 1.7" strokeWidth="0.9" />
+        <path d="M2 5q0-5 5-5h70q5 0 5 5v16q0 10-13 10H15Q2 31 2 21Z" fill={book ? '#e0921f' : '#53282f'} />
+        <path d="M5 7v13q0 8 10 8h54q10 0 10-8V7" stroke={book ? '#f6d48a' : '#deaa8e'} strokeDasharray="2 1.7" strokeWidth="0.9" />
         <path d="M7 1h69" stroke="#fff" opacity=".28" />
       </g>
     </svg>
@@ -126,19 +131,26 @@ export function WalletControls(props: Controls) {
         </div>
       </section>
       <section>
-        <div className="wr-row"><h3>Finish</h3><small>{finishes.find(([, hide, thread]) => hide === spec.leatherColor && thread === spec.threadColor)?.[0] ?? 'Custom'}</small></div>
+        <div className="wr-row"><h3>Finish</h3><small>{finishes.find(([, look]) => wears(spec, look))?.[0] ?? 'Custom'}</small></div>
         <div className="wr-swatches" role="group" aria-label="Leather and thread combinations">
-          {finishes.map(([name, leatherColor, threadColor]) => (
+          {finishes.map(([name, look]) => (
             <button key={name} type="button" title={name} aria-label={name}
-              aria-pressed={spec.leatherColor === leatherColor && spec.threadColor === threadColor}
-              onClick={() => onChange({ leatherColor, threadColor })}>
-              <span style={{ backgroundColor: leatherColor, color: threadColor }} />
+              aria-pressed={wears(spec, look)} onClick={() => onChange(look)}>
+              <span style={{ background: `linear-gradient(150deg, ${look.leatherColor} 55%, ${look.liningColor} 55%)`, color: look.threadColor }} />
             </button>
           ))}
         </div>
         <div className="wr-colors">
           <label><input type="color" value={spec.leatherColor} onChange={(event) => onChange({ leatherColor: event.target.value })} />Leather</label>
+          <label><input type="color" value={spec.liningColor} onChange={(event) => onChange({ liningColor: event.target.value })} />Lining</label>
           <label><input type="color" value={spec.threadColor} onChange={(event) => onChange({ threadColor: event.target.value })} />Thread</label>
+          <div className="wr-segment" role="group" aria-label="Snap metal">
+            {(['nickel', 'brass'] as const).map((metal) => (
+              <button type="button" key={metal} aria-pressed={spec.metal === metal} onClick={() => onChange({ metal })}>
+                {metal === 'nickel' ? 'Nickel' : 'Brass'}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
     </aside>

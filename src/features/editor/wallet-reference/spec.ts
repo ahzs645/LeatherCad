@@ -30,8 +30,13 @@ export type WalletSpec = Record<WalletDimension, number> & {
   design: WalletDesign
   hand: 'right' | 'left'
   leatherColor: string
+  /** The second leather, on the lining and the pieces cut with it. */
+  liningColor: string
   threadColor: string
+  metal: WalletMetal
 }
+
+export type WalletMetal = 'nickel' | 'brass'
 
 export type WalletMeasurement = {
   field: WalletDimension
@@ -51,7 +56,7 @@ export function walletDefaults(design: WalletDesign): WalletSpec {
   const common = { design, hand: 'right', stitchPitchMm: 3, seamInsetMm: 2.5, snapDiameterMm: 9 } as const
   return design === 'trifold'
     ? { ...common, widthMm: 102, heightMm: 75, thicknessMm: 0.5, radiusMm: 12, gussetMm: 3,
-        foldAllowanceMm: 0.5, leatherColor: '#49232a', threadColor: '#9a6962' }
+        foldAllowanceMm: 0.5, leatherColor: '#49232a', liningColor: '#49232a', threadColor: '#9a6962', metal: 'nickel' }
     : { ...common, widthMm: 95, heightMm: 80, thicknessMm: 1, radiusMm: 9, gussetMm: 7,
-        foldAllowanceMm: 1, leatherColor: '#27282a', threadColor: '#716d63' }
+        foldAllowanceMm: 1, leatherColor: '#e0921f', liningColor: '#2c3a33', threadColor: '#e3b04e', metal: 'brass' }
 }

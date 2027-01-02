@@ -33,7 +33,7 @@ function checkCuts(spec: WalletSpec) {
   const doc = buildWalletPattern(spec)
   const parts = patternLayout(spec)
   const { pieceMeshes, resolvedJoins, patternPieces, stitchHoles, hardwareMarkers, foldLines, thicknessMm } = geometry(doc)
-  expect(pieceMeshes).toHaveLength(spec.design === 'book' ? 14 : 10)
+  expect(pieceMeshes).toHaveLength(spec.design === 'book' ? 12 : 10)
   expect(resolvedJoins).toHaveLength(doc.faceJoins!.length)
   expect(buildFaceJoinDiagnostics(resolvedJoins)).toEqual([])
   expect(resolvedJoins.every((join) => join.spots.length > 0)).toBe(true)

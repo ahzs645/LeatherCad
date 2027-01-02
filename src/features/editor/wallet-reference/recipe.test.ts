@@ -3,7 +3,7 @@ import { walletDocument } from './compile'
 import { initialFrame, studies } from './evidence'
 import { applyPixelMeasurement } from './pixel-measurement'
 import { applyMeasurement, dimensionSource, parseWalletRecipe, updateRecipe, walletRecipe } from './recipe'
-import { walletRanges, type WalletMeasurement } from './spec'
+import { walletRanges, type WalletMeasurement, type WalletSpec } from './spec'
 
 const marked: WalletMeasurement = {
   field: 'widthMm', valueMm: 102.75, source: 'Test photo.png', timeSec: 4, method: 'scale', knownMm: 85.6,
@@ -27,6 +27,14 @@ describe('wallet recipe', () => {
     expect(edited.measurements).toHaveLength(0)
     expect(base.spec.widthMm).toBe(102)
     expect(JSON.stringify(walletDocument(owner.spec))).not.toContain('Test photo')
+  })
+  it('opens a recipe from before there was a second leather as it looked then', () => {
+    const spec: Partial<WalletSpec> = { ...walletRecipe('book').spec, leatherColor: '#27282a' }
+    delete spec.liningColor
+    delete spec.metal
+    const old = parseWalletRecipe(JSON.stringify({ ...walletRecipe('book'), spec }))
+    expect(old.spec).toMatchObject({ leatherColor: '#27282a', liningColor: '#27282a', metal: 'nickel' })
+    expect(() => parseWalletRecipe(JSON.stringify({ ...old, spec: { ...old.spec, metal: 'gold' } }))).toThrow(/nickel or brass/)
   })
   it('rejects corrupt, excessive, out-of-range, misattributed and unexpected input', () => {
     const base = applyMeasurement(walletRecipe('book'), marked)

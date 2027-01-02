@@ -13,10 +13,10 @@ describe.each(['trifold', 'book'] as const)('wallet review · %s', (design) => {
     expect(result.errors).toEqual([])
     expect(result.warnings).toEqual([])
     expect(result.counts.snapPairs).toBe(2)
-    expect(result.counts.connectedPieces).toBe(design === 'book' ? 14 : 10)
+    expect(result.counts.connectedPieces).toBe(design === 'book' ? 12 : 10)
     expect(result.counts.connectedPieces).toBe(result.counts.meshes)
-    expect(result.dimensions.openLengthMm).toBe(design === 'book' ? 242 : 200)
-    expect(result.dimensions.emptyClosedPreviewMm).toEqual(design === 'book' ? [95, 85.21, 20.57] : [102, 77.14, 10.57])
+    expect(result.dimensions.openLengthMm).toBe(design === 'book' ? 226.5 : 200)
+    expect(result.dimensions.emptyClosedPreviewMm).toEqual(design === 'book' ? [96.03, 85.21, 21.57] : [102, 77.14, 10.57])
     expect(doc.stitchHoles?.every(({ point, angleDeg }) =>
       [point.x, point.y, angleDeg].every((v) => v === Number(v.toFixed(9))))).toBe(true)
     expect(result.pockets.map(({ id }) => id).sort()).toEqual(design === 'book'

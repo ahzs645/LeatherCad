@@ -2,12 +2,13 @@ import { Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import type { DocFile } from '../cad/cad-types'
 import { buildWalletPattern, patternLayout } from './pattern'
+import { BOOK } from './pattern-layout'
 import { walletAssembly } from './preview-assembly'
 import { samplePlan, type Seats } from './preview-inserts'
 import { walletDefaults, type WalletSpec } from './spec'
 
-/** At a paired punch the two centre planes are a leather gauge apart.
- * A binding through the page, card band and liner spans three gauges. */
+/** At a paired punch the two centre planes are a leather gauge apart. The book's
+ * spine goes through several sheets. There the holes must be over each other. */
 function worstSeamError(doc: DocFile, spec: WalletSpec, seats?: Seats) {
   const t = spec.thicknessMm
   let worst = 0
@@ -28,11 +29,20 @@ function worstSeamError(doc: DocFile, spec: WalletSpec, seats?: Seats) {
       const p = assembly.part(join.pieceId)
       const q = assembly.part(join.ontoPieceId)
       expect(a.length, join.id).toBe(b.length)
-      const expected = spec.design === 'book' && join.id === 'bill-seam' ? 3 * t : t
+      const stacked = spec.design === 'book' && ['shell', 'lining'].includes(join.ontoPieceId) || join.id === 'band-seam'
       for (let i = 0; i < a.length; i++) {
         const first = p.project(a[i].point.x, 0, a[i].point.y, new Vector3())
         const second = q.project(b[i].point.x, 0, b[i].point.y, new Vector3())
-        const error = Math.abs(first.distanceTo(second) - expected)
+        let error = Math.abs(first.distanceTo(second) - t)
+        if (stacked) {
+          // Straight through the sheets, and by a whole number of them.
+          const up = q.project(b[i].point.x, join.side === 'back' ? -1 : 1, b[i].point.y, new Vector3()).sub(second).normalize()
+          const through = first.clone().sub(second)
+          const rise = Math.abs(through.dot(up))
+          error = through.addScaledVector(up, -through.dot(up)).length()
+          expect(rise, join.id).toBeGreaterThan(t - 0.001)
+          expect(rise, join.id).toBeLessThan(BOOK.leaf * t + 0.001 + (seats ? 3.4 : 0))
+        }
         if (error > worst) {
           worst = error
           name = join.id + ' at ' + i + ' in ' + JSON.stringify(motion)
@@ -64,7 +74,8 @@ describe.each(['trifold', 'book'] as const)('%s moving seams and inserts', (desi
     const doc = buildWalletPattern(spec)
     const { examples, seats } = samplePlan(doc, spec, view)
     const cards = examples.filter(({ kind }) => kind === 'card')
-    expect(cards).toHaveLength(2)
+    // The book also has one in the slip behind its lining.
+    expect(cards).toHaveLength(design === 'book' ? 3 : 2)
     for (const card of cards) expect(card).toMatchObject({ width: 85.6, length: 53.98, thickness: 0.76 })
     for (const seat of seats.byPiece.values()) {
       const [min, left, right, max] = seat.x

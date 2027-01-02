@@ -61,19 +61,34 @@ function swatch(data: Uint8Array) {
 }
 
 export function walletMaterials(spec: WalletSpec, textured: boolean) {
-  const color = new Color(spec.leatherColor)
-  const leather = new MeshStandardMaterial({ name: 'Leather', color, roughness: 0.56, envMapIntensity: 0.56 })
-  if (textured) {
-    grain ??= makeGrain()
-    leather.map = swatch(grain.dye)
-    leather.map.colorSpace = SRGBColorSpace
-    leather.normalMap = swatch(grain.normal)
-    // Supply glTF's green-channel convention directly. The exporter otherwise
-    // tries to flip a DataTexture with drawImage, which only accepts canvas sources.
-    leather.normalScale.set(0.86, -0.86)
+  if (textured) grain ??= makeGrain()
+  function hide(name: string, tint: string) {
+    const color = new Color(tint)
+    const leather = new MeshStandardMaterial({ name, color, roughness: 0.56, envMapIntensity: 0.56 })
+    // Dyed through, but without the finish: paler, dull and napped.
+    const flesh = new MeshStandardMaterial({
+      name: name + ' · flesh side', color: color.clone().lerp(new Color('#d9c6a4'), 0.16), roughness: 0.94, envMapIntensity: 0.3,
+    })
+    if (textured && grain) {
+      const map = swatch(grain.dye)
+      map.colorSpace = SRGBColorSpace
+      const normalMap = swatch(grain.normal)
+      leather.map = flesh.map = map
+      leather.normalMap = flesh.normalMap = normalMap
+      // Supply glTF's green-channel convention directly. The exporter otherwise
+      // tries to flip a DataTexture with drawImage, which only accepts canvas sources.
+      leather.normalScale.set(0.34, -0.34)
+      flesh.normalScale.set(1.1, -1.1)
+    }
+    const edge = new MeshStandardMaterial({ name: name + ' · edge', color: color.clone().multiplyScalar(0.52), roughness: 0.39 })
+    return { leather, edge, flesh }
   }
-  const edge = new MeshStandardMaterial({ name: 'Burnished edge', color: color.clone().multiplyScalar(0.52), roughness: 0.39 })
-  const nickel = new MeshStandardMaterial({ name: 'Nickel', color: '#b6b8bb', metalness: 0.93, roughness: 0.19, envMapIntensity: 1.2 })
+  const { leather, edge, flesh } = hide('Leather', spec.leatherColor)
+  const lining = hide('Lining leather', spec.liningColor)
+  const brass = spec.metal === 'brass'
+  const nickel = new MeshStandardMaterial({
+    name: brass ? 'Brass' : 'Nickel', color: brass ? '#cfa858' : '#b6b8bb', metalness: 0.93, roughness: brass ? 0.24 : 0.19, envMapIntensity: 1.2,
+  })
   const thread = createThreadMaterial(spec.threadColor)
   thread.name = 'Saddle stitch'
   const selected = highlightColors.map((tint) => {
@@ -82,17 +97,20 @@ export function walletMaterials(spec: WalletSpec, textured: boolean) {
     face.emissive.set(tint).multiplyScalar(0.17)
     const side = edge.clone()
     side.color.set(tint).multiplyScalar(0.42)
-    return [face, side]
+    return [face, side, face]
   })
   const ghost = [0.065, 0.25].map((opacity) => new MeshBasicMaterial({
     color: '#5a5650', transparent: true, opacity, depthWrite: false, toneMapped: false,
   }))
+  ghost.push(ghost[0])
   return {
-    leather, edge, nickel, thread, selected, ghost,
+    leather, edge, flesh, lining, nickel, thread, selected, ghost,
     dispose() {
-      leather.map?.dispose()
-      leather.normalMap?.dispose()
-      for (const m of [leather, edge, nickel, thread, ...selected.flat(), ...ghost]) m.dispose()
+      for (const { map, normalMap } of [leather, lining.leather]) {
+        map?.dispose()
+        normalMap?.dispose()
+      }
+      for (const m of [leather, edge, flesh, ...Object.values(lining), nickel, thread, ...selected.flat(), ...ghost]) m.dispose()
     },
   }
 }

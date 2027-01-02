@@ -74,9 +74,19 @@ function checkPose(doc: DocFile, spec: WalletSpec, closed: number) {
   expect(releasedJoinIds).toEqual(closed === 1 ? [] : closed === 0 ? ['outer-snap', 'pouch-snap'] : ['outer-snap'])
   expect(faceJoinGaps).toHaveLength(doc.faceJoins!.length - releasedJoinIds.length)
   for (const { joinId, gapMm } of faceJoinGaps) {
-    expect(gapMm, `${joinId} at ${closed}`).toBeLessThanOrEqual(1 + 1e-6)
+    // The socket sits on the outside of the book's shell, a gauge from the stud. Its
+    // flat box bridges the step down in the leaf where the slip below ends, under a gauge.
+    const bridges = spec.design === 'book' && ['outer-snap', 'back-seam'].includes(joinId)
+    const reach = bridges ? Math.max(1, spec.thicknessMm) + 0.01 : 1 + 1e-6
+    expect(gapMm, `${joinId} at ${closed}`).toBeLessThanOrEqual(reach)
   }
-  expect(size.x).toBeCloseTo(spec.widthMm, 2)
+  // The tab of the book's back slip wraps the free edge.
+  if (spec.design === 'book') {
+    expect(size.x).toBeGreaterThan(spec.widthMm)
+    expect(size.x).toBeLessThan(spec.widthMm + 2 * spec.thicknessMm + 0.05)
+  } else {
+    expect(size.x).toBeCloseTo(spec.widthMm, 2)
+  }
   if (closed === 1) {
     expect(size.z).toBeGreaterThanOrEqual(spec.heightMm)
     expect(size.z).toBeLessThan(spec.heightMm + 2 * spec.thicknessMm + 0.5)

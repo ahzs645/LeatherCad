@@ -4,7 +4,7 @@
 
 ## Reconstructing a wallet
 
-Go to **Draft › Patterns › Wallets** and choose **Mini trifold wallet** (10 pieces) or **Stra mini book trifold** (14 pieces). Search also finds WhiteStitch and LeatherWorks TANTAN. Both patterns are independent prototypes. Check the fit on paper before cutting leather.
+Go to **Draft › Patterns › Wallets** and choose **Mini trifold wallet** (10 pieces) or **Stra mini book trifold** (12 pieces, two leathers). Search also finds WhiteStitch and LeatherWorks TANTAN. Both patterns are independent prototypes. Check the fit on paper before cutting leather.
 
 - **Open** creates a fresh drawing at the catalog dimensions. Changes to a drawing leave the catalog intact.
 - **Customize in Wallet studio** goes to the selected construction and recalls its edits for this session. Change the dimensions, inspect the moving parts or measure a local reference. The [studio guide](WALLET_STUDIO.md) covers the controls and how to save a recipe.

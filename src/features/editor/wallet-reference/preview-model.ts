@@ -2,6 +2,7 @@ import { Group, Mesh, Vector3, type BufferGeometry, type Material } from 'three'
 import type { DocFile } from '../cad/cad-types'
 import { chainsByShape, detectOutlines } from '../ops/outline-detection'
 import { buildPieceMeshes } from '../three/piece-mesh'
+import { patternLayout } from './pattern-layout'
 import { walletAssembly } from './preview-assembly'
 import { leatherGeometry, snapGeometry, threadGeometry } from './preview-geometry'
 import { walletInserts, type InsertView } from './preview-inserts'
@@ -21,6 +22,7 @@ export function createWalletModel(doc: DocFile, spec: WalletSpec, textured = tru
   const initial = walletAssembly(doc, spec, {}, examples?.seats)
   const layers = new Map(doc.objects.map((shape) => [shape.id, shape.layerId]))
   const material = walletMaterials(spec, textured)
+  const layout = patternLayout(spec)
   const group = new Group()
   group.name = doc.documentName || 'Wallet'
   const geometries: BufferGeometry[] = []
@@ -47,8 +49,11 @@ export function createWalletModel(doc: DocFile, spec: WalletSpec, textured = tru
       return object
     }
 
-    const leather = leatherGeometry(sheet, spec.thicknessMm, axis, cuts, across)
-    const surface = ghost ? material.ghost : selection >= 0 ? material.selected[selection % material.selected.length] : [material.leather, material.edge]
+    const leather = leatherGeometry(sheet, spec.thicknessMm, axis, cuts, across, layout[pieceId].grainBehind)
+    const hide = layout[pieceId].lining ? material.lining : material
+    const surface = ghost ? material.ghost
+      : selection >= 0 ? material.selected[selection % material.selected.length]
+        : [hide.leather, hide.edge, hide.flesh]
     mesh(leather, surface, name)
     const holes = (doc.stitchHoles ?? []).filter((h) => layers.get(h.shapeId) === layerId)
     const stitches = threadGeometry(holes, spec.thicknessMm, spec.stitchPitchMm)

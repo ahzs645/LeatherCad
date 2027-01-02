@@ -5,7 +5,7 @@ export const JAPANESE_PATTERN_LIBRARY: Record<string, string> = {
   'Mini trifold wallet': 'ミニ三つ折り財布',
   'A 102 × 75 mm prototype with a separate pouch lid, a lower card pocket and a transit slot on the back.': '102 × 75 mm の試作品。独立した小ぶた、下部のカードポケット、背面の交通系ICカード入れがあります。',
   'Stra mini book trifold': 'Stra mini 手帳型三つ折り財布',
-  'A 95 × 80 mm prototype with a turning bill divider, a folding coin box and a lined ID sleeve.': '95 × 80 mm の試作品。めくれる札仕切り、折りたたみ式の小銭入れ、裏地付きの身分証入れがあります。',
+  'A 95 × 80 mm prototype in two leathers. The coin box turns on the spine like a notebook page, with a card page and a full-length note pocket behind it.': '95 × 80 mm の試作品。2 色の革を使います。小銭入れが手帳のページのようにめくれ、その後ろにカード用のページと、お札を折らずに入れられるポケットがあります。',
   'Wallet studio': '財布設計スタジオ',
   'Pattern library': '型紙ライブラリ', Patterns: '型紙', 'Choose a pattern to start from': '型紙を選んで始める',
   'All patterns': 'すべての型紙', 'My patterns': '自分の型紙', 'Kinds of pattern': '型紙の種類',

@@ -35,7 +35,7 @@ export const LIBRARY_PATTERNS: readonly LibraryPattern[] = [
   },
   {
     id: 'stra-mini', name: 'Stra mini book trifold', kind: 'wallet', walletDesign: 'book',
-    about: 'A 95 × 80 mm prototype with a turning bill divider, a folding coin box and a lined ID sleeve.',
+    about: 'A 95 × 80 mm prototype in two leathers. The coin box turns on the spine like a notebook page, with a card page and a full-length note pocket behind it.',
     credit: { title: 'Stra mini', author: 'LeatherWorks TANTAN', url: 'https://www.creema-springs.jp/projects/ambico-mini', terms: 'Independent study from published dimensions' },
   },
   { id: 'billfold', name: 'Billfold', kind: 'wallet', about: 'Folds once. Bills behind a lining, and a card slot on each side.' },

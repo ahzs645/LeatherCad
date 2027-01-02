@@ -41,13 +41,13 @@ export const studies: Record<WalletDesign, Study> = {
   },
   book: {
     name: 'Book trifold',
-    label: 'Turning page',
+    label: 'Turning leaf and page',
     source: 'https://www.creema-springs.jp/projects/ambico-mini',
     maker: 'LeatherWorks TANTAN · Stra mini',
-    published: 'The campaign gives about 95 × 80 mm closed and 40 mm thick when loaded. Two cards stiffen the page. The coin box has a lined ID slot.',
-    inferred: 'The open length, page hinge, leather weight and both gussets are estimates. The loaded depth includes contents and rounded bends.',
+    published: 'The campaign gives about 95 × 80 mm closed and 40 mm thick when loaded. The wallet comes in one leather or two and for either hand. The coin box has a lined ID slot.',
+    inferred: 'The open length, leather weight and both gussets are estimates. The back slip behind the lining is read from its tab and one row of stitches. The notes shown behind the leaf are a size check.',
     frames: [
-      { id: 'page', time: 2.63, title: 'Bill divider', note: 'A card-backed page turns along the long edge. Short end stops hold the notes in the spread.' },
+      { id: 'page', time: 2.63, title: 'Turning leaf', note: 'The coin box leaf and a short page turn on one long edge. The page has a card pocket underneath.' },
       { id: 'open', time: 8.5, title: 'Coin lid', note: 'The short inner lid closes the box separately from the outer wrap.' },
       { id: 'pouch', time: 11.33, title: 'Bellows', note: 'Folded side walls let the coin box open wide. Their tops need to move freely.' },
       { id: 'hidden', time: 12.4, title: 'ID sleeve', note: 'A white card emerges from the inner face of the front wall. Shield it from the snap back.' },
@@ -57,10 +57,11 @@ export const studies: Record<WalletDesign, Study> = {
     calibration: { id: 'closed', mm: 95, field: 'heightMm', points: [[258, 480], [640, 651], [393, 543], [257, 863]] },
     assembly: [
       'Print the pattern at actual size. Check the 50 mm gauge. Crease the two spines on a paper wrap.',
-      'Join the diagonal band to the page. Insert two blank cards, then test the page along its long-edge hinge. Leave its opposite edge free.',
-      'Place a 160 × 76 mm paper note under the two end stops. Make sure the rear bill pocket stays open along the chosen side.',
+      'Set the stud in the lining and sew its band to the flap. Fold the tab of the card slip over the open edge and sew both sides of it in one row.',
+      'Sew the card pocket to the underside of the page. Stack the slip, the lining, the page and the coin box leaf along the spine and sew through them together.',
+      'Sew the foot of the coin box leaf for 28 mm from the spine only. Lay a 160 × 76 mm paper note behind it and turn the leaf.',
       'Mark the pouch socket before adding the ID lining. Test access to the scoop. Join the two folded bellows to the front and back and fit the short lid.',
-      'Attach the box to the liner, assemble the wrap and test the stepped front. Tuck the page in, close the coin lid and fold the lower leaf up before the flap.',
+      'Attach the box to its leaf before you sew the spine. Close the coin lid, fold the lower leaf up and bring the flap over it.',
     ],
   },
 }

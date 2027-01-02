@@ -202,7 +202,7 @@ export function WalletStudio({ initialDesign, frames, onOpen, onTrace, hasDrawin
                 }}
                 onSampleColor={(field, hex) => {
                   commit(updateRecipe(recipe, { [field]: hex }))
-                  inform((field === 'leatherColor' ? 'Leather' : 'Thread') + ' colour sampled. Check the 3D view.')
+                  inform(({ leatherColor: 'Leather', liningColor: 'Lining', threadColor: 'Thread' })[field] + ' colour sampled. Check the 3D view.')
                 }} />
               {frames && <FrameRail design={kind} frames={frames} onChoose={(id) => changeView('measure', kind, id)} />}
             </div>
